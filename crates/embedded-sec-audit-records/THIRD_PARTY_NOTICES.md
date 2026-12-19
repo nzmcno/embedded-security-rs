@@ -7,7 +7,7 @@
 | block-buffer, crypto-common, generic-array, typenum, cfg-if, cpufeatures (x86/aarch64 hosts only) | transitive via sha2/digest | per sha2/digest manifests | MIT OR Apache-2.0 (per crates.io metadata) | crates.io | UNVERIFIED at exact versions |
 | serde | optional (`serde`), derive only | `1` | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | 2026-12-19, crates.io metadata; local copy 1.0.230 present |
 | proptest | dev-dependency | `1` | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-19, local Cargo.toml 1.12.0 |
-| serde_json | dev-dependency (test oracle) | `1` | MIT OR Apache-2.0 | https://github.com/serde-rs/json | UNVERIFIED at exact version |
+| serde_json | dev-dependency (test oracle) | `1` | MIT OR Apache-2.0 | https://github.com/serde-rs/json | 2026-12-19 (reviewer-12): local registry copies 1.0.154 and 1.0.157 present; `Cargo.toml` `license = "MIT OR Apache-2.0"`, `rust-version = "1.71"`. Exact resolved version not pinned |
 | libfuzzer-sys | fuzz harness only (`fuzz/`) | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | UNVERIFIED at exact version |
 
 API verified against local source: `sha2::{Digest, Sha256}`, `Digest::new`, `Digest::update(impl AsRef<[u8]>)`,

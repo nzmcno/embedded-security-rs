@@ -56,7 +56,13 @@
       "validation": "NOT_RUN",
       "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
       "files": 24,
-      "tests": "code boundaries, redaction matrix, dedup, sort, RFC 8259 escapes, proptest"
+      "tests": "code boundaries, redaction matrix, dedup, sort, RFC 8259 escapes, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-12",
+        "definite_errors_fixed": "0 (2 notice fixes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-12.md"
+      }
     },
     {
       "name": "embedded-sec-audit-records",
@@ -70,7 +76,13 @@
       "validation": "NOT_RUN",
       "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
       "files": 23,
-      "tests": "hand-derived frames, round trips, truncation sweeps, ring policies, chain tamper cases, proptest, fuzz"
+      "tests": "hand-derived frames, round trips, truncation sweeps, ring policies, chain tamper cases, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-12",
+        "definite_errors_fixed": "0 (2 notice fixes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-12.md"
+      }
     },
     {
       "name": "embedded-sec-binary-regions",
@@ -644,7 +656,13 @@
       "validation": "NOT_RUN",
       "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
       "files": 24,
-      "tests": "CIDR edges, DNS suffix, window, deny precedence incl. IPv4-mapped, budgets, token bucket, proptest vs reference, fuzz"
+      "tests": "CIDR edges, DNS suffix, window, deny precedence incl. IPv4-mapped, budgets, token bucket, proptest vs reference, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-12",
+        "definite_errors_fixed": "0 (2 notice fixes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-12.md"
+      }
     },
     {
       "name": "embedded-sec-secure-boot-block",

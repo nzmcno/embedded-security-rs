@@ -21,8 +21,8 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 |---|---|---|---|---|---|
 | [`embedded-sec-arp-observation`](crates/embedded-sec-arp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-artifact-digest`](crates/embedded-sec-artifact-digest/) | P0 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-09 |
-| [`embedded-sec-audit-findings`](crates/embedded-sec-audit-findings/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-audit-records`](crates/embedded-sec-audit-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-audit-findings`](crates/embedded-sec-audit-findings/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-12 |
+| [`embedded-sec-audit-records`](crates/embedded-sec-audit-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-12 |
 | [`embedded-sec-ble-ad-analysis`](crates/embedded-sec-ble-ad-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
 | [`embedded-sec-ble-gatt-audit`](crates/embedded-sec-ble-gatt-audit/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
 | [`embedded-sec-ble-inventory`](crates/embedded-sec-ble-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
@@ -36,7 +36,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-network-baseline`](crates/embedded-sec-network-baseline/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-network-flow-summary`](crates/embedded-sec-network-flow-summary/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-partition-inspect`](crates/embedded-sec-partition-inspect/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-09 |
-| [`embedded-sec-scope-policy`](crates/embedded-sec-scope-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-scope-policy`](crates/embedded-sec-scope-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-12 |
 | [`embedded-sec-tls-policy`](crates/embedded-sec-tls-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-wifi-channel-metrics`](crates/embedded-sec-wifi-channel-metrics/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
 | [`embedded-sec-wifi-ie-analysis`](crates/embedded-sec-wifi-ie-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-04 |
