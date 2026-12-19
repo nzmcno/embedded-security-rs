@@ -66,7 +66,9 @@
       "used_by": [
         "embedded-sec-pcapng-stream",
         "embedded-sec-ble-ad-analysis",
-        "embedded-sec-file-signatures"
+        "embedded-sec-file-signatures",
+        "embedded-sec-ndef-inspect",
+        "embedded-sec-rfid-format-inspect"
       ]
     },
     {
@@ -96,7 +98,9 @@
         "embedded-sec-i2c-inventory",
         "embedded-sec-entropy-estimate",
         "embedded-sec-signal-statistics",
-        "embedded-sec-file-signatures"
+        "embedded-sec-file-signatures",
+        "embedded-sec-ndef-inspect",
+        "embedded-sec-rfid-format-inspect"
       ]
     },
     {

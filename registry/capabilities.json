@@ -999,34 +999,72 @@
       "package": "embedded-sec-ndef-inspect",
       "priority": "P1",
       "scope": "Validate supplied NDEF records",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/ndef",
+        "https://github.com/Foundation-Devices/ndef-rs",
+        "https://crates.io/crates/ndef-rs",
+        "https://crates.io/crates/nanondef",
+        "https://crates.io/crates/nfc-forum-tags"
+      ],
+      "gap": "No permissive dependency-free no_std crate validates NDEF structure with typed errors plus defensive findings (ndef and nfc-forum-tags GPL-3.0; ndef-rs std-only; nanondef 0.0.1).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-16",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ndef-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": "fuzz-only"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1"
     },
     {
       "id": "rfid-format-inspect",
       "package": "embedded-sec-rfid-format-inspect",
       "priority": "P1",
       "scope": "Interpret public tag format metadata, no credential cloning",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/iso14443",
+        "https://github.com/Foundation-Devices/iso14443-rs",
+        "https://crates.io/crates/nfctap-core",
+        "https://crates.io/crates/mfrc522",
+        "https://crates.io/crates/st25r3916"
+      ],
+      "gap": "No permissive dependency-free no_std crate interprets ATQA/SAK/UID/ATS into consistency findings with heuristic family hints and UID redaction (iso14443 GPL-3.0 with emulation; others are drivers).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-16",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rfid-format-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": "fuzz-only"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1"
     },
     {
       "id": "zigbee-metadata",

@@ -245,6 +245,20 @@
       "tests": "~62 unit, 25 integration, 7 proptest, fuzz; CRC check 0x4B37"
     },
     {
+      "name": "embedded-sec-ndef-inspect",
+      "capability": "ndef-inspect",
+      "path": "crates/embedded-sec-ndef-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ndef-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1",
+      "files": 26,
+      "tests": "unit in 7 modules, integration per finding family, proptest, 2 fuzz targets"
+    },
+    {
       "name": "embedded-sec-network-baseline",
       "capability": "network-baseline",
       "path": "crates/embedded-sec-network-baseline",
@@ -311,6 +325,20 @@
       "commit": "5859adc35fe914f19c6418c73acb23b1979de9eb2b459e3c5ab3f71ac239c091",
       "files": 29,
       "tests": "48 unit + 38 integration (round trips LE/BE, 24 malformed/boundary, streaming) + 5 proptest + 1 fuzz target"
+    },
+    {
+      "name": "embedded-sec-rfid-format-inspect",
+      "capability": "rfid-format-inspect",
+      "path": "crates/embedded-sec-rfid-format-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rfid-format-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1",
+      "files": 25,
+      "tests": "ATQA/SAK/UID/BCC/cascade/ATS units with hand derivations, integration per finding, proptest, 2 fuzz targets"
     },
     {
       "name": "embedded-sec-service-inventory",

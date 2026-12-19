@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-scope-policy-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-scope-policy]
+path = ".."
+
+[[bin]]
+name = "parse_scope_text"
+path = "fuzz_targets/parse_scope_text.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this package out of the repository's convenience workspace.
+[workspace]
