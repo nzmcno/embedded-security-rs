@@ -388,7 +388,7 @@ fn check_element<F: FnMut(Finding)>(
         ElementId::SupportedRates => state.rates_seen = true,
         ElementId::DsssParameterSet => {
             if let [channel] = element.body() {
-                if *channel < config.ds_channel_min || *channel > config.ds_channel_max {
+                if !(config.ds_channel_min..=config.ds_channel_max).contains(channel) {
                     out.emit(FindingKind::InvalidDsChannel { channel: *channel }, offset);
                 }
             }

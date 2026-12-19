@@ -140,7 +140,8 @@
       "used_by": [
         "embedded-sec-wifi-inventory",
         "embedded-sec-capture-redaction",
-        "embedded-sec-audit-records"
+        "embedded-sec-audit-records",
+        "embedded-sec-evidence-manifest"
       ]
     },
     {
@@ -160,6 +161,15 @@
       "optional_or_dev": false,
       "used_by": [
         "embedded-sec-artifact-digest"
+      ]
+    },
+    {
+      "name": "subtle",
+      "version": "2.6",
+      "license": "BSD-3-Clause",
+      "optional_or_dev": false,
+      "used_by": [
+        "embedded-sec-evidence-manifest"
       ]
     },
     {

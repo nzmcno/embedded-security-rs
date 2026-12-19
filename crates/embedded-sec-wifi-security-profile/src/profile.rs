@@ -114,7 +114,7 @@ impl fmt::Display for SecurityProfile {
 ///
 /// `rsne` takes precedence over `wpa` (an AP advertising both is classified
 /// by its RSN element; the WPA element is reported separately by
-/// [`assess`](crate::assess)). `privacy` is the Capability Information
+/// [`assess`](fn@crate::assess)). `privacy` is the Capability Information
 /// Privacy bit; `owe_transition` is whether an OWE Transition Mode vendor
 /// element was seen.
 #[must_use]

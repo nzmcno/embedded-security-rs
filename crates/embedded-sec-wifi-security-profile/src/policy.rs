@@ -32,7 +32,7 @@ impl fmt::Display for Severity {
     }
 }
 
-/// Explicit caller policy for [`assess`](crate::assess).
+/// Explicit caller policy for [`assess`](fn@crate::assess).
 ///
 /// Each field gives the severity of one finding kind; `None` suppresses the
 /// finding. The defaults returned by [`SecurityPolicy::recommended`] are

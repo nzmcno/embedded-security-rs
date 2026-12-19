@@ -31,3 +31,21 @@ cd fuzz && cargo +nightly fuzz run validate_ies -- -max_total_time=300
 - `tests/validation.rs`: synthetic beacon walk, vendor/extension details, truncation at every cut point, iterator error values, budget 256 vs 257, HT/VHT fixed lengths, Display.
 - `tests/properties.rs` (proptest): iterator never panics and stays in bounds, validation counters consistent and equal between `validate` and `validate_with`, well-formed regions always complete.
 - `fuzz/fuzz_targets/validate_ies.rs`: no panic, offset/coverage invariants, finding-count invariant.
+
+## Static review (independent)
+
+- Reviewer: reviewer-04. Date: 2026-12-19. Method: reading only. Nothing was compiled or run, and Validation stays **NOT_RUN**.
+- Files read: every file in `src/`, `tests/`, `examples/` and `fuzz/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`.
+- What was checked:
+  - Imports, paths, types and trait bounds: the derives on `Report<N>`, `Finding` and `Summary`, `[Finding::PLACEHOLDER; N]`, and `Display` on `ElementId`/`ExtElementId` used in `Error`.
+  - Borrows: the `validate` closure borrowing `report`, and `iter.by_ref()` followed by `iter.offset()`.
+  - API availability at the 1.81 MSRV: `first_chunk` (1.77), `div_ceil` (1.73) and let-else.
+  - Integration tests and the fuzz target use only the public API. Setting fields on the `#[non_exhaustive]` `ValidationConfig` from outside the crate is allowed.
+  - Doc examples are `ignore`. The proptest features (`default-features = false, features = ["std"]`) work: `collection::vec` does not need `bit-set`, according to the local registry source for 1.12.0.
+  - No input-reachable indexing. All arithmetic on input is saturating.
+  - Every test expectation was recomputed by hand: the 57-octet synthetic beacon, the element offsets 0/6/12/15/21/43/52/57, truncation cut points, the 256/257 budget, the 32/33 SSID cases and Display strings.
+  - Length rules (HT Cap 26, HT Op 22, VHT Cap 12, VHT Op 5, BSS Load 5, TIM 4..254) and the Beacon order ranks match IEEE 802.11-2020 as recalled. They have not been re-checked against the purchased text.
+- Fixes made:
+  - `src/validate.rs` (DSSS channel check): `*channel < min || *channel > max` is now `!(min..=max).contains(channel)`. Behaviour is the same. This avoids clippy `manual_range_contains`, which would fail `clippy -D warnings`.
+  - `src/lib.rs` crate docs: the link to `validate` is now `fn@validate`. The private module `validate` and the function `validate` share a name, so rustdoc would report an ambiguous link.
+- Open issues: none blocking. Some lines in `tests/validation.rs:93` and `src/validate.rs:330` are probably wider than rustfmt's 100 columns. That only affects formatting.

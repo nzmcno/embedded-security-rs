@@ -1261,17 +1261,22 @@
       "package": "embedded-sec-binary-regions",
       "priority": "P1",
       "scope": "Read-only binary region and offset validation",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/rangemap",
+        "https://github.com/jeffparsons/rangemap",
+        "https://crates.io/crates/range-overlap",
+        "https://crates.io/crates/nodit"
+      ],
+      "gap": "No allocation-free crate validates a region list against an image with u64-to-usize-safe slicing and a streaming fill-run scanner.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-18",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-binary-regions",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d"
     },
     {
       "id": "log-normalize",
@@ -1295,34 +1300,57 @@
       "package": "embedded-sec-evidence-manifest",
       "priority": "P1",
       "scope": "Artifact metadata and digest manifest serialization",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/uu_sha256sum",
+        "https://crates.io/crates/serde_json_canonicalizer",
+        "https://crates.io/crates/olpc-cjson",
+        "https://crates.io/crates/prooftrail-core"
+      ],
+      "gap": "No bounded no_std evidence manifest with canonical JSON via fmt::Write, strict sha256sum format and constant-time verification.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-18",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-evidence-manifest",
+      "dependencies": [
+        {
+          "name": "subtle",
+          "version": "2.6",
+          "license": "BSD-3-Clause",
+          "optional": false
+        },
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d"
     },
     {
       "id": "signature-match",
       "package": "embedded-sec-signature-match",
       "priority": "P1",
       "scope": "Bounded defensive matching against supplied benign rules",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/yara-x",
+        "https://github.com/greaka/patterns",
+        "https://crates.io/crates/memchr",
+        "https://yara.readthedocs.io/en/stable/writingrules.html#hexadecimal-strings"
+      ],
+      "gap": "No stable no_std allocation-free streaming wildcard byte matcher with cross-chunk carry, offset constraints, N-of rules and work budget.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-18",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-signature-match",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d"
     },
     {
       "id": "config-audit",

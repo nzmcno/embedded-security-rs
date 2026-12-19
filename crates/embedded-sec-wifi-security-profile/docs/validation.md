@@ -36,3 +36,41 @@ cd fuzz && cargo +nightly fuzz run assess_ies -- -max_total_time=300
 - `tests/vectors.rs`: hand-derived RSNE vectors (WPA2-PSK, WPA3-SAE, WPA3 transition, WPA3-Enterprise 192-bit, OWE, WPA/WPA2 mixed, enterprise transition, unknown AKM, overflow, empty lists) and WPA vector through `assess`, with exact finding sets; Privacy-only, open, OWE transition, MFPR-without-MFPC, WEP cipher, malformed RSN/WPA, duplicate RSN, truncated region, element budget, policy suppression/override.
 - `tests/properties.rs` (proptest): parsers and `assess` never panic, finding counters consistent, RSNE encode→parse round trip incl. capacity overflow and set completeness, SAE-only always `Wpa3Personal`.
 - `fuzz/fuzz_targets/parse_rsne.rs`, `fuzz/fuzz_targets/assess_ies.rs`: no panic plus cheap invariants.
+
+## Static review (independent)
+
+- Reviewer: reviewer-04. Date: 2026-12-19. Method: reading only. Nothing was compiled or run, and Validation stays **NOT_RUN**.
+- Files read: every file in `src/`, `tests/`, `examples/` and `fuzz/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`.
+- What was checked:
+  - `SuiteList::iter -> impl Iterator<Item = T> + '_` (the author's compile-risk note). This is accepted in edition 2021. RPIT captures `T`, `+ '_` captures the `&self` lifetime, and `T: 'a` is implied by `&'a SuiteList<T>`. `filter_map(|slot| *slot)` needs `Option<T>: Copy`, which the `T: Copy` impl bound provides.
+  - Trait bounds in `const fn` inside `impl<T: Copy>` have been stable since 1.61.
+  - API availability at the 1.81 MSRV: `split_first_chunk` (1.77), `split_at_checked` (1.80), const `Option::as_ref`.
+  - Function items `CipherSuite::bit` and `from_rsn_selector` passed as `impl Fn` arguments.
+  - Matching on `out.profile` while calling `out.push` inside the arms (no bindings, so no borrow conflict).
+  - Copying `Option<SuiteList<_>>` out through `&Rsne` in tests and the example.
+  - All derives needed by `assert_eq!` and the `Hash` derives (`ParseError` inside `FindingKind`).
+  - Integration tests and fuzz targets use only the public API.
+  - No input-reachable indexing. Suite lists are length-checked before the loop.
+- Protocol constants, checked against IEEE 802.11-2020 as recalled (clause 9.4.2.24.2 and 9.4.2.24.3 tables, RSN Capabilities) and against the hostapd/wpa_supplicant selector definitions:
+  - RSNE field order and little-endian integers. Defaults: CCMP-128 for group and pairwise, AKM 00-0F-AC:1.
+  - Cipher types 0 to 13; type 3 is reserved.
+  - AKM types 1 to 20, plus 24 (SAE-EXT-KEY) and 25 (FT-SAE-EXT-KEY).
+  - RSN Capabilities: MFPR is bit 6 (0x0040), MFPC is bit 7 (0x0080), PTKSA replay counter is bits 2–3.
+  - The Privacy bit is bit 4 of Capability Information.
+  - WPA OUI 00-50-F2 type 1, with WPA cipher and AKM types.
+  - OWE Transition Mode prefix 50-6F-9A:0x1C.
+  - All of these were found correct.
+- Hand-derived vectors checked byte by byte for length, field offsets, parsed values and the exact finding sets they produce:
+  - `rsn.rs` WPA2_PSK (20 octets) and the full element (44 octets: PMKID at 22..37, GMC at 38..41).
+  - `wpa.rs` WPA_TKIP_PSK (22 octets; boundaries 6/10/16/22).
+  - `tests/vectors.rs`: RSNE_WPA2_PSK (20), RSNE_WPA3_SAE (20), RSNE_WPA3_TRANSITION (24), RSNE_WPA3_192 (26), RSNE_OWE (20), RSNE_MIXED (24), WPA_TKIP_PSK (22), unknown-AKM (24), enterprise transition (24), overflow body (52), empty-lists body (10) and the OWE transition body (14).
+  - `examples/assess_beacon.rs` (31 octets, RSN length 0x18).
+  - The lib.rs doc example.
+  - All were consistent.
+- Fixes made: the rustdoc links to `assess` in `src/lib.rs`, `src/policy.rs` and `src/profile.rs` are now `fn@...`. The private module `assess` and the function `assess` share a name, so the links would be ambiguous. No code changes.
+- Open issues (none blocking):
+  1. Possible clippy `identity_op` warning on `RsnCapabilities::PREAUTHENTICATION = 1 << 0` (`src/rsn.rs:37`). It is unclear whether clippy flags `1 << 0`; check with `clippy -D warnings`.
+  2. Classification interpretation, needing a decision against the current WPA3 specification:
+     - AKM 00-0F-AC:1 with MFPR=1 is classified `Wpa2Enterprise`. Some platforms label this WPA3-Enterprise only.
+     - AKM 23 (802.1X-SHA384, 802.11-2024) and 21/22 are `Unknown` and raise `UnknownAkm`. This is already documented in the README.
+  3. The line at `src/profile.rs:191` is wider than rustfmt's 100 columns. That only affects formatting.

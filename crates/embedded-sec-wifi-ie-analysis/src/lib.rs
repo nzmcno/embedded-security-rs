@@ -7,7 +7,7 @@
 //! - [`Elements`]: a lazy, fused, element-count-limited iterator yielding
 //!   borrowed [`Element`] views (typed [`ElementId`], Element ID Extension
 //!   handling, Vendor Specific [`Oui`] extraction, unknown IDs preserved).
-//! - [`validate`] / [`validate_with`]: structural checks producing typed
+//! - [`validate`](fn@validate) / [`validate_with`]: structural checks producing typed
 //!   [`Finding`]s — truncation, duplicate singleton elements, advisory
 //!   ordering, over-long SSID, invalid DSSS channel, length violations,
 //!   missing extension IDs, missing mandatory elements and budget

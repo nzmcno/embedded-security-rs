@@ -12,7 +12,7 @@
 //!   bounded [`SuiteList`]s ([`MAX_LISTED_SUITES`]) and complete
 //!   [`CipherSet`] / [`AkmSet`] membership for every declared suite.
 //! - Classification: [`classify`] → [`SecurityProfile`].
-//! - Policy: [`assess`] → [`Assessment`] with up to `N` [`Finding`]s.
+//! - Policy: [`assess`](fn@assess) → [`Assessment`] with up to `N` [`Finding`]s.
 //!
 //! Receive-only, supplied-data analysis for authorized defensive use. No
 //! key material is processed; PMKIDs are counted, never stored. Findings

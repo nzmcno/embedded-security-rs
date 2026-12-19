@@ -67,6 +67,20 @@
       "tests": "hand-derived frames, round trips, truncation sweeps, ring policies, chain tamper cases, proptest, fuzz"
     },
     {
+      "name": "embedded-sec-binary-regions",
+      "capability": "binary-regions",
+      "path": "crates/embedded-sec-binary-regions",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-binary-regions",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
+      "files": 23,
+      "tests": "u64 edges, overlap/gap sweeps, chunked fill runs, 3 proptests vs naive reference, fuzz"
+    },
+    {
       "name": "embedded-sec-ble-ad-analysis",
       "capability": "ble-ad-analysis",
       "path": "crates/embedded-sec-ble-ad-analysis",
@@ -209,6 +223,20 @@
       "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
       "files": 21,
       "tests": "derivable exact answers, window agreement, proptest"
+    },
+    {
+      "name": "embedded-sec-evidence-manifest",
+      "capability": "evidence-manifest",
+      "path": "crates/embedded-sec-evidence-manifest",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-evidence-manifest",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
+      "files": 25,
+      "tests": "RFC 3339 KATs, exact canonical JSON, sha256sum round trip + 13 rejections, proptests, fuzz"
     },
     {
       "name": "embedded-sec-file-signatures",
@@ -417,6 +445,20 @@
       "tests": "textbook data set derivations, crossing sequences, SMA/EMA, percentiles, proptest"
     },
     {
+      "name": "embedded-sec-signature-match",
+      "capability": "signature-match",
+      "path": "crates/embedded-sec-signature-match",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-signature-match",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
+      "files": 22,
+      "tests": "every split point, nibble wildcards, offset boundaries, budget, 4 proptests vs naive, 2 fuzz"
+    },
+    {
       "name": "embedded-sec-wifi-channel-metrics",
       "capability": "wifi-channel-metrics",
       "path": "crates/embedded-sec-wifi-channel-metrics",
@@ -442,7 +484,13 @@
       "validation": "NOT_RUN",
       "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a",
       "files": 22,
-      "tests": "all 256 IDs, iterator limits, every finding kind, truncation at every offset, proptest, fuzz"
+      "tests": "all 256 IDs, iterator limits, every finding kind, truncation at every offset, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-04",
+        "definite_errors_fixed": "0 code (lint/doc-link fixes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-04.md"
+      }
     },
     {
       "name": "embedded-sec-wifi-inventory",
@@ -470,7 +518,13 @@
       "validation": "NOT_RUN",
       "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a",
       "files": 27,
-      "tests": "hand-derived RSNE/WPA vectors, truncation at every offset, every rule/finding, proptest, 2 fuzz targets"
+      "tests": "hand-derived RSNE/WPA vectors, truncation at every offset, every rule/finding, proptest, 2 fuzz targets",
+      "independent_review": {
+        "reviewer": "reviewer-04",
+        "definite_errors_fixed": "0 code (lint/doc-link fixes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-04.md"
+      }
     }
   ]
 }
