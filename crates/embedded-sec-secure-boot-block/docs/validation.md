@@ -52,3 +52,10 @@ cd fuzz && cargo +nightly fuzz run parse_sector -- -max_total_time=600
   - "Version `0x03` = ECDSA" is not stated on the ESP32-S3 page. That page lists only `0x01` (v1) and `0x02` (v2). Verify against the ESP-IDF `esp_secure_boot.h` header.
   - The derived `Debug` of `SignatureSector` prints the whole borrowed slice, up to 4096 bytes. That data is public, but the output is verbose.
   - `Slot` is not `#[non_exhaustive]`.
+
+## Follow-up (coordinator)
+
+- `SignatureSector` derived `Debug` (printed up to 4096 raw bytes) replaced
+  with a summary `Debug` (length + slot states); test `debug_is_a_summary`.
+- `Error::UnsupportedVersion` docs: the `0x03` = ECDSA statement is marked
+  unverified. Not compiled, not run. Validation: NOT_RUN.

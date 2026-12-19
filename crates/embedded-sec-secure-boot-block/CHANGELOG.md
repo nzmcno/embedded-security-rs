@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `SignatureSector` has a hand-written `Debug` that prints the length and
+  slot states instead of the raw sector bytes (up to 4096 octets); raised by
+  reviewer-15. Unit test `debug_is_a_summary` added. Not run.
+- The claim that version byte `0x03` denotes an ECDSA block is marked
+  unverified pending a check against ESP-IDF `esp_secure_boot.h`.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

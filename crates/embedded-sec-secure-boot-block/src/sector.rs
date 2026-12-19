@@ -5,6 +5,8 @@
 //! flash (`0xFF`). Each block is validated independently (ESP-IDF does not
 //! stop at the first invalid block).
 
+use core::fmt;
+
 use crate::block::{SignatureBlock, BLOCK_LEN};
 use crate::Error;
 
@@ -47,9 +49,20 @@ impl Slot<'_> {
 ///     }
 /// }
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SignatureSector<'a> {
     bytes: &'a [u8],
+}
+
+/// Prints the borrowed length and the three slot states, never the raw sector
+/// bytes (up to 4096 octets of public keys, signatures and padding).
+impl fmt::Debug for SignatureSector<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SignatureSector")
+            .field("len", &self.bytes.len())
+            .field("slots", &self.slots())
+            .finish()
+    }
 }
 
 impl<'a> SignatureSector<'a> {
@@ -209,5 +222,18 @@ mod tests {
         let sec = SignatureSector::parse(&s).unwrap();
         assert_eq!(sec.trailing_padding_is_erased(), Some(false));
         assert_eq!(sec.valid_count(), 1);
+    }
+
+    #[test]
+    fn debug_is_a_summary() {
+        let s = sector([None, None, None]);
+        let sec = SignatureSector::parse(&s).unwrap();
+        let text = std::format!("{sec:?}");
+        assert!(text.starts_with("SignatureSector { len: 4096, slots: ["), "{text}");
+        assert!(text.contains("Erased"), "{text}");
+        // 4096 erased octets would print as many `255` entries if the raw
+        // slice were shown.
+        assert!(!text.contains("255"), "{text}");
+        assert!(text.len() < 200, "{text}");
     }
 }

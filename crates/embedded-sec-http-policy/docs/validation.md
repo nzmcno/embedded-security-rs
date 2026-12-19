@@ -28,3 +28,22 @@ Pure data crate. On ESP32-S3: analyse the response head served by an on-device H
 - `tests/raw_response.rs` (feature `httparse`): complete and partial heads.
 - `tests/never_panics.rs`: proptest on value parsers and the analyzer with arbitrary names/values/host.
 - `fuzz/`: `header_values` (line-split analyzer + parsers), `raw_response` (httparse path).
+
+## Static review (independent)
+
+Reviewer: reviewer-17. Date: 2026-12-19. Method: reading only; nothing was compiled or executed (Validation stays NOT_RUN).
+
+Checked:
+- Every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus `Cargo.toml`, `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`.
+- `httparse` 1.10.1 API against local registry source (`src/lib.rs`): `pub const EMPTY_HEADER: Header<'static>`, `Response::new(&'h mut [Header<'b>])`, `Response::parse(&mut self, &'b [u8]) -> Result<usize>` where `httparse::Result<T> = Result<Status<T>, Error>`, `Status::{Complete, Partial}`, public fields `code: Option<u16>` and `headers: &'h mut [Header<'b>]`, `Header { name: &str, value: &[u8] }`. `httparse::Error` has exactly seven variants and is not `#[non_exhaustive]`, so `map_error` is exhaustive. Edition 2018, no `rust-version`, `default = ["std"]` (disabled here).
+- Byte-string tuple coercion in `tests/headers.rs` (`run(&[(b"..", b"...")], ..)`, `const GOOD: &[Pair<'static>]`): every such literal has an expected type (`&[(&[u8], &[u8])]` from the parameter or const annotation), which propagates through `&[..]` into each tuple field, so each `&[u8; N]` is coerced to `&[u8]` (Reference, "Coercion sites": array elements and tuple fields). This is the same pattern as typed test-vector tables (`let t: &[(&[u8], &str)] = &[(b"", ""), (b"f", "Zg==")]`). It would fail only without an expected type (for example `let x = [(b"a", b"bc"), (b"de", b"f")];` or `vec![..]`), which does not occur here. Left unchanged; if a compiler disagrees, the fix is `&b"..."[..]` per field.
+- MSRV 1.81 APIs: `<[u8]>::trim_ascii` (1.80), `eq_ignore_ascii_case`, `strip_prefix`/`strip_suffix` on slices, `is_some_and` (1.70), let-else (1.65), `core::error::Error` (1.81).
+- No input-reachable indexing; all loops bounded (`MAX_HEADERS`, `MAX_VALUE_LEN`, `MAX_CSP_*`, `MAX_COOKIE_ATTRIBUTES`, `MAX_HSTS_DIRECTIVES`). The fuzz harness's own slicing is in-bounds.
+- Expected values traced (for example the HSTS "too many directives" input has 17 directives; header limit 128 vs 133; `Set-Cookie` attribute limit 33 + `Secure`; cookie ordinals in the multi-cookie test).
+
+Fixes made: none (no definite error found).
+
+Open issues (non-blocking):
+- None blocking. Cookie-prefix matching is case-insensitive by design (documented).
+
+Compile confidence (estimate, not a compilation result): high.

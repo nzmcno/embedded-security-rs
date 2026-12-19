@@ -10,7 +10,7 @@
 //!
 //! 1. [`items`] — lazy, fused tokenizer over short and long items
 //!    (HID 1.11 §6.2.2.2–§6.2.2.3) yielding borrowed [`Item`]s.
-//! 2. [`inspect`] — a bounded interpreter (global state with a fixed-depth
+//! 2. [`inspect()`] — a bounded interpreter (global state with a fixed-depth
 //!    Push/Pop stack, local usages, collection nesting counter, per-report bit
 //!    totals with checked arithmetic) producing a [`Summary`] and writing
 //!    [`Finding`]s into a bounded [`Findings`] sink.

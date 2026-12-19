@@ -113,7 +113,7 @@ fn multi_report_known_answer() {
 
 #[test]
 fn tokenizer_offsets_strictly_increase() {
-    let mut last = None;
+    let mut last: Option<usize> = None;
     let mut n = 0;
     for item in items(&MULTI_REPORT) {
         let item = item.unwrap();

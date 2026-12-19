@@ -236,7 +236,13 @@
       "validation": "NOT_RUN",
       "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
       "files": 26,
-      "tests": "~31 unit, 24 integration on synthetic DER builder, proptest, fuzz"
+      "tests": "~31 unit, 24 integration on synthetic DER builder, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-17",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-17.md"
+      }
     },
     {
       "name": "embedded-sec-coap-policy",
@@ -390,7 +396,13 @@
       "validation": "NOT_RUN",
       "commit": "fced3ea926e1d6e015486a52fe4ff1c3749c1aa1d28507106d4026844cc5eba6",
       "files": 25,
-      "tests": "17 unit, 30 integration incl. boot keyboard KAT, 3 proptest, fuzz"
+      "tests": "17 unit, 30 integration incl. boot keyboard KAT, 3 proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-20",
+        "definite_errors_fixed": "0 (doc/fixture labels)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-20.md"
+      }
     },
     {
       "name": "embedded-sec-http-policy",
@@ -404,7 +416,13 @@
       "validation": "NOT_RUN",
       "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
       "files": 30,
-      "tests": "28 unit, 19 integration, 2 httparse, 2 proptest, 2 fuzz"
+      "tests": "28 unit, 19 integration, 2 httparse, 2 proptest, 2 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-17",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-17.md"
+      }
     },
     {
       "name": "embedded-sec-i2c-inventory",
@@ -438,7 +456,13 @@
       "validation": "NOT_RUN",
       "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52",
       "files": 32,
-      "tests": "SB-Projects example layouts, jitter, glitch merge, proptest round trips under jitter, fuzz"
+      "tests": "SB-Projects example layouts, jitter, glitch merge, proptest round trips under jitter, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-16",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-16.md"
+      }
     },
     {
       "name": "embedded-sec-lora-metadata",
@@ -726,7 +750,13 @@
       "validation": "NOT_RUN",
       "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52",
       "files": 27,
-      "tests": "all delimiters, chunk splits, overflow N-1/N/N+1, redaction, SLIP, COBS vectors, proptest chunk invariance, 2 fuzz"
+      "tests": "all delimiters, chunk splits, overflow N-1/N/N+1, redaction, SLIP, COBS vectors, proptest chunk invariance, 2 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-16",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-16.md"
+      }
     },
     {
       "name": "embedded-sec-service-inventory",
@@ -814,7 +844,13 @@
       "validation": "NOT_RUN",
       "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
       "files": 27,
-      "tests": "24 unit, 29 integration, proptest"
+      "tests": "24 unit, 29 integration, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-17",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-17.md"
+      }
     },
     {
       "name": "embedded-sec-usb-descriptor-audit",
@@ -828,7 +864,13 @@
       "validation": "NOT_RUN",
       "commit": "fced3ea926e1d6e015486a52fe4ff1c3749c1aa1d28507106d4026844cc5eba6",
       "files": 30,
-      "tests": "45 unit, 51 integration on synthetic fixtures, 4 proptest, fuzz"
+      "tests": "45 unit, 51 integration on synthetic fixtures, 4 proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-20",
+        "definite_errors_fixed": "0 (doc/fixture labels)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-20.md"
+      }
     },
     {
       "name": "embedded-sec-wifi-channel-metrics",

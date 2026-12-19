@@ -56,7 +56,7 @@ See `examples/inspect_sector.rs`.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | magic `0xE7` |
-| 1 | 1 | version `0x02` (RSA); `0x03` = ECDSA (other chips, rejected as unsupported) |
+| 1 | 1 | version `0x02` (RSA); other values, including `0x03` (believed to be ECDSA on other chips; unverified), rejected as unsupported |
 | 2 | 2 | reserved, should be 0 |
 | 4 | 32 | SHA-256 image digest |
 | 36 | 384 | RSA modulus |

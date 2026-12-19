@@ -59,7 +59,7 @@ fn same_endpoint_in_two_alternates_is_not_duplicate() {
 fn iterator_walks_every_descriptor_with_typed_views() {
     let mut kinds = [DescriptorType::Unknown(0); 4];
     let mut n = 0;
-    let mut last_offset = None;
+    let mut last_offset: Option<usize> = None;
     for item in descriptors(&KEYBOARD_CONFIG) {
         let raw = item.unwrap();
         if let Some(prev) = last_offset {

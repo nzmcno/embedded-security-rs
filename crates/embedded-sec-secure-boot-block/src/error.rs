@@ -13,8 +13,9 @@ pub enum Error {
     },
     /// Byte 0 is not the Secure Boot v2 magic `0xE7`.
     BadMagic(u8),
-    /// Byte 1 is not `0x02` (RSA Secure Boot v2). `0x03` denotes an ECDSA
-    /// Secure Boot v2 block, whose layout this crate does not parse.
+    /// Byte 1 is not `0x02` (RSA Secure Boot v2). `0x03` is believed to
+    /// denote an ECDSA Secure Boot v2 block (unverified against ESP-IDF
+    /// `esp_secure_boot.h`), whose layout this crate does not parse.
     UnsupportedVersion(u8),
     /// The stored CRC32 (bytes 1196..1200, little-endian) does not match the
     /// CRC-32/ISO-HDLC of bytes 0..1196.

@@ -2,7 +2,7 @@ use core::fmt;
 
 /// Errors returned by the item tokenizer.
 ///
-/// [`inspect`](crate::inspect) never returns an error; it converts tokenizer
+/// [`inspect`](crate::inspect()) never returns an error; it converts tokenizer
 /// errors into [`FindingKind::Truncated`](crate::FindingKind::Truncated).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]

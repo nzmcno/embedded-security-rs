@@ -41,3 +41,39 @@ declares no `rust-version`; `thiserror` 2.0.x declares 1.61–1.77 depending on 
 - `tests/properties.rs` (proptest): chunk invariance for random streams/delimiters/policies with
   redaction, SLIP chunk invariance, redaction only writes mask bytes.
 - Fuzz: `fuzz/fuzz_targets/line_framer.rs`, `fuzz/fuzz_targets/frame_decoders.rs`.
+
+## Static review (independent)
+
+Reviewer: reviewer-16. Date: 2026-12-19. Method: reading only; nothing was compiled or run
+(Validation stays NOT_RUN). The compile assessment is an estimate, not a result.
+
+Checked:
+
+- Every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus `Cargo.toml`, README, `docs/`,
+  notices: imports, `dep:cobs` feature, derives, borrows (records/frames borrowed from the
+  decoder and returned from inside the `poll` loop; disjoint-field borrows in
+  `TrafficMonitor::observe`), HRTB callback in `LineFramer::feed`, `#[non_exhaustive]` wildcard
+  arms in integration tests, MSRV 1.81 APIs.
+- `cobs` 0.4.0 API against docs.rs source (`src/dec.rs`, `src/lib.rs`, `Cargo.toml.orig`, fetched
+  2026-12-19): `DecoderState::{Idle, Grab(u8), GrabChain(u8)}` (derives only `Debug`), `pub fn
+  feed(&mut self, data: u8) -> Result<DecodeResult, DecodeError>`, `DecodeResult::{NoData,
+  DataStart, DataComplete, DataContinue(u8)}` (not `#[non_exhaustive]`, derives only `Debug`, so
+  the wrapper's pattern match is exhaustive and needs no `PartialEq`). `feed` resets to `Idle` on
+  `DataComplete` and on `InvalidFrame`; `Idle` + 0x00 returns `NoData`. The crate is
+  unconditionally `#![no_std]`; default feature is `std`, so `default-features = false` keeps it
+  no_std (transitive `thiserror` 2 with `default-features = false`). crates.io lists 0.4.0 as the
+  only 0.4.x release; 0.5.0/0.5.1 declare Rust 1.86/1.87.
+- RFC 1055 constants: END 0xC0, ESC 0xDB, ESC_END 0xDC, ESC_ESC 0xDD.
+- Hand-recomputed: every COBS vector against the `cobs` 0.4.0 state transitions (incl. 0xFF
+  block, invalid frame, overflow, unsynced/empty), SLIP escape/abort/overflow vectors, line
+  framer delimiter/split/truncate vectors, redaction outputs, diagnostics (166, 750, 900
+  permille; 168 discarded), traffic monitor gaps/windows (42, 1900, 4).
+
+Fixes made: none (no definite error found).
+
+Open issues (non-blocking):
+
+- `thiserror` 2 in no_std mode relies on `core::error::Error` (Rust 1.81), which matches the
+  package MSRV; confirm in the validation phase together with `cobs` 0.4.0 at 1.81.
+
+Compile confidence (estimate): high.

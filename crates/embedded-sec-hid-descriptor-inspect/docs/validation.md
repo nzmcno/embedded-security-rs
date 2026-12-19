@@ -40,3 +40,37 @@ byte-for-byte against HID 1.11 Appendix E.6 (and the Appendix B.1 layout).
   thresholds and capacity exhaustion (including zero capacities).
 - Property tests: `tests/never_panics.rs`.
 - Fuzz target: `fuzz/fuzz_targets/inspect_descriptor.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-20. Date: 2026-12-19. Method: reading only; nothing was
+  compiled or executed. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus
+  `Cargo.toml`, README, `docs/`, notices. Compile-level review (imports,
+  integer widths, const fn bodies, const-generic array initializers, borrow
+  patterns in `Interpreter`, `let`-`else`, MSRV 1.81 APIs: `div_ceil` 1.73,
+  `is_some_and` 1.70, `core::error::Error` 1.81), panic paths (all input
+  indexing via `get`/slice patterns, checked/saturating arithmetic, bounded
+  loops, no recursion), API standards (non_exhaustive `Error` with Display +
+  `core::error::Error`, `Reserved(u8)` tag variants), and test intent.
+- HID 1.11 bit layout re-derived: bSize bits 1..0 (0/1/2/4 bytes), bType bits
+  3..2, bTag bits 7..4, long item 0xFE/bDataSize/bLongItemTag; Main, Global
+  and Local tag values all match §6.2.2.4–§6.2.2.8.
+- `tests/fixtures/mod.rs::BOOT_KEYBOARD` compared byte-for-byte against the
+  HID 1.11 PDF (usb.org `hid1_11.pdf`, Appendix E.6, page 69): identical, 63
+  bytes, matching `wDescriptorLength` 0x3F in Appendix E.4. Expected totals
+  (32 items, 7 main items, 64 input bits, 8 output bits) recomputed by hand:
+  correct. `MOUSE` is byte-for-byte HID 1.11 Appendix E.10 (50 bytes,
+  `wItemLength` 0x32); its comment and `THIRD_PARTY_NOTICES.md` now say so.
+  `MULTI_REPORT` offsets, length (85), item count (42) and bit totals
+  (56/16/504) recomputed: correct.
+- Fixes: intra-doc links `[`inspect`]` in `src/lib.rs` and `src/error.rs`
+  were ambiguous between the private `inspect` module and the `inspect`
+  function (rustdoc warning under `cargo doc`); changed to `inspect()`.
+  `tests/inspect.rs::tokenizer_offsets_strictly_increase`: `last` annotated
+  as `Option<usize>` (defensive; inference should already succeed).
+  Fixture provenance comments corrected as above.
+- Definite compile errors found: none.
+- Open issues: none blocking. `proptest` with `default-features = false,
+  features = ["std"]` is assumed to provide `proptest!`, `any`,
+  `collection::vec` (not verified against the resolved version).

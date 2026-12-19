@@ -7,8 +7,8 @@
 /// its report layout is the boot keyboard report of Appendix B.1 (8-byte
 /// input: modifiers, reserved, six key codes; 1-byte output: five LEDs plus
 /// padding). 63 bytes, matching the wDescriptorLength (0x3F) of the
-/// Appendix E example. Transcription must be re-checked against the PDF in
-/// the validation phase.
+/// Appendix E example (E.4). Byte-for-byte checked against the HID 1.11 PDF
+/// (Appendix E.6, page 69) by static reviewer-20 on 2026-12-19.
 pub const BOOT_KEYBOARD: [u8; 63] = [
     0x05, 0x01, // @0  Usage Page (Generic Desktop)
     0x09, 0x06, // @2  Usage (Keyboard)
@@ -44,8 +44,10 @@ pub const BOOT_KEYBOARD: [u8; 63] = [
     0xC0, // @62 End Collection
 ];
 
-/// Synthetic three-button relative mouse (hand-built; layout like the boot
-/// mouse report: buttons, padding, X, Y). 50 bytes, 24 input bits.
+/// Three-button relative mouse (buttons, padding, X, Y). 50 bytes, 24 input
+/// bits. Byte-for-byte identical to the example mouse report descriptor in
+/// HID 1.11 Appendix E.10 (wItemLength 0x32 = 50 in Appendix E.8); checked by
+/// static reviewer-20 on 2026-12-19.
 pub const MOUSE: [u8; 50] = [
     0x05, 0x01, // @0  Usage Page (Generic Desktop)
     0x09, 0x02, // @2  Usage (Mouse)
