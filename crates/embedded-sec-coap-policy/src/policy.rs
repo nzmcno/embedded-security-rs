@@ -47,11 +47,23 @@ pub struct CoapPolicy<'p> {
     pub max_transfer_size: Option<u32>,
     /// Largest number of active Observe registrations; `None` disables.
     pub max_observe_registrations: Option<u16>,
+    /// Report repeated non-repeatable (RFC 7252 §5.4.5) or wrong-length
+    /// (§5.4.3) **elective** options as [`FindingKind::ProtocolViolation`].
+    ///
+    /// `false` (default, RFC behaviour): such an occurrence is treated like an
+    /// unrecognized elective option, i.e. ignored (§5.4.1), and recorded as an
+    /// Info-level [`FindingKind::IgnoredElectiveOption`]. `true`: strict
+    /// conformance auditing; it is a violation. Critical options are reported
+    /// as violations either way. Read by
+    /// [`validate_message_with_policy`](crate::validate_message_with_policy)
+    /// and [`CoapMonitor`](crate::CoapMonitor); [`assess_message`] ignores it.
+    pub strict_elective_options: bool,
 }
 
 impl<'p> CoapPolicy<'p> {
     /// Default policy: OSCORE not required, proxy use reported, no host
-    /// check, `DEFAULT_*` limits, no transfer size limit.
+    /// check, `DEFAULT_*` limits, no transfer size limit, malformed elective
+    /// options ignored as RFC 7252 §5.4.3/§5.4.5 require (Info note only).
     #[must_use]
     pub const fn new() -> Self {
         Self {
@@ -61,6 +73,16 @@ impl<'p> CoapPolicy<'p> {
             max_block_size: Some(DEFAULT_MAX_BLOCK_SIZE),
             max_transfer_size: None,
             max_observe_registrations: Some(DEFAULT_MAX_OBSERVE_REGISTRATIONS),
+            strict_elective_options: false,
+        }
+    }
+
+    /// Sets [`CoapPolicy::strict_elective_options`].
+    #[must_use]
+    pub const fn with_strict_elective_options(self, strict: bool) -> Self {
+        Self {
+            strict_elective_options: strict,
+            ..self
         }
     }
 
@@ -190,6 +212,9 @@ mod tests {
             .with_required_oscore(true);
         assert_eq!(p.expected_uri_host, Some("sensor.example"));
         assert!(p.require_oscore);
+        assert!(!p.strict_elective_options);
+        assert!(!CoapPolicy::default().strict_elective_options);
+        assert!(CoapPolicy::new().with_strict_elective_options(true).strict_elective_options);
         assert!(!MessageContext::default().multicast_destination);
     }
 }

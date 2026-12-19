@@ -16,9 +16,14 @@
 //!    escapes, inline tables, dotted or quoted keys, floats, dates) is
 //!    rejected with [`LockErrorKind::UnsupportedSyntax`].
 //!
-//! Root key `version` (integer) is the lockfile format version. Interpreted
-//! package keys: `name`, `version` (both required), `source`, `checksum`,
-//! `dependencies` (item count). Other package keys are ignored.
+//! Root key `version` is the lockfile format version. It must be the integer
+//! `3` or `4` and appear at most once; any other value is rejected with
+//! [`LockErrorKind::UnsupportedFormatVersion`] (fail closed: Cargo itself
+//! refuses lockfile versions it does not understand, and this subset was
+//! written against v3/v4), a repeat with [`LockErrorKind::DuplicateKey`].
+//! Files without a root `version` (formats v1/v2) are read as before.
+//! Interpreted package keys: `name`, `version` (both required), `source`,
+//! `checksum`, `dependencies` (item count). Other package keys are ignored.
 //! Syntax reference: TOML v1.0.0 (<https://toml.io/en/v1.0.0>).
 
 use crate::{LockError, LockErrorKind};
@@ -234,7 +239,8 @@ impl<'a> LockReader<'a> {
     }
 
     /// Root `version = N` seen so far (Cargo writes it on the first lines;
-    /// absent in format v1 lockfiles).
+    /// absent in format v1/v2 lockfiles). Only `3` or `4` are accepted; see
+    /// [`LockErrorKind::UnsupportedFormatVersion`].
     #[must_use]
     pub const fn format_version(&self) -> Option<u64> {
         self.format_version
@@ -334,8 +340,12 @@ impl<'a> LockReader<'a> {
             match self.section {
                 Section::Root => {
                     if key == b"version" {
-                        if let Value::Int(v) = value {
-                            self.format_version = Some(v);
+                        if self.format_version.is_some() {
+                            return Err(self.err(LockErrorKind::DuplicateKey));
+                        }
+                        match value {
+                            Value::Int(v @ (3 | 4)) => self.format_version = Some(v),
+                            _ => return Err(self.err(LockErrorKind::UnsupportedFormatVersion)),
                         }
                     }
                 }
@@ -744,6 +754,40 @@ source = \"git+https://example.invalid/demo-util?rev=abc#abc\"
         assert_eq!(err.kind, LockErrorKind::TooManyArrayItems);
         assert!(read_all_with(b"x = [\"a\",\"b\",]\n", LockLimits::new(64, 10, 1, 2)).is_ok());
         assert!(read_all(b"").unwrap().is_empty());
+    }
+
+    #[test]
+    fn root_format_version_restricted_to_3_or_4() {
+        for (text, version) in [(&b"version = 3\n"[..], 3u64), (&b"# c\nversion = 4 # v4\n"[..], 4)] {
+            let mut r = LockReader::new(text, LockLimits::DEFAULT);
+            assert!(r.next().is_none());
+            assert_eq!(r.format_version(), Some(version));
+        }
+        // No root version (formats v1/v2): accepted, reported as None.
+        let mut r = LockReader::new(b"[[package]]\nname = \"a\"\nversion = \"1\"\n", LockLimits::DEFAULT);
+        assert!(matches!(r.next(), Some(Ok(_))));
+        assert_eq!(r.format_version(), None);
+        let cases: &[(&[u8], LockErrorKind, u32)] = &[
+            (b"version = 0\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = 1\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = 2\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = 5\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = 18446744073709551615\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"\nversion = \"4\"\n", LockErrorKind::UnsupportedFormatVersion, 2),
+            (b"version = true\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = [\"4\"]\n", LockErrorKind::UnsupportedFormatVersion, 1),
+            (b"version = 4\nversion = 4\n", LockErrorKind::DuplicateKey, 2),
+            (b"version = 4\nversion = 9\n", LockErrorKind::DuplicateKey, 2),
+        ];
+        for (text, kind, line) in cases {
+            let err = read_all(text).unwrap_err();
+            assert_eq!((err.kind, err.line), (*kind, *line), "{text:?}");
+        }
+        // `version` keys outside the root section are not the format version.
+        let text = b"version = 4\n[metadata]\nversion = 99\n[[package]]\nname = \"a\"\nversion = \"7\"\n";
+        let mut r = LockReader::new(text, LockLimits::DEFAULT);
+        assert_eq!(r.next().unwrap().unwrap().version, b"7");
+        assert_eq!(r.format_version(), Some(4));
     }
 
     fn read_all_with(text: &[u8], limits: LockLimits) -> Result<Vec<LockPackage<'_>>, LockError> {

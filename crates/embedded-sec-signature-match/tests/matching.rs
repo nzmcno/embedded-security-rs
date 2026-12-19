@@ -94,6 +94,9 @@ fn naive_first(data: &[u8], pat: &[PatternByte], c: OffsetConstraint) -> Option<
                 OffsetConstraint::Within { start, end } => {
                     s as u64 >= start && (s + pat.len()) as u64 <= end
                 }
+                // `OffsetConstraint` is `#[non_exhaustive]`; `constraint()`
+                // only generates the three variants above.
+                _ => unreachable!("unknown OffsetConstraint variant in test"),
             };
             ok_offset && pat.iter().zip(&data[s..]).all(|(p, &b)| p.matches(b))
         })
@@ -136,6 +139,8 @@ proptest! {
             OffsetConstraint::Anywhere => Pattern::new(&pat),
             OffsetConstraint::At(x) => Pattern::new(&pat).at(x),
             OffsetConstraint::Within { start, end } => Pattern::new(&pat).within(start, end),
+            // `#[non_exhaustive]`: only the three variants above are generated.
+            _ => unreachable!("unknown OffsetConstraint variant in test"),
         };
         let pats = [pattern];
         let rules = [Rule::new(1, &pats, Condition::Any)];

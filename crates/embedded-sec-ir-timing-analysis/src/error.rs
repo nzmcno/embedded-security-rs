@@ -42,7 +42,8 @@ pub enum DecodeError {
         /// Pulse index.
         index: u32,
     },
-    /// The sequence ended before the protocol's frame was complete.
+    /// The sequence ended before the protocol's frame was complete. RC-5 also reports this
+    /// when the final space is shorter than [`crate::rc5::MIN_TRAILING_GAP_US`].
     Truncated,
     /// More bits than the protocol allows.
     TooLong,

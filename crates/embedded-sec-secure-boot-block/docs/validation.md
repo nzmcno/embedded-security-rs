@@ -59,3 +59,19 @@ cd fuzz && cargo +nightly fuzz run parse_sector -- -max_total_time=600
   with a summary `Debug` (length + slot states); test `debug_is_a_summary`.
 - `Error::UnsupportedVersion` docs: the `0x03` = ECDSA statement is marked
   unverified. Not compiled, not run. Validation: NOT_RUN.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved the reviewer-15 open item: `Slot` (`src/sector.rs`) is now
+  `#[non_exhaustive]`. In-crate matches (`SignatureSector::valid_blocks`,
+  `find_key_digest`, the `Debug` impl and unit tests) are unaffected.
+- `examples/inspect_sector.rs` gained a wildcard arm in its `match slot`;
+  the README example and the `rust,ignore` doc snippet on `SignatureSector`
+  were updated the same way.
+- Integration tests (`tests/parse.rs`, `tests/properties.rs`) and the fuzz
+  target use only `let Slot::Valid(b) = … else`, `if let`, `==` and
+  `is_valid()`, all of which remain valid for a `#[non_exhaustive]` enum.
+- Run later: `cargo build --examples`, `cargo test` and the commands listed
+  above.

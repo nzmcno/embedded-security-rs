@@ -56,3 +56,22 @@ from UART into `parse_esp_idf`/`normalize`, measure stack usage of `normalize` +
   version's header layout is unknown). PARAM-VALUE with an unescaped `]` is accepted
   (lenient). RFC 5424 MSG is not UTF-8 validated (export replaces invalid sequences).
 - Compile confidence (estimate, not a compilation result): high.
+
+## Follow-up (followup-03)
+
+- Date: 2026-12-19. Static authoring only; nothing compiled or run. **Validation: NOT_RUN.**
+- Resolves reviewer-22's open items:
+  - VERSION `2..=999` → `ParseError::UnsupportedVersion` by default;
+    `Limits::allow_unknown_rfc5424_version` opts in (value kept in `Rfc5424Record::version`).
+  - Unescaped `]` in PARAM-VALUE → still accepted by default, now flagged by
+    `StructuredData::has_unescaped_bracket()`; `Limits::strict_sd_param_escapes` rejects it
+    with `InvalidStructuredData`.
+- Still open: RFC 5424 MSG is not UTF-8 validated when the BOM is present.
+- Tests authored: `rfc5424::tests::{unsupported_version_rejected_by_default,
+  unescaped_bracket_in_param_value}`, `limits::tests::builders_set_only_their_flag`,
+  `error::tests` display check, `tests/integration.rs::{rfc5424_unsupported_version_is_rejected_unless_allowed,
+  rfc5424_unescaped_bracket_lenient_by_default_strict_on_request}`, a strict-mode invariant
+  in `tests/proptest_never_panics.rs` and in the fuzz target.
+- Commands to run later: `cargo test --manifest-path crates/embedded-sec-log-normalize/Cargo.toml --all-features`,
+  `cargo clippy --manifest-path crates/embedded-sec-log-normalize/Cargo.toml --all-targets -- -D warnings`,
+  `cargo +nightly fuzz run normalize_and_export` (from the crate directory).

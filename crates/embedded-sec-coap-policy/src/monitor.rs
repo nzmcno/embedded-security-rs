@@ -1,8 +1,9 @@
 //! Stateful monitor: counters and Observe registration accounting.
 
+use crate::validate::validate_counting;
 use crate::{
-    assess_message, parse_message, validate_message, CoapPolicy, CodeKind, Error, FindingKind,
-    Findings, Message, MessageContext, MessageType, OptionKind,
+    assess_message, parse_message, CoapPolicy, CodeKind, Error, FindingKind, Findings, Message,
+    MessageContext, MessageType, OptionKind,
 };
 
 /// Saturating counters.
@@ -15,6 +16,10 @@ pub struct Counters {
     pub malformed: u32,
     /// Protocol violations detected.
     pub violations: u32,
+    /// Malformed elective option occurrences ignored per RFC 7252 §5.4.3 /
+    /// §5.4.5 ([`FindingKind::IgnoredElectiveOption`]); stays 0 when
+    /// [`CoapPolicy::strict_elective_options`] is set.
+    pub ignored_elective_options: u32,
     /// Policy findings produced.
     pub policy_findings: u32,
     /// Confirmable messages.
@@ -60,6 +65,7 @@ impl CoapMonitor {
                 messages: 0,
                 malformed: 0,
                 violations: 0,
+                ignored_elective_options: 0,
                 policy_findings: 0,
                 confirmable: 0,
                 non_confirmable: 0,
@@ -113,11 +119,13 @@ impl CoapMonitor {
                 return Err(e);
             }
         };
-        let violations = validate_message(&msg, findings);
+        let validation = validate_counting(&msg, policy, findings);
         let policy_findings = assess_message(&msg, ctx, policy, findings);
 
         let c = &mut self.counters;
-        c.violations = c.violations.saturating_add(violations);
+        c.violations = c.violations.saturating_add(validation.violations);
+        c.ignored_elective_options =
+            c.ignored_elective_options.saturating_add(validation.ignored_elective);
         c.policy_findings = c.policy_findings.saturating_add(policy_findings);
         match msg.message_type() {
             MessageType::Confirmable => c.confirmable = c.confirmable.saturating_add(1),
@@ -219,6 +227,24 @@ mod tests {
         m.inspect(&DEREGISTER, &MessageContext::default(), &CoapPolicy::new(), &mut f)
             .unwrap();
         assert_eq!(m.active_observations(), 0);
+    }
+
+    #[test]
+    fn ignored_elective_options_are_counted() {
+        // CON POST, Content-Format (12, elective, non-repeatable) twice:
+        // 0xC1 = delta 12 / length 1; 0x01 = delta 0 / length 1.
+        let datagram = [0x40, 0x02, 0x00, 0x01, 0xC1, 0x00, 0x01, 0x32];
+        let ctx = MessageContext::default();
+        let mut m = CoapMonitor::new();
+        let mut f: Findings<4> = Findings::new();
+        m.inspect(&datagram, &ctx, &CoapPolicy::new(), &mut f).unwrap();
+        assert_eq!(m.counters().violations, 0);
+        assert_eq!(m.counters().ignored_elective_options, 1);
+        let strict = CoapPolicy::new().with_strict_elective_options(true);
+        m.inspect(&datagram, &ctx, &strict, &mut f).unwrap();
+        assert_eq!(m.counters().violations, 1);
+        assert_eq!(m.counters().ignored_elective_options, 1);
+        assert_eq!(f.len(), 2);
     }
 
     #[test]

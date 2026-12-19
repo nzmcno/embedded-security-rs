@@ -18,7 +18,12 @@ pub const MAX_BLOCKS: usize = 3;
 pub const SIGNATURE_AREA_LEN: usize = BLOCK_LEN * MAX_BLOCKS;
 
 /// The state of one block slot.
+///
+/// `#[non_exhaustive]`: further states (e.g. a recognised but unsupported
+/// block type) may be added; code outside this crate that matches on a
+/// `Slot` needs a wildcard arm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Slot<'a> {
     /// Magic, version and CRC are valid. Not a verified signature.
     Valid(SignatureBlock<'a>),
@@ -46,6 +51,7 @@ impl Slot<'_> {
 ///         Slot::Valid(b) => println!("slot {i}: rsa e={} crc ok", b.rsa_exponent()),
 ///         Slot::Erased => println!("slot {i}: empty"),
 ///         Slot::Invalid(e) => println!("slot {i}: {e}"),
+///         _ => println!("slot {i}: unknown state"), // `Slot` is non_exhaustive
 ///     }
 /// }
 /// ```

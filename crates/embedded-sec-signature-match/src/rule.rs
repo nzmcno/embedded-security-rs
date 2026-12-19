@@ -4,6 +4,7 @@ use crate::Pattern;
 
 /// How many of a rule's patterns must match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Condition {
     /// Every pattern must match.
     All,

@@ -20,7 +20,7 @@ Details in the specification. Negative search is not proof of absence.
 
 - `FindingCode` (const-constructible), `Severity`/`Confidence` (ordered), `Category` (`#[non_exhaustive]`, `Other`).
 - `Subject` + `SubjectKind` + `Sensitivity`; `RedactionPolicy` → `RedactionMode`; `Subject::redacted` (`Display`).
-- `EvidenceRef` + `Locator`.
+- `EvidenceRef` + `Locator` (`#[non_exhaustive]` since followup-03).
 - `Finding` builder (`with_*`, `push_evidence`), `same_key`, `report_order`.
 - `FindingSet<N>`: `insert` (dedup/merge), `iter`, `get`, `counts`, `max_severity`, `sort`, `clear`.
 - `json`: `write_json_string`, `JsonEscaper`, `write_subject`, `write_evidence`, `write_finding`,

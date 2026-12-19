@@ -1,9 +1,9 @@
 //! Integration tests through the public API only. Authored, not executed.
 
 use embedded_sec_log_normalize::{
-    days_from_civil, normalize, parse_esp_idf, parse_logfmt, parse_rfc3164, parse_rfc3339,
-    parse_rfc5424, write_json_line, ExportPolicy, Facility, LogFormat, Limits, NormalizedRecord,
-    ParseError, RecordTime, Severity, REDACTED,
+    days_from_civil, detect_format, normalize, parse_esp_idf, parse_logfmt, parse_rfc3164,
+    parse_rfc3339, parse_rfc5424, write_json_line, ExportPolicy, Facility, LogFormat, Limits,
+    NormalizedRecord, ParseError, RecordTime, Severity, REDACTED,
 };
 
 const L: Limits = Limits::DEFAULT;
@@ -133,4 +133,43 @@ fn debug_output_never_contains_values() {
     let shown = format!("{rec:?}");
     assert!(!shown.contains("hunter2"));
     assert!(!shown.contains("topsecret"));
+}
+
+#[test]
+fn rfc5424_unsupported_version_is_rejected_unless_allowed() {
+    // RFC 5424 §6.2.2 defines only VERSION 1. The line still has the RFC 5424
+    // shape, so `normalize` reports the version error instead of falling back.
+    let line = b"<34>2 - host app - - - hi";
+    assert_eq!(detect_format(line), Some(LogFormat::Rfc5424));
+    assert_eq!(parse_rfc5424(line, &L).err(), Some(ParseError::UnsupportedVersion));
+    assert_eq!(normalize(line, &L).err(), Some(ParseError::UnsupportedVersion));
+
+    let allow = Limits::DEFAULT.with_unknown_rfc5424_version(true);
+    let r = parse_rfc5424(line, &allow).unwrap();
+    assert_eq!(r.version, 2);
+    let rec = normalize(line, &allow).unwrap();
+    assert_eq!(rec.format, LogFormat::Rfc5424);
+    assert_eq!(rec.source.host, Some(&b"host"[..]));
+}
+
+#[test]
+fn rfc5424_unescaped_bracket_lenient_by_default_strict_on_request() {
+    let line = br#"<13>1 - - - - - [meta@32473 path="a]b"] ok"#;
+    let r = parse_rfc5424(line, &L).unwrap();
+    assert!(r.structured_data.has_unescaped_bracket());
+    let rec = normalize(line, &L).unwrap();
+    assert_eq!(rec.field_count(), 1);
+    let json = export(&rec, &[]);
+    assert!(json.contains("\"a]b\""), "{json}");
+
+    let strict = Limits::DEFAULT.with_strict_sd_param_escapes(true);
+    assert_eq!(
+        parse_rfc5424(line, &strict).err(),
+        Some(ParseError::InvalidStructuredData)
+    );
+    assert_eq!(normalize(line, &strict).err(), Some(ParseError::InvalidStructuredData));
+
+    let escaped = br#"<13>1 - - - - - [meta@32473 path="a\]b"] ok"#;
+    let r = parse_rfc5424(escaped, &strict).unwrap();
+    assert!(!r.structured_data.has_unescaped_bracket());
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Changed (followup-03): `chain::ChainError` is now `#[non_exhaustive]`. Its
+  `index` and `kind` fields stay public and readable; code outside the crate
+  can no longer build it with a struct literal or destructure it without
+  `..`. Not compiled, tests not run.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

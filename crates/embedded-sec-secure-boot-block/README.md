@@ -45,6 +45,7 @@ for (i, slot) in sector.slots().iter().enumerate() {
         }
         Slot::Erased => {}                              // all 0xFF
         Slot::Invalid(err) => { /* BadMagic / UnsupportedVersion / CrcMismatch */ }
+        _ => {}                                         // `Slot` is #[non_exhaustive]
     }
 }
 ```

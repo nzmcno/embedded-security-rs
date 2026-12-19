@@ -5,7 +5,11 @@
 //!
 //! - RFC 5424 syslog ([`parse_rfc5424`]) including STRUCTURED-DATA iteration
 //!   with RFC 5424 §6.3.3 escape handling and RFC 3339 timestamps converted to
-//!   Unix seconds ([`DateTime::unix_seconds`]).
+//!   Unix seconds ([`DateTime::unix_seconds`]). VERSION values other than `1`
+//!   are rejected unless [`Limits::allow_unknown_rfc5424_version`] is set; an
+//!   unescaped `]` in a PARAM-VALUE is tolerated and flagged
+//!   ([`StructuredData::has_unescaped_bracket`]) unless
+//!   [`Limits::strict_sd_param_escapes`] is set.
 //! - RFC 3164 BSD syslog ([`parse_rfc3164`]) — **heuristic**, best effort.
 //! - ESP-IDF console log lines ([`parse_esp_idf`]) such as `I (1234) wifi: up`,
 //!   with leading/trailing ANSI colour codes stripped.

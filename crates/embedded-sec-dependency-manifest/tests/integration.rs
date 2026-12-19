@@ -2,9 +2,9 @@
 //! All package names, versions and URLs are synthetic.
 
 use embedded_sec_dependency_manifest::{
-    audit_licenses, audit_lock, FindingBuffer, FindingKind, LicensePolicy, LockErrorKind,
-    LockLimits, LockPolicy, PackageLicense, PackageTable, Severity, SourceKind, SpdxLimits,
-    YankedRelease,
+    audit_licenses, audit_lock, FindingBuffer, FindingKind, LicenseExpression, LicensePolicy,
+    LockErrorKind, LockLimits, LockPolicy, PackageLicense, PackageTable, Severity, SourceKind,
+    SpdxError, SpdxLimits, YankedRelease,
 };
 
 const CRATES_IO: &[u8] = b"registry+https://github.com/rust-lang/crates.io-index";
@@ -105,4 +105,46 @@ fn license_policy_end_to_end() {
     let mut findings: FindingBuffer<'_, 8> = FindingBuffer::new();
     let s = audit_licenses(&items, &policy, &SpdxLimits::DEFAULT.with_slash_as_or(true), &mut findings);
     assert_eq!(s.findings, 1);
+}
+
+#[test]
+fn unsupported_lockfile_format_version_is_rejected() {
+    let text = b"# synthetic\nversion = 5\n\n[[package]]\nname = \"x\"\nversion = \"1\"\n";
+    let mut table: PackageTable<'_, 4> = PackageTable::new();
+    let err = table.load(text, &LockLimits::DEFAULT).unwrap_err();
+    assert_eq!((err.kind, err.line), (LockErrorKind::UnsupportedFormatVersion, 2));
+    assert!(table.is_empty());
+
+    let text = b"version = 3\n\n[[package]]\nname = \"x\"\nversion = \"1\"\n";
+    let mut table: PackageTable<'_, 4> = PackageTable::new();
+    assert_eq!(table.load(text, &LockLimits::DEFAULT), Ok(1));
+    assert_eq!(table.format_version(), Some(3));
+}
+
+#[test]
+fn operator_words_and_lowercase_mode() {
+    type Expr<'a> = LicenseExpression<'a, 16>;
+    let rejected: [&[u8]; 4] = [b"and", b"AND+", b"MIT Or Apache-2.0", b"MIT and Apache-2.0"];
+    for text in rejected {
+        assert_eq!(
+            Expr::parse(text, &SpdxLimits::DEFAULT).err(),
+            Some(SpdxError::OperatorAsIdentifier)
+        );
+    }
+    let lower = SpdxLimits::DEFAULT.with_lowercase_operators(true);
+    let allow: &[&[u8]] = &[b"MIT", b"Apache-2.0"];
+    let policy = LicensePolicy::new(allow, &[]);
+    let e = Expr::parse(b"MIT and Apache-2.0", &lower).unwrap();
+    assert_eq!(e.leaves().count(), 2);
+
+    // Through the audit: strict mode reports the lowercase form as unparseable,
+    // SPDX 3.0 lowercase mode evaluates it.
+    let items = [PackageLicense::new(b"lower", b"1.0.0", Some(&b"MIT or Apache-2.0"[..]))];
+    let mut findings: FindingBuffer<'_, 4> = FindingBuffer::new();
+    let s = audit_licenses(&items, &policy, &SpdxLimits::DEFAULT, &mut findings);
+    assert_eq!(s.findings, 1);
+    assert_eq!(findings.count(FindingKind::LicenseUnparseable), 1);
+    let mut findings: FindingBuffer<'_, 4> = FindingBuffer::new();
+    let s = audit_licenses(&items, &policy, &lower, &mut findings);
+    assert_eq!(s.findings, 0);
 }

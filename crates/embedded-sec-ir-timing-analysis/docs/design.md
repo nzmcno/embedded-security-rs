@@ -42,6 +42,15 @@ adapters; `identify`/`analyze` take a `PulseTrain` because they need several pas
 - No panics, no `unsafe`, no allocation; all indexing via `get`/`get_mut`.
 - Loops bounded by input length; decoders additionally by protocol maxima.
 - Decoders skip leading spaces and accept exactly one trailing space after a complete frame.
+  RC-5 additionally requires that final space to be an inter-frame gap: at least
+  `rc5::MIN_TRAILING_GAP_US` = 4 half bits = 3556 µs, otherwise `DecodeError::Truncated`
+  (a zero-length final space is ignored, like a frame ending on a mark). Derivation: the
+  longest in-frame RC-5 space is 2 half bits (1778 µs), at most 2667 µs under the maximum
+  ±50 % tolerance; SB-Projects (rc5.php, checked 2026-12-19) gives a ~25 ms message repeated
+  every 114 ms, i.e. ~89 ms idle between repeats. The threshold is a conservative crate
+  choice, not a protocol constant, and is not configurable (the decoder signature takes only a
+  `Tolerance`). Frames produced by `frames()` exclude the gap, so they end on a mark and are
+  unaffected. NEC and SIRC still accept any final space (their last pulse is a mark).
 - Ambiguous durations resolve to the nearest nominal value (ties: first candidate).
 
 ## Resource limits (estimates)

@@ -164,3 +164,12 @@ secrets embedded in free-text messages, identifiers in hostnames (callers may dr
 ## Validation status
 
 NOT_RUN.
+
+## Amendment (followup-03, 2026-12-19)
+
+- RFC 5424 VERSION other than 1 is rejected by default
+  (`ParseError::UnsupportedVersion`); `Limits::allow_unknown_rfc5424_version`
+  restores acceptance.
+- An unescaped `]` in PARAM-VALUE is accepted by default and reported by
+  `StructuredData::has_unescaped_bracket()`; `Limits::strict_sd_param_escapes`
+  rejects it (`InvalidStructuredData`). Validation: NOT_RUN.

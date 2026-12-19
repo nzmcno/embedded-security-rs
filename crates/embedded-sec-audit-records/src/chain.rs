@@ -62,7 +62,12 @@ pub enum ChainErrorKind {
 }
 
 /// Chain verification failure at position `index` (0-based, in iteration order).
+///
+/// `#[non_exhaustive]`: fields may be added later. Code outside this crate can
+/// read the public fields but cannot build a `ChainError` with a struct
+/// literal; it is only produced by [`verify_chain`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct ChainError {
     /// Position of the first failing record.
     pub index: usize,

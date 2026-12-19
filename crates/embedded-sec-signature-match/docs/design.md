@@ -68,6 +68,12 @@ See README.
 `ParseError` with byte indices; `Error` with rule/pattern indices; both
 `Copy`, `Display`, `core::error::Error`, `#[non_exhaustive]`.
 
+The public value enums `Condition`, `OffsetConstraint`, `Verdict` and
+`FeedStatus` are also `#[non_exhaustive]` (followup-03), so new conditions,
+constraints or outcomes can be added without a breaking change. Code outside
+the crate that matches on them needs a wildcard arm; constructing variants is
+unaffected.
+
 ## Threat model
 
 Untrusted data: bounded work (budget, pattern length bound, retire on match),

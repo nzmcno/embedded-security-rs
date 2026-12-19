@@ -258,9 +258,15 @@ pub struct ObserveSummary {
     pub questions: u16,
     /// Questions with the unicast-response (QU) bit set.
     pub unicast_response_questions: u16,
-    /// Records in all sections.
+    /// Records in the answer, authority and additional sections.
     pub records: u32,
-    /// Records with the cache-flush bit set.
+    /// Records with the cache-flush bit set, counted only in responses
+    /// (QR = 1), over the answer, authority and additional sections.
+    ///
+    /// RFC 6762 §10.2 defines the cache-flush bit only for resource records
+    /// in Multicast DNS responses; in a query the top bit of the rrclass of a
+    /// known-answer or probe record is not a cache-flush instruction, so such
+    /// records are not counted here (they still appear in [`Self::records`]).
     pub cache_flush_records: u32,
     /// `true` if the message was ignored (non-zero opcode/rcode).
     pub ignored: bool,
@@ -537,7 +543,10 @@ impl<const N: usize> Inventory<N> {
         summary.applied = apply;
         for rec in message.records() {
             summary.records = summary.records.saturating_add(1);
-            if rec.cache_flush {
+            // RFC 6762 §10.2: the cache-flush bit only has that meaning in
+            // the record sections of responses. `records()` yields only the
+            // answer, authority and additional sections (never questions).
+            if apply && rec.cache_flush {
                 summary.cache_flush_records = summary.cache_flush_records.saturating_add(1);
             }
             check_record(&rec, policy, sink);

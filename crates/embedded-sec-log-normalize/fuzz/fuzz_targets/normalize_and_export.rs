@@ -27,6 +27,13 @@ impl Write for CheckingSink {
 fuzz_target!(|data: &[u8]| {
     let limits = Limits::DEFAULT;
     let _ = parse_rfc5424(data, &limits).map(|r| r.structured_data.elements().flat_map(|e| e.params()).count());
+    // Strict escapes + any VERSION: a strict parse never reports leniency.
+    let strict = limits
+        .with_strict_sd_param_escapes(true)
+        .with_unknown_rfc5424_version(true);
+    if let Ok(r) = parse_rfc5424(data, &strict) {
+        assert!(!r.structured_data.has_unescaped_bracket());
+    }
     let _ = parse_rfc3164(data, &limits);
     let _ = parse_esp_idf(data, &limits);
     let _ = parse_logfmt(data, &limits).map(|l| l.pairs().count());

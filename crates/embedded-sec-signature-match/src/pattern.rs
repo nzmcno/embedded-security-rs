@@ -242,6 +242,7 @@ pub fn parse_hex_into(text: &str, out: &mut [PatternByte]) -> Result<usize, Pars
 /// Where a match may start, in absolute stream offsets (bytes since the
 /// scanner was created).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum OffsetConstraint {
     /// No constraint.
     #[default]

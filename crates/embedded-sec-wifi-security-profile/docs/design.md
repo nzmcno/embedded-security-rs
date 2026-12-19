@@ -134,9 +134,45 @@ mode (AOSP checks AKM 1 only; the WPA3 2.0 summary lists AKMs 1, 3 and 5).
 - Confirm AKM selector table entries 19–25 and transition-mode wording against IEEE 802.11-2024 / current WPA3 specification.
 - Should AKM 13 (FT-802.1X-SHA384, hostapd "FT-802.1X-SUITE-B-192") alone
   also yield `Wpa3Enterprise192`? The WPA3 2.0 summary lists AKM 12 or 13
-  for 192-bit mode; AOSP checks AKM 12 only. Currently `Wpa2Enterprise`.
-- Should AKM 3 + 5 count as WPA3-Enterprise transition (kept) and should
-  the WEP/TKIP exclusion also apply to the WPA3-Personal labels (not done)?
+  for 192-bit mode; AOSP checks AKM 12 only. Currently `Wpa2Enterprise`
+  (rationale in "WPA3-Personal ciphers and AKM 13" below).
+- Should AKM 3 + 5 count as WPA3-Enterprise transition (kept)?
+- Should the WEP/TKIP exclusion also apply to the WPA3-Personal labels? Open:
+  not done, evidence insufficient (see below).
 - Whether to treat WPA2-Personal (PSK without SAE) as a policy finding of its own (currently not reported).
 - Whether to parse RSNXE (ID 244) for SAE-H2E and the OWE transition BSSID/SSID.
 - Whether to expose an `assess_parts` entry point for callers who already located elements with `embedded-sec-wifi-ie-analysis`.
+
+## WPA3-Personal ciphers and AKM 13 (follow-up followup-03)
+
+**WEP/TKIP and the WPA3-Personal labels: not changed (open).** The only
+public paraphrase of the WPA3 Specification this crate cites, AOSP
+`ScanResultUtil` (same mirror and file as above, re-read 2026-12-19), checks
+ciphers and PMF bits only in its WPA3-Enterprise helpers (sections 3.2 / 3.3).
+Its SAE helpers (`isScanResultForSaeNetwork`,
+`isScanResultForPskSaeTransitionNetwork`) match the SAE AKM alone and check no
+cipher and no PMF bit. The WPA3 Specification itself (section 2.2,
+WPA3-Personal only mode) is behind a Wi-Fi Alliance login (fetch on
+2026-12-19 redirected to a sign-in page), and the secondary sources found
+(vendor integration guides, an Intel white paper) say WPA3 does not use
+WEP/TKIP without quoting normative text. That is not enough to make the label
+depend on ciphers, so WPA3-Personal labels stay AKM-defined, like the SAE PMF
+handling (missing MFPR is the `Wpa3PmfNotRequired` finding, not a label
+change). No information is lost: `assess` reports any advertised WEP or TKIP
+cipher as `WepCipherSuite` / `TkipCipherSuite` (and `MixedTkipCcmp`)
+regardless of the profile. The current behaviour is pinned by the unit test
+`profile::tests::wpa3_personal_and_akm13_labels_are_akm_defined`. If the
+specification text is confirmed to require "no WEP/TKIP" for WPA3-Personal
+only and transition modes, the change is to apply the same `modern_ciphers`
+test in `classify_rsn` and fall back to `Wpa2Personal` (or a new label).
+
+**AKM 13 alone: unchanged, stays `Wpa2Enterprise`.** Rationale:
+
+- AOSP `isScanResultForEapSuiteBNetwork` checks the Suite B 192-bit AKM 12
+  only; the WPA3 2.0 summary that lists "AKM 12 or 13" is a secondary source.
+- AKM 13 is an FT (fast BSS transition) AKM. A 192-bit BSS that offers FT
+  would normally also advertise AKM 12 for initial association, and AKM 12
+  already yields `Wpa3Enterprise192` whatever else is present.
+- Labelling AKM 13 alone as WPA3-Enterprise 192-bit would claim a stronger
+  profile on secondary evidence; leaving it as `Wpa2Enterprise` understates
+  rather than overstates.

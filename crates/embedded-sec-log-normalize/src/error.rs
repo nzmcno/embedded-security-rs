@@ -35,8 +35,12 @@ pub enum ParseError {
     LineTooLong,
     /// Missing or malformed `<PRI>` or PRIVAL outside `0..=191`.
     InvalidPri,
-    /// Malformed RFC 5424 VERSION.
+    /// Malformed RFC 5424 VERSION (not `1..=999` without leading zero).
     InvalidVersion,
+    /// Well-formed RFC 5424 VERSION other than `1` (RFC 5424 §6.2.2 defines
+    /// only version 1). Allowed with
+    /// [`crate::Limits::allow_unknown_rfc5424_version`].
+    UnsupportedVersion,
     /// Malformed or out-of-range timestamp.
     InvalidTimestamp,
     /// A header field is empty, too long or contains non-PRINTUSASCII bytes.
@@ -66,6 +70,7 @@ impl fmt::Display for ParseError {
             Self::LineTooLong => f.write_str("line exceeds configured maximum length"),
             Self::InvalidPri => f.write_str("invalid syslog priority"),
             Self::InvalidVersion => f.write_str("invalid syslog version"),
+            Self::UnsupportedVersion => f.write_str("unsupported syslog version"),
             Self::InvalidTimestamp => f.write_str("invalid timestamp"),
             Self::InvalidField(field) => write!(f, "invalid {field} field"),
             Self::MissingSpace => f.write_str("missing space separator"),
@@ -94,5 +99,9 @@ mod tests {
             "invalid APP-NAME field"
         );
         assert_eq!(ParseError::Empty.to_string(), "empty line");
+        assert_eq!(
+            ParseError::UnsupportedVersion.to_string(),
+            "unsupported syslog version"
+        );
     }
 }

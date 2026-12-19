@@ -177,3 +177,13 @@ checksum = "0000000000000000000000000000000000000000000000000000000000000000"
 ## Validation status
 
 NOT_RUN.
+
+## Amendment (followup-03, 2026-12-19)
+
+- Operator words used as license ids (any case of `and`/`or`/`with`, also
+  with `+`) are rejected (`SpdxError::OperatorAsIdentifier`), per SPDX 2.3.1
+  Annex D / 3.0.1 Annex B. `SpdxLimits::allow_lowercase_operators` (default
+  off) accepts all-lowercase operators (SPDX 3.0).
+- A lockfile root `version` other than 3 or 4 is an error
+  (`LockErrorKind::UnsupportedFormatVersion`); files without `version`
+  behave as before. Validation: NOT_RUN.

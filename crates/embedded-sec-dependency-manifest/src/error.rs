@@ -26,6 +26,11 @@ pub enum LockErrorKind {
     UnterminatedArray,
     /// The destination [`crate::PackageTable`] is full.
     TableFull,
+    /// The root `version` key is not the integer `3` or `4` (the lockfile
+    /// format versions this reader's subset was written against), or it
+    /// appears with a non-integer value. Files without a root `version`
+    /// (formats v1/v2) are not affected.
+    UnsupportedFormatVersion,
 }
 
 impl fmt::Display for LockErrorKind {
@@ -42,6 +47,7 @@ impl fmt::Display for LockErrorKind {
             Self::DuplicateKey => "duplicate key",
             Self::UnterminatedArray => "unterminated array",
             Self::TableFull => "package table full",
+            Self::UnsupportedFormatVersion => "unsupported lockfile format version",
         })
     }
 }
@@ -78,10 +84,9 @@ pub enum SpdxError {
     Empty,
     /// A byte that cannot start a token, a stray `+`, or a malformed id.
     InvalidToken,
-    /// A token in a position the grammar does not allow. This includes a
-    /// lowercase or mixed-case operator (`and`, `Or`, ...): operators are
-    /// matched case-sensitively (SPDX 2.3 D.2) and only the uppercase forms
-    /// are recognised, so such words lex as license identifiers.
+    /// A token in a position the grammar does not allow (e.g. a trailing
+    /// `AND`, two operands without an operator, a non-identifier after
+    /// `WITH`).
     UnexpectedToken,
     /// Unbalanced parentheses.
     UnbalancedParens,
@@ -93,6 +98,13 @@ pub enum SpdxError {
     CapacityExceeded,
     /// Malformed `LicenseRef-` / `DocumentRef-` reference (or `+` on a reference).
     InvalidLicenseRef,
+    /// A word equal to `AND`, `OR` or `WITH` ignoring ASCII case that is not
+    /// an operator in the current mode: lowercase without
+    /// [`crate::SpdxLimits::allow_lowercase_operators`], mixed case, or with
+    /// a `+` suffix. Such words are not SPDX license ids (SPDX 2.3 D.1:
+    /// `license-id` comes from the SPDX License List; D.2: operators are
+    /// case-sensitive), so they are rejected rather than read as ids.
+    OperatorAsIdentifier,
 }
 
 impl fmt::Display for SpdxError {
@@ -106,6 +118,7 @@ impl fmt::Display for SpdxError {
             Self::TooManyTokens => "too many tokens in license expression",
             Self::CapacityExceeded => "license expression exceeds node capacity",
             Self::InvalidLicenseRef => "invalid license reference",
+            Self::OperatorAsIdentifier => "operator word used as a license identifier",
         })
     }
 }
@@ -124,5 +137,13 @@ mod tests {
             "Cargo.lock line 7: duplicate key"
         );
         assert_eq!(SpdxError::TooDeep.to_string(), "license expression nested too deeply");
+        assert_eq!(
+            SpdxError::OperatorAsIdentifier.to_string(),
+            "operator word used as a license identifier"
+        );
+        assert_eq!(
+            LockError::new(1, LockErrorKind::UnsupportedFormatVersion).to_string(),
+            "Cargo.lock line 1: unsupported lockfile format version"
+        );
     }
 }

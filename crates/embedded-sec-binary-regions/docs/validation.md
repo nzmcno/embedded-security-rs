@@ -49,3 +49,15 @@ offsets above `u32::MAX` (32-bit `usize`).
   - Test expectations were worked out again by hand: lib.rs doc-test (2 findings), OOB+gap, overlap pairs, unsorted/misaligned/empty, the unsorted gap sweep, clamping, the `u64::MAX` edges (incl. `2^64-1 = (2^32-1)(2^32+1)`), truncation (6 pairs), `RegionMap` insert/remove/rotate sequences, every fill-run chunking case and the base-offset overflow case. The gap-sweep bound proof (at most `2n + 1` iterations) also checks out.
 - Fixes made: none. No definite errors found.
 - Open issues: (1) `Label` declares its field as `[u8; Label::MAX_LEN]`, i.e. it uses its own inherent associated const in a field type. This is believed to compile on stable (no query cycle), but it is unverified. If a compiler rejects it, move the constant to a module-level `const`. (2) Clippy `manual_range_contains` may or may not fire on `Region::contains_offset`, which is a `const fn`, so `RangeInclusive::contains` is not an option there. Lint only.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved open issue (1) above (reviewer-13): `src/label.rs` declares a
+  private `const LABEL_MAX_LEN: usize = 16` and uses it for the `bytes` field
+  type, `Label::EMPTY` and the `Label::new` buffer. `Label::MAX_LEN` is kept as
+  a public alias (`= LABEL_MAX_LEN`). New unit test
+  `max_len_alias_matches_module_const`.
+- Open issue (2) (Clippy `manual_range_contains`, lint only) is unchanged.
+- Run later: `cargo test --lib label` and the commands listed above.

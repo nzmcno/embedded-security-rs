@@ -55,3 +55,14 @@ Verify that `sha2` 0.10.x builds for `xtensa-esp32s3-none-elf` with default feat
 - Open issues (not changed):
   - `chain::ChainError` is a plain struct with public fields and is not `#[non_exhaustive]` (its kind enum is). This is an API evolution choice.
   - Transitive sha2 dependencies (block-buffer, crypto-common, generic-array, typenum, cpufeatures) remain UNVERIFIED at exact versions, as already stated.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved the reviewer-12 open item: `chain::ChainError` (`src/chain.rs`) is
+  now `#[non_exhaustive]`. Struct literals of `ChainError` exist only in
+  `src/chain.rs` (in `verify_chain` and its unit tests), where the attribute
+  has no effect. `tests/formats.rs` only reads `err.kind`, which remains
+  allowed; the example propagates the error with `?`. No test needed changing.
+- Run later: the commands listed above.

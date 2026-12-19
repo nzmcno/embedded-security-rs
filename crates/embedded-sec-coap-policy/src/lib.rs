@@ -14,8 +14,11 @@
 //!    options region; [`OptionKind`] and [`OptionKind::definition`] describe the
 //!    registered options; [`is_critical`], [`is_unsafe`], [`is_no_cache_key`]
 //!    derive option properties from the number (§5.4.6).
-//! 2. **Validation** — [`validate_message`]: rule violations (unknown critical
-//!    options, repeats, lengths, Block SZX 7, Empty/RST/ACK/NON semantics).
+//! 2. **Validation** — [`validate_message`] / [`validate_message_with_policy`]:
+//!    rule violations (unknown critical options, repeats, lengths, Block SZX 7,
+//!    Empty/RST/ACK/NON semantics). Repeated or wrong-length *elective* options
+//!    are ignored as RFC 7252 §5.4.3/§5.4.5 require and noted at Info level
+//!    unless [`CoapPolicy::strict_elective_options`] is set.
 //! 3. **Policy** — [`assess_message`] with caller metadata ([`MessageContext`])
 //!    and an explicit [`CoapPolicy`]; [`CoapMonitor`] adds counters and Observe
 //!    registration accounting.
@@ -64,4 +67,4 @@ pub use policy::{
     assess_message, CoapPolicy, MessageContext, DEFAULT_MAX_BLOCK_SIZE,
     DEFAULT_MAX_OBSERVE_REGISTRATIONS,
 };
-pub use validate::validate_message;
+pub use validate::{validate_message, validate_message_with_policy};

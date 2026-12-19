@@ -9,8 +9,10 @@ fuzz_target!(|data: &[u8]| {
     let allow: &[&[u8]] = &[b"MIT", b"Apache-2.0"];
     let deny: &[&[u8]] = &[b"GPL-3.0-only"];
     let policy = LicensePolicy::new(allow, deny).with_or_later(true);
-    for slash in [false, true] {
-        let limits = SpdxLimits::DEFAULT.with_slash_as_or(slash);
+    for (slash, lowercase) in [(false, false), (true, false), (false, true), (true, true)] {
+        let limits = SpdxLimits::DEFAULT
+            .with_slash_as_or(slash)
+            .with_lowercase_operators(lowercase);
         if let Ok(expr) = LicenseExpression::<'_, 64>::parse(data, &limits) {
             // Postfix well-formedness: stack depth never below 1, ends at 1.
             let mut depth = 0usize;

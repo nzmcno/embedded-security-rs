@@ -48,3 +48,15 @@ Xtensa toolchain.
 - Open issues (not changed):
   - `Locator` is not `#[non_exhaustive]` (API evolution choice, not an error).
   - `Redacted`'s `Debug` prints the *redacted* rendering, which is intended. `EvidenceRef` `Debug` prints the caller digest, which is not sensitive by design.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved the reviewer-12 open item: `Locator` (`src/evidence.rs`) is now
+  `#[non_exhaustive]`. The only exhaustive match is in-crate
+  (`src/json.rs`), which the attribute does not affect. Integration tests,
+  the example and fuzz targets use the `EvidenceRef` constructors and never
+  match on or construct `Locator` variants (checked by search), so no test
+  needed changing.
+- Run later: the commands listed above.

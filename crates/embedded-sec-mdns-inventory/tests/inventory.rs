@@ -257,8 +257,37 @@ fn queries_count_unicast_bit_and_do_not_update_inventory() {
     assert_eq!(summary.questions, 2);
     assert_eq!(summary.unicast_response_questions, 1);
     assert_eq!(summary.records, 1);
+    assert_eq!(summary.cache_flush_records, 0);
     assert!(!summary.applied);
     assert!(inv.is_empty());
+}
+
+#[test]
+fn cache_flush_statistic_counts_response_records_only() {
+    // RFC 6762 §10.2: the cache-flush bit is defined only for records in
+    // responses. A query whose known-answer and additional records carry the
+    // top rrclass bit must not be counted.
+    let query = MsgBuilder::query()
+        .question("_ipp._tcp.local", TYPE_PTR, false)
+        .answer("_ipp._tcp.local", TYPE_PTR, true, 4500, &ptr_rdata("Known._ipp._tcp.local"))
+        .additional("printer-01.local", TYPE_A, true, 120, &[192, 0, 2, 10])
+        .build();
+    let msg = Message::parse(&query).unwrap();
+    let mut inv: Inventory<4> = Inventory::new();
+    let summary = inv.observe(&msg, 0, &MdnsPolicy::new(), |_| {});
+    assert!(!summary.applied);
+    assert_eq!(summary.records, 2);
+    assert_eq!(summary.cache_flush_records, 0);
+    assert!(inv.is_empty());
+
+    // `printer_announcement` is a response whose SRV and TXT answers and A
+    // additional record set the bit; the PTR answer does not: 3 of 4.
+    let bytes = printer_announcement(120);
+    let msg = Message::parse(&bytes).unwrap();
+    let summary = inv.observe(&msg, 0, &MdnsPolicy::new(), |_| {});
+    assert!(summary.applied);
+    assert_eq!(summary.records, 4);
+    assert_eq!(summary.cache_flush_records, 3);
 }
 
 #[test]

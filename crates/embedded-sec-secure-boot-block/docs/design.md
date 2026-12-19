@@ -21,7 +21,7 @@ header parsing, flash encryption.
 image_digest_matches, rsa_modulus, rsa_exponent, rsa_r_inverse, rsa_m_prime, signature,
 stored_crc, key_material, as_bytes, key_digest (sha2)}`; `SignatureSector::{parse, slot,
 slots, valid_blocks, valid_count, trailing_padding_is_erased, find_key_digest (sha2)}`;
-`Slot`; `crc32_iso_hdlc`; constants; `Error`.
+`Slot` (`#[non_exhaustive]` since followup-03); `crc32_iso_hdlc`; constants; `Error`.
 
 ## Invariants
 - A `SignatureBlock` exists only for length ≥ 1216, magic 0xE7, version 0x02, CRC match.

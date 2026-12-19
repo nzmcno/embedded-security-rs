@@ -67,3 +67,26 @@ derivation comment described header byte `0x0D` (delta 0) while the bytes are
 `0x3D` (delta 3, Uri-Host); comment corrected (assertions were already right).
 
 Open issues: none blocking. Compile confidence (estimate, not a result): high.
+
+## Follow-up (followup-03)
+
+Date: 2026-12-19. Authoring only; nothing was compiled or run.
+**Validation: NOT_RUN.**
+
+Change (reviewer-14 open item): repeated non-repeatable or wrong-length
+elective options now follow RFC 7252 §5.4.5/§5.4.3/§5.4.1 by default (Info-level
+`FindingKind::IgnoredElectiveOption`, not a violation);
+`CoapPolicy::strict_elective_options = true` keeps the previous strict
+reporting. New tests to run later with the commands above:
+
+- `src/validate.rs`: `repeated_elective_ignored_by_default`,
+  `repeated_elective_is_violation_when_strict`,
+  `elective_length_out_of_range_depends_on_policy`,
+  `critical_rules_are_violations_in_both_modes`.
+- `src/monitor.rs`: `ignored_elective_options_are_counted`.
+- `src/finding.rs`: `severities` (Info for `IgnoredElectiveOption`).
+- `src/policy.rs`: `defaults_and_builders` (new field and builder).
+- `tests/messages.rs`: `repeated_elective_option_follows_policy` (new);
+  `repeated_non_repeatable` and `option_length_ranges` updated (ETag and Observe
+  now expect the Info note by default and a violation in strict mode).
+- Fuzz target now also exercises `validate_message_with_policy` in strict mode.

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Changed (followup-03): `Condition`, `OffsetConstraint`, `Verdict` and
+  `FeedStatus` are now `#[non_exhaustive]`. Downstream `match` expressions on
+  them need a wildcard arm; constructing variants and `==` comparisons are
+  unaffected. `tests/matching.rs` gained wildcard arms. Not compiled, tests
+  not run.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source: `PatternByte`, `PatternBuf` (const parser),

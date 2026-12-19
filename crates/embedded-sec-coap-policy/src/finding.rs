@@ -54,6 +54,14 @@ pub enum Violation {
 pub enum FindingKind {
     /// A protocol rule was broken.
     ProtocolViolation(Violation),
+    /// An elective option occurrence broke the repeat (RFC 7252 §5.4.5) or
+    /// length (§5.4.3) rule and was treated like an unrecognized elective
+    /// option, i.e. ignored (§5.4.1). Carries the rule that was broken
+    /// ([`Violation::RepeatedNonRepeatableOption`] or
+    /// [`Violation::OptionLengthOutOfRange`]). Info severity; produced only
+    /// when [`CoapPolicy::strict_elective_options`](crate::CoapPolicy::strict_elective_options)
+    /// is `false` (the default).
+    IgnoredElectiveOption(Violation),
     /// The datagram could not be decoded.
     MalformedMessage(Error),
     /// Object security required by policy but no OSCORE option (RFC 8613).
@@ -100,6 +108,7 @@ impl FindingKind {
             Self::BlockSizeExceedsLimit { .. } | Self::TransferSizeExceedsLimit { .. } => {
                 Severity::Low
             }
+            Self::IgnoredElectiveOption(_) => Severity::Info,
         }
     }
 }
@@ -241,6 +250,11 @@ mod tests {
         assert_eq!(
             FindingKind::ProtocolViolation(Violation::ResetNotEmpty).severity(),
             Severity::Medium
+        );
+        assert_eq!(
+            FindingKind::IgnoredElectiveOption(Violation::RepeatedNonRepeatableOption(12))
+                .severity(),
+            Severity::Info
         );
     }
 }

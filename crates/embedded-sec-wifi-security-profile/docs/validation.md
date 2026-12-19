@@ -88,3 +88,18 @@ cd fuzz && cargo +nightly fuzz run assess_ies -- -max_total_time=300
   `enterprise_only_mode_akm_5`, `akm_23_is_recognised_enterprise`,
   `suite_b_192_without_pmf_required_keeps_label_and_reports`.
 - Evidence for the AKM table and the labelling rule: `docs/design.md`.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- followup-01 open question "WEP/TKIP exclusion for WPA3-Personal labels":
+  DECLINED (documented as open). The cited AOSP `ScanResultUtil` paraphrase
+  applies cipher/PMF checks only to WPA3-Enterprise; the WPA3 Specification
+  PDF requires a login. `classify_rsn` is unchanged.
+- AKM 13 handling unchanged (`Wpa2Enterprise` when alone); rationale added to
+  `docs/design.md`.
+- New unit test `profile::tests::wpa3_personal_and_akm13_labels_are_akm_defined`
+  pins both behaviours (SAE + TKIP/WEP group, SAE/PSK transition + TKIP
+  pairwise, AKM 13 alone).
+- Run later: `cargo test --lib profile` and the commands listed above.

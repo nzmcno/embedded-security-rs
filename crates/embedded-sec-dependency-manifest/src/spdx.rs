@@ -8,12 +8,20 @@
 //! `OR`. Operators are case-sensitive, identifiers case-insensitive (D.2).
 //!
 //! Operator case: SPDX 2.3 D.2 says operators "should be matched in a
-//! case-sensitive manner"; this parser recognises **only** `AND`, `OR` and
-//! `WITH` in upper case. Lowercase or mixed-case spellings lex as license
-//! identifiers, so `MIT and Apache-2.0` fails with
-//! [`SpdxError::UnexpectedToken`] (a lone `and` would parse as a license id).
-//! SPDX 3.0.1 (Annex B) additionally permits all-lowercase operators
-//! (`and`/`or`/`with`); that form is not accepted here.
+//! case-sensitive manner"; by default this parser recognises **only** `AND`,
+//! `OR` and `WITH` in upper case. SPDX 3.0.1 (Annex B) also permits the
+//! all-lowercase forms (`and`/`or`/`with`, "letters must be all upper case or
+//! all lower case"); they are accepted only when
+//! [`SpdxLimits::allow_lowercase_operators`] is set (default off). Mixed case
+//! (`And`, `oR`) is never an operator.
+//!
+//! Operator-looking identifiers: `license-id` is a short identifier from the
+//! SPDX License List (2.3 D.1 / Annex A.1), which contains no `AND`, `OR` or
+//! `WITH`, and `+` is only valid as a suffix on a license id. A word that
+//! equals `AND`/`OR`/`WITH` ignoring ASCII case but is not accepted as an
+//! operator in the current mode (`and` in strict mode, `And`, `AND+`, `or+`)
+//! is therefore rejected with [`SpdxError::OperatorAsIdentifier`] instead of
+//! being read as a license id.
 //!
 //! The parser is recursive descent with a hard depth limit and emits
 //! postfix (reverse Polish) [`Node`]s into a fixed-capacity buffer.
@@ -33,14 +41,19 @@ pub struct SpdxLimits {
     pub max_depth: u8,
     /// Treat `/` as `OR` (legacy Cargo `license = "MIT/Apache-2.0"` style).
     pub accept_slash_as_or: bool,
+    /// Also accept the all-lowercase operators `and`, `or` and `with`
+    /// (SPDX 3.0.1 Annex B). Default `false` (SPDX 2.3 D.2: uppercase only).
+    /// Mixed-case spellings are rejected in either mode.
+    pub allow_lowercase_operators: bool,
 }
 
 impl SpdxLimits {
-    /// 64 tokens, depth 16, `/` rejected.
+    /// 64 tokens, depth 16, `/` rejected, uppercase operators only.
     pub const DEFAULT: Self = Self {
         max_tokens: 64,
         max_depth: 16,
         accept_slash_as_or: false,
+        allow_lowercase_operators: false,
     };
 
     /// Returns a copy with [`SpdxLimits::accept_slash_as_or`] set.
@@ -48,6 +61,16 @@ impl SpdxLimits {
     pub const fn with_slash_as_or(self, accept_slash_as_or: bool) -> Self {
         Self {
             accept_slash_as_or,
+            ..self
+        }
+    }
+
+    /// Returns a copy with [`SpdxLimits::allow_lowercase_operators`] set
+    /// (SPDX 3.0.1 all-lowercase `and`/`or`/`with`).
+    #[must_use]
+    pub const fn with_lowercase_operators(self, allow_lowercase_operators: bool) -> Self {
+        Self {
+            allow_lowercase_operators,
             ..self
         }
     }
@@ -226,6 +249,7 @@ impl<'a, const N: usize> LicenseExpression<'a, N> {
                 tokens: 0,
                 max_tokens: limits.max_tokens,
                 slash_as_or: limits.accept_slash_as_or,
+                lowercase_ops: limits.allow_lowercase_operators,
             },
             peeked: None,
             max_depth: if limits.max_depth > MAX_DEPTH_CAP {
@@ -326,6 +350,16 @@ struct Lexer<'a> {
     tokens: u16,
     max_tokens: u16,
     slash_as_or: bool,
+    lowercase_ops: bool,
+}
+
+/// Operator words, compared ASCII case-insensitively to detect
+/// operator-looking identifiers.
+const OPERATOR_WORDS: [&[u8]; 3] = [b"AND", b"OR", b"WITH"];
+
+/// `true` if `text` equals `AND`, `OR` or `WITH` ignoring ASCII case.
+fn is_operator_word(text: &[u8]) -> bool {
+    OPERATOR_WORDS.iter().any(|w| text.eq_ignore_ascii_case(w))
 }
 
 const fn is_ident_byte(b: u8) -> bool {
@@ -367,10 +401,21 @@ impl<'a> Lexer<'a> {
                 if plus {
                     self.pos += 1;
                 }
-                match (text, plus) {
-                    (b"AND", false) => Tok::And,
-                    (b"OR", false) => Tok::Or,
-                    (b"WITH", false) => Tok::With,
+                let operator = match text {
+                    b"AND" => Some(Tok::And),
+                    b"OR" => Some(Tok::Or),
+                    b"WITH" => Some(Tok::With),
+                    b"and" if self.lowercase_ops => Some(Tok::And),
+                    b"or" if self.lowercase_ops => Some(Tok::Or),
+                    b"with" if self.lowercase_ops => Some(Tok::With),
+                    _ => None,
+                };
+                match operator {
+                    Some(op) if !plus => op,
+                    // `AND+`, `and` (strict mode), `And`, ...: never a license id.
+                    _ if is_operator_word(text) => {
+                        return Err(SpdxError::OperatorAsIdentifier);
+                    }
                     _ => Tok::Ident(text, plus),
                 }
             }
@@ -560,7 +605,7 @@ mod tests {
     fn errors() {
         assert_eq!(parse("").err(), Some(SpdxError::Empty));
         assert_eq!(parse("   ").err(), Some(SpdxError::Empty));
-        assert_eq!(parse("MIT and Apache-2.0").err(), Some(SpdxError::UnexpectedToken));
+        assert_eq!(parse("MIT and Apache-2.0").err(), Some(SpdxError::OperatorAsIdentifier));
         assert_eq!(parse("MIT AND").err(), Some(SpdxError::UnexpectedToken));
         assert_eq!(parse("AND MIT").err(), Some(SpdxError::UnexpectedToken));
         assert_eq!(parse("(MIT").err(), Some(SpdxError::UnbalancedParens));
@@ -577,6 +622,47 @@ mod tests {
         assert_eq!(parse("Doc:LicenseRef-x").err(), Some(SpdxError::InvalidLicenseRef));
         assert_eq!(parse("DocumentRef-a:MIT").err(), Some(SpdxError::InvalidLicenseRef));
         assert_eq!(parse("(MIT) (BSD)").err(), Some(SpdxError::UnexpectedToken));
+    }
+
+    #[test]
+    fn operator_words_are_never_license_ids() {
+        // Strict (default) mode: only uppercase operators; any other case
+        // spelling, or a `+` suffix, is an error rather than an identifier.
+        for text in [
+            "and", "or", "with", "And", "oR", "With", "AND+", "OR+", "WITH+", "and+",
+            "MIT AND and", "MIT OR Or", "(with)", "MIT WITH and", "AND+ OR MIT",
+        ] {
+            assert_eq!(parse(text).err(), Some(SpdxError::OperatorAsIdentifier), "{text}");
+        }
+        // Words that merely contain an operator are ordinary ids.
+        assert_eq!(rpn(&parse("ANDROID OR Orchid-1.0").unwrap()), "ANDROID Orchid-1.0 OR");
+        assert_eq!(rpn(&parse("LicenseRef-AND").unwrap()), "LicenseRef-AND");
+        // A trailing uppercase operator is still a grammar error.
+        assert_eq!(parse("MIT AND").err(), Some(SpdxError::UnexpectedToken));
+    }
+
+    #[test]
+    fn lowercase_operator_mode_spdx_3() {
+        let limits = SpdxLimits::DEFAULT.with_lowercase_operators(true);
+        assert!(limits.allow_lowercase_operators);
+        assert!(!SpdxLimits::DEFAULT.allow_lowercase_operators);
+        let p = |s: &'static str| Expr::parse(s.as_bytes(), &limits);
+        assert_eq!(rpn(&p("MIT and Apache-2.0").unwrap()), "MIT Apache-2.0 AND");
+        assert_eq!(
+            rpn(&p("LGPL-2.1-only or BSD-3-Clause and MIT").unwrap()),
+            "LGPL-2.1-only BSD-3-Clause MIT AND OR"
+        );
+        assert_eq!(
+            rpn(&p("Apache-2.0 with LLVM-exception").unwrap()),
+            "Apache-2.0/WITH:LLVM-exception"
+        );
+        // Uppercase keeps working; both cases may be mixed across operators.
+        assert_eq!(rpn(&p("MIT and Zlib OR ISC").unwrap()), "MIT Zlib AND ISC OR");
+        // Mixed case within one operator word and `+` on an operator stay errors.
+        for text in ["MIT And Zlib", "MIT oR Zlib", "and+", "MIT wITH X"] {
+            assert_eq!(p(text).err(), Some(SpdxError::OperatorAsIdentifier), "{text}");
+        }
+        assert_eq!(p("and").err(), Some(SpdxError::UnexpectedToken));
     }
 
     #[test]

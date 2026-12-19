@@ -76,6 +76,9 @@ and ≤ 4 fields.
 ## Error model
 
 `Error`, `EncodeError`, `DecodeError`, `chain::ChainError` — all `Copy`, `Display`, `core::error::Error`.
+`chain::ChainError` (struct) and `chain::ChainErrorKind` are `#[non_exhaustive]`
+(the struct since followup-03); callers read `index` and `kind` but cannot
+construct a `ChainError` outside the crate.
 
 ## Dependencies and features
 

@@ -67,6 +67,18 @@ proptest! {
     }
 
     #[test]
+    fn rc5_round_trip_with_trailing_gap(
+        low in 0u16..(1 << 13),
+        gap in rc5::MIN_TRAILING_GAP_US..=200_000u32,
+    ) {
+        let bits = low | (1 << 13);
+        let mut d = common::rc5_layout(bits);
+        d.push(gap);
+        let out = rc5::decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT).unwrap();
+        prop_assert_eq!(out.value, Rc5Frame::from_bits(bits));
+    }
+
+    #[test]
     fn sirc_round_trip_with_jitter(
         raw in any::<u32>(),
         count_idx in 0usize..3,

@@ -9,6 +9,10 @@
 //!
 //! Because S1 is a logical 1, its first (idle) half is invisible: the captured train starts
 //! with a mark. If the last bit is 0, its idle second half merges into the trailing gap.
+//!
+//! A final space is accepted as the trailing gap only if it lasts at least
+//! [`MIN_TRAILING_GAP_US`]; a shorter non-zero final space means the capture stopped inside
+//! the frame and the decoder reports [`DecodeError::Truncated`].
 
 use crate::error::DecodeError;
 use crate::fit::{Fitted, Reader};
@@ -20,6 +24,26 @@ pub const HALF_BIT_US: u32 = 889;
 /// Bits per message.
 pub const BITS: usize = 14;
 const HALF_BITS: usize = 2 * BITS;
+
+/// Minimum duration of a final space for it to count as the trailing (inter-frame) gap: four
+/// half bits, 3556 µs.
+///
+/// Derivation (a conservative choice by this crate, not a value from the protocol
+/// description):
+///
+/// - The longest space inside an RC-5 frame is two half bits (1778 µs). Even at
+///   [`Tolerance::MAX_PERCENT`] (±50 %) it stays at or below 2667 µs, so a final space of
+///   four half bits cannot be a stretched in-frame space under any percentage tolerance.
+/// - SB-Projects (<https://www.sbprojects.net/knowledge/ir/rc5.php>, checked 2026-12-19)
+///   states that a message lasts about 25 ms (14 bits × 1.778 ms) and that a held key repeats
+///   it every 114 ms, so the idle time between repeats is roughly 114 − 25 ≈ 89 ms. The page
+///   gives no explicit minimum pause; four half bits is far below that idle time.
+///
+/// When the last bit is 0, the measured final space also contains that bit's idle second half
+/// (889 µs); the threshold is applied to the measured space as a whole. A custom
+/// [`Tolerance`] with an absolute floor above 889 µs can make in-frame spaces longer than this
+/// threshold match; such configurations are outside the documented design range.
+pub const MIN_TRAILING_GAP_US: u32 = 4 * HALF_BIT_US;
 
 /// A decoded RC-5 message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -57,12 +81,16 @@ impl Rc5Frame {
 
 /// Decodes one RC-5 message.
 ///
-/// Leading spaces and one trailing space are ignored. Each pulse must be one or two half bits
-/// long within `tolerance`.
+/// Leading spaces are ignored. A final space is taken as the trailing gap and ignored if it
+/// lasts at least [`MIN_TRAILING_GAP_US`]; a zero-length final space (for example a capture
+/// end marker) carries no timing and is treated as if the frame ended on its last mark. Every
+/// other pulse must be one or two half bits long within `tolerance`.
 ///
 /// # Errors
 ///
-/// [`DecodeError`] describing the first deviation from the protocol.
+/// [`DecodeError`] describing the first deviation from the protocol;
+/// [`DecodeError::Truncated`] also when the final space is non-zero but shorter than
+/// [`MIN_TRAILING_GAP_US`] (the capture ended inside the frame).
 pub fn decode<I: IntoIterator<Item = Pulse>>(
     pulses: I,
     tolerance: Tolerance,
@@ -76,7 +104,11 @@ pub fn decode<I: IntoIterator<Item = Pulse>>(
     let mut n: usize = 1;
     while let Some((index, p)) = r.take() {
         if p.level == Level::Space && r.peek().is_none() {
-            // Trailing gap.
+            // Final space: a trailing gap only if long enough. A zero-length space carries no
+            // timing and is ignored like a frame that ends on a mark.
+            if p.duration_us != 0 && p.duration_us < MIN_TRAILING_GAP_US {
+                return Err(DecodeError::Truncated);
+            }
             break;
         }
         let units = r.classify_pulse(index, p, &[HALF_BIT_US, 2 * HALF_BIT_US])? + 1;
@@ -162,6 +194,92 @@ mod tests {
             Err(DecodeError::TimingMismatch { index: 1 })
         );
         let d = [H, H, H];
+        assert_eq!(
+            decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT),
+            Err(DecodeError::Truncated)
+        );
+    }
+
+    /// Same message with command 0x34 (last bit 0): the tail `MM SS M` of [`EXAMPLE`] becomes
+    /// `MM S M` and the final idle half merges into the gap. Visible halves: 27 - 1 = 26.
+    const EXAMPLE_LAST_ZERO: [u32; 19] = [H, H, D, H, H, H, H, D, D, D, H, H, H, H, D, D, D, H, H];
+
+    fn with_final_space<const N: usize, const M: usize>(base: &[u32; N], gap: u32) -> [u32; M] {
+        let mut out = [0u32; M];
+        for (o, b) in out.iter_mut().zip(base.iter()) {
+            *o = *b;
+        }
+        if let Some(last) = out.last_mut() {
+            *last = gap;
+        }
+        out
+    }
+
+    #[test]
+    fn min_trailing_gap_value() {
+        // Four half bits; above two half bits stretched by the maximum 50 % tolerance.
+        assert_eq!(MIN_TRAILING_GAP_US, 3556);
+        assert!(u64::from(MIN_TRAILING_GAP_US) > u64::from(D) * 150 / 100);
+    }
+
+    #[test]
+    fn accepts_long_trailing_gap() {
+        // ~89 ms: 114 ms repetition minus ~25 ms message (SB-Projects).
+        let d: [u32; 20] = with_final_space(&EXAMPLE, 89_000);
+        let out = decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT).unwrap();
+        assert_eq!(out.value.command, 0x35);
+        // The trailing gap is not compared against a nominal duration.
+        assert_eq!(out.fit.pulses_checked, 19);
+    }
+
+    #[test]
+    fn trailing_gap_threshold_boundary() {
+        let d: [u32; 20] = with_final_space(&EXAMPLE, MIN_TRAILING_GAP_US);
+        assert!(decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT).is_ok());
+        let d: [u32; 20] = with_final_space(&EXAMPLE, MIN_TRAILING_GAP_US - 1);
+        assert_eq!(
+            decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT),
+            Err(DecodeError::Truncated)
+        );
+    }
+
+    #[test]
+    fn short_final_space_is_truncated() {
+        // A half-bit or double-half-bit space with nothing after it: the capture stopped
+        // inside the frame. Before followup-03 these were accepted as the trailing gap.
+        for gap in [1, H, D] {
+            let d: [u32; 20] = with_final_space(&EXAMPLE, gap);
+            assert_eq!(
+                decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT),
+                Err(DecodeError::Truncated),
+                "gap {gap}"
+            );
+        }
+    }
+
+    #[test]
+    fn zero_length_final_space_is_ignored() {
+        let d: [u32; 20] = with_final_space(&EXAMPLE, 0);
+        let out = decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT).unwrap();
+        assert_eq!(out.value.command, 0x35);
+    }
+
+    #[test]
+    fn last_bit_zero_with_and_without_gap() {
+        // Ends on a mark: unchanged behaviour.
+        let out = decode(
+            PulseTrain::alternating(&EXAMPLE_LAST_ZERO, Level::Mark),
+            Tolerance::DEFAULT,
+        )
+        .unwrap();
+        assert_eq!(out.value.address, 5);
+        assert_eq!(out.value.command, 0x34);
+        // Idle second half (889 µs) plus a long pause.
+        let d: [u32; 20] = with_final_space(&EXAMPLE_LAST_ZERO, H + 89_000);
+        let out = decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT).unwrap();
+        assert_eq!(out.value.command, 0x34);
+        // Only the idle second half was captured: no evidence of an inter-frame gap.
+        let d: [u32; 20] = with_final_space(&EXAMPLE_LAST_ZERO, H);
         assert_eq!(
             decode(PulseTrain::alternating(&d, Level::Mark), Tolerance::DEFAULT),
             Err(DecodeError::Truncated)

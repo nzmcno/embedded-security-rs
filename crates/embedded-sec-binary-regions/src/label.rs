@@ -4,6 +4,12 @@ use core::fmt;
 
 use crate::Error;
 
+/// Maximum label length in bytes; public as [`Label::MAX_LEN`].
+///
+/// Kept at module level so the field type of [`Label`] does not refer to the
+/// struct's own associated constant (followup-03, reviewer-13).
+const LABEL_MAX_LEN: usize = 16;
+
 /// Short ASCII label attached to a [`Region`](crate::Region), e.g. `"app0"`.
 ///
 /// At most [`Label::MAX_LEN`] bytes from `[A-Za-z0-9._-]`. The empty label is
@@ -11,17 +17,17 @@ use crate::Error;
 /// always zero so derived equality and hashing are consistent.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Label {
-    bytes: [u8; Label::MAX_LEN],
+    bytes: [u8; LABEL_MAX_LEN],
     len: u8,
 }
 
 impl Label {
-    /// Maximum label length in bytes.
-    pub const MAX_LEN: usize = 16;
+    /// Maximum label length in bytes (16).
+    pub const MAX_LEN: usize = LABEL_MAX_LEN;
 
     /// The empty label.
     pub const EMPTY: Self = Self {
-        bytes: [0; Self::MAX_LEN],
+        bytes: [0; LABEL_MAX_LEN],
         len: 0,
     };
 
@@ -36,7 +42,7 @@ impl Label {
         if src.len() > Self::MAX_LEN {
             return Err(Error::InvalidLabel);
         }
-        let mut bytes = [0u8; Self::MAX_LEN];
+        let mut bytes = [0u8; LABEL_MAX_LEN];
         let mut i = 0;
         while i < src.len() {
             let b = src[i];
@@ -142,6 +148,13 @@ mod tests {
         assert_eq!(l.len(), 12);
         let max = Label::new("abcdefghijklmnop").unwrap();
         assert_eq!(max.len(), Label::MAX_LEN);
+    }
+
+    #[test]
+    fn max_len_alias_matches_module_const() {
+        assert_eq!(Label::MAX_LEN, LABEL_MAX_LEN);
+        assert_eq!(Label::MAX_LEN, 16);
+        assert_eq!(Label::EMPTY.len(), 0);
     }
 
     #[test]

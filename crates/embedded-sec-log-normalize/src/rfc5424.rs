@@ -20,6 +20,9 @@ pub const MAX_MSG_ID_LEN: usize = 32;
 /// Maximum SD-NAME (SD-ID / PARAM-NAME) length (RFC 5424 §6.3).
 pub const MAX_SD_NAME_LEN: usize = 32;
 
+/// The only VERSION defined by RFC 5424 (§6.2.2, §9.1).
+const RFC5424_VERSION: u16 = 1;
+
 const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
 
 /// A parsed RFC 5424 record borrowing the input line.
@@ -30,7 +33,10 @@ pub struct Rfc5424Record<'a> {
     pub facility: Facility,
     /// Severity from PRI.
     pub severity: Severity,
-    /// VERSION (`1..=999`; `1` for RFC 5424).
+    /// VERSION. Always `1` (RFC 5424 §6.2.2) unless
+    /// [`Limits::allow_unknown_rfc5424_version`] is set, in which case it may
+    /// be any value in `2..=999` and the line was parsed with the version-1
+    /// grammar.
     pub version: u16,
     /// TIMESTAMP, `None` for NILVALUE.
     pub timestamp: Option<Timestamp<'a>>,
@@ -58,6 +64,7 @@ pub struct StructuredData<'a> {
     raw: &'a [u8],
     element_count: u16,
     param_count: u16,
+    unescaped_bracket: bool,
 }
 
 impl<'a> StructuredData<'a> {
@@ -65,6 +72,7 @@ impl<'a> StructuredData<'a> {
         raw: &[],
         element_count: 0,
         param_count: 0,
+        unescaped_bracket: false,
     };
 
     /// `true` for NILVALUE (`-`).
@@ -91,6 +99,17 @@ impl<'a> StructuredData<'a> {
         self.param_count
     }
 
+    /// `true` if at least one PARAM-VALUE contains an unescaped `]`.
+    ///
+    /// RFC 5424 §6.3.3 requires `]` to be escaped as `\]`; such a value was
+    /// accepted leniently (the default). With
+    /// [`Limits::strict_sd_param_escapes`] the line is rejected instead, so
+    /// this is always `false` for records parsed in strict mode.
+    #[must_use]
+    pub const fn has_unescaped_bracket(&self) -> bool {
+        self.unescaped_bracket
+    }
+
     /// Iterates over the SD-ELEMENTs in order.
     #[must_use]
     pub fn elements(&self) -> SdElements<'a> {
@@ -105,6 +124,7 @@ impl fmt::Debug for StructuredData<'_> {
         f.debug_struct("StructuredData")
             .field("elements", &self.element_count)
             .field("params", &self.param_count)
+            .field("unescaped_bracket", &self.unescaped_bracket)
             .finish_non_exhaustive()
     }
 }
@@ -162,7 +182,7 @@ impl<'a> Iterator for SdElements<'a> {
 
     fn next(&mut self) -> Option<SdElement<'a>> {
         match next_element(&mut self.cursor) {
-            Ok(Some((element, _))) => Some(element),
+            Ok(Some((element, _, _))) => Some(element),
             // Input was validated at parse time; on any inconsistency, fuse.
             Ok(None) | Err(_) => {
                 self.cursor.advance(usize::MAX);
@@ -189,7 +209,7 @@ impl<'a> Iterator for SdParams<'a> {
 
     fn next(&mut self) -> Option<SdParam<'a>> {
         match next_param(&mut self.cursor) {
-            Ok(Some(param)) => Some(param),
+            Ok(Some((param, _))) => Some(param),
             Ok(None) | Err(_) => {
                 self.cursor.advance(usize::MAX);
                 None
@@ -219,7 +239,10 @@ fn sd_name<'a>(c: &mut Cursor<'a>) -> Result<&'a [u8], ParseError> {
 }
 
 /// Parses the next ` PARAM-NAME="value"`; `Ok(None)` at `]` or end of input.
-fn next_param<'a>(c: &mut Cursor<'a>) -> Result<Option<SdParam<'a>>, ParseError> {
+///
+/// The `bool` is `true` if the value contains an unescaped `]` (RFC 5424
+/// §6.3.3 violation, tolerated here; the caller decides whether to reject).
+fn next_param<'a>(c: &mut Cursor<'a>) -> Result<Option<(SdParam<'a>, bool)>, ParseError> {
     match c.peek() {
         None | Some(b']') => return Ok(None),
         Some(_) => {}
@@ -232,6 +255,7 @@ fn next_param<'a>(c: &mut Cursor<'a>) -> Result<Option<SdParam<'a>>, ParseError>
         return Err(ParseError::InvalidStructuredData);
     }
     let start = c.pos();
+    let mut unescaped_bracket = false;
     // Bounded by the input length: every iteration consumes at least one byte.
     loop {
         match c.bump() {
@@ -245,19 +269,26 @@ fn next_param<'a>(c: &mut Cursor<'a>) -> Result<Option<SdParam<'a>>, ParseError>
                 }
             }
             Some(b'"') => break,
+            Some(b']') => unescaped_bracket = true,
             Some(_) => {}
         }
     }
     let end = c.pos().saturating_sub(1);
-    Ok(Some(SdParam {
-        name,
-        value: Text::with_escapes(c.slice(start, end), Escapes::SdParam),
-    }))
+    Ok(Some((
+        SdParam {
+            name,
+            value: Text::with_escapes(c.slice(start, end), Escapes::SdParam),
+        },
+        unescaped_bracket,
+    )))
 }
 
 /// Parses the next `[SD-ID params]`; `Ok(None)` if the next byte is not `[`.
-/// Returns the element and its parameter count.
-fn next_element<'a>(c: &mut Cursor<'a>) -> Result<Option<(SdElement<'a>, u16)>, ParseError> {
+/// Returns the element, its parameter count and whether any of its values
+/// contains an unescaped `]`.
+fn next_element<'a>(
+    c: &mut Cursor<'a>,
+) -> Result<Option<(SdElement<'a>, u16, bool)>, ParseError> {
     if c.peek() != Some(b'[') {
         return Ok(None);
     }
@@ -265,8 +296,10 @@ fn next_element<'a>(c: &mut Cursor<'a>) -> Result<Option<(SdElement<'a>, u16)>, 
     let id = sd_name(c)?;
     let params_start = c.pos();
     let mut count: u16 = 0;
-    while next_param(c)?.is_some() {
+    let mut unescaped_bracket = false;
+    while let Some((_, bracket)) = next_param(c)? {
         count = count.saturating_add(1);
+        unescaped_bracket |= bracket;
     }
     let params_end = c.pos();
     if !c.eat(b']') {
@@ -278,6 +311,7 @@ fn next_element<'a>(c: &mut Cursor<'a>) -> Result<Option<(SdElement<'a>, u16)>, 
             params_raw: c.slice(params_start, params_end),
         },
         count,
+        unescaped_bracket,
     )))
 }
 
@@ -295,7 +329,8 @@ fn parse_structured_data<'a>(
     let start = c.pos();
     let mut elements: u16 = 0;
     let mut params: u16 = 0;
-    while let Some((_, n)) = next_element(c)? {
+    let mut unescaped_bracket = false;
+    while let Some((_, n, bracket)) = next_element(c)? {
         elements = elements.saturating_add(1);
         params = params.saturating_add(n);
         if elements > limits.max_sd_elements {
@@ -304,11 +339,19 @@ fn parse_structured_data<'a>(
         if params > limits.max_sd_params {
             return Err(ParseError::TooManySdParams);
         }
+        if bracket {
+            // RFC 5424 §6.3.3: `]` MUST be escaped inside PARAM-VALUE.
+            if limits.strict_sd_param_escapes {
+                return Err(ParseError::InvalidStructuredData);
+            }
+            unescaped_bracket = true;
+        }
     }
     Ok(StructuredData {
         raw: c.slice(start, c.pos()),
         element_count: elements,
         param_count: params,
+        unescaped_bracket,
     })
 }
 
@@ -387,6 +430,13 @@ fn header_field<'a>(
 /// A single trailing `\n` or `\r\n` is ignored. The whole STRUCTURED-DATA is
 /// validated here, so [`StructuredData::elements`] cannot fail later.
 ///
+/// Conformance options in `limits`: a VERSION other than `1` is rejected with
+/// [`ParseError::UnsupportedVersion`] unless
+/// [`Limits::allow_unknown_rfc5424_version`] is set; an unescaped `]` inside a
+/// PARAM-VALUE is tolerated and reported by
+/// [`StructuredData::has_unescaped_bracket`] unless
+/// [`Limits::strict_sd_param_escapes`] is set.
+///
 /// # Errors
 ///
 /// A [`ParseError`] describing the first violation of RFC 5424 §6 or of
@@ -396,6 +446,9 @@ pub fn parse_rfc5424<'a>(line: &'a [u8], limits: &Limits) -> Result<Rfc5424Recor
     let mut c = Cursor::new(line);
     let (facility, severity) = parse_pri(&mut c)?;
     let version = parse_version(&mut c)?;
+    if version != RFC5424_VERSION && !limits.allow_unknown_rfc5424_version {
+        return Err(ParseError::UnsupportedVersion);
+    }
     expect_space(&mut c)?;
 
     let ts_text = c.take_until_space();
@@ -562,6 +615,80 @@ mod tests {
         ];
         for (input, expected) in cases {
             assert_eq!(parse_rfc5424(input, &L).err(), Some(*expected), "{input:?}");
+        }
+    }
+
+    #[test]
+    fn unsupported_version_rejected_by_default() {
+        // RFC 5424 §6.2.2 defines only VERSION 1.
+        for input in [
+            &b"<34>2 - - - - - -"[..],
+            &b"<34>10 - - - - - -"[..],
+            &b"<34>999 - - - - - -"[..],
+        ] {
+            assert_eq!(
+                parse_rfc5424(input, &L).err(),
+                Some(ParseError::UnsupportedVersion),
+                "{input:?}"
+            );
+        }
+        let allow = L.with_unknown_rfc5424_version(true);
+        assert_eq!(parse_rfc5424(b"<34>2 - - - - - -", &allow).map(|r| r.version), Ok(2));
+        assert_eq!(parse_rfc5424(b"<34>999 - - - - - -", &allow).map(|r| r.version), Ok(999));
+        assert_eq!(parse_rfc5424(b"<34>1 - - - - - -", &allow).map(|r| r.version), Ok(1));
+        // Malformed VERSION stays InvalidVersion even when unknown ones are allowed.
+        assert_eq!(
+            parse_rfc5424(b"<34>0 - - - - - -", &allow).err(),
+            Some(ParseError::InvalidVersion)
+        );
+        assert_eq!(
+            parse_rfc5424(b"<34>1000 - - - - - -", &allow).err(),
+            Some(ParseError::InvalidVersion)
+        );
+        assert_eq!(
+            parse_rfc5424(b"<34>01 - - - - - -", &allow).err(),
+            Some(ParseError::InvalidVersion)
+        );
+    }
+
+    #[test]
+    fn unescaped_bracket_in_param_value() {
+        let line = br#"<13>1 - - - - - [a@1 k="x]y" e="z"][b w="\]"] m"#;
+        let r = parse_rfc5424(line, &L).unwrap();
+        assert!(r.structured_data.has_unescaped_bracket());
+        assert_eq!(r.structured_data.element_count(), 2);
+        assert_eq!(r.structured_data.param_count(), 3);
+        let first = r.structured_data.elements().next().unwrap();
+        let value: Vec<u8> = first.params().next().unwrap().value.bytes().collect();
+        assert_eq!(value, b"x]y".to_vec());
+        assert_eq!(r.message.map(|m| m.raw()), Some(&b"m"[..]));
+
+        let strict = L.with_strict_sd_param_escapes(true);
+        assert_eq!(
+            parse_rfc5424(line, &strict).err(),
+            Some(ParseError::InvalidStructuredData)
+        );
+        // `\\` is an escaped backslash, so the following `]` is unescaped.
+        let after_escaped_backslash = br#"<13>1 - - - - - [a k="v\\]"]"#;
+        assert!(parse_rfc5424(after_escaped_backslash, &L)
+            .unwrap()
+            .structured_data
+            .has_unescaped_bracket());
+        assert_eq!(
+            parse_rfc5424(after_escaped_backslash, &strict).err(),
+            Some(ParseError::InvalidStructuredData)
+        );
+        // Escaped `]` and a backslash before an ordinary byte (RFC 5424
+        // §6.3.3: kept as a literal backslash) are fine in strict mode.
+        for ok in [
+            &br#"<13>1 - - - - - [a k="x\]y"]"#[..],
+            &br#"<13>1 - - - - - [a k="x\by"]"#[..],
+            &b"<13>1 - - - - - -"[..],
+        ] {
+            for limits in [L, strict] {
+                let r = parse_rfc5424(ok, &limits).unwrap();
+                assert!(!r.structured_data.has_unescaped_bracket(), "{ok:?}");
+            }
         }
     }
 

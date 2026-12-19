@@ -3,8 +3,8 @@
 #![no_main]
 
 use embedded_sec_coap_policy::{
-    assess_message, parse_message, parse_options, validate_message, CoapMonitor, CoapPolicy,
-    Findings, MessageContext,
+    assess_message, parse_message, parse_options, validate_message, validate_message_with_policy,
+    CoapMonitor, CoapPolicy, Findings, MessageContext,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -20,6 +20,8 @@ fuzz_target!(|data: &[u8]| {
         assert!(msg.options().all(|o| o.is_ok()));
         let mut findings: Findings<16> = Findings::new();
         validate_message(&msg, &mut findings);
+        let strict = policy.with_strict_elective_options(true);
+        validate_message_with_policy(&msg, &strict, &mut findings);
         for multicast in [false, true] {
             assess_message(&msg, &MessageContext::new(multicast), &policy, &mut findings);
         }

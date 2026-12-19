@@ -4,8 +4,8 @@ mod common;
 
 use common::{message, opt, ACK, CON, NON, RST};
 use embedded_sec_coap_policy::{
-    parse_message, validate_message, BlockValue, Code, CodeKind, Error, FindingKind, Findings,
-    MessageType, Method, OptionKind, Violation,
+    parse_message, validate_message, validate_message_with_policy, BlockValue, CoapPolicy, Code,
+    CodeKind, Error, FindingKind, Findings, MessageType, Method, OptionKind, Severity, Violation,
 };
 
 const GET: u8 = 0x01;
@@ -19,8 +19,21 @@ fn violations(bytes: &[u8]) -> Findings<32> {
     f
 }
 
+/// Validation with `strict_elective_options = true`.
+fn violations_strict(bytes: &[u8]) -> Findings<32> {
+    let msg = parse_message(bytes).expect("parses");
+    let mut f = Findings::new();
+    let policy = CoapPolicy::new().with_strict_elective_options(true);
+    validate_message_with_policy(&msg, &policy, &mut f);
+    f
+}
+
 fn has(f: &Findings<32>, v: Violation) -> bool {
     f.contains(FindingKind::ProtocolViolation(v))
+}
+
+fn ignored(f: &Findings<32>, v: Violation) -> bool {
+    f.contains(FindingKind::IgnoredElectiveOption(v))
 }
 
 #[test]
@@ -145,25 +158,50 @@ fn repeated_non_repeatable() {
     // Uri-Path is repeatable.
     let bytes = message(CON, GET, 1, &[], &[opt(11, b"a"), opt(11, b"b")], &[]);
     assert!(violations(&bytes).is_empty());
-    // Elective non-repeatable (Content-Format) repeated is also reported.
+    // Critical non-repeatable repeated: a violation in strict mode too.
+    let bytes = message(CON, GET, 1, &[], &[opt(3, b"a"), opt(3, b"b")], &[]);
+    assert!(has(&violations_strict(&bytes), Violation::RepeatedNonRepeatableOption(3)));
+}
+
+#[test]
+fn repeated_elective_option_follows_policy() {
+    // Elective non-repeatable (Content-Format, 12) repeated. RFC 7252 §5.4.5:
+    // the second occurrence is treated like an unrecognized (elective, hence
+    // ignored) option. Default: Info note only.
     let bytes = message(CON, POST, 1, &[], &[opt(12, &[0]), opt(12, &[50])], b"x");
-    assert!(has(&violations(&bytes), Violation::RepeatedNonRepeatableOption(12)));
+    let v = Violation::RepeatedNonRepeatableOption(12);
+    let f = violations(&bytes);
+    assert!(!has(&f, v));
+    assert!(ignored(&f, v));
+    assert_eq!(f.len(), 1);
+    assert_eq!(f.max_severity(), Some(Severity::Info));
+    let msg = parse_message(&bytes).expect("parses");
+    let mut g: Findings<4> = Findings::new();
+    // The return value counts violations only.
+    assert_eq!(validate_message(&msg, &mut g), 0);
+    // Strict: a violation, no Info note.
+    let f = violations_strict(&bytes);
+    assert!(has(&f, v));
+    assert!(!ignored(&f, v));
+    let mut g: Findings<4> = Findings::new();
+    let strict = CoapPolicy::new().with_strict_elective_options(true);
+    assert_eq!(validate_message_with_policy(&msg, &strict, &mut g), 1);
 }
 
 #[test]
 fn option_length_ranges() {
-    // ETag 9 bytes (max 8).
+    // ETag (4, elective) 9 bytes (max 8): ignored by default (§5.4.3),
+    // a violation in strict mode.
     let bytes = message(ACK, CONTENT, 1, &[], &[opt(4, &[0; 9])], &[]);
-    assert!(has(
-        &violations(&bytes),
-        Violation::OptionLengthOutOfRange { number: 4, len: 9 }
-    ));
+    let v = Violation::OptionLengthOutOfRange { number: 4, len: 9 };
+    assert!(ignored(&violations(&bytes), v));
+    assert!(!has(&violations(&bytes), v));
+    assert!(has(&violations_strict(&bytes), v));
     // ETag 0 bytes (min 1).
     let bytes = message(ACK, CONTENT, 1, &[], &[opt(4, &[])], &[]);
-    assert!(has(
-        &violations(&bytes),
-        Violation::OptionLengthOutOfRange { number: 4, len: 0 }
-    ));
+    let v = Violation::OptionLengthOutOfRange { number: 4, len: 0 };
+    assert!(ignored(&violations(&bytes), v));
+    assert!(has(&violations_strict(&bytes), v));
     // Uri-Host empty (min 1).
     let bytes = message(CON, GET, 1, &[], &[opt(3, b"")], &[]);
     assert!(has(
@@ -176,12 +214,19 @@ fn option_length_ranges() {
         &violations(&bytes),
         Violation::OptionLengthOutOfRange { number: 5, len: 1 }
     ));
-    // Observe 4 bytes (max 3).
-    let bytes = message(CON, GET, 1, &[], &[opt(6, &[0, 0, 0, 1])], &[]);
+    // Uri-Host (3, critical) empty: also a violation in strict mode.
+    let bytes = message(CON, GET, 1, &[], &[opt(3, b"")], &[]);
     assert!(has(
-        &violations(&bytes),
-        Violation::OptionLengthOutOfRange { number: 6, len: 4 }
+        &violations_strict(&bytes),
+        Violation::OptionLengthOutOfRange { number: 3, len: 0 }
     ));
+    // Observe (6, elective) 4 bytes (max 3): ignored by default, violation
+    // when strict.
+    let bytes = message(CON, GET, 1, &[], &[opt(6, &[0, 0, 0, 1])], &[]);
+    let v = Violation::OptionLengthOutOfRange { number: 6, len: 4 };
+    assert!(ignored(&violations(&bytes), v));
+    assert!(!has(&violations(&bytes), v));
+    assert!(has(&violations_strict(&bytes), v));
     // Proxy-Uri at 1034 bytes is fine; 1035 is too long.
     let ok = vec![b'a'; 1034];
     let bytes = message(CON, GET, 1, &[], &[opt(35, &ok)], &[]);

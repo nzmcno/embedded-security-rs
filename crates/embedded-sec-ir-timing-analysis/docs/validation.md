@@ -73,5 +73,31 @@ Open issues (non-blocking):
 - `Pulse`, `Frame`, `Cluster`, `Tolerance`, `Level` are not `#[non_exhaustive]`; acceptable for
   plain value types but a future field addition to `Pulse`/`Frame` would be breaking.
 - RC-5: a final space with no following pulse is always treated as the trailing gap.
+  (Resolved in followup-03, see below.)
 
 Compile confidence (estimate): high.
+
+## Follow-up (followup-03)
+
+Validation: **NOT_RUN**. Date: 2026-12-19. Authoring only; nothing was compiled or executed.
+
+- Resolved reviewer-16 open item "RC-5: a final space with no following pulse is always
+  treated as the trailing gap". `rc5::decode` now requires a non-zero final space to last at
+  least `rc5::MIN_TRAILING_GAP_US` (4 × 889 µs = 3556 µs), else `DecodeError::Truncated`;
+  zero-length final spaces are ignored. Source for the order of magnitude: SB-Projects RC-5
+  page (fetched 2026-12-19): message ~25 ms, repeated every 114 ms while a key is held
+  (≈ 89 ms idle). The page states no explicit minimum pause; the threshold is a conservative
+  crate choice above the longest in-frame space at ±50 % tolerance (2667 µs).
+- New tests (not run): `src/protocol/rc5.rs` unit tests `min_trailing_gap_value`,
+  `accepts_long_trailing_gap`, `trailing_gap_threshold_boundary` (min / min − 1),
+  `short_final_space_is_truncated` (1, 889, 1778 µs), `zero_length_final_space_is_ignored`,
+  `last_bit_zero_with_and_without_gap`; `tests/protocols.rs`
+  `rc5_final_space_must_be_an_inter_frame_gap` (incl. `identify` → `Unknown` with
+  `rc5: Truncated`), `rc5_last_bit_zero_layout_and_gap`; `tests/properties.rs`
+  `rc5_round_trip_with_trailing_gap`.
+- Hand derivation of the last-bit-0 fixture (command 0x34): the `EXAMPLE` tail runs
+  `MM SS M` (bits 1, 0 = `MS`, `SM`) become `MM S M` (bits 0, 0 = `MS`, `MS`, final idle half
+  dropped), so the 19-entry literal ends `…, D, D, D, H, H` with 26 visible half bits.
+- Existing fixtures all end on a mark and are unaffected.
+- Residual: the threshold is fixed; a custom `Tolerance` whose absolute floor exceeds 889 µs
+  could make in-frame spaces longer than it (outside the documented design range).

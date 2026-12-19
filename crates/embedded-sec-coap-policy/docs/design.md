@@ -46,7 +46,9 @@ error granularity anyway (each format error is a distinct, reportable cause).
 - `OptionKind`, `OptionDefinition`, `ValueFormat`, `is_critical`, `is_unsafe`,
   `is_no_cache_key`, `is_reserved_option_number`, `decode_uint`, `BlockValue`
 - `Code`, `CodeKind`, `Method`, `MessageType`, `Header`
-- `validate_message(&Message, &mut Findings<N>) -> u32`
+- `validate_message(&Message, &mut Findings<N>) -> u32` (default policy) and
+  `validate_message_with_policy(&Message, &CoapPolicy, &mut Findings<N>) -> u32`
+  (reads only `strict_elective_options`)
 - `assess_message(&Message, &MessageContext, &CoapPolicy, &mut Findings<N>) -> u32`
 - `CoapMonitor::inspect(&[u8], &MessageContext, &CoapPolicy, &mut Findings<N>)`
 
@@ -73,7 +75,29 @@ No heap; `Findings<N>` caller-sized; `CoapMonitor` ~64 bytes; counters saturate.
 
 `Error` is `Copy`, `#[non_exhaustive]`, `Display` + `core::error::Error`. Rule
 violations are findings, so one message can yield many. `Findings` counts dropped
-entries; `validate_message`/`assess_message` return the produced count.
+entries; `validate_message`/`assess_message` return the produced count
+(`validate_message*` counts `ProtocolViolation`s only, not Info notes).
+
+## Malformed elective options (followup-03)
+
+RFC 7252 §5.4.5: each supernumerary occurrence of a non-repeatable option "MUST
+be treated like an unrecognized option"; §5.4.3: an option value whose length is
+outside the defined range (in a request) "MUST be treated like an unrecognized
+option"; §5.4.1: unrecognized elective options "MUST be silently ignored";
+§5.4.6: odd number = critical, even = elective (quotes checked against the
+rfc-editor.org text, 2026-12-19).
+
+`CoapPolicy::strict_elective_options` (default `false`):
+
+| Option class | default (`false`) | strict (`true`) |
+|---|---|---|
+| elective, repeated / wrong length | `IgnoredElectiveOption(v)` (Info), occurrence skipped, not counted | `ProtocolViolation(v)` (Medium) |
+| critical, repeated / wrong length | `ProtocolViolation(v)` | `ProtocolViolation(v)` |
+
+The Info note keeps the observation visible to an auditor while matching what a
+conforming endpoint does. `CoapMonitor` counts the notes in
+`Counters::ignored_elective_options`. The treatment is applied to responses as
+well as requests (§5.4.3 names requests only).
 
 ## Dependencies and features
 

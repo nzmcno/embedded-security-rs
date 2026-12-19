@@ -49,6 +49,9 @@ case-insensitive per label, and labels containing `.` are not ambiguous.
   defensively if they ever would).
 - Goodbye records never create entries. Inventory length ≤ `N`.
 - `observe` with non-zero opcode or rcode changes no state (RFC 6762 §18.3, §18.11).
+- `ObserveSummary::cache_flush_records` counts only records of responses
+  (QR = 1) in the answer, authority and additional sections; RFC 6762 §10.2
+  defines the cache-flush bit only for Multicast DNS responses (followup-03).
 
 ## Resource limits (estimates)
 

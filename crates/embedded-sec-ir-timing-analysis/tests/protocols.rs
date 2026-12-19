@@ -187,6 +187,52 @@ fn decoders_reject_each_other() {
 }
 
 #[test]
+fn rc5_final_space_must_be_an_inter_frame_gap() {
+    let min = rc5::MIN_TRAILING_GAP_US;
+    assert_eq!(min, 4 * rc5::HALF_BIT_US);
+    // Frame ends on a mark (no trailing space): accepted, as before.
+    assert!(rc5::decode(train(&RC5_05_35), Tolerance::DEFAULT).is_ok());
+    for (gap, ok) in [(89_000, true), (min, true), (min - 1, false), (1778, false), (889, false)] {
+        let mut d = RC5_05_35.to_vec();
+        d.push(gap);
+        let result = rc5::decode(train(&d), Tolerance::DEFAULT);
+        if ok {
+            let f = result.unwrap().value;
+            assert_eq!((f.address, f.command), (5, 0x35), "gap {gap}");
+        } else {
+            assert_eq!(result, Err(DecodeError::Truncated), "gap {gap}");
+        }
+    }
+    // Through identify(): a 2 ms final space is above the 100 µs glitch threshold, so it
+    // reaches the decoder and RC-5 reports truncation; NEC and SIRC reject the leader.
+    let mut d = RC5_05_35.to_vec();
+    d.push(2000);
+    match identify(train(&d), &AnalysisConfig::default()) {
+        Identification::Unknown(r) => assert_eq!(r.rc5, DecodeError::Truncated),
+        Identification::Known(m) => panic!("unexpected {m:?}"),
+        _ => panic!("unexpected variant"),
+    }
+}
+
+#[test]
+fn rc5_last_bit_zero_layout_and_gap() {
+    // S1=1 S2=1 T=0 addr=00101 cmd=110100: the last bit is 0, its idle half merges into the gap.
+    let bits = 0b11_0_00101_110100;
+    let mut d = common::rc5_layout(bits);
+    assert_eq!(d.last(), Some(&889));
+    let f = rc5::decode(train(&d), Tolerance::DEFAULT).unwrap().value;
+    assert_eq!(f.command, 0x34);
+    // Idle second half plus a pause of the SB-Projects order (~89 ms).
+    d.push(889 + 89_000);
+    assert!(rc5::decode(train(&d), Tolerance::DEFAULT).is_ok());
+    // Only the idle second half was captured: truncated.
+    if let Some(last) = d.last_mut() {
+        *last = 889;
+    }
+    assert_eq!(rc5::decode(train(&d), Tolerance::DEFAULT), Err(DecodeError::Truncated));
+}
+
+#[test]
 fn rc5_layout_fixture_matches_literal() {
     // S1=1 S2=1 T=0 addr=00101 cmd=110101.
     assert_eq!(common::rc5_layout(0b11_0_00101_110101), RC5_05_35.to_vec());

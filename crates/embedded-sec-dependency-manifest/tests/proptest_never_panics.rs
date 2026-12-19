@@ -44,13 +44,31 @@ proptest! {
 
     #[test]
     fn spdx_token_soup_never_panics(parts in proptest::collection::vec(
-        prop_oneof![Just("("), Just(")"), Just(" AND "), Just(" OR "), Just(" WITH "), Just("MIT"), Just("X+"), Just("/")],
+        prop_oneof![
+            Just("("), Just(")"), Just(" AND "), Just(" OR "), Just(" WITH "), Just("MIT"),
+            Just("X+"), Just("/"), Just(" and "), Just(" Or "), Just(" AND+ "),
+        ],
         0..64,
-    )) {
+    ), lowercase in any::<bool>()) {
         let text: String = parts.concat();
-        let limits = SpdxLimits::DEFAULT.with_slash_as_or(true);
+        let limits = SpdxLimits::DEFAULT
+            .with_slash_as_or(true)
+            .with_lowercase_operators(lowercase);
         let _ = LicenseExpression::<'_, 64>::parse(text.as_bytes(), &limits)
             .map(|e| e.evaluate(&policy()));
+    }
+
+    #[test]
+    fn mixed_case_operator_words_never_parse_as_ids(word in "[aA][nN][dD]|[oO][rR]|[wW][iI][tT][hH]", plus in any::<bool>()) {
+        // Only exact `AND`/`OR`/`WITH` (and, in lowercase mode, `and`/`or`/`with`)
+        // are operators; no spelling of these words is ever a license id.
+        let text = if plus { format!("MIT OR {word}+") } else { format!("MIT OR {word}") };
+        for lowercase in [false, true] {
+            let limits = SpdxLimits::DEFAULT.with_lowercase_operators(lowercase);
+            if let Ok(e) = LicenseExpression::<'_, 8>::parse(text.as_bytes(), &limits) {
+                prop_assert!(e.leaves().all(|l| !l.id.eq_ignore_ascii_case(word.as_bytes())));
+            }
+        }
     }
 
     #[test]

@@ -7,6 +7,11 @@
   reviewer-15. Unit test `debug_is_a_summary` added. Not run.
 - The claim that version byte `0x03` denotes an ECDSA block is marked
   unverified pending a check against ESP-IDF `esp_secure_boot.h`.
+- Changed (followup-03): `Slot` is now `#[non_exhaustive]` (reviewer-15).
+  Downstream `match` expressions on it need a wildcard arm; the example,
+  README snippet and `SignatureSector` doc snippet were updated. Tests only
+  use `let … else`, `if let`, `matches!` and `==`, so they needed no change.
+  Not compiled, tests not run.
 
 ## 0.1.0 — unreleased
 

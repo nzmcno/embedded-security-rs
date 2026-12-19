@@ -64,3 +64,29 @@ and compare package counts with `cargo metadata`; compare SPDX parse results wit
   not restricted to 3/4; `DocumentRef-x:LicenseRef-y` is evaluated by its `LicenseRef`
   part only (documented).
 - Compile confidence (estimate, not a compilation result): high.
+
+## Follow-up (followup-03)
+
+Validation: **NOT_RUN**. Changes authored 2026-12-19 by static editing only; nothing was
+compiled or executed.
+
+- SPDX operator-looking identifiers (reviewer-22 open item): `src/spdx.rs` lexer now
+  returns `SpdxError::OperatorAsIdentifier` for any spelling of `AND`/`OR`/`WITH` that is
+  not an operator in the current mode, and for those words with a `+` suffix. Grammar
+  checked against SPDX 2.3.1 Annex D (D.1 `idstring = 1*(ALPHA / DIGIT / "-" / ".")`,
+  `license-id` = short identifier from Annex A.1, `simple-expression = license-id /
+  license-id"+" / license-ref`; D.2 operators case-sensitive) and SPDX 3.0.1 Annex B
+  (operators "all upper case or all lower case").
+- Optional SPDX 3.0 lowercase-operator mode: `SpdxLimits::allow_lowercase_operators`
+  (default `false`), builder `with_lowercase_operators`.
+- Root lockfile `version` restricted to 3 or 4 (`LockErrorKind::UnsupportedFormatVersion`,
+  duplicate root `version` → `DuplicateKey`).
+- New tests (not run): `spdx::tests::operator_words_are_never_license_ids`,
+  `spdx::tests::lowercase_operator_mode_spdx_3`, updated `errors` case;
+  `lock::tests::root_format_version_restricted_to_3_or_4`; `error::tests::displays`
+  extended; `tests/integration.rs` `unsupported_lockfile_format_version_is_rejected`,
+  `operator_words_and_lowercase_mode`; proptest token soup now includes lowercase,
+  mixed-case and `AND+` tokens in both modes, plus
+  `mixed_case_operator_words_never_parse_as_ids`. Fuzz target `spdx_expression` covers
+  all four slash/lowercase mode combinations.
+- Residual: a future Cargo lockfile format v5 will be rejected until added explicitly.

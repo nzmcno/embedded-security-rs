@@ -44,6 +44,28 @@ bytes with the same functions and fuse on any (impossible) inconsistency.
 
 `Limits::DEFAULT` = 2048 / 16 / 64 / 64. `NormalizedRecord` ≈ 120 bytes (32-bit).
 
+## RFC 5424 conformance options (followup-03)
+
+`Limits` also carries two conformance flags, both `false` by default:
+
+- `allow_unknown_rfc5424_version`. RFC 5424 §6.2.2 defines only VERSION `1`, and a
+  later version may change the header layout, so parsing it with the version-1 grammar
+  could mislabel fields. Default: reject with `ParseError::UnsupportedVersion` (distinct
+  from `InvalidVersion`, which stays for malformed digits). Opt-in: accept and keep the
+  value in `Rfc5424Record::version`.
+- `strict_sd_param_escapes`. RFC 5424 §6.3.3 requires `]` inside PARAM-VALUE to be
+  escaped. An unescaped `]` cannot end the value early (only an unescaped `"` does), so
+  the parse is unambiguous. Default: lenient, so lines from senders that do not escape
+  `]` still parse; the leniency is reported per record through
+  `StructuredData::has_unescaped_bracket()`. Opt-in strict mode rejects with
+  `InvalidStructuredData`. Unescaped `"` and `\` are not separate cases: `"` ends the
+  value, and §6.3.3 itself says a backslash before another byte is a literal backslash.
+
+The asymmetry is deliberate: a wrong VERSION puts the meaning of every field in doubt,
+while a bare `]` only breaks a rule about how the value is written. `normalize` uses the
+same `Limits`, so a VERSION 2 line with the RFC 5424 shape returns `UnsupportedVersion`.
+It does not fall back to another format.
+
 ## Error model
 
 `ParseError` (Copy, `#[non_exhaustive]`, Display, `core::error::Error`); export uses
@@ -59,6 +81,9 @@ Adversarial lines: bounded work, no panics, terminal-escape and log-forging inje
 neutralised on export, configurable redaction, optional omission of source identifiers.
 
 ## Open questions
+
+- Should `NormalizedRecord` carry the RFC 5424 VERSION and the unescaped-`]` flag? They
+  are currently only on `Rfc5424Record` / `StructuredData`.
 
 - Should RFC 5424 MSG be validated as UTF-8 when the BOM is present? (Currently not; export replaces invalid sequences.)
 - Should key redaction also support prefix/suffix matching (e.g. `*_token`)?

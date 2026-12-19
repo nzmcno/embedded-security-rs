@@ -76,6 +76,11 @@ See `examples/analyze_capture.rs`.
   need a larger `frame_gap_us`.
 - `Deglitch` absorbs glitches into the preceding pulse; leading glitches are dropped.
 - RC-5 toggle semantics across repeated frames are not tracked (single-frame analysis).
+- RC-5 accepts a final space only as an inter-frame gap of at least
+  `rc5::MIN_TRAILING_GAP_US` (4 half bits = 3556 µs, a conservative crate choice; SB-Projects
+  gives ~89 ms idle between 114 ms repeats). A shorter non-zero final space is reported as
+  `DecodeError::Truncated`; a zero-length final space is ignored. The threshold is fixed, not
+  configurable. Frames from `frames()` end on a mark and are unaffected.
 
 ## Reused crates vs. new code
 

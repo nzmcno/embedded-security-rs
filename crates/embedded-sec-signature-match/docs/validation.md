@@ -50,3 +50,21 @@ bytes, and measure throughput and stack use for 1/8/16 patterns.
   - All unit, integration and doc-test expectations were worked out again by hand: every split point, 1-byte chunks, nibble wildcards, `at`/`within` boundaries, result vectors, budget cases, validation-error order, the "LICENSE" offset 49 and the config magic at 10.
 - Fixes made: `tests/matching.rs` `parser_never_panics`: `n >= 1 && n <= 8` → `(1..=8).contains(&n)`. The old form trips clippy `manual_range_contains` under the documented `--all-targets -D warnings`. Lint only, not a compile error.
 - Open issues: `Condition`, `OffsetConstraint`, `Verdict` and `FeedStatus` are not `#[non_exhaustive]` (api.md suggests it for enums that may grow). Changing that now would break the exhaustive `match` in `tests/matching.rs::naive_first`, so it is left to the author.
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved the open issue above (reviewer-13): `#[non_exhaustive]` added to
+  `Condition` (`src/rule.rs`), `OffsetConstraint` (`src/pattern.rs`),
+  `FeedStatus` and `Verdict` (`src/scanner.rs`). In-crate matches stay
+  exhaustive (the attribute only affects other crates). The two exhaustive
+  `match c { .. }` expressions on `OffsetConstraint` in `tests/matching.rs`
+  (`naive_first` and `chunked_equals_reference`) now end with a
+  `_ => unreachable!(..)` arm; the `constraint()` strategy only produces the
+  three existing variants. The example, fuzz targets and doc tests only
+  construct or compare these enums, so they needed no change.
+- `#[derive(Default)]` with `#[default] Anywhere` on a `#[non_exhaustive]`
+  enum is permitted (only a `#[non_exhaustive]` *variant* cannot be
+  `#[default]`).
+- Run later: `cargo test --test matching` and the commands listed above.

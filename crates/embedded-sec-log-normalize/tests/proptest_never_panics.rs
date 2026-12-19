@@ -15,6 +15,12 @@ proptest! {
             let counted: usize = r.structured_data.elements().map(|e| e.params().count()).sum();
             prop_assert_eq!(counted, usize::from(r.structured_data.param_count()));
         }
+        let strict = l
+            .with_strict_sd_param_escapes(true)
+            .with_unknown_rfc5424_version(true);
+        if let Ok(r) = parse_rfc5424(&data, &strict) {
+            prop_assert!(!r.structured_data.has_unescaped_bracket());
+        }
         let _ = parse_rfc3164(&data, &l);
         let _ = parse_esp_idf(&data, &l);
         if let Ok(line) = parse_logfmt(&data, &l) {

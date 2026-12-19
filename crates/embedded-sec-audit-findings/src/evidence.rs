@@ -3,7 +3,12 @@
 use crate::Error;
 
 /// Where inside an artifact the evidence is located.
+///
+/// `#[non_exhaustive]`: further locator kinds may be added; code outside this
+/// crate that matches on a `Locator` needs a wildcard arm. Variants can still
+/// be constructed directly.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Locator {
     /// A byte range `[offset, offset + length)` inside the artifact.
     ByteRange {

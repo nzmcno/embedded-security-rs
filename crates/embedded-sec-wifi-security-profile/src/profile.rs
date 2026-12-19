@@ -315,6 +315,37 @@ mod tests {
     }
 
     #[test]
+    fn wpa3_personal_and_akm13_labels_are_akm_defined() {
+        // followup-03: the WEP/TKIP exclusion is NOT applied to the
+        // WPA3-Personal labels (the cited AOSP paraphrase checks ciphers only
+        // for WPA3-Enterprise; see docs/design.md). The cipher problem is
+        // still reported by `assess` as `TkipCipherSuite` / `WepCipherSuite`.
+        // TKIP = 00-0F-AC:2, WEP-104 = 00-0F-AC:5, CCMP-128 = 00-0F-AC:4.
+        let sae_tkip_group = rsne_with_ciphers(0x02, 0x04, &[8], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&sae_tkip_group), None, true, false),
+            SecurityProfile::Wpa3Personal
+        );
+        let sae_wep_group = rsne_with_ciphers(0x05, 0x04, &[8], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&sae_wep_group), None, true, false),
+            SecurityProfile::Wpa3Personal
+        );
+        let transition_tkip = rsne_with_ciphers(0x04, 0x02, &[2, 8], MFPC);
+        assert_eq!(
+            classify(Some(&transition_tkip), None, true, false),
+            SecurityProfile::Wpa3PersonalTransition
+        );
+        // AKM 13 (FT-802.1X-SHA384) alone stays `Wpa2Enterprise` (unchanged;
+        // see docs/design.md "WPA3-Personal ciphers and AKM 13").
+        let akm13 = rsne_with(&[13], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&akm13), None, true, false),
+            SecurityProfile::Wpa2Enterprise
+        );
+    }
+
+    #[test]
     fn akm_types_21_to_23() {
         fn c(akms: &[u8], caps: u16) -> SecurityProfile {
             classify(Some(&rsne_with(akms, caps)), None, true, false)

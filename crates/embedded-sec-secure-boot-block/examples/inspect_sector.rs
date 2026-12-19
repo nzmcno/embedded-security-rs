@@ -41,6 +41,8 @@ fn main() {
             }
             Slot::Erased => println!("slot {i}: erased"),
             Slot::Invalid(e) => println!("slot {i}: invalid ({e})"),
+            // `Slot` is `#[non_exhaustive]`; future states land here.
+            _ => println!("slot {i}: unrecognised slot state"),
         }
     }
     println!("trailing padding erased: {:?}", sector.trailing_padding_is_erased());

@@ -56,6 +56,18 @@ Empty (§4.3), reserved option numbers (§12.2), unknown critical options (§5.4
 repeated non-repeatable options (§5.4.5), value lengths outside the registry range
 (§5.4.3, §5.10), invalid UTF-8 in string options, Block SZX 7 (RFC 7959 §2.2).
 
+Elective options (even numbers, §5.4.6): RFC 7252 §5.4.5 (supernumerary
+occurrences) and §5.4.3 (length outside the defined range) say such an
+occurrence "MUST be treated like an unrecognized option", and unrecognized
+elective options are silently ignored (§5.4.1). By default the crate follows
+this: a repeated or wrong-length elective occurrence is recorded as an
+Info-level `FindingKind::IgnoredElectiveOption(Violation)`, is not counted as a
+violation, and its value is not checked further. Set
+`CoapPolicy::strict_elective_options = true` (or
+`.with_strict_elective_options(true)`) and call `validate_message_with_policy`
+(the monitor reads the policy) to report them as `ProtocolViolation`s instead,
+for strict conformance audits. Critical options are always violations.
+
 Policy findings (`FindingKind`): missing OSCORE option when required (High),
 Proxy-Uri/Proxy-Scheme, Uri-Host mismatch, Confirmable request to a multicast
 destination (§8.1, caller metadata), block size and transfer size above limits,
@@ -81,6 +93,10 @@ Option properties derived from the number (§5.4.6): `is_critical`, `is_unsafe`,
   request) and Content-Format payload validity are not checked.
 - Uint values with leading zero bytes ("SHOULD be minimal") are accepted.
 - Unknown elective options are silently accepted, as the RFC requires.
+- §5.4.3 words the length rule for requests only; the crate applies the same
+  elective/critical treatment to responses (documented choice).
+- `CoapMonitor` Observe accounting reads the first Observe option's value even
+  if its length is outside 0–3 bytes (a conforming server would ignore it).
 
 ## Reused crates vs. new code
 

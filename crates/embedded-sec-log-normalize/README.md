@@ -54,7 +54,7 @@ See `examples/normalize_lines.rs`.
 | `normalize`, `detect_format`, `NormalizedRecord`, `Field`, `Source`, `RecordTime` | Common view |
 | `Text`, `Escapes`, `TextBytes` | Borrowed text with lazy unescape; redacting `Debug` |
 | `write_json_line`, `ExportPolicy`, `ExportStats` | JSON Lines export |
-| `Limits` | Line length, SD element/param and logfmt pair caps |
+| `Limits` | Line length, SD element/param and logfmt pair caps; RFC 5424 conformance options (`allow_unknown_rfc5424_version`, `strict_sd_param_escapes`) |
 
 ## Resource use (estimates, not measurements)
 
@@ -66,6 +66,15 @@ See `examples/normalize_lines.rs`.
 ## Limitations and unsupported cases
 
 - One line per call; no transport, framing (RFC 6587 octet counting) or multi-line joining.
+- RFC 5424 VERSION: only `1` is defined (§6.2.2). Other well-formed values (`2..=999`)
+  fail with `ParseError::UnsupportedVersion` by default. With
+  `Limits::with_unknown_rfc5424_version(true)` they are parsed with the version-1 grammar
+  and kept in `Rfc5424Record::version`; `NormalizedRecord` does not carry the version.
+- RFC 5424 PARAM-VALUE: an unescaped `]` (§6.3.3 requires `\]`) is accepted by default
+  and reported by `StructuredData::has_unescaped_bracket()`;
+  `Limits::with_strict_sd_param_escapes(true)` rejects it with `InvalidStructuredData`.
+  A backslash before any byte other than `"`, `\` or `]` is a literal backslash, as the
+  RFC specifies, in both modes. `NormalizedRecord` does not carry the flag.
 - RFC 3164 parsing is heuristic; timestamps without a year are kept as text only.
 - Time zones other than numeric offsets/`Z` are not supported; leap seconds are rejected;
   `T`/`Z` must be uppercase.

@@ -79,3 +79,16 @@ cd fuzz && cargo +nightly fuzz run parse_and_observe -- -max_total_time=600
 - No definite compile errors found. Open: RFC 6762 §10.2 says the cache-flush
   bit is only set in responses, but `ObserveSummary::cache_flush_records` also
   counts known-answer records in queries (statistic only; inventory unaffected).
+
+## Follow-up (followup-03)
+
+Validation: NOT_RUN. Static edit only; nothing was compiled or executed.
+
+- Resolved the reviewer-21 open item: `Inventory::observe` increments
+  `ObserveSummary::cache_flush_records` only when the message is a response
+  (RFC 6762 §10.2). `records()` already covers exactly the answer, authority
+  and additional sections.
+- New integration test `cache_flush_statistic_counts_response_records_only`
+  (`tests/inventory.rs`); `queries_count_unicast_bit_and_do_not_update_inventory`
+  now also asserts the statistic is 0.
+- Run later: `cargo test --test inventory` and the commands listed above.

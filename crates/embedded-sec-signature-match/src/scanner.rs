@@ -6,6 +6,7 @@ use crate::{Condition, Error, OffsetConstraint, Pattern, PatternByte, Rule};
 
 /// Outcome of [`Scanner::feed`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum FeedStatus {
     /// The whole chunk was scanned.
     Continue,
@@ -15,6 +16,7 @@ pub enum FeedStatus {
 
 /// Per-rule decision.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Verdict {
     /// The condition is satisfied (final; matching is monotonic).
     Matched,
