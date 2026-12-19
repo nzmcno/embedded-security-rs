@@ -1,0 +1,31 @@
+[package]
+name = "embedded-sec-wifi-security-profile-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-wifi-security-profile]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "parse_rsne"
+path = "fuzz_targets/parse_rsne.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "assess_ies"
+path = "fuzz_targets/assess_ies.rs"
+test = false
+doc = false
+bench = false
