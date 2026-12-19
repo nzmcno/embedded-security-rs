@@ -51,7 +51,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-hid-descriptor-inspect`](crates/embedded-sec-hid-descriptor-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-i2c-inventory`](crates/embedded-sec-i2c-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
 | [`embedded-sec-ir-timing-analysis`](crates/embedded-sec-ir-timing-analysis/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-lora-metadata`](crates/embedded-sec-lora-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-lora-metadata`](crates/embedded-sec-lora-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
 | [`embedded-sec-modbus-observation`](crates/embedded-sec-modbus-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-08 |
 | [`embedded-sec-mqtt-policy`](crates/embedded-sec-mqtt-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-14 |
 | [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
@@ -64,7 +64,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-signature-match`](crates/embedded-sec-signature-match/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-13 |
 | [`embedded-sec-snmp-metadata`](crates/embedded-sec-snmp-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-usb-descriptor-audit`](crates/embedded-sec-usb-descriptor-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
 | [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-report-export`](crates/embedded-sec-report-export/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-resource-budget`](crates/embedded-sec-resource-budget/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |

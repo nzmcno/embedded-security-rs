@@ -13,7 +13,9 @@ impl<'a> Reader<'a> {
         Self { data, pos: 0 }
     }
 
-    /// Number of bytes consumed so far.
+    /// Number of bytes consumed so far (only used by unit tests; library code
+    /// tracks lengths through slices).
+    #[cfg(test)]
     pub(crate) const fn position(&self) -> usize {
         self.pos
     }
