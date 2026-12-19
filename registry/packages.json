@@ -361,6 +361,20 @@
       "tests": "SB-Projects example layouts, jitter, glitch merge, proptest round trips under jitter, fuzz"
     },
     {
+      "name": "embedded-sec-lora-metadata",
+      "capability": "lora-metadata",
+      "path": "crates/embedded-sec-lora-metadata",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-lora-metadata",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e1f2d2dd5c5d8e92ae9092b4201de5db863213ac25f06482d088fe6e74ebce6d",
+      "files": 25,
+      "tests": "24 unit, 12 integration, 3 proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-modbus-observation",
       "capability": "modbus-observation",
       "path": "crates/embedded-sec-modbus-observation",
@@ -707,6 +721,20 @@
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-04.md"
       }
+    },
+    {
+      "name": "embedded-sec-zigbee-metadata",
+      "capability": "zigbee-metadata",
+      "path": "crates/embedded-sec-zigbee-metadata",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-zigbee-metadata",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e1f2d2dd5c5d8e92ae9092b4201de5db863213ac25f06482d088fe6e74ebce6d",
+      "files": 30,
+      "tests": "~41 unit, 25 integration, 4 proptest, fuzz; CRC-16/KERMIT 0x2189"
     }
   ]
 }

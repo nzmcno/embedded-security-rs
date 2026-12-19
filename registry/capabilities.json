@@ -1175,34 +1175,60 @@
       "package": "embedded-sec-zigbee-metadata",
       "priority": "P1",
       "scope": "Offline public frame metadata validation",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/ieee802154",
+        "https://github.com/rust-iot/rust-ieee802.15.4",
+        "https://crates.io/crates/dot15d4-frame",
+        "https://crates.io/crates/zigbee-core",
+        "https://crates.io/crates/panweave-codec",
+        "https://crates.io/crates/zigbee-primitives"
+      ],
+      "gap": "No crate parses 802.15.4 MAC plus Zigbee NWK/APS cleartext metadata tolerantly without allocation or keys and yields policy findings with bounded frame-counter tracking.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-19",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-zigbee-metadata",
+      "dependencies": [
+        {
+          "name": "ieee802154",
+          "version": "0.6.1",
+          "license": "0BSD",
+          "optional": true
+        },
+        {
+          "name": "byte",
+          "version": "0.2.4",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e1f2d2dd5c5d8e92ae9092b4201de5db863213ac25f06482d088fe6e74ebce6d"
     },
     {
       "id": "lora-metadata",
       "package": "embedded-sec-lora-metadata",
       "priority": "P1",
       "scope": "Offline public packet metadata validation",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/lorawan",
+        "https://github.com/lora-rs/lora-rs",
+        "https://crates.io/crates/lorawan-encoding",
+        "https://crates.io/crates/pamoja-lorawan",
+        "https://crates.io/crates/lora-packet"
+      ],
+      "gap": "No key-free no_std LoRaWAN analyzer checking FPort/FOpts rules, regional size, FCnt and DevNonce reuse with typed findings; existing crates couple parsing to crypto.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-19",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-lora-metadata",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e1f2d2dd5c5d8e92ae9092b4201de5db863213ac25f06482d088fe6e74ebce6d"
     },
     {
       "id": "ir-timing-analysis",

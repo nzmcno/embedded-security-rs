@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-snmp-metadata-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-snmp-metadata]
+path = ".."
+
+# Keep this crate out of any parent workspace.
+[workspace]
+
+[[bin]]
+name = "parse_message"
+path = "fuzz_targets/parse_message.rs"
+test = false
+doc = false
+bench = false

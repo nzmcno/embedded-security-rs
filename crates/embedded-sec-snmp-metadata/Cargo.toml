@@ -1,0 +1,27 @@
+[package]
+name = "embedded-sec-snmp-metadata"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Read-only, allocation-free SNMP v1/v2c/v3 message metadata extraction and policy findings. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "snmp", "ber"]
+categories = ["no-std", "embedded", "parser-implementations", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; currently no effect (the crate never allocates).
+alloc = []
+# Reserved; currently no effect beyond `alloc`.
+std = ["alloc"]
+
+[dependencies]
+# Constant-time comparison of the community string against caller-supplied
+# known-default strings. `default-features = false` keeps it `no_std`.
+subtle = { version = "2.5", default-features = false }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
