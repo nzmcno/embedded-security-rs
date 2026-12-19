@@ -16,7 +16,13 @@
       "validation": "NOT_RUN",
       "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
       "files": 22,
-      "tests": "synthetic frames, truncations, 8 finding kinds, TTL/window boundaries; proptest; fuzz parse_arp"
+      "tests": "synthetic frames, truncations, 8 finding kinds, TTL/window boundaries; proptest; fuzz parse_arp",
+      "independent_review": {
+        "reviewer": "reviewer-03",
+        "definite_errors_fixed": "0 code (2 README size estimates)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-03.md"
+      }
     },
     {
       "name": "embedded-sec-artifact-digest",
@@ -250,7 +256,13 @@
       "validation": "NOT_RUN",
       "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
       "files": 20,
-      "tests": "truth tables, every deviation kind, suppression, rate window, overflow; proptest"
+      "tests": "truth tables, every deviation kind, suppression, rate window, overflow; proptest",
+      "independent_review": {
+        "reviewer": "reviewer-03",
+        "definite_errors_fixed": "0 code (2 README size estimates)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-03.md"
+      }
     },
     {
       "name": "embedded-sec-network-flow-summary",
@@ -264,7 +276,13 @@
       "validation": "NOT_RUN",
       "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
       "files": 22,
-      "tests": "directions/flags, capacity, idle reclaim, LRU, expiry, top-K; proptest conservation; etherparse bridge tests"
+      "tests": "directions/flags, capacity, idle reclaim, LRU, expiry, top-K; proptest conservation; etherparse bridge tests",
+      "independent_review": {
+        "reviewer": "reviewer-03",
+        "definite_errors_fixed": "0 code (2 README size estimates)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-03.md"
+      }
     },
     {
       "name": "embedded-sec-partition-inspect",

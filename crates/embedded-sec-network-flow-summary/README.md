@@ -65,7 +65,7 @@ See `examples/summarize.rs`.
 
 - `FlowRecord` ≈ 104 bytes; `Option<FlowRecord>` ≤ 112 bytes.
 - `FlowTable<N>` ≈ `112 × N + 150` bytes (N = 64 → ≈ 7.3 KiB). Place large tables in a `static` (e.g. via `static_cell`) rather than on the stack.
-- `TopFlows<K>` ≈ `8 × K + 8` bytes on 32-bit targets (borrowed references).
+- `TopFlows<K>` ≈ `4 × K + 4` bytes on 32-bit targets (`8 × K + 8` on 64-bit hosts; borrowed references).
 - `record`, `get`, `poll_expired`, `remove`: O(N) linear scans. `top_by_bytes::<K>`: O(N·K). No recursion, no allocation.
 
 ## Limitations and unsupported cases

@@ -60,7 +60,7 @@ See `examples/watch.rs`.
 
 - `Binding` ≈ 32 bytes, `Option<Binding>` ≈ 40; pending request ≈ 16 (+8 for `Option`).
 - `ArpMonitor<N, R>` ≈ `40 × N + 24 × R + 64` bytes (N = 64, R = 16 → ≈ 3 KiB).
-- `Findings<M>` ≈ `40 × M + 16` bytes.
+- `Findings<M>` ≈ `48 × M + 16` bytes (largest variant `InconsistentMapping`: 40 bytes of fields + tag, 8-byte aligned).
 - Per observation O(N + R); parsing O(1) (fixed 28/14/4-byte reads). No allocation, no recursion.
 
 ## Limitations and unsupported cases
