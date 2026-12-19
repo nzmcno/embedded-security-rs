@@ -61,3 +61,11 @@ Fixes made: none needed. No definite errors found.
 Open issues (minor, not errors):
 - Every rounding step in the MCV bound (floor of `p̂`, floor of `isqrt`, floor of `·2576/1000`, truncated `log2`) lowers `p_u`. That makes `bits_per_byte` up to a few Q16 units higher than the exact value, i.e. very slightly less conservative than the real-number formula. Consider rounding `p_u` up if strict conservativeness matters.
 - The log2 error bound (< 2^-14) is an estimate, not a proof. The tests' 66-unit (0.001 bit) and 8-unit tolerances are generous compared with the expected ≤ 3-unit error.
+
+## Follow-up (coordinator)
+
+- MCV `p_u` now rounds up at every fixed-point step (reviewer-10 open item);
+  `mcv_each_value_once` expectation updated to 59995325 with the derivation
+  inline; tests `mcv_bound_rounds_up` and `isqrt_ceil_values` added. Hand
+  values were cross-checked with integer arithmetic only. Not compiled, not
+  run. Validation: NOT_RUN.

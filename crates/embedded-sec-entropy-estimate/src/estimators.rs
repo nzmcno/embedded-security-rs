@@ -215,6 +215,17 @@ impl MinEntropyEstimate {
     }
 }
 
+/// `ceil(sqrt(n))`.
+fn isqrt_ceil_u128(n: u128) -> u128 {
+    let s = isqrt_u128(n);
+    // s <= 2^64 for any u128 input, and here n <= 2^64 so s <= 2^32: no overflow.
+    if s.saturating_mul(s) < n {
+        s + 1
+    } else {
+        s
+    }
+}
+
 /// `-log2(p)` for a Q32 probability `p` in `(0, 2^32]`, clamped to 0..=8 bits.
 fn neg_log2_q32(p: u128) -> EntropyBits {
     let p64 = u64::try_from(p).unwrap_or(u64::MAX);
@@ -240,16 +251,22 @@ pub(crate) fn mcv_from_max(
     let l = u128::from(total);
     let m = u128::from(max_count.min(total));
     // p̂ in Q32, <= 2^32.
+    // p̂ in Q32, <= 2^32 (floored: reported as the point estimate).
     let p_hat = ((m << 32) / l).min(Q32_ONE);
+    // The bound rounds every fixed-point step up, so truncation can never
+    // make p_u smaller (less conservative) than the exact SP 800-90B value:
+    // p̂_up >= m/L >= p̂, hence m/L * (1 - m/L) <= p̂_up * (1 - p̂).
+    let p_hat_up = (m << 32).div_ceil(l).min(Q32_ONE);
     let delta = if total > 1 {
-        // p̂ (1 - p̂) in Q64 (<= 2^62), divided by L - 1.
-        let var_q64 = p_hat * (Q32_ONE - p_hat) / (l - 1);
-        let sd_q32 = isqrt_u128(var_q64);
-        sd_q32 * 2576 / 1000
+        // Upper bound of p̂ (1 - p̂) in Q64 (<= 2^64), divided by L - 1.
+        let var_q64 = (p_hat_up * (Q32_ONE - p_hat)).div_ceil(l - 1);
+        let sd_q32 = isqrt_ceil_u128(var_q64);
+        // 2.576 >= z(0.995) = 2.5758..., rounded up as well.
+        (sd_q32 * 2576).div_ceil(1000)
     } else {
         0
     };
-    let p_upper = (p_hat + delta).min(Q32_ONE);
+    let p_upper = (p_hat_up + delta).min(Q32_ONE);
     Ok(MinEntropyEstimate {
         most_common,
         max_count,
@@ -382,10 +399,39 @@ mod tests {
         assert_eq!(e.p_hat_q32(), 1 << 24);
         assert_eq!(e.point(), EntropyBits::MAX_PER_BYTE);
         // p̂(1-p̂)/(L-1) = (1/256)(255/256)/255 = 2^-16 exactly, sqrt = 2^-8.
-        // delta = 2^24 * 2576 / 1000 = 43218108 (floor), p_u = 59995324 (Q32).
-        assert_eq!(e.p_upper_q32(), 59_995_324);
+        // delta = ceil(2^24 * 2576 / 1000) = ceil(43218108.416) = 43218109,
+        // p_u = 2^24 + 43218109 = 59995325 (Q32).
+        assert_eq!(e.p_upper_q32(), 59_995_325);
         // -log2(3.576 / 256) = 8 - log2(3.576) = 6.161653... -> 403810.1 Q16.
         assert!(close(e.bits_per_byte(), 403_810), "got {}", e.bits_per_byte().to_q16());
+    }
+
+    #[test]
+    fn mcv_bound_rounds_up() {
+        // 3 samples, most common value twice: p = 2/3.
+        // p̂ = floor(2^33 / 3) = 2863311530, p̂_up = 2863311531.
+        // p(1-p) upper bound = 2863311531 * (2^32 - 2863311530)
+        //   = 2863311531 * 1431655766 = 4099276463210437746 (Q64),
+        // / (L - 1) = 2 -> 2049638231605218873 (exact).
+        // isqrt = 1431655765 (1431655765^2 = 2049638229457735225 < n), so the
+        // ceiling is 1431655766.
+        let e = min_entropy_mcv(&[7, 7, 8]).unwrap();
+        assert_eq!(e.p_hat_q32(), 2_863_311_530);
+        // delta = ceil(1431655766 * 2576 / 1000) = ceil(3687945253.216) =
+        // 3687945254; p̂_up + delta exceeds 2^32, so p_u saturates at 1.
+        assert_eq!(e.p_upper_q32(), 1 << 32);
+        assert_eq!(e.bits_per_byte(), EntropyBits::ZERO);
+    }
+
+    #[test]
+    fn isqrt_ceil_values() {
+        assert_eq!(super::isqrt_ceil_u128(0), 0);
+        assert_eq!(super::isqrt_ceil_u128(1), 1);
+        assert_eq!(super::isqrt_ceil_u128(2), 2);
+        assert_eq!(super::isqrt_ceil_u128(4), 2);
+        assert_eq!(super::isqrt_ceil_u128(5), 3);
+        assert_eq!(super::isqrt_ceil_u128(1 << 48), 1 << 24);
+        assert_eq!(super::isqrt_ceil_u128((1 << 48) + 1), (1 << 24) + 1);
     }
 
     #[test]
