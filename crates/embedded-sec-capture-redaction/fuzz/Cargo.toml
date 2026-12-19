@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-capture-redaction-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep this package out of the repository's convenience workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-capture-redaction = { path = "..", features = ["pseudonymize"] }
+
+[[bin]]
+name = "redact_frames"
+path = "fuzz_targets/redact_frames.rs"
+test = false
+doc = false
+bench = false

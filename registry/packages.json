@@ -89,6 +89,20 @@
       "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz"
     },
     {
+      "name": "embedded-sec-i2c-inventory",
+      "capability": "i2c-inventory",
+      "path": "crates/embedded-sec-i2c-inventory",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-i2c-inventory",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
+      "files": 21,
+      "tests": "19 unit, 13 embedded-hal-mock, 2 proptest, 1 integration"
+    },
+    {
       "name": "embedded-sec-network-baseline",
       "capability": "network-baseline",
       "path": "crates/embedded-sec-network-baseline",
@@ -129,6 +143,20 @@
       "commit": "5859adc35fe914f19c6418c73acb23b1979de9eb2b459e3c5ab3f71ac239c091",
       "files": 29,
       "tests": "48 unit + 38 integration (round trips LE/BE, 24 malformed/boundary, streaming) + 5 proptest + 1 fuzz target"
+    },
+    {
+      "name": "embedded-sec-service-inventory",
+      "capability": "service-inventory",
+      "path": "crates/embedded-sec-service-inventory",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-service-inventory",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
+      "files": 23,
+      "tests": "36 unit, 5 integration, 4 proptest"
     },
     {
       "name": "embedded-sec-wifi-channel-metrics",

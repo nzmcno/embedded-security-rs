@@ -1,0 +1,32 @@
+[package]
+name = "embedded-sec-capture-redaction"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "In-place, header-aware redaction of MAC/IP identifiers and payloads in captured frames for no_std. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "redaction", "privacy", "pcap"]
+categories = ["no-std", "embedded", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+# Keyed pseudonymisation of addresses with HMAC-SHA256 (RustCrypto).
+pseudonymize = ["dep:hmac", "dep:sha2", "dep:zeroize"]
+
+[dependencies]
+# Repository MSRV rule (standards/embedded.md): hmac 0.12 / sha2 0.10 share
+# digest 0.10 and build on Rust 1.81; hmac 0.13 (MSRV 1.85) and sha2 0.11
+# (MSRV 1.85-1.88) do not. API checked against local sha2-0.10.9 and
+# digest-0.10.7 sources.
+hmac = { version = "0.12", default-features = false, optional = true }
+sha2 = { version = "0.10", default-features = false, optional = true }
+# zeroize 1.9 requires Rust 1.85.
+zeroize = { version = ">=1.6, <1.9", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

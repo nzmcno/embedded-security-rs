@@ -1,0 +1,29 @@
+[package]
+name = "embedded-sec-capture-records-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep this package out of the repository's convenience workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-capture-records = { path = ".." }
+
+[[bin]]
+name = "pcap_reader"
+path = "fuzz_targets/pcap_reader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "meta_decode"
+path = "fuzz_targets/meta_decode.rs"
+test = false
+doc = false
+bench = false

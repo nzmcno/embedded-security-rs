@@ -625,17 +625,35 @@
       "package": "embedded-sec-service-inventory",
       "priority": "P1",
       "scope": "Record explicitly authorized service metadata",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/nmap_xml_parser",
+        "https://crates.io/crates/gossan-core",
+        "https://crates.io/crates/rustnmap-fingerprint",
+        "https://crates.io/crates/tmf638-service-inventory"
+      ],
+      "gap": "No no_std fixed-capacity authorization-tagged inventory of reported service metadata with merge, diff and redacted export found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-21",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-service-inventory",
+      "dependencies": [
+        {
+          "name": "serde",
+          "version": "1.0.230",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1"
     },
     {
       "id": "mdns-inventory",
@@ -795,17 +813,42 @@
       "package": "embedded-sec-i2c-inventory",
       "priority": "P1",
       "scope": "Authorized peripheral inventory records and adapter contracts",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/rust-embedded/embedded-hal/blob/embedded-hal-v1.0.0/embedded-hal/src/i2c.rs",
+        "https://github.com/dbrgn/embedded-hal-mock/blob/v0.11.1/src/eh1/i2c.rs",
+        "https://docs.rs/dvcdbg/0.3.0/dvcdbg/scanner/",
+        "https://crates.io/crates/embedded-hal-bus",
+        "https://www.nxp.com/docs/en/user-guide/UM10204.pdf"
+      ],
+      "gap": "No crate combines I2C inventory records and reserved-address classification with an allowlist-gated, budgeted presence check over embedded-hal 1.0.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-21",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-i2c-inventory",
+      "dependencies": [
+        {
+          "name": "embedded-hal",
+          "version": "1.0",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "embedded-hal-mock",
+          "version": "0.11",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1"
     },
     {
       "id": "modbus-observation",
