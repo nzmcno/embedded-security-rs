@@ -706,7 +706,13 @@
       "validation": "NOT_RUN",
       "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc",
       "files": 21,
-      "tests": "15 protocol vectors with cross-rejection reasoning, negative mutations, Unknown cases, proptest, fuzz"
+      "tests": "15 protocol vectors with cross-rejection reasoning, negative mutations, Unknown cases, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-19",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-19.md"
+      }
     },
     {
       "name": "embedded-sec-report-export",
@@ -900,7 +906,13 @@
       "validation": "NOT_RUN",
       "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc",
       "files": 29,
-      "tests": "hand-derived v2c vector, v1/v2c/v3 cases, truncations, limits, every finding, proptest, fuzz"
+      "tests": "hand-derived v2c vector, v1/v2c/v3 cases, truncations, limits, every finding, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-19",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-19.md"
+      }
     },
     {
       "name": "embedded-sec-ssdp-observation",

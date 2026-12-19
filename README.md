@@ -61,13 +61,13 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
 | [`embedded-sec-ntp-observation`](crates/embedded-sec-ntp-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-pcapng-stream`](crates/embedded-sec-pcapng-stream/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
-| [`embedded-sec-protocol-identify`](crates/embedded-sec-protocol-identify/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-protocol-identify`](crates/embedded-sec-protocol-identify/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-19 |
 | [`embedded-sec-rfid-format-inspect`](crates/embedded-sec-rfid-format-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
 | [`embedded-sec-serial-records`](crates/embedded-sec-serial-records/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-16 |
 | [`embedded-sec-service-inventory`](crates/embedded-sec-service-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
 | [`embedded-sec-signal-statistics`](crates/embedded-sec-signal-statistics/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-10 |
 | [`embedded-sec-signature-match`](crates/embedded-sec-signature-match/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-13 |
-| [`embedded-sec-snmp-metadata`](crates/embedded-sec-snmp-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-snmp-metadata`](crates/embedded-sec-snmp-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-19 |
 | [`embedded-sec-ssdp-observation`](crates/embedded-sec-ssdp-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-usb-descriptor-audit`](crates/embedded-sec-usb-descriptor-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-20 |
 | [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
