@@ -13,13 +13,23 @@
       ]
     },
     {
+      "name": "libfuzzer-sys",
+      "version": "0.4",
+      "license": "(MIT OR Apache-2.0) AND NCSA",
+      "optional_or_dev": "fuzz-only",
+      "used_by": [
+        "embedded-sec-pcapng-stream"
+      ]
+    },
+    {
       "name": "proptest",
       "version": "1",
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev",
       "used_by": [
         "embedded-sec-wifi-channel-metrics",
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-pcapng-stream"
       ]
     },
     {

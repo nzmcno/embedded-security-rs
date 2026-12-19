@@ -461,17 +461,38 @@
       "package": "embedded-sec-pcapng-stream",
       "priority": "P1",
       "scope": "Evaluate bounded block parsing and unknown block handling",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://www.ietf.org/archive/id/draft-ietf-opsawg-pcapng-06.txt",
+        "https://crates.io/crates/pcap-parser",
+        "https://crates.io/crates/pcap-file",
+        "https://crates.io/crates/pcapng",
+        "https://crates.io/crates/pcapng-writer",
+        "https://crates.io/crates/pcarp",
+        "https://crates.io/crates/pcapng-lib"
+      ],
+      "gap": "No no_std, allocation-free, bounded pcapng reader/writer found: pcap-parser 0.17.0 needs std and allocates per block (and its DSB Debug prints secrets); pcap-file, pcapng, pcapng-writer, pcarp, pcapng-lib are std-only.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-10",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-pcapng-stream",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": "fuzz-only"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "5859adc35fe914f19c6418c73acb23b1979de9eb2b459e3c5ab3f71ac239c091"
     },
     {
       "id": "protocol-identify",

@@ -5,6 +5,20 @@
   "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
   "packages": [
     {
+      "name": "embedded-sec-pcapng-stream",
+      "capability": "pcapng-stream",
+      "path": "crates/embedded-sec-pcapng-stream",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-pcapng-stream",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "5859adc35fe914f19c6418c73acb23b1979de9eb2b459e3c5ab3f71ac239c091",
+      "files": 29,
+      "tests": "48 unit + 38 integration (round trips LE/BE, 24 malformed/boundary, streaming) + 5 proptest + 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-wifi-channel-metrics",
       "capability": "wifi-channel-metrics",
       "path": "crates/embedded-sec-wifi-channel-metrics",
