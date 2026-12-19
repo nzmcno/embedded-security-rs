@@ -446,12 +446,12 @@ pub struct ControlHeader {
 }
 
 impl ControlHeader {
-    /// Opcodes that change server state: 3 write variables, 5 write clock
-    /// variables, 6 set trap address/port (RFC 1305 Appendix B), 8 runtime
-    /// configuration and 9 save configuration (ntpd extensions listed in
-    /// RFC 9327, paraphrased; verify in validation).
+    /// Opcodes that change server state (RFC 9327 §2 Table 1, paraphrased;
+    /// 1–7 also in RFC 1305 Appendix B): 3 write variables, 5 write clock
+    /// variables, 6 set trap address/port, 8 runtime configuration,
+    /// 9 export configuration to file and 31 unset trap address/port.
     pub fn is_write_like(&self) -> bool {
-        matches!(self.opcode, 3 | 5 | 6 | 8 | 9)
+        matches!(self.opcode, 3 | 5 | 6 | 8 | 9 | 31)
     }
 }
 
@@ -817,6 +817,21 @@ mod tests {
                 assert!(!h.is_write_like());
             }
             other => panic!("unexpected {other:?}"),
+        }
+    }
+
+    /// RFC 9327 §2 Table 1: 3, 5, 6, 8, 9 and 31 change server state;
+    /// 1, 2, 4 (reads), 7 (trap response), 10, 11, 12 (MRU / ordered list /
+    /// nonce retrieval) do not.
+    #[test]
+    fn write_like_opcodes_match_rfc9327() {
+        for op in 0..32u8 {
+            let p = [0x16, op, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+            let NtpMessage::Control(h) = NtpMessage::parse(&p).unwrap() else {
+                panic!("expected control header");
+            };
+            assert_eq!(h.opcode, op);
+            assert_eq!(h.is_write_like(), matches!(op, 3 | 5 | 6 | 8 | 9 | 31), "opcode {op}");
         }
     }
 

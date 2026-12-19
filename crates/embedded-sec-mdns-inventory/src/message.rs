@@ -7,8 +7,10 @@ use crate::txt::Txt;
 
 /// Length of the fixed DNS header.
 pub const HEADER_LEN: usize = 12;
-/// Largest mDNS message a responder may send (RFC 6762 §17). Larger messages
-/// are still parsed but produce an [`crate::FindingKind::OversizedMessage`].
+/// mDNS packet size limit (RFC 6762 §17). The RFC limit of 9000 octets
+/// includes the IP and UDP headers, so comparing only the DNS payload with
+/// it is lenient by 28 (IPv4) or 48 (IPv6) octets. Larger messages are still
+/// parsed but produce an [`crate::FindingKind::OversizedMessage`].
 pub const MDNS_MAX_MESSAGE_LEN: usize = 9000;
 
 /// Reads `N` bytes at `pos` without panicking.

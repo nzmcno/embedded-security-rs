@@ -11,8 +11,9 @@ use crate::message::{KnownHeader as K, Method, MessageKind, SsdpMessage, StartLi
 
 /// Largest `BOOTID.UPNP.ORG` / `NEXTBOOTID.UPNP.ORG` value (31-bit).
 pub const MAX_BOOT_ID: u32 = 0x7FFF_FFFF;
-/// Largest non-reserved `CONFIGID.UPNP.ORG` value (2^24 - 1, per the UDA
-/// text as paraphrased here; see `docs/design.md` open questions).
+/// Largest non-reserved `CONFIGID.UPNP.ORG` value (2^24 - 1). UDA 2.0
+/// §1.2.2 (paraphrased): devices assign 0..=16777215; higher 31-bit values
+/// are reserved for future assignment by the technical committee.
 pub const MAX_CONFIG_ID: u32 = 0x00FF_FFFF;
 
 /// Severity of a finding. Ordered from least to most severe.

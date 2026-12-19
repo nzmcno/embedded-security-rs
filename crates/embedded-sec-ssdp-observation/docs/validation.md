@@ -39,3 +39,31 @@ cd fuzz && cargo +nightly fuzz run parse_validate_observe -- -max_total_time=600
   byebye/update/expiry/capacity/rejections, typed parse errors, redaction,
   proptest never-panic.
 - `fuzz/fuzz_targets/parse_validate_observe.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-21. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, run or tested.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`,
+  `Cargo.toml`, README, docs, THIRD_PARTY_NOTICES. Looked for compile
+  errors at MSRV 1.81 (const-generic header arrays, slice patterns,
+  `strip_prefix`/`strip_suffix` with `&b".."[..]`, `rposition`, closures
+  passed by path such as `<[u8]>::is_empty`, interleaved const/type generic
+  parameters, trait-object sink), panics on input, borrow conflicts in
+  `DeviceInventory::observe`, and traced every unit and integration test by
+  hand (fixtures, `edit` helper, finding order, expiry arithmetic).
+- Checked against the UPnP Device Architecture 2.0 PDF (OCF, 2020-04-17):
+  §1.2.2 `CONFIGID.UPNP.ORG` devices assign 0..=16 777 215 (2^24 − 1), higher
+  values reserved; `BOOTID.UPNP.ORG`/`NEXTBOOTID.UPNP.ORG` non-negative
+  31-bit decimal; `CACHE-CONTROL` max-age "should be" ≥ 1800 s; §1.3.2 `MAN`
+  is `"ssdp:discover"` with quotes, `MX` ≥ 1 and "should be" ≤ 5, required
+  for multicast M-SEARCH; §1.2.3/§1.2.4/§1.3.3 header lists for byebye,
+  update and the search response match `validate`. `MAX_CONFIG_ID` doc and
+  README limitation updated to cite §1.2.2 instead of "paraphrased, re-check".
+- No definite compile or logic errors found; no code changes besides docs.
+- Open: UDA 2.0 §1.3.2 marks `CPFN.UPNP.ORG` required in multicast
+  M-SEARCH; not modelled (documented in README). UDA says recipients ignore
+  leading zeros in BOOTID/CONFIGID; `parse_decimal_u32` rejects values with
+  more than 10 digits even if they are zero-padded. UDA 2.0 marks BOOTID and
+  CONFIGID "Required" on alive; the default policy does not require them
+  (documented design choice).

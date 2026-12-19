@@ -538,7 +538,13 @@
       "validation": "NOT_RUN",
       "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
       "files": 26,
-      "tests": "~72 unit/integration + 2 proptest + 1 fuzz target"
+      "tests": "~72 unit/integration + 2 proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-21",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-21.md"
+      }
     },
     {
       "name": "embedded-sec-modbus-observation",
@@ -652,7 +658,13 @@
       "validation": "NOT_RUN",
       "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
       "files": 21,
-      "tests": "~35 unit/integration + 2 proptest + 1 fuzz target"
+      "tests": "~35 unit/integration + 2 proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-21",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-21.md"
+      }
     },
     {
       "name": "embedded-sec-partition-inspect",
@@ -926,7 +938,13 @@
       "validation": "NOT_RUN",
       "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
       "files": 22,
-      "tests": "~45 unit/integration + 2 proptest + 1 fuzz target"
+      "tests": "~45 unit/integration + 2 proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-21",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-21.md"
+      }
     },
     {
       "name": "embedded-sec-tls-policy",

@@ -20,7 +20,7 @@ cd fuzz && cargo +nightly fuzz run parse_and_assess -- -max_total_time=600
   implementation (e.g. `sntpc` or `ntp-proto` in a host test harness) for
   random exchanges and for timestamps around the 2036 era rollover.
 - Confirm mode 7 request codes 20/42 and mode 6 write-like opcodes
-  (3, 5, 6, 8, 9) against RFC 9327 and public ntpd documentation.
+  (3, 5, 6, 8, 9, 31) against RFC 9327 and public ntpd documentation.
 - Decode RFC 7822 examples and NTS (RFC 8915) packets with extension fields.
 
 ## Hardware validation plan
@@ -48,3 +48,37 @@ cd fuzz && cargo +nightly fuzz run parse_and_assess -- -max_total_time=600
   delay, era rollover, malformed trailer, mode 7 monlist request/response,
   mode 6 write request; proptests for never-panic and delay definition.
 - `fuzz/fuzz_targets/parse_and_assess.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-21. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, run or tested.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`,
+  `Cargo.toml`, README, docs, THIRD_PARTY_NOTICES. Looked for compile
+  errors at MSRV 1.81 (`first_chunk`, let-else, `is_some_and`, trait-object
+  sink, Copy bindings in matches, `Vec == [T; N]` assertions), panics on
+  input, API standards and whether the tests assert what they claim.
+- Re-derived by hand: header field decoding of the byte-commented fixture;
+  every offset/delay test (0.25 s / 1.5 s known answer, era-rollover
+  variant, negative delay -0.5 s with offset 0.25 s, 65-bit saturating
+  delay); Unix/era conversions (epoch, era 1 = 2 085 978 496, era -1,
+  1950/1970/2036 references, late era-0 timestamp); short format
+  (1.5 s, 66/65536 s = 1007 µs, root distance 1001 ms); trailer
+  classification and the 16-field walk bound; integration test findings.
+- Checked against sources: mode 6 opcodes against RFC 9327 §2 Table 1
+  (0 reserved, 1 read status, 2 read variables, 3 write variables, 4 read
+  clock variables, 5 write clock variables, 6 set trap, 7 trap response,
+  8 runtime configuration, 9 export configuration to file, 10 retrieve
+  remote address stats, 11 retrieve ordered list, 12 request nonce, 31 unset
+  trap). Mode 7 `REQ_MON_GETLIST` = 20 and `REQ_MON_GETLIST_1` = 42,
+  `IMPL_XNTPD` = 3, and the mode 7 header bit layout checked against the
+  public ntpd `include/ntp_request.h` (constants only; no code copied).
+- Fix: `ControlHeader::is_write_like` was missing opcode 31 (unset trap
+  address/port, a state-changing request). Added 31, rewrote the doc comment
+  with the RFC 9327 opcode names (9 is "export configuration to file", not
+  "save configuration") and added the unit test
+  `write_like_opcodes_match_rfc9327` covering opcodes 0..=31.
+- No compile errors found. Open (not definite errors): `ZeroTransmitTimestamp`
+  is also reported for mode 1/2/3/5 packets, while the README table says
+  "in a server response"; `NtpPolicy`/`Report` are not `Hash` (not
+  required).

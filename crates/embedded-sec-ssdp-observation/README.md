@@ -64,8 +64,11 @@ See `examples/observe.rs`.
 - Inventory keys are exact `USN` bytes (case-sensitive). A device announces
   several USNs and therefore occupies several entries.
 - `ssdp:byebye` is honoured as-is; a spoofed byebye removes an entry.
-- `CONFIGID` upper bound (2^24 − 1) is paraphrased from UDA and should be
-  re-checked against the specification text during validation.
+- `CONFIGID` upper bound (2^24 − 1) matches UDA 2.0 §1.2.2 (checked by an
+  independent reviewer against the 2020-04-17 OCF PDF); larger 31-bit values
+  are reserved, so they are reported as `ConfigIdInvalid`.
+- UDA 2.0 §1.3.2 marks `CPFN.UPNP.ORG` as required in multicast `M-SEARCH`;
+  this crate does not model that header and does not report its absence.
 
 ## Reused crates vs. new code
 

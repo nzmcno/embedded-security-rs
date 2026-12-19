@@ -34,7 +34,8 @@ pub enum FindingKind {
     NonZeroOpcode(u8),
     /// RCODE was not zero; the message was ignored (RFC 6762 §18.11).
     NonZeroRcode(u8),
-    /// Message longer than 9000 octets (RFC 6762 §17).
+    /// DNS message longer than 9000 octets (RFC 6762 §17; the RFC limit also
+    /// counts IP and UDP headers, so this check is slightly lenient).
     OversizedMessage,
     /// A name is outside the mDNS link-local scopes (`.local`,
     /// `254.169.in-addr.arpa`, `8.e.f.ip6.arpa`..`b.e.f.ip6.arpa`;
