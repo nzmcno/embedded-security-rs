@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "updated": "2026-12-19",
+  "repository": "https://github.com/nzmcno/embedded-security-rs",
+  "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
+  "packages": []
+}

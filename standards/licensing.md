@@ -1,0 +1,8 @@
+# Licensing and provenance standard
+
+- Independently authored packages: `license = "MIT OR Apache-2.0"`, with full `LICENSE-MIT` and `LICENSE-APACHE` texts in each package. Copyright: "The embedded-security-rs contributors". This is a proposed policy, not legal clearance.
+- Every dependency is recorded in the package's `THIRD_PARTY_NOTICES.md` with SPDX expression, source URL, version requirement and the date the license was checked. Mark `UNVERIFIED` when the license file at the exact version was not inspected.
+- Only permissive dependencies (MIT, Apache-2.0, BSD-2/3, ISC, Zlib, Unicode-3.0) without review. Copyleft (GPL/LGPL/MPL/AGPL) → `BLOCKED_LICENSE` pending human review.
+- Never copy code from GPL tools (Wireshark, Nmap, Kismet, arpwatch, tcpdump dissectors, Binwalk, etc.). Implement independently from public specifications (IEEE, Bluetooth SIG Core/Assigned Numbers, IETF RFCs, Espressif public docs) and cite the section used. A translation is a derivative work.
+- Do not reproduce restricted standards text. Cite clause numbers and paraphrase.
+- Fixtures: synthetic, or redistributable with recorded source and license.

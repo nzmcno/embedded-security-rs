@@ -1,0 +1,6 @@
+# Convenience workspace only. Every package under crates/ is self-contained
+# (no workspace inheritance) so it can be split into its own repository.
+# Experimental: nothing here has been compiled.
+[workspace]
+resolver = "2"
+members = ["crates/*"]

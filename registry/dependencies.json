@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "updated": "2026-12-19",
+  "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled.",
+  "dependencies": []
+}

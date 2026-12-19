@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "retrieved": "2026-12-19",
+  "policy": "Skill content is guidance only. Upstream installers, check scripts (checks/), CI workflows (.github/) and Git metadata were NOT copied and were NOT executed.",
+  "skills": [
+    {
+      "name": "rust-skills",
+      "installed_path": ".agents/skills/rust-skills/",
+      "source": "https://github.com/leonardomso/rust-skills",
+      "commit": "0e94a9e517cb2539bfd30694f5d785f610c27374",
+      "commit_date": "2026-11-26",
+      "upstream_version": "1.7.0 (SKILL.md frontmatter)",
+      "license": "MIT",
+      "license_file": ".agents/skills/rust-skills/LICENSE",
+      "copyright": "Copyright (c) 2025 Leonardo Maldonado",
+      "files_copied": ["SKILL.md", "LICENSE", "rules/*.md (268 files)", "references/pragmatic-rust-guidelines.md"],
+      "files_excluded": ["checks/", ".github/", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", "CHANGELOG.md", "README.md"],
+      "review": "Read as data on 2026-12-19. No executable install steps are required to use the rules. Desktop/Tokio/CI-oriented rules do not override embedded constraints in standards/.",
+      "notes": "Plan text cited 265 rules / 26 categories; the pinned snapshot's SKILL.md states 268 rules across 26 categories."
+    },
+    {
+      "name": "rust-best-practices",
+      "installed_path": ".agents/skills/rust-best-practices/",
+      "source": "https://github.com/eschwim/claude-rust-best-practices",
+      "upstream_path": "skills/rust-best-practices/SKILL.md",
+      "commit": "f6caf7010943dd06d77bcc8e8147db9b04b10f6f",
+      "commit_date": "2026-07-16",
+      "upstream_version": "1.1.0 (SKILL.md frontmatter)",
+      "license": "Apache-2.0",
+      "license_file": ".agents/skills/rust-best-practices/LICENSE",
+      "files_copied": ["skills/rust-best-practices/SKILL.md", "LICENSE"],
+      "files_excluded": ["README.md", ".git/"],
+      "review": "Read as data on 2026-12-19. Single guidance file; no scripts."
+    }
+  ]
+}
