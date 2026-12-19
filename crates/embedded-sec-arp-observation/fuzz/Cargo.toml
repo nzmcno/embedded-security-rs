@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-arp-observation-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table: keeps this package out of the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-arp-observation]
+path = ".."
+
+[[bin]]
+name = "parse_arp"
+path = "fuzz_targets/parse_arp.rs"
+test = false
+doc = false
+bench = false
