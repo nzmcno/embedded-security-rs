@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-usb-descriptor-audit-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-usb-descriptor-audit]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "audit_descriptors"
+path = "fuzz_targets/audit_descriptors.rs"
+test = false
+doc = false
+bench = false

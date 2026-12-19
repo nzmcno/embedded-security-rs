@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-hid-descriptor-inspect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Read-only, bounded no_std interpretation of supplied HID report descriptors with security review findings. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "hid", "usb"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved: no allocation-dependent API exists yet.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

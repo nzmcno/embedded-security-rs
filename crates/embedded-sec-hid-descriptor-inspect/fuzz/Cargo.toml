@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-hid-descriptor-inspect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-hid-descriptor-inspect]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "inspect_descriptor"
+path = "fuzz_targets/inspect_descriptor.rs"
+test = false
+doc = false
+bench = false
