@@ -7,10 +7,12 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | Wave | Content | State |
 |---|---|---|
 | 1 | Control plane: plan, standards, skills, templates, registry | AUTHORED |
-| 2 | P0 research + packages (23 capabilities, 9 parallel workers) | IN PROGRESS |
-| 3 | P1 research + packages (agents 10–22, started in parallel with wave 2) | IN PROGRESS |
-| 4 | P2 research + report-export / resource-budget (agent-23) | IN PROGRESS |
-| 5 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
+| 2 | P0 research + packages (23 capabilities, 9 parallel workers) | PUSHED_UNVERIFIED |
+| 3 | P1 research + packages (agents 10–22, started in parallel with wave 2) | PUSHED_UNVERIFIED |
+| 4 | P2 research + report-export / resource-budget / secure-boot-block (agent-23) | PUSHED_UNVERIFIED (3 packages); storage-records REUSE, radio-observation-adapter HARDWARE_REQUIRED, protocol-fixtures not justified |
+| 5 | Independent static review (reviewer-01..22), one reviewer per worker batch | RECORDED per package in `docs/validation.md`, `reports/reviewer-NN.md`, registry `independent_review` |
+| 6 | Follow-up fixes for reviewer open items (followup-01/02 + coordinator) | IN PROGRESS |
+| 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
 
@@ -52,6 +54,11 @@ Recorded per package in `THIRD_PARTY_NOTICES.md` and centrally in `registry/depe
 
 ## Next actions
 
-1. Collect worker reports, static-review each package, commit and push per package.
-2. Update registry with decisions, evidence, SHA.
-3. Start P1 wave with workers freed from P0.
+Everything below belongs to the later validation phase (MASTER_PLAN §13) and was **not** done here.
+
+1. Resolve dependencies and compile each crate on host at its MSRV (1.81) and on a current stable toolchain; then the Xtensa (ESP32-S3) and RISC-V (ESP32-C3/C6) `no_std` feature matrices. Expect compile fixes: nothing has been compiled.
+2. Run unit, integration, property and fuzz tests; replace any expected value that turns out wrong only after re-deriving it from the cited specification.
+3. Run `cargo tree`/`cargo deny` to confirm the transitive license set and MSRV pins recorded in `standards/embedded.md` and each `THIRD_PARTY_NOTICES.md` (human review still needed for NCSA `libfuzzer-sys` and 0BSD `ieee802154`).
+4. Measure RAM/flash with `size_of` and target builds; replace the unmeasured README estimates.
+5. Hardware validation per `research/hardware/esp32-s3.md` (radio coexistence, USB role, power and recovery); `radio-observation-adapter` needs real hardware before any code.
+6. Only after the above: CI, release gates, crates.io names, semver releases.
