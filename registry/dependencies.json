@@ -198,7 +198,8 @@
       "license": "BSD-3-Clause",
       "optional_or_dev": false,
       "used_by": [
-        "embedded-sec-artifact-digest"
+        "embedded-sec-artifact-digest",
+        "embedded-sec-snmp-metadata"
       ]
     },
     {

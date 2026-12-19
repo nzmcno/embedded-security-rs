@@ -497,6 +497,20 @@
       }
     },
     {
+      "name": "embedded-sec-protocol-identify",
+      "capability": "protocol-identify",
+      "path": "crates/embedded-sec-protocol-identify",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-protocol-identify",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc",
+      "files": 21,
+      "tests": "15 protocol vectors with cross-rejection reasoning, negative mutations, Unknown cases, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-report-export",
       "capability": "report-export",
       "path": "crates/embedded-sec-report-export",
@@ -627,6 +641,20 @@
       "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
       "files": 22,
       "tests": "every split point, nibble wildcards, offset boundaries, budget, 4 proptests vs naive, 2 fuzz"
+    },
+    {
+      "name": "embedded-sec-snmp-metadata",
+      "capability": "snmp-metadata",
+      "path": "crates/embedded-sec-snmp-metadata",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-snmp-metadata",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc",
+      "files": 29,
+      "tests": "hand-derived v2c vector, v1/v2c/v3 cases, truncations, limits, every finding, proptest, fuzz"
     },
     {
       "name": "embedded-sec-tls-policy",

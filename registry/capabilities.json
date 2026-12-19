@@ -773,17 +773,22 @@
       "package": "embedded-sec-protocol-identify",
       "priority": "P1",
       "scope": "Identify supported protocols from supplied data without guessing unknowns",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/guess",
+        "https://crates.io/crates/huginn-net",
+        "https://crates.io/crates/paccel",
+        "https://github.com/ntop/nDPI"
+      ],
+      "gap": "No no_std zero-dependency first-bytes protocol identifier with confidence, byte-range evidence and a port-is-never-evidence rule (nDPI is LGPL C; not used).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-20",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-protocol-identify",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc"
     },
     {
       "id": "service-inventory",
@@ -928,17 +933,31 @@
       "package": "embedded-sec-snmp-metadata",
       "priority": "P1",
       "scope": "Read-only supplied message metadata parsing",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/snmp-parser",
+        "https://crates.io/crates/rasn-snmp",
+        "https://crates.io/crates/snmp",
+        "https://crates.io/crates/snmp-min",
+        "https://crates.io/crates/packet-dissector-snmp",
+        "https://crates.io/crates/csnmp"
+      ],
+      "gap": "No SNMP crate parses v1/v2c/v3 metadata in no_std without heap and without storing the community string, nor produces policy findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-20",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-snmp-metadata",
+      "dependencies": [
+        {
+          "name": "subtle",
+          "version": "2.5",
+          "license": "BSD-3-Clause",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc"
     },
     {
       "id": "usb-descriptor-audit",
