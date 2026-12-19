@@ -33,3 +33,36 @@ in use.
 - `tests/proptest_never_panics.rs`: never-panic over arbitrary text, int/hex round
   trips, IntRange vs reference predicate, constant-time default detection vs reference.
 - `fuzz/fuzz_targets/sdkconfig_evaluate.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-22, 2026-12-19. Static reading only; nothing compiled or run.
+  Validation stays **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README,
+  docs. `subtle` API against local source subtle-2.6.1 (`impl<T: ConstantTimeEq>
+  ConstantTimeEq for [T]` not feature-gated; `From<u8> for Choice`, `BitOrAssign`,
+  `From<Choice> for bool`; its docs state the slice comparison short-circuits on length
+  mismatch, and README, design.md and `engine.rs` say lengths are not hidden). `const fn`
+  struct-update builders (no drop glue: OK), `[CONST; N]` initialisers, static rule
+  tables with `&[b"x", b"yy"]` coercions, `parse_sdkconfig` lifetimes (`mem::take` +
+  `split_at_mut_checked` on `&'a mut [u8]`), the `err` closure (`Copy`, captures `&u32`),
+  MSRV-1.81 APIs (`trim_ascii` 1.80, `split_at_mut_checked` 1.80, `utf8_chunks` 1.79).
+- Findings are value-free by construction (`Finding<'r>` borrows rule data only).
+- ESP-IDF option names in `examples/esp_idf_sdkconfig_audit.rs` (labelled ILLUSTRATIVE)
+  checked against the ESP-IDF `release/v5.3` Kconfig sources
+  (`components/bootloader/Kconfig.projbuild`, `components/esp_system/Kconfig`):
+  `SECURE_BOOT`, `SECURE_BOOT_V2_ENABLED`, `SECURE_FLASH_ENC_ENABLED`,
+  `SECURE_FLASH_ENCRYPTION_MODE_RELEASE`, `SECURE_BOOT_ALLOW_JTAG`,
+  `SECURE_FLASH_UART_BOOTLOADER_ALLOW_ENC`, `SECURE_FLASH_UART_BOOTLOADER_ALLOW_CACHE`,
+  `SECURE_BOOT_INSECURE`, `SECURE_INSECURE_ALLOW_DL_MODE`, `BOOTLOADER_LOG_LEVEL`
+  (int: NONE=0 … VERBOSE=5), `BOOTLOADER_LOG_LEVEL_INFO`, `ESP_SYSTEM_MEMPROT_FEATURE`,
+  `ESP_SYSTEM_PANIC_GDBSTUB`: all present. On `master`, `ESP_SYSTEM_MEMPROT_FEATURE` is
+  absent (now `ESP_SYSTEM_MEMPROT*`), matching the example's version note.
+- Changes: the example comment called the `BOOTLOADER_LOG_LEVEL` mapping an unverified
+  assumption; it now cites the v5.3 Kconfig check. `SdkconfigStats::skipped` now uses a
+  saturating increment (a theoretical overflow when `max_lines == u32::MAX`).
+- Open: the `SECURE_FLASH_UART_BOOTLOADER_ALLOW_*` and `SECURE_BOOT_ALLOW_JTAG` options
+  exist only under development-mode / insecure dependencies (rules use
+  `OnMissing::Ignore`, consistent). `ESP-SEC-003` reports `Missing` when flash encryption is
+  off (choice symbol not written). Both are acceptable for an illustrative set.
+- Compile confidence (estimate, not a compilation result): high.

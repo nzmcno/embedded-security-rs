@@ -10,9 +10,11 @@
 //! Version notes:
 //! - `CONFIG_ESP_SYSTEM_MEMPROT_FEATURE` exists in v5.3 but not under that name
 //!   in v6.1.1 (renamed to `CONFIG_ESP_SYSTEM_MEMPROT*`). Adjust per IDF version.
-//! - The numeric value of `CONFIG_BOOTLOADER_LOG_LEVEL` (0 = none ... 5 =
-//!   verbose) is an assumption about the generated integer, not verified here;
-//!   the choice symbols `CONFIG_BOOTLOADER_LOG_LEVEL_*` are documented.
+//! - The numeric value of `CONFIG_BOOTLOADER_LOG_LEVEL` (0 = none, 1 = error,
+//!   2 = warn, 3 = info, 4 = debug, 5 = verbose) was checked by reviewer-22 on
+//!   2026-12-19 against `components/bootloader/Kconfig.projbuild` of the
+//!   ESP-IDF `release/v5.3` branch (`config BOOTLOADER_LOG_LEVEL int`,
+//!   `default N if BOOTLOADER_LOG_LEVEL_*`). Re-check for other IDF versions.
 //! - `CONFIG_EXAMPLE_WIFI_PASSWORD` is an application-level key used by ESP-IDF
 //!   example projects; treat it as a placeholder for your own secret keys.
 //!
@@ -54,7 +56,7 @@ static ESP_IDF_RULES: &[Rule<'static>] = &[
     Rule::new("ESP-SEC-009", Severity::Medium, b"CONFIG_ESP_SYSTEM_MEMPROT_FEATURE",
         Check::BoolMust(true), "Memory protection is enabled (IDF v5.x name)"),
     Rule::new("ESP-SEC-010", Severity::Low, b"CONFIG_BOOTLOADER_LOG_LEVEL",
-        Check::IntRange { min: 0, max: 2 }, "Bootloader log level is at most warning (assumed mapping)")
+        Check::IntRange { min: 0, max: 2 }, "Bootloader log level is at most warning (IDF v5.3 mapping)")
         .on_missing(OnMissing::Ignore),
     Rule::new("ESP-SEC-011", Severity::Medium, b"CONFIG_ESP_SYSTEM_PANIC_GDBSTUB",
         Check::BoolMust(false), "Panic handler does not start GDBStub")

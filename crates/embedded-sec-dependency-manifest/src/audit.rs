@@ -36,7 +36,9 @@ pub struct LockPolicy<'p> {
     /// Emit `LocalSource` (Info) for packages without a source.
     pub report_local: bool,
     /// Emit `MissingChecksum` for registry packages without `checksum`.
-    /// Disable for format-v1 lockfiles, which keep checksums in `[metadata]`.
+    /// Disable for package records without per-package checksums (format-v1
+    /// lockfiles keep them in a quoted-key `[metadata]` table, which
+    /// [`crate::LockReader`] rejects as unsupported syntax).
     pub require_registry_checksum: bool,
     /// Allowed registry `source` strings (exact match). Empty = any registry.
     pub allowed_sources: &'p [&'p [u8]],
@@ -295,9 +297,9 @@ mod tests {
             LockPackage::new(b"app", b"0.1.0", None, None),
             LockPackage::new(b"util", b"1.0.0", Some(REG), Some(SUM)),
             LockPackage::new(b"util", b"2.0.0", Some(REG), None),
-            LockPackage::new(b"gitdep", b"0.3.0", Some(b"git+https://example.invalid/g#0"), None),
-            LockPackage::new(b"odd", b"1.0.0", Some(b"path+file:///x"), None),
-            LockPackage::new(b"old", b"0.0.1", Some(b"sparse+https://other.invalid/"), Some(SUM)),
+            LockPackage::new(b"gitdep", b"0.3.0", Some(&b"git+https://example.invalid/g#0"[..]), None),
+            LockPackage::new(b"odd", b"1.0.0", Some(&b"path+file:///x"[..]), None),
+            LockPackage::new(b"old", b"0.0.1", Some(&b"sparse+https://other.invalid/"[..]), Some(SUM)),
         ];
         let yanked = [YankedRelease::new(b"util", b"1.0.0")];
         let allowed: &[&[u8]] = &[REG];
@@ -340,12 +342,12 @@ mod tests {
         let known: &[&[u8]] = &[b"MIT", b"Apache-2.0", b"AGPL-3.0-only", b"GPL-2.0-only"];
         let policy = LicensePolicy::new(allow, deny).with_known_ids(known);
         let items = [
-            PackageLicense::new(b"a", b"1", Some(b"MIT OR Apache-2.0")),
+            PackageLicense::new(b"a", b"1", Some(&b"MIT OR Apache-2.0"[..])),
             PackageLicense::new(b"b", b"1", None),
-            PackageLicense::new(b"c", b"1", Some(b"MIT AND")),
-            PackageLicense::new(b"d", b"1", Some(b"AGPL-3.0-only")),
-            PackageLicense::new(b"e", b"1", Some(b"GPL-2.0-only")),
-            PackageLicense::new(b"f", b"1", Some(b"Made-Up-1.0 OR MIT")),
+            PackageLicense::new(b"c", b"1", Some(&b"MIT AND"[..])),
+            PackageLicense::new(b"d", b"1", Some(&b"AGPL-3.0-only"[..])),
+            PackageLicense::new(b"e", b"1", Some(&b"GPL-2.0-only"[..])),
+            PackageLicense::new(b"f", b"1", Some(&b"Made-Up-1.0 OR MIT"[..])),
         ];
         let mut buf: FindingBuffer<'_, 16> = FindingBuffer::new();
         let s = audit_licenses(&items, &policy, &SpdxLimits::DEFAULT, &mut buf);

@@ -78,8 +78,10 @@ pub enum SpdxError {
     Empty,
     /// A byte that cannot start a token, a stray `+`, or a malformed id.
     InvalidToken,
-    /// A token in a position the grammar does not allow (including a
-    /// lowercase operator, which SPDX D.2 treats as an identifier).
+    /// A token in a position the grammar does not allow. This includes a
+    /// lowercase or mixed-case operator (`and`, `Or`, ...): operators are
+    /// matched case-sensitively (SPDX 2.3 D.2) and only the uppercase forms
+    /// are recognised, so such words lex as license identifiers.
     UnexpectedToken,
     /// Unbalanced parentheses.
     UnbalancedParens,

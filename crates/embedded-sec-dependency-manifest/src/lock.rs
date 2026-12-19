@@ -765,8 +765,8 @@ source = \"git+https://example.invalid/demo-util?rev=abc#abc\"
 
     #[test]
     fn source_classification() {
-        assert_eq!(SourceKind::classify(Some(b"sparse+https://index.example/")), SourceKind::SparseRegistry);
-        assert_eq!(SourceKind::classify(Some(b"path+file:///x")), SourceKind::Other);
+        assert_eq!(SourceKind::classify(Some(&b"sparse+https://index.example/"[..])), SourceKind::SparseRegistry);
+        assert_eq!(SourceKind::classify(Some(&b"path+file:///x"[..])), SourceKind::Other);
         assert_eq!(SourceKind::classify(None), SourceKind::Local);
     }
 }

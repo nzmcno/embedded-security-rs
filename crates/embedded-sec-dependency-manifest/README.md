@@ -50,8 +50,10 @@ strings; optional trailing `# comment`. Everything else (literal/multi-line stri
 escapes, inline tables, dotted/quoted keys, floats, dates) is rejected with
 `LockErrorKind::UnsupportedSyntax` and a line number. Interpreted keys: root `version`;
 package `name`, `version`, `source`, `checksum`, `dependencies` (counted).
-Format-v1 lockfiles keep checksums in `[metadata]`: disable
-`LockPolicy::require_registry_checksum` for them.
+Format-v1 lockfiles keep checksums in a `[metadata]` table whose keys are quoted
+(`"checksum name version (source)" = "..."`); quoted keys are outside the subset, so
+such files are rejected with `UnsupportedSyntax`. `LockPolicy::require_registry_checksum`
+can be disabled for package records built by other means (`LockPackage::new`).
 
 ## Resource use (estimates, not measurements)
 
@@ -70,6 +72,10 @@ Format-v1 lockfiles keep checksums in `[metadata]`: disable
 - No dependency graph resolution; `dependencies` entries are only counted.
 - License ids are matched by caller lists; no embedded SPDX license list.
 - `WITH` exceptions on `LicenseRef-` are accepted syntactically.
+- Operators are recognised only in upper case (`AND`/`OR`/`WITH`, SPDX 2.3 D.2
+  case-sensitive matching); the all-lowercase forms that SPDX 3.0.1 also permits are
+  rejected (`UnexpectedToken`).
+- `DocumentRef-x:LicenseRef-y` is evaluated by its `LicenseRef-y` part only.
 - CycloneDX / SPDX document parsing is future work.
 
 ## Reused crates vs. new code

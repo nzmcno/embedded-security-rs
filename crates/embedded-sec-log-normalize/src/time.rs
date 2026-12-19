@@ -168,6 +168,7 @@ fn digits_u8(text: &[u8], start: usize, len: usize) -> Option<u8> {
 /// - `T` and `Z` must be uppercase (RFC 5424 §6.2.3).
 /// - 1 to 9 fraction digits are accepted (RFC 5424 allows at most 6; 9 is
 ///   accepted for logfmt producers that emit nanoseconds).
+///   [`crate::parse_rfc5424`] additionally enforces the 6-digit maximum.
 /// - The day is validated against the month and the Gregorian leap rule.
 /// - A leap second (`60`) is rejected.
 ///

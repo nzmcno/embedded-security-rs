@@ -88,12 +88,12 @@ fn license_policy_end_to_end() {
     let exceptions: &[&[u8]] = &[b"LLVM-exception"];
     let policy = LicensePolicy::new(allow, deny).with_exceptions(exceptions);
     let items = [
-        PackageLicense::new(b"firmware", b"0.1.0", Some(b"LicenseRef-Vendor-Internal")),
-        PackageLicense::new(b"sensor-core", b"0.4.2", Some(b"MIT OR Apache-2.0")),
-        PackageLicense::new(b"tiny-codec", b"2.0.1", Some(b"(MIT OR GPL-3.0-only) AND BSD-3-Clause")),
-        PackageLicense::new(b"rt", b"0.9.0", Some(b"Apache-2.0 WITH LLVM-exception")),
-        PackageLicense::new(b"gpl-only", b"1.0.0", Some(b"GPL-3.0-only")),
-        PackageLicense::new(b"legacy", b"0.1.0", Some(b"MIT/Apache-2.0")),
+        PackageLicense::new(b"firmware", b"0.1.0", Some(&b"LicenseRef-Vendor-Internal"[..])),
+        PackageLicense::new(b"sensor-core", b"0.4.2", Some(&b"MIT OR Apache-2.0"[..])),
+        PackageLicense::new(b"tiny-codec", b"2.0.1", Some(&b"(MIT OR GPL-3.0-only) AND BSD-3-Clause"[..])),
+        PackageLicense::new(b"rt", b"0.9.0", Some(&b"Apache-2.0 WITH LLVM-exception"[..])),
+        PackageLicense::new(b"gpl-only", b"1.0.0", Some(&b"GPL-3.0-only"[..])),
+        PackageLicense::new(b"legacy", b"0.1.0", Some(&b"MIT/Apache-2.0"[..])),
     ];
     let mut findings: FindingBuffer<'_, 8> = FindingBuffer::new();
     let s = audit_licenses(&items, &policy, &SpdxLimits::DEFAULT, &mut findings);

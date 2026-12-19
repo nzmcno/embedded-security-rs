@@ -41,8 +41,8 @@ fn main() {
     let allow: &[&[u8]] = &[b"MIT", b"Apache-2.0"];
     let policy = LicensePolicy::new(allow, &[]);
     let items = [
-        PackageLicense::new(b"demo-firmware", b"0.1.0", Some(b"MIT OR Apache-2.0")),
-        PackageLicense::new(b"demo-hal", b"0.2.0", Some(b"GPL-2.0-or-later")),
+        PackageLicense::new(b"demo-firmware", b"0.1.0", Some(&b"MIT OR Apache-2.0"[..])),
+        PackageLicense::new(b"demo-hal", b"0.2.0", Some(&b"GPL-2.0-or-later"[..])),
     ];
     let mut findings: FindingBuffer<'_, 16> = FindingBuffer::new();
     let summary = audit_licenses(&items, &policy, &SpdxLimits::DEFAULT, &mut findings);

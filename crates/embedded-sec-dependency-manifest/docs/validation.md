@@ -32,3 +32,35 @@ and compare package counts with `cargo metadata`; compare SPDX parse results wit
 - `tests/integration.rs`: end-to-end lock and license audits, URL-free findings.
 - `tests/proptest_never_panics.rs`: arbitrary bytes, token soup, AND/OR vs reference.
 - Fuzz: `cargo_lock`, `spdx_expression` (postfix well-formedness assertion).
+
+## Static review (independent)
+
+- Reviewer: reviewer-22, 2026-12-19. Static reading only; nothing compiled or run.
+  Validation stays **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README,
+  docs. Reader state machine borrows (closures over `self` vs `self.current.as_mut()`),
+  `Counting` impl with an unconstrained lifetime used only in a bound (legal), turbofish
+  `LicenseExpression::<'a, MAX_AUDIT_NODES>`, RPIT `leaves()` capture, `[Node::And; N]`
+  initialisers, byte-string literal patterns on `&[u8]` (also inside tuples), postfix
+  evaluator bounds (no underflow), `Node`/`LicenseVerdict` non-exhaustive matches in the
+  fuzz targets, MSRV-1.81 APIs.
+- Hand-traced: lockfile line numbers (stanza lines 5/13/20, TableFull at 20, integration
+  error at line 6), 15 unsupported-syntax cases, all limit cases, `lock_findings` order
+  (7 findings), license audit (5 findings), integration totals (4 lock / 2 + 1 license).
+- SPDX 2.3 Annex D (v2.3.1 page) checked: precedence `+ WITH AND OR` (D.4.5), idstring and
+  license-ref ABNF (D.1), `+` only on license-id. Operator case: 2.3 D.2 says operators
+  are matched case-sensitively; SPDX 3.0.1 Annex B also permits all-lowercase operators.
+  The crate recognises only the uppercase forms. This is now documented in `spdx.rs`
+  module docs, the `SpdxError::UnexpectedToken` doc (which had misstated D.2) and the
+  README. Mixed case is always rejected.
+- Hardening (not a definite error): `Some(b"...")` arguments to functions taking
+  `Option<&[u8]>` (tests, example) rewritten as `Some(&b"..."[..])`. Expected-type
+  propagation should already coerce these; the change removes the dependency on it.
+  No const/static initialiser was touched.
+- Doc fix: README/`LockPolicy` claimed format-v1 lockfiles work with
+  `require_registry_checksum` disabled. Their quoted-key `[metadata]` table is rejected
+  by the reader, so the docs now say so.
+- Open: a lone lowercase `and`/`or` or `AND+` parses as a license id; root `version` is
+  not restricted to 3/4; `DocumentRef-x:LicenseRef-y` is evaluated by its `LicenseRef`
+  part only (documented).
+- Compile confidence (estimate, not a compilation result): high.

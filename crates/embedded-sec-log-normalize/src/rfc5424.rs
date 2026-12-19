@@ -342,6 +342,20 @@ fn parse_version(c: &mut Cursor<'_>) -> Result<u16, ParseError> {
     Ok(value)
 }
 
+/// Maximum TIME-SECFRAC digits (RFC 5424 §6.2.3).
+const MAX_SECFRAC_DIGITS: usize = 6;
+
+/// Number of fraction digits in a timestamp already validated by
+/// [`parse_rfc3339`] (the `.` can only appear at byte 19).
+fn secfrac_digits(ts: &[u8]) -> usize {
+    match ts.get(19) {
+        Some(b'.') => ts
+            .get(20..)
+            .map_or(0, |rest| rest.iter().take_while(|b| b.is_ascii_digit()).count()),
+        _ => 0,
+    }
+}
+
 fn expect_space(c: &mut Cursor<'_>) -> Result<(), ParseError> {
     if c.eat(b' ') {
         Ok(())
@@ -388,9 +402,15 @@ pub fn parse_rfc5424<'a>(line: &'a [u8], limits: &Limits) -> Result<Rfc5424Recor
     let timestamp = if ts_text == b"-" {
         None
     } else {
+        let datetime = parse_rfc3339(ts_text)?;
+        // RFC 5424 §6.2.3: TIME-SECFRAC = "." 1*6DIGIT. The shared RFC 3339
+        // parser accepts up to 9 digits (for logfmt), so tighten it here.
+        if secfrac_digits(ts_text) > MAX_SECFRAC_DIGITS {
+            return Err(ParseError::InvalidTimestamp);
+        }
         Some(Timestamp {
             text: ts_text,
-            datetime: parse_rfc3339(ts_text)?,
+            datetime,
         })
     };
     expect_space(&mut c)?;
@@ -537,6 +557,8 @@ mod tests {
             (b"<34>1  - - - - - -", ParseError::InvalidTimestamp),
             (b"<34>1 - - - - -", ParseError::MissingSpace),
             (b"<34>1 bogus - - - - -", ParseError::InvalidTimestamp),
+            // RFC 5424 §6.2.3: at most 6 TIME-SECFRAC digits.
+            (b"<34>1 2003-10-11T22:14:15.0000001Z - - - - -", ParseError::InvalidTimestamp),
         ];
         for (input, expected) in cases {
             assert_eq!(parse_rfc5424(input, &L).err(), Some(*expected), "{input:?}");
@@ -630,6 +652,8 @@ mod tests {
     fn line_limits_and_crlf() {
         assert_eq!(parse_rfc5424(b"", &L).err(), Some(ParseError::Empty));
         assert!(parse_rfc5424(b"<34>1 - - - - - -\r\n", &L).is_ok());
+        // Six fraction digits is the RFC 5424 maximum and is accepted.
+        assert!(parse_rfc5424(b"<34>1 2003-10-11T22:14:15.000003Z - - - - -", &L).is_ok());
         let tiny = Limits::new(10, 16, 64, 64);
         assert_eq!(
             parse_rfc5424(b"<34>1 - - - - - -", &tiny).err(),

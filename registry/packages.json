@@ -276,7 +276,13 @@
       "validation": "NOT_RUN",
       "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
       "files": 25,
-      "tests": "37 tests + proptest + 1 fuzz target"
+      "tests": "37 tests + proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-22",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-22.md"
+      }
     },
     {
       "name": "embedded-sec-dependency-manifest",
@@ -290,7 +296,13 @@
       "validation": "NOT_RUN",
       "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
       "files": 24,
-      "tests": "27 tests + proptest + 2 fuzz targets"
+      "tests": "27 tests + proptest + 2 fuzz targets",
+      "independent_review": {
+        "reviewer": "reviewer-22",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-22.md"
+      }
     },
     {
       "name": "embedded-sec-dhcp-observation",
@@ -504,7 +516,13 @@
       "validation": "NOT_RUN",
       "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
       "files": 30,
-      "tests": "88 unit/integration + proptest + 1 fuzz target"
+      "tests": "88 unit/integration + proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-22",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-22.md"
+      }
     },
     {
       "name": "embedded-sec-lora-metadata",

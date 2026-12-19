@@ -7,6 +7,14 @@
 //! expressions; parentheses group. Precedence (D.4.5): `+` > `WITH` > `AND` >
 //! `OR`. Operators are case-sensitive, identifiers case-insensitive (D.2).
 //!
+//! Operator case: SPDX 2.3 D.2 says operators "should be matched in a
+//! case-sensitive manner"; this parser recognises **only** `AND`, `OR` and
+//! `WITH` in upper case. Lowercase or mixed-case spellings lex as license
+//! identifiers, so `MIT and Apache-2.0` fails with
+//! [`SpdxError::UnexpectedToken`] (a lone `and` would parse as a license id).
+//! SPDX 3.0.1 (Annex B) additionally permits all-lowercase operators
+//! (`and`/`or`/`with`); that form is not accepted here.
+//!
 //! The parser is recursive descent with a hard depth limit and emits
 //! postfix (reverse Polish) [`Node`]s into a fixed-capacity buffer.
 

@@ -324,7 +324,9 @@ pub fn parse_sdkconfig<'a, const N: usize>(
         stats.lines = line_no;
 
         let Some(parsed) = parse_sdkconfig_line(line).map_err(err)? else {
-            stats.skipped += 1;
+            // Saturating: with `max_lines == u32::MAX` the line counter
+            // saturates and more than u32::MAX lines could be skipped.
+            stats.skipped = stats.skipped.saturating_add(1);
             continue;
         };
         let value = match parsed.value {
