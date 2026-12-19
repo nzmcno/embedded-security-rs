@@ -5,6 +5,90 @@
   "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
   "packages": [
     {
+      "name": "embedded-sec-arp-observation",
+      "capability": "arp-observation",
+      "path": "crates/embedded-sec-arp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-arp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
+      "files": 22,
+      "tests": "synthetic frames, truncations, 8 finding kinds, TTL/window boundaries; proptest; fuzz parse_arp"
+    },
+    {
+      "name": "embedded-sec-ble-ad-analysis",
+      "capability": "ble-ad-analysis",
+      "path": "crates/embedded-sec-ble-ad-analysis",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-ad-analysis",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
+      "files": 24,
+      "tests": "unit; iBeacon/Eddystone/malformed/boundary integration; proptest; fuzz ad_parser"
+    },
+    {
+      "name": "embedded-sec-ble-gatt-audit",
+      "capability": "ble-gatt-audit",
+      "path": "crates/embedded-sec-ble-gatt-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-gatt-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
+      "files": 19,
+      "tests": "every finding kind, key sizes, policy toggles, UUID matching, capacity, proptest"
+    },
+    {
+      "name": "embedded-sec-ble-inventory",
+      "capability": "ble-inventory",
+      "path": "crates/embedded-sec-ble-inventory",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-inventory",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
+      "files": 19,
+      "tests": "address sub-types, dedup, eviction, expiry, saturation, redaction, proptest"
+    },
+    {
+      "name": "embedded-sec-network-baseline",
+      "capability": "network-baseline",
+      "path": "crates/embedded-sec-network-baseline",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-network-baseline",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
+      "files": 20,
+      "tests": "truth tables, every deviation kind, suppression, rate window, overflow; proptest"
+    },
+    {
+      "name": "embedded-sec-network-flow-summary",
+      "capability": "network-flow-summary",
+      "path": "crates/embedded-sec-network-flow-summary",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-network-flow-summary",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
+      "files": 22,
+      "tests": "directions/flags, capacity, idle reclaim, LRU, expiry, top-K; proptest conservation; etherparse bridge tests"
+    },
+    {
       "name": "embedded-sec-pcapng-stream",
       "capability": "pcapng-stream",
       "path": "crates/embedded-sec-pcapng-stream",
@@ -33,6 +117,20 @@
       "tests": "unit tests per module; integration survey with hand-derived values; proptest never-panic/invariants"
     },
     {
+      "name": "embedded-sec-wifi-ie-analysis",
+      "capability": "wifi-ie-analysis",
+      "path": "crates/embedded-sec-wifi-ie-analysis",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-ie-analysis",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a",
+      "files": 22,
+      "tests": "all 256 IDs, iterator limits, every finding kind, truncation at every offset, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-wifi-inventory",
       "capability": "wifi-inventory",
       "path": "crates/embedded-sec-wifi-inventory",
@@ -45,6 +143,20 @@
       "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02",
       "files": 23,
       "tests": "unit + integration lifecycle/export-privacy; feature-gated pseudonymize; proptest op sequences"
+    },
+    {
+      "name": "embedded-sec-wifi-security-profile",
+      "capability": "wifi-security-profile",
+      "path": "crates/embedded-sec-wifi-security-profile",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-security-profile",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a",
+      "files": 27,
+      "tests": "hand-derived RSNE/WPA vectors, truncation at every offset, every rule/finding, proptest, 2 fuzz targets"
     }
   ]
 }

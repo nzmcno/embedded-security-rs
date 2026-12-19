@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-dhcp-observation-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table: keeps this package out of the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-dhcp-observation]
+path = ".."
+
+[[bin]]
+name = "analyze_message"
+path = "fuzz_targets/analyze_message.rs"
+test = false
+doc = false
+bench = false

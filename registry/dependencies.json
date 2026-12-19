@@ -4,6 +4,15 @@
   "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled.",
   "dependencies": [
     {
+      "name": "etherparse",
+      "version": "0.21",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-network-flow-summary"
+      ]
+    },
+    {
       "name": "hmac",
       "version": "0.12",
       "license": "MIT OR Apache-2.0",
@@ -18,7 +27,8 @@
       "license": "(MIT OR Apache-2.0) AND NCSA",
       "optional_or_dev": "fuzz-only",
       "used_by": [
-        "embedded-sec-pcapng-stream"
+        "embedded-sec-pcapng-stream",
+        "embedded-sec-ble-ad-analysis"
       ]
     },
     {
@@ -29,7 +39,10 @@
       "used_by": [
         "embedded-sec-wifi-channel-metrics",
         "embedded-sec-wifi-inventory",
-        "embedded-sec-pcapng-stream"
+        "embedded-sec-pcapng-stream",
+        "embedded-sec-ble-ad-analysis",
+        "embedded-sec-ble-inventory",
+        "embedded-sec-ble-gatt-audit"
       ]
     },
     {

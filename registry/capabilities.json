@@ -8,17 +8,22 @@
       "package": "embedded-sec-wifi-security-profile",
       "priority": "P0",
       "scope": "Interpret advertised security configuration, flag deprecated settings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/Frostie314159/ieee80211-rs",
+        "https://github.com/nukesor/libwifi",
+        "https://github.com/sergii-ziborov/radiochron",
+        "https://crates.io/crates/ieee80211"
+      ],
+      "gap": "No no_std crate classifies RSN/WPA/Privacy into WPA1/2/3/OWE/transition profiles with policy-driven findings and bounded suite capacity.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-01",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-security-profile",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a"
     },
     {
       "id": "wifi-channel-metrics",
@@ -104,68 +109,120 @@
       "package": "embedded-sec-wifi-ie-analysis",
       "priority": "P0",
       "scope": "Validate information elements using existing frame parsers",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/ieee80211",
+        "https://github.com/Frostie314159/ieee80211-rs",
+        "https://crates.io/crates/libwifi",
+        "https://github.com/nukesor/libwifi",
+        "https://crates.io/crates/radiochron",
+        "https://crates.io/crates/packet-dissector-ieee80211"
+      ],
+      "gap": "Existing 802.11 parsers decode elements but none gives bounded heap-free typed structural validation findings at MSRV 1.81 (ieee80211 0.5.9 needs 1.87/edition 2024).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-01",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-ie-analysis",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "5b3498079f92d2a67af2718ea73e53469e31a44ce2f1f6eae0f0479446e18b0a"
     },
     {
       "id": "ble-ad-analysis",
       "package": "embedded-sec-ble-ad-analysis",
       "priority": "P0",
       "scope": "Parse and validate advertising fields; classify known formats",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/trouble-host/latest/trouble_host/advertise/enum.AdStructure.html",
+        "https://docs.rs/bt-hci/latest/bt_hci/",
+        "https://docs.rs/bluetooth-adv/latest/bluetooth_adv/struct.Advertisement.html",
+        "https://github.com/bjoernQ/bleps",
+        "https://crates.io/crates/btleplug"
+      ],
+      "gap": "Existing AD decoders are full stacks, allocate, or offer no bounded validation findings, legacy/extended length checks or exact-layout iBeacon/Eddystone classification on no_std.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-03",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-ad-analysis",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": "fuzz-only"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197"
     },
     {
       "id": "ble-inventory",
       "package": "embedded-sec-ble-inventory",
       "priority": "P0",
       "scope": "Bounded device observations, deduplication, expiry",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/radiochron/latest/radiochron/",
+        "https://crates.io/crates/bluetooth-host",
+        "https://docs.rs/trouble-host",
+        "https://crates.io/crates/btleplug",
+        "https://docs.rs/ble-doctor/latest/ble_doctor/"
+      ],
+      "gap": "No no_std, fixed-capacity BLE observation table with address sub-typing, dedup, RSSI stats, expiry and eviction found (negative search evidence).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-03",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-inventory",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197"
     },
     {
       "id": "ble-gatt-audit",
       "package": "embedded-sec-ble-gatt-audit",
       "priority": "P0",
       "scope": "Evaluate supplied service metadata against explicit policy",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/trouble-host",
+        "https://crates.io/crates/btleplug",
+        "https://docs.rs/ble-doctor/latest/ble_doctor/",
+        "https://crates.io/crates/gatt",
+        "https://crates.io/crates/bluer"
+      ],
+      "gap": "No library evaluates supplied GATT properties and security requirements against an explicit caller policy with typed, bounded findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-03",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-gatt-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197"
     },
     {
       "id": "capture-records",
@@ -206,34 +263,49 @@
       "package": "embedded-sec-network-flow-summary",
       "priority": "P0",
       "scope": "Bounded counters and flow summaries from supplied packets",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/etherparse/0.21.1/etherparse/",
+        "https://docs.rs/flowscope/0.26.0/flowscope/",
+        "https://crates.io/crates/netflow_parser",
+        "https://crates.io/crates/netflow_analyzer_core"
+      ],
+      "gap": "No no_std fixed-capacity allocation-free bidirectional flow table with aggregate overflow bucket found (etherparse slices only; flowscope needs heap and Rust 1.97).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-05",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-network-flow-summary",
+      "dependencies": [
+        {
+          "name": "etherparse",
+          "version": "0.21",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c"
     },
     {
       "id": "network-baseline",
       "package": "embedded-sec-network-baseline",
       "priority": "P0",
       "scope": "Compare observed metadata with configured baseline",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/flowscope/0.26.0/flowscope/",
+        "https://crates.io/api/v1/crates?q=network%20baseline"
+      ],
+      "gap": "No no_std crate compares observations with an allowlist and reports typed deduplicated deviations (negative search evidence).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-05",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-network-baseline",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c"
     },
     {
       "id": "dns-observation",
@@ -274,17 +346,22 @@
       "package": "embedded-sec-arp-observation",
       "priority": "P0",
       "scope": "Detect inconsistent observed address mappings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/etherparse/0.21.1/etherparse/struct.ArpPacketSlice.html",
+        "https://crates.io/crates/smoltcp",
+        "https://crates.io/crates/packet-dissector-arp",
+        "https://crates.io/crates/net-wire"
+      ],
+      "gap": "Existing crates parse ARP (MSRV 1.83+) but none analyses IP-to-MAC mapping consistency within fixed bounds.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-05",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-arp-observation",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c"
     },
     {
       "id": "tls-policy",
