@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-certificate-summary-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-certificate-summary]
+path = ".."
+features = ["fingerprint"]
+
+# Keep this crate out of the repository's convenience workspace.
+[workspace]
+
+[[bin]]
+name = "parse_certificate"
+path = "fuzz_targets/parse_certificate.rs"
+test = false
+doc = false
+bench = false

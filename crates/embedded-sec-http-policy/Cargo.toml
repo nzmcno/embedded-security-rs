@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-http-policy"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Analyze HTTP response security headers and Set-Cookie attributes against explicit policy (no_std). Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "http", "headers"]
+categories = ["no-std", "embedded", "web-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+# Parse a raw HTTP/1.x response head with `httparse` before analysis.
+httparse = ["dep:httparse"]
+
+[dependencies]
+httparse = { version = "1.10.1", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

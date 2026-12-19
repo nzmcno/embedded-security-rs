@@ -1,0 +1,32 @@
+[package]
+name = "embedded-sec-http-policy-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-http-policy]
+path = ".."
+features = ["httparse"]
+
+# Keep this crate out of the repository's convenience workspace.
+[workspace]
+
+[[bin]]
+name = "header_values"
+path = "fuzz_targets/header_values.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "raw_response"
+path = "fuzz_targets/raw_response.rs"
+test = false
+doc = false
+bench = false

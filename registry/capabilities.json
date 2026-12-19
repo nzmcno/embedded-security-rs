@@ -948,17 +948,30 @@
       "package": "embedded-sec-serial-records",
       "priority": "P1",
       "scope": "Bounded serial log framing and diagnostics",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/cobs",
+        "https://github.com/cbiffle/corncobs/",
+        "https://github.com/mvertescher/serial-line-ip-rs/blob/master/src/decoder.rs",
+        "https://github.com/jmaygarden/slip-codec",
+        "https://www.rfc-editor.org/rfc/rfc1055"
+      ],
+      "gap": "No no_std streaming line framer with overflow policy, redaction and diagnostics, and no robust streaming SLIP decoder with resync/error counters; COBS is WRAP of cobs 0.4.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-17",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-serial-records",
+      "dependencies": [
+        {
+          "name": "cobs",
+          "version": "0.4",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52"
     },
     {
       "id": "i2c-inventory",
@@ -1165,17 +1178,25 @@
       "package": "embedded-sec-ir-timing-analysis",
       "priority": "P1",
       "scope": "Analyze supplied pulse durations",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/infrared",
+        "https://github.com/jkristell/infrared/blob/v0.14.2/src/lib.rs",
+        "https://crates.io/crates/irp",
+        "https://crates.io/crates/ir-remote",
+        "https://www.sbprojects.net/knowledge/ir/nec.php",
+        "https://www.sbprojects.net/knowledge/ir/rc5.php",
+        "https://www.sbprojects.net/knowledge/ir/sirc.php"
+      ],
+      "gap": "No no_std crate reports IR pulse-train diagnostics or decodes with timing fit, confidence and rejection reasons; infrared 0.14.2 lacks SIRC and diagnostics.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-17",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ir-timing-analysis",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52"
     },
     {
       "id": "signal-statistics",

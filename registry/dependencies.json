@@ -4,6 +4,15 @@
   "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled.",
   "dependencies": [
     {
+      "name": "cobs",
+      "version": "0.4",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-serial-records"
+      ]
+    },
+    {
       "name": "embedded-can",
       "version": "0.4",
       "license": "MIT OR Apache-2.0",

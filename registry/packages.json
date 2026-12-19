@@ -319,6 +319,20 @@
       }
     },
     {
+      "name": "embedded-sec-ir-timing-analysis",
+      "capability": "ir-timing-analysis",
+      "path": "crates/embedded-sec-ir-timing-analysis",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ir-timing-analysis",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52",
+      "files": 32,
+      "tests": "SB-Projects example layouts, jitter, glitch merge, proptest round trips under jitter, fuzz"
+    },
+    {
       "name": "embedded-sec-modbus-observation",
       "capability": "modbus-observation",
       "path": "crates/embedded-sec-modbus-observation",
@@ -509,6 +523,20 @@
       "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
       "files": 24,
       "tests": "CRC KAT and bit flips, offsets, boundaries, slot classification, proptest, fuzz"
+    },
+    {
+      "name": "embedded-sec-serial-records",
+      "capability": "serial-records",
+      "path": "crates/embedded-sec-serial-records",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-serial-records",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "b333371c88120b06314319c15fff7edf3953680dd0ce50dc47302231b504dd52",
+      "files": 27,
+      "tests": "all delimiters, chunk splits, overflow N-1/N/N+1, redaction, SLIP, COBS vectors, proptest chunk invariance, 2 fuzz"
     },
     {
       "name": "embedded-sec-service-inventory",
