@@ -1,0 +1,27 @@
+[package]
+name = "embedded-sec-can-observation"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded CAN/CAN FD frame metadata statistics, bus-load estimate and error-state findings for no_std. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "can", "can-bus"]
+categories = ["no-std", "embedded"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no allocation-dependent API exists yet.
+alloc = []
+# Reserved; implies `alloc`.
+std = ["alloc"]
+# Adapter from `embedded_can::Frame` / `Id` / `ErrorKind` (classic CAN only).
+embedded-can = ["dep:embedded-can"]
+
+[dependencies]
+embedded-can = { version = "0.4", optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
