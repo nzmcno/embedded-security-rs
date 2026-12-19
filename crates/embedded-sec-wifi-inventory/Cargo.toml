@@ -1,0 +1,31 @@
+[package]
+name = "embedded-sec-wifi-inventory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded no_std Wi-Fi access-point inventory with privacy-aware BSSID/SSID export. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "wifi", "privacy", "security"]
+categories = ["no-std", "embedded", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Skeleton features; no API currently depends on them.
+alloc = []
+std = ["alloc"]
+# Keyed HMAC-SHA256 pseudonyms for BSSIDs and SSIDs.
+pseudonymize = ["dep:hmac", "dep:sha2", "dep:zeroize"]
+
+[dependencies]
+# hmac 0.13 / sha2 0.11 need Rust 1.85+ (digest 0.11, edition 2024); this
+# package's MSRV is 1.81, so the digest-0.10 generation is pinned.
+hmac = { version = "0.12", default-features = false, optional = true }
+sha2 = { version = "0.10", default-features = false, optional = true }
+# zeroize 1.9.x declares rust-version 1.85; 1.8.x declares 1.60.
+zeroize = { version = ">=1.6, <1.9", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

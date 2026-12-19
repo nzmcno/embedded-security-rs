@@ -44,3 +44,7 @@ Each package declares one of: `PORTABLE_NO_STD`, `ESP32_ADAPTER`, `EXTERNAL_HARD
 - 2.4 GHz Wi-Fi (802.11 b/g/n) and Bluetooth LE 5 only. No 5 GHz, no Bluetooth Classic, no NFC, no LF RFID, no sub-GHz, no LoRa, no 802.15.4 radio. Those need external transceivers.
 - USB OTG and USB Serial/JTAG are distinct peripherals; role, connector wiring and power must be verified per board.
 - CAN (TWAI) requires an external transceiver for a real bus.
+
+## Dependency MSRV pins (found 2026-12-19, from local registry source)
+
+`sha2 0.11`, `hmac 0.13`, `digest 0.11` and `zeroize 1.9.x` declare Rust 1.85+ (edition 2024). To keep the 1.81 floor, packages pin `sha2 = "0.10"`, `hmac = "0.12"`, `digest = "0.10"`, `zeroize = ">=1.6, <1.9"`. `proptest 1.12` declares Rust 1.88, so the test host toolchain is newer than the library MSRV; that is acceptable because dev-dependencies never reach the target.
