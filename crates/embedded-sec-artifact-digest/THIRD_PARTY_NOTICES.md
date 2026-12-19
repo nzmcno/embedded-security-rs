@@ -23,3 +23,34 @@ Specifications consulted (cited, not copied):
 - NIST FIPS 180-4, Secure Hash Standard: https://csrc.nist.gov/pubs/fips/180-4/upd1/final
 - NIST CSRC example values (SHA-1/SHA-256/SHA-512 "abc", empty string, two-block
   message): https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values
+
+## Expected transitive set (unresolved until `cargo tree` is run)
+
+Added by followup-02 on 2026-12-19. Sources: the crates.io API. `/api/v1/crates/<name>/versions`
+gave the per-version `license` and `rust_version` fields. `/api/v1/crates/<name>/<version>/dependencies`
+gave the dependency edges and features. This is the **expected** set, derived from published
+manifests for `sha2` 0.10.9, `subtle` (direct, listed above) and optional `sha1` 0.10.x, all with `default-features = false`. It is not a resolved lock file and stays **unresolved until**
+`cargo tree -e normal,build --all-features` is run (NOT_RUN). The SPDX values below are crates.io metadata.
+The LICENSE files at the resolved versions were not inspected, so they count as UNVERIFIED under
+`standards/licensing.md`. All values are permissive.
+
+| Crate | Requirement (resolved version unknown) | SPDX (crates.io) | Declared `rust-version` | When pulled |
+|---|---|---|---|---|
+| digest | `^0.10.7` (latest 0.10.x: 0.10.7) | MIT OR Apache-2.0 | none | always (default feature `core-api`, which enables `block-buffer`) |
+| block-buffer | `^0.10` via digest `core-api` (latest 0.10.x: 0.10.4) | MIT OR Apache-2.0 | none | always |
+| crypto-common | `^0.1.3` via digest (latest 0.1.x: 0.1.7) | MIT OR Apache-2.0 | none | always |
+| generic-array | `^0.14` (crypto-common 0.1.7 pins `=0.14.7`; 0.14.9 is the latest 0.14.x) | MIT (MIT only, not dual) | none | always |
+| typenum | `^1.12`/`^1.14` (latest 1.20.1) | MIT OR Apache-2.0 | 1.41.0 (1.20.1) | always |
+| version_check | `^0.9` build-dependency of generic-array (latest 0.9.5) | MIT/Apache-2.0 (legacy form of MIT OR Apache-2.0) | none | build script only, not linked |
+| cfg-if | `^1.0` (latest 1.0.5) | MIT OR Apache-2.0 | 1.32 (1.0.5) | always |
+| cpufeatures | `^0.2` (latest 0.2.x: 0.2.17; 0.3.x declares 1.85 but is outside the requirement) | MIT OR Apache-2.0 | none (0.2.17) | only for `target_arch` x86, x86_64 or aarch64 (host builds); not pulled for xtensa, riscv32 or thumbv7em |
+| libc | `^0.2.155` via cpufeatures 0.2.17 (latest 0.2.191) | MIT OR Apache-2.0 | 1.65 (0.2.191) | only on aarch64 Linux/Android/Apple and loongarch64 Linux hosts |
+
+`sha1` 0.10.x (feature `legacy-sha1`) has the same edges as `sha2` 0.10.9: `cfg-if`, `cpufeatures`
+(host arches only) and `digest` `^0.10.7`. It adds no new crates. The latest 0.10.x on crates.io is
+0.10.7 (2026-07-10), which also declares no `rust-version` and is MIT OR Apache-2.0.
+`digest`'s own optional `subtle` dependency (feature `mac`) stays off. `subtle` appears only as this
+crate's direct dependency. Also not expected: `const-oid`, `blobby`, `rand_core`, `sha2-asm`,
+`sha1-asm`, and `serde`/`zeroize` (generic-array optional features). Binary distributions must keep
+the MIT copyright notice of each crate above. That includes `generic-array`, which is MIT only, and
+also the BSD-3-Clause notice of `subtle`.

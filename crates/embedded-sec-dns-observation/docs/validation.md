@@ -49,3 +49,23 @@ message. Record board model, flash/PSRAM size and toolchain version.
   - `tests/messages.rs` `well_formed_response_decodes_compressed_answer`: `collect::<Result<_, _>>()` → `collect::<Result<Vec<_>, _>>()`. This hardens type inference and does not change behaviour. It is not counted as a definite error.
 - Open issues: none blocking. `log2_non_powers_are_close` asserts strict monotonicity of `log2_q10` over 1..255. That holds analytically (the smallest step is about 5.8 LSB at x = 254), but it relies on Q16 truncation error staying below about 2 LSB. This is plausible but unverified.
 - Compile-confidence estimate (not a compilation result): high.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Nothing was compiled or run.
+
+- Resolves the reviewer-05 open item on `log2_non_powers_are_close` (`src/entropy.rs`). The rustdoc
+  of `log2_q10` now carries a hand-derived error bound. For `x < 2^17` the initial Q16 shift is
+  exact, and `y` stays in `[2^16, 2^17)`. Each floor lowers `log2(y)` by less than
+  `−log2(1 − 2^-16) ≈ 2.2014e-5`, with at most two floors per iteration. The weighted error sum is
+  below `4.404e-5 · 1023 < 0.0451` LSB. So `1024·log2(x) − 1.0451 < log2_q10(x) ≤ 1024·log2(x)`.
+  The minimum true step on 1..=255 is `1024·log2(255/254) ≈ 5.80` LSB, so strict monotonicity is
+  proven rather than assumed.
+- References were re-verified by hand. `1024·log2(3) = 1622.962`, `1024·log2(5) = 2377.654`,
+  `1024·log2(10) = 3401.654`, `1024·log2(63) = 6120.735` and `1024·log2(100) = 6803.309`.
+  `1024·log2(255) = 8186.218`; the follow-up brief's "8186.3" was slightly off, and the floor is
+  8186 either way.
+- Tests: `log2_non_powers_are_close` (six references, tolerance `⌊ref⌋ − 1 ..= ⌊ref⌋`),
+  `log2_within_derived_bound_over_label_range` (bound against `f64::log2`, host-only, uses the
+  test-time `std`) and `log2_monotonic_over_label_range` (non-strict and strict). All are
+  authored and none has been run.

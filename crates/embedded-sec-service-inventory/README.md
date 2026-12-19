@@ -24,7 +24,7 @@ connects or scans** — it records, merges, queries, diffs and exports.
 |---|---|---|
 | `alloc` | no | reserved; no allocating API yet |
 | `std` | no | implies `alloc` |
-| `serde` | no | hand-written `serde::Serialize` for keys, records and value types (no derive macro, `default-features = false`); no `Deserialize` |
+| `serde` | no | hand-written `serde::Serialize` for keys, records and value types (no derive macro, `default-features = false`); no `Deserialize`. `ServiceRecord`/`ServiceKey` serialize **raw** (full address, full banner bytes); wrap in `RedactedRecord::new(&rec, opts)` / `RedactedRecord::preset(&rec)` for prefix-truncated addresses and length-only banners |
 
 ## Example
 

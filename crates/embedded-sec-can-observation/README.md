@@ -97,6 +97,22 @@ measurement.
 |---|---|
 | `embedded-can` 0.4 (MIT OR Apache-2.0) | Optional adapter only (feature `embedded-can`) |
 
+### Dependency MSRV note (standards/embedded.md, MSRV 1.81)
+
+Checked 2026-12-19 against the crates.io API (`/api/v1/crates/embedded-can/versions` and
+`/api/v1/crates/nb/versions`, field `rust_version`):
+
+| Crate | Versions in range | Declared `rust-version` | Edition |
+|---|---|---|---|
+| `embedded-can` `0.4` | 0.4.0, 0.4.1 (latest, 2022-09-28) | none declared | 2018 |
+| `nb` `^1` (transitive) | 1.0.0 (none declared), 1.1.0 (latest) | 1.1.0 declares 1.60 | 2018 |
+
+No version in either range declares a `rust-version` above 1.81, so the requirement
+`embedded-can = "0.4"` is left as is (no tighter pin needed). "None declared" only means the
+manifest does not state a floor. Building with `cargo +1.81 check --features embedded-can` is
+still the real check (NOT_RUN). `nb`'s optional `defmt` feature is not enabled by
+`embedded-can`.
+
 Statistics, policy, bit-length estimation and findings are new code. The design follows ISO
 11898-1 / Bosch CAN 2.0 and CAN FD 1.0 (cited, paraphrased) and Davis et al. (2007) for the
 bit-length bound.

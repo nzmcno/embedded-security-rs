@@ -55,7 +55,14 @@ See `examples/hash_artifacts.rs`.
 - No heap (except `to_hex_string` with `alloc`). No recursion.
 - `ArtifactHasher`: SHA-256 state ~112 bytes + counters/limits 32 bytes; +~216 bytes with
   SHA-512 enabled; +~100 bytes with SHA-1.
-- `Manifest<N>`: ~`N * 112` bytes. Hex output needs a 64-byte buffer for SHA-256.
+- `Manifest<N>`: roughly `N * (112..=120)` bytes plus one `usize` for the length. This is an
+  unmeasured estimate, because Rust's layout is unspecified. Each slot is an
+  `Option<ManifestEntry>`. A `ManifestEntry` holds an `ArtifactId` (64 + 1 bytes), a `u64`
+  length and a 32-byte SHA-256: 105 bytes of fields, padded to 112 where `u64` is 8-byte aligned.
+  No field has a niche, so the `Option` adds a tag rounded up to the alignment, which gives about
+  120 bytes per slot. The low end assumes 4-byte `u64` alignment: 108 bytes for the entry,
+  112 for the slot. Confirm with `size_of::<Manifest<N>>()` during validation.
+- Hex output needs a 64-byte buffer for SHA-256.
 
 ## Limitations and unsupported cases
 

@@ -52,7 +52,7 @@ See `examples/observe_tcp.rs`.
 | `MODBUS-RESERVED-ADDRESS` (RTU 248..=255) | malformed | low |
 | `MODBUS-FUNCTION-NOT-PERMITTED` | policy | high (write), medium (diagnostic/unknown/user-defined/encapsulated), low (read/identification) |
 | `MODBUS-BROADCAST-WRITE` | policy | high |
-| `MODBUS-STATE-CHANGING-DIAGNOSTIC` (FC 8 sub 0x01, 0x04, 0x0A, 0x14) | policy | high |
+| `MODBUS-STATE-CHANGING-DIAGNOSTIC` (FC 8 sub 0x01, 0x03, 0x04, 0x0A, 0x14) | policy | high |
 | `MODBUS-EXCEPTION`, `-EXCEPTION-STORM` | advisory | info / medium |
 | `MODBUS-UNMATCHED-RESPONSE`, `-RESPONSE-FUNCTION-MISMATCH`, `-DUPLICATE-TRANSACTION`, `-PAIRING-TABLE-FULL`, `-REQUESTS-TIMED-OUT` | advisory | low/medium/info |
 

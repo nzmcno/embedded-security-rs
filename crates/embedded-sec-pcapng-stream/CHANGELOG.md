@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs (followup-02): `THIRD_PARTY_NOTICES.md` lists the expected fuzz-only transitive dependencies of `libfuzzer-sys` 0.4 (arbitrary, cc, shlex, find-msvc-tools, jobserver, libc, getrandom, cfg-if, and once_cell for older cc only). Licenses and `rust_version` come from the crates.io API. The set is unresolved until `cargo tree` runs in `fuzz/`.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

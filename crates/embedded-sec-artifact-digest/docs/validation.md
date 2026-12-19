@@ -53,3 +53,17 @@ Hash a 1 MiB flash region on an ESP32-S3 in 4 KiB chunks; compare with host
 - Open:
   - sha1 0.10.6 source is not in the local registry (only 0.11.0); API assumed identical to the other RustCrypto 0.10 hashes.
   - README estimate `Manifest<N>` ~`N * 112` bytes ignores the `Option` tag (likely ~120 bytes per slot); unmeasured either way.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Documentation only.
+
+- `THIRD_PARTY_NOTICES.md`: added the expected transitive set for `sha2` 0.10.9, optional `sha1`
+  0.10.x and `subtle`: digest, block-buffer, crypto-common, generic-array (MIT only), typenum,
+  cfg-if, version_check (build-only), and cpufeatures/libc (host arches only). Licenses and
+  `rust_version` come from the crates.io API. This set is unresolved until
+  `cargo tree -e normal,build --all-features` is run. The crates.io API shows `sha1` 0.10.7
+  (2026-07-10) as the latest 0.10.x, so the requirement `0.10.6` may resolve to it.
+- README: the `Manifest<N>` estimate is now `N * (112..=120)` bytes plus one `usize`. It now counts
+  the `Option` tag, which `N * 112` left out, and remains unmeasured. To check, compare it with
+  `size_of::<Manifest<N>>()` on the host and on each target.

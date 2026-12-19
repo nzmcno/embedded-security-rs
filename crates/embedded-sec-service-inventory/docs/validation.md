@@ -69,3 +69,26 @@ estimates in the README, and time `observe`/`write_jsonl` for N = 64.
   the full address and banner bytes (no redaction, unlike
   `ExportOptions::redacted()`); document or offer a redacted wrapper.
   (2) `proptest` 1.12 requires Rust 1.88 for host tests (already noted).
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Nothing was compiled or run.
+
+- Resolves reviewer-06 open item (1), "`Serialize for ServiceRecord` emits full address and banner
+  bytes". The raw impl (`src/serde_impl.rs`) is kept, and the module docs now say clearly that it
+  emits raw values.
+- New opt-in `RedactedRecord<'a>` (`src/serde_impl.rs`, re-exported under `cfg(feature = "serde")`).
+  It applies `ExportOptions` through the existing `redact_addr`. Output fields:
+  `key { addr (masked), prefix_len, transport, port }`, `banner` (`None` when `include_banner` is
+  false), `banner_len` and `banner_truncated` (length and flag only, no digest), plus the
+  remaining raw-impl fields. `Debug` shows options only.
+- New tests in `tests/serde_redacted.rs` (`#![cfg(feature = "serde")]`). They use a minimal
+  in-test `Serializer` (`TextSer`), so no serializer dev-dependency is added. Coverage: raw impl
+  still raw; exact preset output (`192.0.2.77` → `192.0.2.0/24`, banner length 21); caller prefix
+  lengths (IPv4 /16, IPv6 /32 → `2001:db8::`); IPv6 preset /48 → `2001:db8:1::`; prefix
+  boundaries 0 and clamped (200 → 32); `ExportOptions::new()` passes full values; truncated
+  (len 64, flag true) and absent banners; redacting `Debug`.
+- Run with `cargo test --features serde --test serde_redacted` (also covered by
+  `cargo test --all-features`). The test serializer implements `collect_str`, which `serde_core`
+  requires when built without `alloc`. Without that impl it would not compile in the
+  `default-features = false` configuration.

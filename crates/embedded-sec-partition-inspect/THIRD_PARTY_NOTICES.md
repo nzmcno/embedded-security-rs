@@ -20,3 +20,31 @@ Specifications consulted (cited, not copied; facts paraphrased):
   subtype values, alignment, otadata rules, flags.
 - ESP-IDF `components/bootloader_support/src/flash_partitions.c` (Apache-2.0),
   release/v5.3: bootloader acceptance (end marker, single MD5, invalid magic).
+
+## Expected transitive set (unresolved until `cargo tree` is run)
+
+Added by followup-02 on 2026-12-19. Sources: the crates.io API. `/api/v1/crates/<name>/versions`
+gave the per-version `license` and `rust_version` fields. `/api/v1/crates/<name>/<version>/dependencies`
+gave the dependency edges and features. This is the **expected** set, derived from published
+manifests for `md-5` 0.10.6 with `default-features = false`. It is not a resolved lock file and stays **unresolved until**
+`cargo tree -e normal,build --features md5` is run (NOT_RUN). The SPDX values below are crates.io metadata.
+The LICENSE files at the resolved versions were not inspected, so they count as UNVERIFIED under
+`standards/licensing.md`. All values are permissive.
+
+| Crate | Requirement (resolved version unknown) | SPDX (crates.io) | Declared `rust-version` | When pulled |
+|---|---|---|---|---|
+| digest | `^0.10.7` (latest 0.10.x: 0.10.7) | MIT OR Apache-2.0 | none | always (default feature `core-api`, which enables `block-buffer`) |
+| block-buffer | `^0.10` via digest `core-api` (latest 0.10.x: 0.10.4) | MIT OR Apache-2.0 | none | always |
+| crypto-common | `^0.1.3` via digest (latest 0.1.x: 0.1.7) | MIT OR Apache-2.0 | none | always |
+| generic-array | `^0.14` (crypto-common 0.1.7 pins `=0.14.7`; 0.14.9 is the latest 0.14.x) | MIT (MIT only, not dual) | none | always |
+| typenum | `^1.12`/`^1.14` (latest 1.20.1) | MIT OR Apache-2.0 | 1.41.0 (1.20.1) | always |
+| version_check | `^0.9` build-dependency of generic-array (latest 0.9.5) | MIT/Apache-2.0 (legacy form of MIT OR Apache-2.0) | none | build script only, not linked |
+| cfg-if | `^1.0` (latest 1.0.5) | MIT OR Apache-2.0 | 1.32 (1.0.5) | always |
+
+`md-5` 0.10.6 has no `cpufeatures` dependency, so `cpufeatures` and `libc` are not expected here.
+Also not expected with these features: `subtle` (digest feature `mac` is off), `const-oid`,
+`blobby`, `rand_core`, `md5-asm` (md-5 `asm` is off), and `serde`/`zeroize` (generic-array
+optional features are off). Binary distributions must keep the MIT copyright notice of each crate
+above. That includes `generic-array`, which is MIT only. The fuzz crate (`fuzz/`, libfuzzer-sys)
+also pulls `arbitrary`, `cc` and the crates `cc` needs to build. Those are not linked into this
+library and are not listed here.

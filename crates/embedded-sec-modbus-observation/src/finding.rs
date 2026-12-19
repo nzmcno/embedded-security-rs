@@ -70,8 +70,9 @@ pub enum Finding {
         /// Raw function code.
         function: u8,
     },
-    /// A diagnostics (FC 8) request with a sub-function that changes device state
-    /// (restart communications, force listen-only, clear counters, clear overrun).
+    /// A diagnostics (FC 8) request with a sub-function that changes device state or
+    /// configuration (restart communications, change ASCII input delimiter, force listen-only,
+    /// clear counters, clear overrun). See [`crate::STATE_CHANGING_DIAGNOSTICS`].
     StateChangingDiagnostic {
         /// Unit / server address.
         unit: u8,

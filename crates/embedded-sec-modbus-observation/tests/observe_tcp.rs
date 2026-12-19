@@ -114,6 +114,56 @@ fn diagnostics_force_listen_only() {
 }
 
 #[test]
+fn diagnostics_change_ascii_delimiter_is_state_changing() {
+    let mut o = Obs::default();
+    let mut b = [0u8; 260];
+    // FC8 sub-function 0x0003 (change ASCII input delimiter), data CHAR 00 with CHAR = ':'
+    // (Application Protocol V1.1b3 §6.8.1).
+    let n = tcp(&mut b, 4, 0x02, &[0x08, 0x00, 0x03, 0x3A, 0x00]);
+    let f = o.observe_tcp(&b[..n], Direction::Request, 0);
+    assert!(has(
+        &f,
+        Finding::StateChangingDiagnostic {
+            unit: 0x02,
+            sub_function: 0x0003
+        }
+    ));
+    assert!(f.contains_code("MODBUS-STATE-CHANGING-DIAGNOSTIC"));
+}
+
+#[test]
+fn every_state_changing_sub_function_is_reported() {
+    // Sub-functions 0x01, 0x03, 0x04, 0x0A, 0x14, each with data 00 00 (§6.8.1).
+    for (i, sub) in [0x0001u16, 0x0003, 0x0004, 0x000A, 0x0014].into_iter().enumerate() {
+        let mut o = Obs::default();
+        let mut b = [0u8; 260];
+        let [hi, lo] = sub.to_be_bytes();
+        let n = tcp(&mut b, i as u16, 0x07, &[0x08, hi, lo, 0x00, 0x00]);
+        let f = o.observe_tcp(&b[..n], Direction::Request, 0);
+        assert!(
+            has(&f, Finding::StateChangingDiagnostic { unit: 0x07, sub_function: sub }),
+            "sub-function {sub:#06x}"
+        );
+    }
+}
+
+#[test]
+fn diagnostics_counter_reads_are_not_state_changing() {
+    // 0x0002 (return diagnostic register) and 0x000B..=0x0012 (return ... count) only read.
+    for sub in core::iter::once(0x0002u16).chain(0x000B..=0x0012) {
+        let mut o = Obs::default();
+        let mut b = [0u8; 260];
+        let [hi, lo] = sub.to_be_bytes();
+        let n = tcp(&mut b, 1, 0x07, &[0x08, hi, lo, 0x00, 0x00]);
+        let f = o.observe_tcp(&b[..n], Direction::Request, 0);
+        assert!(
+            !f.contains_code("MODBUS-STATE-CHANGING-DIAGNOSTIC"),
+            "sub-function {sub:#06x}"
+        );
+    }
+}
+
+#[test]
 fn diagnostics_return_query_data_is_not_state_changing() {
     let mut o = Obs::default();
     let mut b = [0u8; 260];

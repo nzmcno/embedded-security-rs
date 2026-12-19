@@ -30,10 +30,29 @@ pub const MAX_WRITE_REGISTERS: u16 = 123;
 /// Maximum write quantity for FC 23.
 pub const MAX_RW_WRITE_REGISTERS: u16 = 121;
 
-/// Diagnostics (FC 8) sub-functions that change device state: Restart Communications Option
-/// (0x0001), Force Listen Only Mode (0x0004), Clear Counters and Diagnostic Register (0x000A),
-/// Clear Overrun Counter and Flag (0x0014).
-pub const STATE_CHANGING_DIAGNOSTICS: [u16; 4] = [0x0001, 0x0004, 0x000A, 0x0014];
+/// Diagnostics (FC 8) sub-functions that change device state or configuration, in ascending
+/// order.
+///
+/// The classification follows the sub-function table in Application Protocol V1.1b3 §6.8.1
+/// (paraphrased):
+///
+/// | Sub-function | Name | Effect | In this list |
+/// |---|---|---|---|
+/// | 0x0000 | Return Query Data | loopback only | no |
+/// | 0x0001 | Restart Communications Option | restarts the serial port, clears event counters (and optionally the event log), leaves Listen Only Mode | **yes** |
+/// | 0x0002 | Return Diagnostic Register | read | no |
+/// | 0x0003 | Change ASCII Input Delimiter | replaces the end-of-message delimiter for future messages (configuration change) | **yes** |
+/// | 0x0004 | Force Listen Only Mode | server stops responding until restarted | **yes** |
+/// | 0x0005..=0x0009 | reserved | — | no |
+/// | 0x000A | Clear Counters and Diagnostic Register | clears all counters and the diagnostic register | **yes** |
+/// | 0x000B..=0x0012 | Return … Count (bus message, bus communication error, bus exception error, server message, server no response, server NAK, server busy, bus character overrun) | read | no |
+/// | 0x0013 | reserved | — | no |
+/// | 0x0014 | Clear Overrun Counter and Flag | clears the overrun counter and error flag | **yes** |
+/// | 0x0015..=0xFFFF | reserved | — | no |
+///
+/// Reserved sub-functions are not flagged here: they have no defined effect. FC 8 as a whole is
+/// still reported by the function policy (category `Diagnostic`) unless the caller permits it.
+pub const STATE_CHANGING_DIAGNOSTICS: [u16; 5] = [0x0001, 0x0003, 0x0004, 0x000A, 0x0014];
 
 /// A field-level problem inside a well-framed PDU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -701,5 +720,36 @@ mod tests {
         assert_eq!(diagnostics_sub_function(&p), None);
         let p = Pdu::parse(&[0x03, 0x00, 0x04]).unwrap();
         assert_eq!(diagnostics_sub_function(&p), None);
+    }
+
+    #[test]
+    fn state_changing_diagnostics_match_spec_table() {
+        // Application Protocol V1.1b3 §6.8.1: restart (0x01), change ASCII delimiter (0x03),
+        // force listen only (0x04), clear counters (0x0A), clear overrun (0x14).
+        assert_eq!(STATE_CHANGING_DIAGNOSTICS, [0x0001, 0x0003, 0x0004, 0x000A, 0x0014]);
+        // Ascending and free of duplicates.
+        assert!(STATE_CHANGING_DIAGNOSTICS.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn read_only_and_reserved_diagnostics_not_listed() {
+        // Return Query Data, Return Diagnostic Register, every "Return ... Count" (0x0B..=0x12).
+        let read_only = [0x0000u16, 0x0002];
+        for sub in read_only.iter().copied().chain(0x000Bu16..=0x0012) {
+            assert!(!STATE_CHANGING_DIAGNOSTICS.contains(&sub), "{sub:#06x}");
+        }
+        // Reserved: 0x05..=0x09, 0x13, 0x15..=0xFFFF (sampled at the boundaries).
+        for sub in (0x0005u16..=0x0009).chain([0x0013, 0x0015, 0xFFFF]) {
+            assert!(!STATE_CHANGING_DIAGNOSTICS.contains(&sub), "{sub:#06x}");
+        }
+    }
+
+    #[test]
+    fn change_ascii_delimiter_sub_function_extracted() {
+        // FC8, sub-function 00 03, data CHAR 00 with CHAR = ':' (0x3A).
+        let p = Pdu::parse(&[0x08, 0x00, 0x03, 0x3A, 0x00]).unwrap();
+        let sub = diagnostics_sub_function(&p);
+        assert_eq!(sub, Some(0x0003));
+        assert!(sub.is_some_and(|s| STATE_CHANGING_DIAGNOSTICS.contains(&s)));
     }
 }

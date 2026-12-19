@@ -168,7 +168,18 @@ pub struct AppDescriptor<'a> {
     pub max_efuse_blk_rev_full: u16,
     /// MMU page size as log2 (0 on older images).
     pub mmu_page_size_log2: u8,
-    /// SPI flash mode recorded for OTA compatibility checks.
+    /// SPI flash mode recorded for OTA compatibility checks (byte 181, raw).
+    ///
+    /// Current ESP-IDF `esp_app_desc.h` documents this byte as the build's
+    /// `CONFIG_ESPTOOLPY_FLASHMODE_VAL`. The value is returned raw and is not decoded into
+    /// [`crate::SpiMode`], because the header does not tie it to that enum.
+    ///
+    /// **Ambiguous on older images.** Images built with ESP-IDF releases before this field
+    /// existed keep the byte reserved and write 0 there. A 0 can also be a valid mode value,
+    /// so a 0 here cannot tell "not recorded" apart from "mode 0". Do not treat it as
+    /// authoritative without other evidence, such as the `idf_ver` text or the image header's
+    /// [`ImageHeader::spi_mode`](crate::ImageHeader::spi_mode). Non-zero values from older
+    /// images are not expected, but the crate does not reject them.
     pub spi_flash_mode: u8,
 }
 
@@ -254,6 +265,20 @@ mod tests {
         assert_eq!(a.idf_ver.value(), Ok("v5.3"));
         assert_eq!(a.app_elf_sha256, [0xAB; 32]);
         assert_eq!(a.mmu_page_size_log2, 16);
+        // Byte 181 left zero, as in an image from an older ESP-IDF release (ambiguous).
+        assert_eq!(a.spi_flash_mode, 0);
+    }
+
+    #[test]
+    fn spi_flash_mode_is_raw_byte_181() {
+        let mut bytes = desc();
+        bytes[181] = 2;
+        assert_eq!(AppDescriptor::parse(&bytes).map(|a| a.spi_flash_mode), Ok(2));
+        // Not decoded or range-checked: any byte value is passed through.
+        bytes[181] = 0xFF;
+        assert_eq!(AppDescriptor::parse(&bytes).map(|a| a.spi_flash_mode), Ok(0xFF));
+        // Neighbouring bytes are unaffected.
+        assert_eq!(AppDescriptor::parse(&bytes).map(|a| a.mmu_page_size_log2), Ok(16));
     }
 
     #[test]

@@ -74,3 +74,22 @@ Open issues (not definite errors):
   `size_of` during validation.
 
 Confidence that it compiles (reviewer estimate, not a compilation result): high.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Nothing was compiled or run.
+
+- Resolved the reviewer-08 open item on `STATE_CHANGING_DIAGNOSTICS` (`src/validate.rs`). The full
+  FC 8 sub-function table was re-read from the public Application Protocol V1.1b3 §6.8.1 (modbus.org
+  PDF, pages 22-24): 0x00 Return Query Data, 0x01 Restart Communications Option, 0x02 Return
+  Diagnostic Register, 0x03 Change ASCII Input Delimiter, 0x04 Force Listen Only Mode, 0x05..0x09
+  reserved, 0x0A Clear Counters and Diagnostic Register, 0x0B..0x12 Return … Count, 0x13 reserved,
+  0x14 Clear Overrun Counter and Flag, 0x15..0xFFFF reserved.
+- State-changing set is now `[0x0001, 0x0003, 0x0004, 0x000A, 0x0014]` (restart, delimiter change,
+  listen-only, clear counters, clear overrun). Read-only and reserved sub-functions are not flagged.
+  This is a public type change (`[u16; 4]` → `[u16; 5]`) in an unpublished 0.1.0.
+- New tests: `validate::tests::{state_changing_diagnostics_match_spec_table,
+  read_only_and_reserved_diagnostics_not_listed, change_ascii_delimiter_sub_function_extracted}`
+  and `tests/observe_tcp.rs::{diagnostics_change_ascii_delimiter_is_state_changing,
+  every_state_changing_sub_function_is_reported, diagnostics_counter_reads_are_not_state_changing}`.
+  Authored, not run.

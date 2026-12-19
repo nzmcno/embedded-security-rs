@@ -73,3 +73,15 @@ Open issues (not definite errors):
 
 Confidence that it compiles (reviewer estimate, not a compilation result): high (with and
 without the `embedded-can` feature).
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Documentation only; no source or test change.
+
+- reviewer-08 open item "`embedded-can` 0.4.1 / `nb` 1.x `rust-version` not inspected": checked
+  against the crates.io API (`/api/v1/crates/embedded-can/versions`, `/api/v1/crates/nb/versions`,
+  field `rust_version`). `embedded-can` 0.4.0/0.4.1: none declared (edition 2018). `nb` 1.0.0: none
+  declared; `nb` 1.1.0: `1.60` (edition 2018). Nothing in the allowed ranges declares more than 1.81, so
+  no tighter pin is needed. Recorded in README ("Dependency MSRV note"), `docs/design.md` and
+  `THIRD_PARTY_NOTICES.md`.
+- Still to run: `cargo +1.81 check --features embedded-can` (a declared floor is not a build result).

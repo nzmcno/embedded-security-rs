@@ -57,3 +57,19 @@ Also check MSRV with `cargo +1.81 check --all-features`.
   - `spi_flash_mode` (byte 181) exists only in newer ESP-IDF; older images store 0 there (reserved), which is indistinguishable from QIO (0). Documented as a caveat here; no code change.
   - THIRD_PARTY_NOTICES lists direct dependencies and `digest`; other transitive RustCrypto crates (`block-buffer`, `crypto-common`, `generic-array`, `typenum`, `cpufeatures`, `cfg-if`) are not listed.
   - RAM estimates in README are unmeasured.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Nothing was compiled or run.
+
+- `src/app_desc.rs` (`AppDescriptor::spi_flash_mode`): the field's API docs now state that the byte
+  is the raw `CONFIG_ESPTOOLPY_FLASHMODE_VAL` (per master `esp_app_desc.h`, fetched 2026-12-19) and
+  is not decoded into `SpiMode`. They also state that a 0 is ambiguous on older ESP-IDF images,
+  which leave the byte reserved, and suggest cross-checking `idf_ver` or `ImageHeader::spi_mode`.
+  New unit test `spi_flash_mode_is_raw_byte_181`. `decodes_fields` also asserts that the zero
+  default passes through. Neither test has been run.
+- `THIRD_PARTY_NOTICES.md`: added the expected transitive set for `sha2` 0.10.9
+  (`default-features = false`): digest, block-buffer, crypto-common, generic-array (MIT only),
+  typenum, cfg-if, version_check (build-only), and cpufeatures/libc (host arches only). Licenses
+  and `rust_version` come from the crates.io API. This set is unresolved until
+  `cargo tree -e normal,build --features sha2` is run.

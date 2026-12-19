@@ -52,3 +52,13 @@ Also check MSRV with `cargo +1.81 check --all-features`.
   - `docs.rs/md-5/0.10.6` was not re-fetched; API confirmed from knowledge of md-5 0.10 and the local `digest-0.10.7` `Digest` trait (md-5 0.10.6 source is not in the local registry).
   - Newer ESP-IDF subtypes (e.g. TEE-related app/data subtypes in master) decode as `Unknown` with an Info finding, as documented.
   - THIRD_PARTY_NOTICES omits non-`digest` transitive RustCrypto crates.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Documentation only.
+
+- `THIRD_PARTY_NOTICES.md`: added the expected transitive set for `md-5` 0.10.6
+  (`default-features = false`): digest, block-buffer, crypto-common, generic-array (MIT only),
+  typenum, cfg-if and version_check (build-only). `md-5` 0.10.6 has no `cpufeatures`/`libc` edge.
+  Licenses and `rust_version` come from the crates.io API. This set is unresolved until
+  `cargo tree -e normal,build --features md5` is run.

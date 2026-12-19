@@ -37,6 +37,10 @@ Negative search results are not proof of absence.
 - Export: `write_jsonl`, `write_record`, `write_json_string`, `redact_addr`,
   `ExportOptions` (`new`, `redacted`, `with_address`, `with_banner`),
   `AddressRedaction`.
+- `serde` feature: `Serialize` for value types, `ServiceKey`, `ServiceRecord` (raw: full
+  address and banner bytes) and `RedactedRecord<'a>` (`new(&rec, ExportOptions)`, `preset`,
+  `record`, `options`). The wrapper applies `redact_addr`, always emits `banner_len` /
+  `banner_truncated`, and writes `banner: None` when `include_banner` is `false`.
 
 Design choices:
 - `core::net::IpAddr` instead of a custom address type: stable in `core`
@@ -84,7 +88,9 @@ on other packages of this repository.
 - Hostile banners: bounded, truncated with flag, escaped on export, `Debug`
   shows only length and truncation flag.
 - Personal data (addresses): CIDR prefix redaction; `ExportOptions::redacted()`
-  preset omits banners too. `Debug` of `ServiceKey` shows the full address
+  preset omits banners too. With `serde`, `Serialize for ServiceRecord` is raw;
+  `RedactedRecord` applies the same `ExportOptions` (followup-02).
+  `Debug` of `ServiceKey` shows the full address
   (developer diagnostics) — do not log `Debug` output in production.
 - Unauthorized data: mandatory reference + optional scope pinning.
 - Resource exhaustion: fixed capacity, explicit error, no eviction.

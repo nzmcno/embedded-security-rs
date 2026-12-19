@@ -51,6 +51,8 @@ pub use export::{
 };
 pub use inventory::{Inventory, ObserveOutcome, Query};
 pub use record::{ChangeSet, Observation, PortState, ServiceKey, ServiceRecord, SourceId, Transport};
+#[cfg(feature = "serde")]
+pub use serde_impl::RedactedRecord;
 pub use text::{
     is_label_byte, AuthorizationRef, BannerText, BoundedText, Label, ProductText, ProtocolLabel,
     VersionText, MAX_AUTHORIZATION_LEN, MAX_BANNER_LEN, MAX_PRODUCT_LEN, MAX_PROTOCOL_LABEL_LEN,

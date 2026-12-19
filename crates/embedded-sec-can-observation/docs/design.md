@@ -60,6 +60,14 @@ an allowlist is active. When the table is full, the frame is counted as untracke
 Optional `embedded-can ^0.4` (adapter only, transitive `nb ^1`). Dev: `proptest`. No other
 repository package is used.
 
+MSRV check of the optional dependency (followup-02, 2026-12-19, crates.io API
+`/api/v1/crates/<name>/versions`, field `rust_version`): `embedded-can` 0.4.0 and 0.4.1 declare
+no `rust-version` (edition 2018). `nb` 1.0.0 declares none and `nb` 1.1.0 declares `1.60`
+(edition 2018). Nothing in the allowed ranges declares more than 1.81, so the version
+requirement stays `0.4` with no extra pin. A missing `rust-version` is not proof of building on
+1.81. `cargo +1.81 check --features embedded-can` must confirm it (NOT_RUN). Dev-dependency
+`proptest` 1.12 declares 1.88. It is host-only and never reaches the target.
+
 ## Threat model
 
 An adversary on the bus can flood distinct IDs (table exhaustion is reported, unknown IDs keep

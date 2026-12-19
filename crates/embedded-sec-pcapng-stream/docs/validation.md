@@ -88,3 +88,16 @@ Interoperability checks to perform later (host, synthetic data only):
 - Open issues: `THIRD_PARTY_NOTICES.md` does not list the transitive
   dependencies of the fuzz-only `libfuzzer-sys` (not in the local registry;
   not verified). No compile-level open questions.
+
+## Follow-up (followup-02)
+
+Date: 2026-12-19. Validation: **NOT_RUN**. Documentation only.
+
+- Resolves the reviewer-01 open item on fuzz-only transitive dependencies. `THIRD_PARTY_NOTICES.md`
+  now has an "expected set" table for `libfuzzer-sys` 0.4.13: `arbitrary` 1.x (normal),
+  `cc` (build, feature `parallel`) and the crates `cc` needs (`shlex`, `find-msvc-tools`), plus
+  `jobserver`, `libc` (Unix), `getrandom` and `cfg-if` (Windows). `once_cell` applies only to older
+  `cc` releases. SPDX and `rust_version` per version come from the crates.io API. All are
+  MIT OR Apache-2.0.
+- Still to run: `cd fuzz && cargo tree -e normal,build` to replace the expected set with the
+  resolved one. Then inspect the LICENSE files at the resolved versions.
