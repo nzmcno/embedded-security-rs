@@ -165,6 +165,20 @@
       }
     },
     {
+      "name": "embedded-sec-ble-pairing-audit",
+      "capability": "ble-pairing-audit",
+      "path": "crates/embedded-sec-ble-pairing-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-pairing-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "fbbba4ad1b58f97efc25c88de52dc8d578dc68d4d87aaaddb72f2d7e7e677d5d",
+      "files": 26,
+      "tests": "Table 2.8 25 IO pairs x legacy/SC, Tables 2.6/2.7 16 cases, key sizes, truncation per code, withheld PDUs, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-can-observation",
       "capability": "can-observation",
       "path": "crates/embedded-sec-can-observation",

@@ -1796,17 +1796,24 @@
       "priority": "P2",
       "scope": "Analyze supplied BLE SMP pairing feature exchanges: association model, legacy vs Secure Connections, key size, MITM/bonding findings",
       "source": "wave-2 gap from MASTER_PLAN tool-family map: Bleak / BLE tools",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-54/out/en/host/security-manager-specification.html",
+        "https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-54/out/en/host/generic-access-profile.html",
+        "https://docs.rs/trouble-host/0.8.0/trouble_host/all.html",
+        "https://docs.rs/bluetooth-host/latest/bluetooth_host/smp/fn.method.html",
+        "https://crates.io/crates/bt-hci",
+        "https://crates.io/crates/burble"
+      ],
+      "gap": "No permissive no_std library passively analyzes supplied two-sided BLE SMP exchanges (method, association model, key size, level, findings) without handling key material.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-27",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-pairing-audit",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "fbbba4ad1b58f97efc25c88de52dc8d578dc68d4d87aaaddb72f2d7e7e677d5d"
     },
     {
       "id": "wifi-mgmt-anomaly",
