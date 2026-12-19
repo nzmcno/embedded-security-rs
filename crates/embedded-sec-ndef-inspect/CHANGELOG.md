@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 — unreleased
+
+- Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.
+- NDEF record parser and bounded iterator; message structure validation (MB/ME, chunking, TNF rules, trailing bytes).
+- Text, URI and Smart Poster RTD views; URI prefix table 0x00–0x23.
+- Type 2 Tag TLV walker, `find_ndef_message`, Lock/Memory Control decoding.
+- Policy findings: non-HTTPS / missing scheme, IP-literal host, userinfo, long URI, reserved prefix, control characters, invalid UTF-8, Text checks, Smart Poster checks, watch-listed media types, external type allow-list.

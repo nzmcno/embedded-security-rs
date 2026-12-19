@@ -1,0 +1,32 @@
+[package]
+name = "embedded-sec-rfid-format-inspect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-rfid-format-inspect]
+path = ".."
+
+# Keep this package out of any parent workspace.
+[workspace]
+
+[[bin]]
+name = "parse_ats"
+path = "fuzz_targets/parse_ats.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "assess"
+path = "fuzz_targets/assess.rs"
+test = false
+doc = false
+bench = false
