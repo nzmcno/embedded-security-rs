@@ -1,0 +1,30 @@
+[package]
+name = "embedded-sec-dependency-manifest-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty workspace table keeps this package out of the repository workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-dependency-manifest = { path = ".." }
+
+[[bin]]
+name = "cargo_lock"
+path = "fuzz_targets/cargo_lock.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "spdx_expression"
+path = "fuzz_targets/spdx_expression.rs"
+test = false
+doc = false
+bench = false

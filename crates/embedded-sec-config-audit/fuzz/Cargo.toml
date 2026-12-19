@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-config-audit-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty workspace table keeps this package out of the repository workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-config-audit = { path = ".." }
+
+[[bin]]
+name = "sdkconfig_evaluate"
+path = "fuzz_targets/sdkconfig_evaluate.rs"
+test = false
+doc = false
+bench = false

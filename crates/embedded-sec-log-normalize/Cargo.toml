@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-log-normalize"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded no_std parsing and normalization of RFC 5424/3164 syslog, ESP-IDF and logfmt lines with redacting JSON Lines export. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "syslog", "logfmt"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

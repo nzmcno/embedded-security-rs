@@ -1,0 +1,492 @@
+//! Bounded parser for ESP-IDF `sdkconfig` files (the `KEY=value` output that
+//! ESP-IDF's configuration tooling generates from Kconfig).
+//!
+//! Accepted line forms (after stripping `\r` and surrounding ASCII whitespace):
+//!
+//! | Line | Result |
+//! |---|---|
+//! | empty | skipped |
+//! | `# KEY is not set` | `KEY` = `Bool(false)` |
+//! | other `#...` | skipped (comment) |
+//! | `KEY=y` / `KEY=n` | `Bool(true)` / `Bool(false)` |
+//! | `KEY=-?[0-9]+` | `Int` (or `UInt` if above `i64::MAX`) |
+//! | `KEY=0x[0-9a-fA-F]+` | `UInt` |
+//! | `KEY="..."` | `Str`; `\x` decodes to `x` (Kconfig string escaping) |
+//! | `KEY=anything else` | `Str(raw)` (e.g. tristate `m`, empty) |
+//!
+//! Integers that overflow 64 bits are kept as `Str(raw)`.
+
+use core::fmt;
+
+use crate::value::is_valid_key;
+use crate::{ConfigEntry, ConfigTable, ConfigValue, SdkconfigError, SdkconfigErrorKind};
+
+/// Maximum `sdkconfig` line length in bytes (excluding the line ending).
+pub const MAX_SDKCONFIG_LINE_LEN: usize = 512;
+
+/// A double-quoted `sdkconfig` string, escapes not yet decoded.
+/// `Debug` prints only the length.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct QuotedStr<'a> {
+    raw: &'a [u8],
+}
+
+impl<'a> QuotedStr<'a> {
+    /// Bytes between the quotes, escapes not decoded.
+    #[must_use]
+    pub const fn raw(&self) -> &'a [u8] {
+        self.raw
+    }
+
+    /// `true` if the raw text contains a backslash.
+    #[must_use]
+    pub fn has_escapes(&self) -> bool {
+        self.raw.contains(&b'\\')
+    }
+
+    /// Decoded bytes (`\x` → `x`).
+    pub fn bytes(&self) -> impl Iterator<Item = u8> + 'a {
+        Unescape { rest: self.raw }
+    }
+
+    /// Length after decoding.
+    #[must_use]
+    pub fn unescaped_len(&self) -> usize {
+        self.bytes().count()
+    }
+
+    /// Writes the decoded bytes to `dst` and returns the number written;
+    /// `None` if `dst` is too small.
+    pub fn unescape_into(&self, dst: &mut [u8]) -> Option<usize> {
+        let mut n = 0usize;
+        for b in self.bytes() {
+            *dst.get_mut(n)? = b;
+            n += 1;
+        }
+        Some(n)
+    }
+}
+
+impl fmt::Debug for QuotedStr<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "QuotedStr(len={})", self.raw.len())
+    }
+}
+
+struct Unescape<'a> {
+    rest: &'a [u8],
+}
+
+impl Iterator for Unescape<'_> {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        let (&b, tail) = self.rest.split_first()?;
+        if b == b'\\' {
+            if let Some((&escaped, after)) = tail.split_first() {
+                self.rest = after;
+                return Some(escaped);
+            }
+        }
+        self.rest = tail;
+        Some(b)
+    }
+}
+
+/// Value of one `sdkconfig` line. `Debug` never prints string contents.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SdkValue<'a> {
+    /// `y`, `n` or `# KEY is not set`.
+    Bool(bool),
+    /// Decimal integer that fits `i64`.
+    Int(i64),
+    /// Hex integer, or decimal above `i64::MAX`.
+    UInt(u64),
+    /// Double-quoted string.
+    Quoted(QuotedStr<'a>),
+    /// Any other unquoted value.
+    Raw(&'a [u8]),
+}
+
+impl fmt::Debug for SdkValue<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Bool(v) => write!(f, "Bool({v})"),
+            Self::Int(v) => write!(f, "Int({v})"),
+            Self::UInt(v) => write!(f, "UInt({v})"),
+            Self::Quoted(q) => fmt::Debug::fmt(q, f),
+            Self::Raw(r) => write!(f, "Raw(len={})", r.len()),
+        }
+    }
+}
+
+/// One parsed `sdkconfig` assignment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SdkconfigLine<'a> {
+    /// Key (validated).
+    pub key: &'a [u8],
+    /// Value.
+    pub value: SdkValue<'a>,
+}
+
+fn parse_unsigned_decimal(digits: &[u8]) -> Option<u64> {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut v: u64 = 0;
+    for &b in digits {
+        if !b.is_ascii_digit() {
+            return None;
+        }
+        v = v.checked_mul(10)?.checked_add(u64::from(b - b'0'))?;
+    }
+    Some(v)
+}
+
+fn parse_hex(digits: &[u8]) -> Option<u64> {
+    if digits.is_empty() {
+        return None;
+    }
+    let mut v: u64 = 0;
+    for &b in digits {
+        let d = match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            b'A'..=b'F' => b - b'A' + 10,
+            _ => return None,
+        };
+        v = v.checked_mul(16)?.checked_add(u64::from(d))?;
+    }
+    Some(v)
+}
+
+fn parse_number(v: &[u8]) -> Option<SdkValue<'_>> {
+    if let Some(hex) = v.strip_prefix(b"0x").or_else(|| v.strip_prefix(b"0X")) {
+        return parse_hex(hex).map(SdkValue::UInt);
+    }
+    if let Some(mag) = v.strip_prefix(b"-") {
+        let m = parse_unsigned_decimal(mag)?;
+        // -(m) fits i64 iff m <= 2^63.
+        let neg = 0i128 - i128::from(m);
+        return i64::try_from(neg).ok().map(SdkValue::Int);
+    }
+    let m = parse_unsigned_decimal(v)?;
+    Some(match i64::try_from(m) {
+        Ok(i) => SdkValue::Int(i),
+        Err(_) => SdkValue::UInt(m),
+    })
+}
+
+/// Parses one `sdkconfig` line. `Ok(None)` for blank and comment lines.
+///
+/// # Errors
+///
+/// See [`SdkconfigErrorKind`].
+pub fn parse_sdkconfig_line(line: &[u8]) -> Result<Option<SdkconfigLine<'_>>, SdkconfigErrorKind> {
+    let line = line.strip_suffix(b"\n").unwrap_or(line);
+    let line = line.strip_suffix(b"\r").unwrap_or(line);
+    if line.len() > MAX_SDKCONFIG_LINE_LEN {
+        return Err(SdkconfigErrorKind::LineTooLong);
+    }
+    let line = line.trim_ascii();
+    if line.is_empty() {
+        return Ok(None);
+    }
+    if line.first() == Some(&b'#') {
+        let not_set = line
+            .strip_prefix(b"# ")
+            .and_then(|rest| rest.strip_suffix(b" is not set"))
+            .filter(|key| is_valid_key(key));
+        return Ok(not_set.map(|key| SdkconfigLine {
+            key,
+            value: SdkValue::Bool(false),
+        }));
+    }
+    let eq = line
+        .iter()
+        .position(|&b| b == b'=')
+        .ok_or(SdkconfigErrorKind::MissingEquals)?;
+    let key = line.get(..eq).unwrap_or(&[]);
+    if !is_valid_key(key) {
+        return Err(SdkconfigErrorKind::InvalidKey);
+    }
+    let v = line.get(eq + 1..).unwrap_or(&[]);
+    let value = if let Some(body) = v.strip_prefix(b"\"") {
+        let mut i = 0usize;
+        let mut close = None;
+        // Bounded by the line length; each iteration advances i by 1 or 2.
+        while let Some(&b) = body.get(i) {
+            match b {
+                b'\\' => i += 2,
+                b'"' => {
+                    close = Some(i);
+                    break;
+                }
+                _ => i += 1,
+            }
+        }
+        let close = close.ok_or(SdkconfigErrorKind::UnterminatedString)?;
+        if body.get(close + 1..).is_some_and(|rest| !rest.is_empty()) {
+            return Err(SdkconfigErrorKind::TrailingData);
+        }
+        SdkValue::Quoted(QuotedStr {
+            raw: body.get(..close).unwrap_or(&[]),
+        })
+    } else if v == b"y" {
+        SdkValue::Bool(true)
+    } else if v == b"n" {
+        SdkValue::Bool(false)
+    } else {
+        parse_number(v).unwrap_or(SdkValue::Raw(v))
+    };
+    Ok(Some(SdkconfigLine { key, value }))
+}
+
+/// Options for [`parse_sdkconfig`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SdkconfigOptions<'s> {
+    /// Keys (exact match) whose entries are marked sensitive.
+    pub sensitive_keys: &'s [&'s [u8]],
+    /// Maximum number of lines (default 10 000).
+    pub max_lines: u32,
+}
+
+impl<'s> SdkconfigOptions<'s> {
+    /// Options with the given sensitive keys and 10 000 lines maximum.
+    #[must_use]
+    pub const fn new(sensitive_keys: &'s [&'s [u8]]) -> Self {
+        Self {
+            sensitive_keys,
+            max_lines: 10_000,
+        }
+    }
+
+    /// Sets [`SdkconfigOptions::max_lines`].
+    #[must_use]
+    pub const fn with_max_lines(self, max_lines: u32) -> Self {
+        Self { max_lines, ..self }
+    }
+}
+
+/// Counters from [`parse_sdkconfig`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
+pub struct SdkconfigStats {
+    /// Lines read.
+    pub lines: u32,
+    /// Entries stored in the table.
+    pub entries: u32,
+    /// Blank and comment lines skipped.
+    pub skipped: u32,
+    /// Scratch bytes used for unescaped strings.
+    pub scratch_used: usize,
+}
+
+/// Parses a whole `sdkconfig` text into `table`.
+///
+/// Quoted strings without escapes borrow `text`; strings with escapes are
+/// decoded into `scratch` (consumed front to back). Keys listed in
+/// `options.sensitive_keys` are marked sensitive.
+///
+/// # Errors
+///
+/// [`SdkconfigError`] with the 1-based line number. Entries parsed before the
+/// error remain in `table`.
+pub fn parse_sdkconfig<'a, const N: usize>(
+    text: &'a [u8],
+    scratch: &'a mut [u8],
+    options: &SdkconfigOptions<'_>,
+    table: &mut ConfigTable<'a, N>,
+) -> Result<SdkconfigStats, SdkconfigError> {
+    let mut scratch: &'a mut [u8] = scratch;
+    let mut stats = SdkconfigStats::default();
+    let mut rest = text;
+    let mut line_no: u32 = 0;
+    // Bounded: every iteration consumes at least one byte of `rest`, and the
+    // line count is capped by `options.max_lines`.
+    while !rest.is_empty() {
+        line_no = line_no.saturating_add(1);
+        let err = |kind| SdkconfigError {
+            line: line_no,
+            kind,
+        };
+        if line_no > options.max_lines {
+            return Err(err(SdkconfigErrorKind::TooManyLines));
+        }
+        let (line, tail) = match rest.iter().position(|&b| b == b'\n') {
+            Some(i) => (rest.get(..i).unwrap_or(&[]), rest.get(i + 1..).unwrap_or(&[])),
+            None => (rest, &[][..]),
+        };
+        rest = tail;
+        stats.lines = line_no;
+
+        let Some(parsed) = parse_sdkconfig_line(line).map_err(err)? else {
+            stats.skipped += 1;
+            continue;
+        };
+        let value = match parsed.value {
+            SdkValue::Bool(b) => ConfigValue::Bool(b),
+            SdkValue::Int(i) => ConfigValue::Int(i),
+            SdkValue::UInt(u) => ConfigValue::UInt(u),
+            SdkValue::Raw(r) => ConfigValue::Str(r),
+            SdkValue::Quoted(q) if !q.has_escapes() => ConfigValue::Str(q.raw()),
+            SdkValue::Quoted(q) => {
+                let n = q.unescaped_len();
+                let taken = core::mem::take(&mut scratch);
+                let Some((dst, remaining)) = taken.split_at_mut_checked(n) else {
+                    return Err(err(SdkconfigErrorKind::ScratchExhausted));
+                };
+                scratch = remaining;
+                if q.unescape_into(dst) != Some(n) {
+                    return Err(err(SdkconfigErrorKind::ScratchExhausted));
+                }
+                stats.scratch_used += n;
+                ConfigValue::Str(dst)
+            }
+        };
+        let sensitive = options.sensitive_keys.iter().any(|k| *k == parsed.key);
+        let entry = ConfigEntry::new(parsed.key, value)
+            .map_err(|_| err(SdkconfigErrorKind::InvalidKey))?
+            .with_sensitive(sensitive);
+        table
+            .push(entry)
+            .map_err(|_| err(SdkconfigErrorKind::TableFull))?;
+        stats.entries += 1;
+    }
+    Ok(stats)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn line(l: &[u8]) -> Option<SdkconfigLine<'_>> {
+        parse_sdkconfig_line(l).unwrap()
+    }
+
+    #[test]
+    fn line_forms() {
+        assert_eq!(line(b""), None);
+        assert_eq!(line(b"   \r\n"), None);
+        assert_eq!(line(b"# Espressif IoT Development Framework (ESP-IDF) Configuration"), None);
+        let l = line(b"# CONFIG_SECURE_BOOT is not set").unwrap();
+        assert_eq!((l.key, l.value), (&b"CONFIG_SECURE_BOOT"[..], SdkValue::Bool(false)));
+        assert_eq!(line(b"CONFIG_A=y").map(|l| l.value), Some(SdkValue::Bool(true)));
+        assert_eq!(line(b"CONFIG_A=n").map(|l| l.value), Some(SdkValue::Bool(false)));
+        assert_eq!(line(b"CONFIG_A=3").map(|l| l.value), Some(SdkValue::Int(3)));
+        assert_eq!(line(b"CONFIG_A=-5").map(|l| l.value), Some(SdkValue::Int(-5)));
+        assert_eq!(line(b"CONFIG_A=0x1F").map(|l| l.value), Some(SdkValue::UInt(31)));
+        assert_eq!(line(b"CONFIG_A=m").map(|l| l.value), Some(SdkValue::Raw(b"m")));
+        assert_eq!(line(b"CONFIG_A=").map(|l| l.value), Some(SdkValue::Raw(b"")));
+        assert_eq!(
+            line(b"CONFIG_A=\"x\"\r\n").map(|l| l.value),
+            Some(SdkValue::Quoted(QuotedStr { raw: b"x" }))
+        );
+    }
+
+    #[test]
+    fn integer_boundaries() {
+        assert_eq!(
+            line(b"K=9223372036854775807").map(|l| l.value),
+            Some(SdkValue::Int(i64::MAX))
+        );
+        assert_eq!(
+            line(b"K=9223372036854775808").map(|l| l.value),
+            Some(SdkValue::UInt(9_223_372_036_854_775_808))
+        );
+        assert_eq!(
+            line(b"K=-9223372036854775808").map(|l| l.value),
+            Some(SdkValue::Int(i64::MIN))
+        );
+        assert_eq!(
+            line(b"K=-9223372036854775809").map(|l| l.value),
+            Some(SdkValue::Raw(b"-9223372036854775809"))
+        );
+        assert_eq!(
+            line(b"K=18446744073709551616").map(|l| l.value),
+            Some(SdkValue::Raw(b"18446744073709551616"))
+        );
+        assert_eq!(line(b"K=0xFFFFFFFFFFFFFFFF").map(|l| l.value), Some(SdkValue::UInt(u64::MAX)));
+        assert_eq!(line(b"K=0x10000000000000000").map(|l| l.value), Some(SdkValue::Raw(b"0x10000000000000000")));
+        assert_eq!(line(b"K=0x").map(|l| l.value), Some(SdkValue::Raw(b"0x")));
+        assert_eq!(line(b"K=-").map(|l| l.value), Some(SdkValue::Raw(b"-")));
+    }
+
+    #[test]
+    fn quoted_strings() {
+        let l = line(br#"K="a\"b\\c""#).unwrap();
+        let SdkValue::Quoted(q) = l.value else { panic!("expected quoted") };
+        assert!(q.has_escapes());
+        let mut buf = [0u8; 8];
+        assert_eq!(q.unescape_into(&mut buf), Some(5));
+        assert_eq!(&buf[..5], br#"a"b\c"#);
+        let mut small = [0u8; 4];
+        assert_eq!(q.unescape_into(&mut small), None);
+        assert_eq!(parse_sdkconfig_line(br#"K="abc"#), Err(SdkconfigErrorKind::UnterminatedString));
+        assert_eq!(parse_sdkconfig_line(br#"K="abc\""#), Err(SdkconfigErrorKind::UnterminatedString));
+        assert_eq!(parse_sdkconfig_line(br#"K="a"b"#), Err(SdkconfigErrorKind::TrailingData));
+        assert!(std::format!("{q:?}").contains("len="));
+    }
+
+    #[test]
+    fn line_errors() {
+        assert_eq!(parse_sdkconfig_line(b"NOEQUALS"), Err(SdkconfigErrorKind::MissingEquals));
+        assert_eq!(parse_sdkconfig_line(b"BAD KEY=1"), Err(SdkconfigErrorKind::InvalidKey));
+        assert_eq!(parse_sdkconfig_line(b"=1"), Err(SdkconfigErrorKind::InvalidKey));
+        let mut long = b"K=".to_vec();
+        long.resize(MAX_SDKCONFIG_LINE_LEN, b'1');
+        assert!(parse_sdkconfig_line(&long).is_ok());
+        long.push(b'2');
+        assert_eq!(parse_sdkconfig_line(&long), Err(SdkconfigErrorKind::LineTooLong));
+        // Malformed "not set" comments are just comments.
+        assert_eq!(line(b"# bad key is not set"), None);
+    }
+
+    #[test]
+    fn whole_file_with_scratch_and_sensitivity() {
+        let text = b"# comment\nCONFIG_A=y\n\nCONFIG_PASS=\"p\\\"w\"\nCONFIG_PLAIN=\"abc\"\n# CONFIG_B is not set";
+        let mut scratch = [0u8; 8];
+        let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+        let sens: &[&[u8]] = &[b"CONFIG_PASS"];
+        let stats = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(sens), &mut table).unwrap();
+        assert_eq!(stats.lines, 6);
+        assert_eq!(stats.entries, 4);
+        assert_eq!(stats.skipped, 2);
+        assert_eq!(stats.scratch_used, 3);
+        let pass = table.get(b"CONFIG_PASS").unwrap();
+        assert!(pass.is_sensitive());
+        assert_eq!(pass.value(), ConfigValue::Str(b"p\"w"));
+        assert_eq!(table.get(b"CONFIG_PLAIN").map(|e| e.value()), Some(ConfigValue::Str(b"abc")));
+        assert_eq!(table.get(b"CONFIG_B").map(|e| e.value()), Some(ConfigValue::Bool(false)));
+    }
+
+    #[test]
+    fn whole_file_limits() {
+        let text = b"K=\"a\\\\b\"\n";
+        let mut scratch = [0u8; 2];
+        let mut table: ConfigTable<'_, 4> = ConfigTable::new();
+        let e = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap_err();
+        assert_eq!(e, SdkconfigError { line: 1, kind: SdkconfigErrorKind::ScratchExhausted });
+
+        let text = b"A=1\nB=2\nC=3\n";
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 2> = ConfigTable::new();
+        let e = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap_err();
+        assert_eq!(e, SdkconfigError { line: 3, kind: SdkconfigErrorKind::TableFull });
+        assert_eq!(table.len(), 2);
+
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+        let e = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]).with_max_lines(2), &mut table)
+            .unwrap_err();
+        assert_eq!(e.kind, SdkconfigErrorKind::TooManyLines);
+
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+        let e = parse_sdkconfig(b"A=1\nnope\n", &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap_err();
+        assert_eq!(e, SdkconfigError { line: 2, kind: SdkconfigErrorKind::MissingEquals });
+    }
+}

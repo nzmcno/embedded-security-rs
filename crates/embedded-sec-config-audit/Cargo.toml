@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-config-audit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Table-driven no_std configuration policy evaluation with secret-safe findings and a bounded sdkconfig parser. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "config", "esp-idf"]
+categories = ["no-std", "embedded", "config"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+# Constant-time comparison for known-default secret checks. API (`ConstantTimeEq`
+# for `[T]`, `Choice`) verified against local source subtle-2.6.1.
+subtle = { version = "2.5", default-features = false }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

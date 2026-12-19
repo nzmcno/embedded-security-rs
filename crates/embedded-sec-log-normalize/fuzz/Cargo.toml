@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-log-normalize-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty workspace table keeps this package out of the repository workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-log-normalize = { path = ".." }
+
+[[bin]]
+name = "normalize_and_export"
+path = "fuzz_targets/normalize_and_export.rs"
+test = false
+doc = false
+bench = false
