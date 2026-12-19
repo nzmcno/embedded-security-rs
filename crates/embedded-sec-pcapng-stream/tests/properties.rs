@@ -126,7 +126,9 @@ proptest! {
             epb(e, 1, 5, 100, &data, &cat(&[opt(e, 2, &[1, 0, 0, 0]), end_of_opt()])),
             nrb(e, &opt(e, 1, b"\x7f\x00\x00\x01a\0"), &[]),
             dsb(e, 0x544C_534B, &data),
-            spb(e, 200, &data),
+            // Original length = data length so the unmutated SPB is valid
+            // (interface 0 has snaplen 0 = no limit, draft 4.4).
+            spb(e, u32::try_from(data.len()).unwrap(), &data),
         ]);
         let i = idx.index(input.len());
         input[i] = val;

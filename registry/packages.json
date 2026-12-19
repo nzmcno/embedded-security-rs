@@ -183,6 +183,20 @@
       "tests": "hand-derived IPv4 checksums, frames with byte comments, truncation sweeps, proptest idempotence, fuzz"
     },
     {
+      "name": "embedded-sec-coap-policy",
+      "capability": "coap-policy",
+      "path": "crates/embedded-sec-coap-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-coap-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "0e1bb36a4a48c6eef78905be78a2c5a37108eebfa7da3cc33589060a9d4e326d",
+      "files": 28,
+      "tests": "30 unit + 25 integration, all 20 registered options, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-dhcp-observation",
       "capability": "dhcp-observation",
       "path": "crates/embedded-sec-dhcp-observation",
@@ -313,6 +327,20 @@
       "tests": "~62 unit, 25 integration, 7 proptest, fuzz; CRC check 0x4B37"
     },
     {
+      "name": "embedded-sec-mqtt-policy",
+      "capability": "mqtt-policy",
+      "path": "crates/embedded-sec-mqtt-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mqtt-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "0e1bb36a4a48c6eef78905be78a2c5a37108eebfa7da3cc33589060a9d4e326d",
+      "files": 30,
+      "tests": "48 unit + 47 integration, truncation sweeps, password-redaction, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-ndef-inspect",
       "capability": "ndef-inspect",
       "path": "crates/embedded-sec-ndef-inspect",
@@ -392,7 +420,13 @@
       "validation": "NOT_RUN",
       "commit": "5859adc35fe914f19c6418c73acb23b1979de9eb2b459e3c5ab3f71ac239c091",
       "files": 29,
-      "tests": "48 unit + 38 integration (round trips LE/BE, 24 malformed/boundary, streaming) + 5 proptest + 1 fuzz target"
+      "tests": "48 unit + 38 integration (round trips LE/BE, 24 malformed/boundary, streaming) + 5 proptest + 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-01",
+        "definite_errors_fixed": "2 (proptest fixture, MSRV command)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-01.md"
+      }
     },
     {
       "name": "embedded-sec-rfid-format-inspect",
@@ -482,7 +516,13 @@
       "validation": "NOT_RUN",
       "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02",
       "files": 24,
-      "tests": "unit tests per module; integration survey with hand-derived values; proptest never-panic/invariants"
+      "tests": "unit tests per module; integration survey with hand-derived values; proptest never-panic/invariants",
+      "independent_review": {
+        "reviewer": "reviewer-01",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-01.md"
+      }
     },
     {
       "name": "embedded-sec-wifi-ie-analysis",
@@ -516,7 +556,13 @@
       "validation": "NOT_RUN",
       "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02",
       "files": 23,
-      "tests": "unit + integration lifecycle/export-privacy; feature-gated pseudonymize; proptest op sequences"
+      "tests": "unit + integration lifecycle/export-privacy; feature-gated pseudonymize; proptest op sequences",
+      "independent_review": {
+        "reviewer": "reviewer-01",
+        "definite_errors_fixed": "1 (notices: subtle BSD-3-Clause, generic-array MIT)",
+        "compile_confidence_estimate": "medium-high",
+        "report": "reports/reviewer-01.md"
+      }
     },
     {
       "name": "embedded-sec-wifi-security-profile",

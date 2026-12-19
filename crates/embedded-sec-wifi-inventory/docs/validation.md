@@ -53,3 +53,33 @@ need a newer host toolchain than the library MSRV.
   own RFC 4231 tests. Add a KAT once a validation run can produce one.
 - No fuzz target: inputs are fixed-size values and bounded slices, covered by
   the property tests.
+
+## Static review (independent)
+
+- Reviewer: reviewer-01. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, run or tested. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`,
+  `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`. Compile-level reading for
+  imports, derives (`[None; N]` needs `ApEntry: Copy`, present), borrows,
+  let-else/`#[default]` at MSRV 1.81, public-API-only integration tests,
+  feature gating of `pseudonym` and `tests/pseudonymize.rs`, `ignore` doc
+  blocks. `pseudonymize` API usage (`Hmac<Sha256>`, `<HmacSha256 as
+  Mac>::new_from_slice`, `Mac::update`, `Mac::finalize().into_bytes()`)
+  checked against local `digest-0.10.7/src/mac.rs` (blanket `impl Mac for T`,
+  `new_from_slice` with `Self: KeyInit`) and the docs.rs `Cargo.toml.orig` of
+  `hmac 0.12.1` (`digest ^0.10.3` with `mac`, no default features). Only
+  `Mac` is imported, so `update`/`finalize` are unambiguous. `sha2 0.10.9`
+  and `digest 0.10.7` local `Cargo.toml` declare no rust-version; `zeroize`
+  capped below 1.9 (1.9.1 declares 1.85). Recomputed by hand: eviction,
+  tie-break, expiry, mask (`OuiOnly`, `ZeroLowerBits(8/12/48/200)`) and
+  survey-lifecycle expectations.
+- Fixes made: `THIRD_PARTY_NOTICES.md` claimed all transitive crypto
+  dependencies are MIT OR Apache-2.0; local registry metadata shows
+  `subtle 2.6.1` (pulled by `digest`'s `mac` feature, omitted from the list)
+  is **BSD-3-Clause** and `generic-array 0.14.7` is **MIT** only. Replaced
+  the sentence with a per-crate table; recorded the `hmac 0.12.1` license and
+  dependency check.
+- Open issues: exact resolved versions of transitive dependencies remain
+  UNVERIFIED until `cargo tree --features pseudonymize`; `cpufeatures` may
+  pull `libc` on host targets (not reviewed). No HMAC known-answer vector
+  (already documented above).

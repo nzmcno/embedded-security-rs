@@ -13,8 +13,10 @@ cargo run --example summarize
 cargo build --no-default-features --target thumbv7em-none-eabihf
 cargo build --no-default-features --target riscv32imc-unknown-none-elf
 cargo +esp build --no-default-features --target xtensa-esp32s3-none-elf -Zbuild-std=core
-# MSRV
-cargo +1.81 test --all-features
+# MSRV (library only: the dev-dependency proptest 1.12 declares rust-version
+# 1.88, so tests need a newer host toolchain than the library MSRV)
+cargo +1.81 check --no-default-features
+cargo +1.81 check --all-features --lib
 # Fuzzing (nightly, from this package directory)
 cargo +nightly fuzz run parse_blocks -- -max_total_time=600
 ```
@@ -55,3 +57,34 @@ Interoperability checks to perform later (host, synthetic data only):
 | `tests/streaming.rs` | byte-at-a-time and chunked feeding equals slice reader (LE/BE), `NeedMore(total)` values, multi-block buffers, repeatable errors |
 | `tests/properties.rs` | proptest never-panic (slice, stream, after valid prefix, mutated valid blocks), writer/reader round trip |
 | `fuzz/fuzz_targets/parse_blocks.rs` | libFuzzer: slice reader + incremental parser invariants |
+
+## Static review (independent)
+
+- Reviewer: reviewer-01. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, run or tested. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/` (incl. `tests/common/mod.rs`),
+  `examples/`, `fuzz/`, `Cargo.toml`, `README.md`, `docs/`,
+  `THIRD_PARTY_NOTICES.md`. Compile-level reading for re-exports, imports,
+  lifetimes (`parse_*<'a>` tie output only to `body`; `Parsed<'b>` not tied
+  to the parser), derives required by `Block`/`Parsed` (`NameRecords`,
+  `Options`, `EnhancedPacket`, ... all `Clone + Copy + PartialEq + Eq` with
+  manual `Debug`), const fns (`[InterfaceInfo::EMPTY; MAX_IF]`), slice
+  APIs vs MSRV 1.81 (`first_chunk`/`split_first_chunk`/`split_last_chunk`
+  1.77, `split_at_checked` 1.80), `#[non_exhaustive]` matches in tests (all
+  have catch-all arms), proptest prelude items (`TestCaseError`,
+  `prop::sample::Index`) against local proptest 1.12.0. Panic review: all
+  input-derived offsets go through `get`/`checked_*`/chunk APIs. Recomputed
+  by hand: SHB/IDB known-answer bytes (LE and BE), EPB padding lengths,
+  timestamp conversions (decimal, binary, offsets), all malformed-input
+  offsets and expected errors, `NeedMore` progressions, full-section lengths
+  (DSB 44, custom block 24).
+- Fixes made: (1) `tests/properties.rs`
+  `never_panics_on_mutated_valid_blocks` built its SPB with original length
+  200 and at most 63 data octets, so the "valid" SPB was always rejected
+  (`PayloadExceedsBlock`) before any mutation; original length now equals
+  the data length. (2) This file's MSRV command `cargo +1.81 test
+  --all-features` cannot work because proptest 1.12 declares rust-version
+  1.88; replaced by library-only `cargo +1.81 check` commands.
+- Open issues: `THIRD_PARTY_NOTICES.md` does not list the transitive
+  dependencies of the fuzz-only `libfuzzer-sys` (not in the local registry;
+  not verified). No compile-level open questions.

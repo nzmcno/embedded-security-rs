@@ -42,3 +42,25 @@ need a newer host toolchain than the library MSRV.
   observations, timestamps and window lengths; overlap symmetry/bounds;
   mean within [min, max]; sorted iteration; histogram total = observations.
 - No fuzz target: the crate parses no byte input.
+
+## Static review (independent)
+
+- Reviewer: reviewer-01. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, run or tested. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`,
+  `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`. Compile-level reading for
+  imports, paths, integer widths, borrows (disjoint field borrows in
+  `ChannelMetrics::record`/`insert_at`), derives needed by tests and
+  containing types (`ChannelEntry`, `ChannelMetrics` over `[Option<_>; N]`),
+  const-generic use, APIs vs MSRV 1.81 (`div_ceil` 1.73, `is_some_and` 1.70,
+  `abs_diff` 1.60, `array::from_fn` 1.63, let-else 1.65, `core::error::Error`
+  1.81), integration tests using only the public API, doc-test blocks
+  (`ignore`). Panic review: no input-reachable indexing, all counters
+  saturating/checked. Recomputed by hand: 2/3-sample variance and std dev,
+  mean rounding, window expiry, all congestion and ranking expectations in
+  `src/tracker.rs` and `tests/api.rs`, survey variance 267 and SNR mean 4800,
+  channel counts 14/28/60, centre frequencies.
+- Fixes made: none (no definite error found).
+- Open issues: none blocking. Clippy pedantic lints (e.g.
+  `iter_without_into_iter`) may fire under `-D warnings` only if pedantic
+  lints are enabled; not checked further.
