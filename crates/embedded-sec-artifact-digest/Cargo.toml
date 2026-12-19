@@ -1,0 +1,30 @@
+[package]
+name = "embedded-sec-artifact-digest"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "no_std streaming evidence hashing (SHA-256, optional SHA-512/legacy SHA-1) with limits, constant-time digest equality and a bounded manifest. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "sha256", "forensics"]
+categories = ["no-std", "embedded", "cryptography"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Also compute SHA-512 (RustCrypto sha2).
+sha512 = []
+# Also compute SHA-1 for matching legacy records only. SHA-1 is collision-broken.
+legacy-sha1 = ["dep:sha1"]
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+# 0.10 line: 0.11 requires Rust 1.85+/edition 2024 (above MSRV 1.81).
+sha2 = { version = "0.10.9", default-features = false }
+subtle = { version = "2.5", default-features = false }
+sha1 = { version = "0.10.6", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

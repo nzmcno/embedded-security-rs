@@ -229,34 +229,72 @@
       "package": "embedded-sec-capture-records",
       "priority": "P0",
       "scope": "Bounded capture metadata and streaming format adapters",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/crate/pcap-file/3.0.0/source/src/lib.rs",
+        "https://docs.rs/crate/pcap-parser/0.17.0/source/src/lib.rs",
+        "https://crates.io/crates/pcap",
+        "https://docs.rs/embedded-io/0.6.1/embedded_io/trait.Write.html",
+        "https://www.ietf.org/archive/id/draft-ietf-opsawg-pcap-09.html",
+        "https://www.tcpdump.org/linktypes.html"
+      ],
+      "gap": "No no_std allocation-free classic pcap writer into caller buffers/embedded-io and no bounded no_std reader (pcap-file 3.0 std+MSRV 1.85, pcap-parser writer allocates, pcap binds libpcap).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-04",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-capture-records",
+      "dependencies": [
+        {
+          "name": "embedded-io",
+          "version": "0.6.1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a"
     },
     {
       "id": "capture-redaction",
       "package": "embedded-sec-capture-redaction",
       "priority": "P0",
       "scope": "Remove sensitive payloads and identifiers from exported records",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/pcap-anon",
+        "https://crates.io/crates/crypto-pan",
+        "https://crates.io/crates/scrump-format-pcap",
+        "https://www.radiotap.org/"
+      ],
+      "gap": "No no_std in-place policy-driven redaction of MAC/IP identifiers and payloads with conservative fallback and report (pcap-anon host CLI; crypto-pan IP only, MSRV 1.89).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-04",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-capture-redaction",
+      "dependencies": [
+        {
+          "name": "hmac",
+          "version": "0.12",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "zeroize",
+          "version": ">=1.6, <1.9",
+          "license": "Apache-2.0 OR MIT",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a"
     },
     {
       "id": "network-flow-summary",
@@ -553,17 +591,20 @@
       "package": "embedded-sec-pcap-stream",
       "priority": "P1",
       "scope": "Evaluate allocation-free streaming capture file gaps",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "Pending agent-04 capture-records decision (classic pcap reader/writer may already cover this).",
+      "decision": "REUSE",
+      "evidence": [
+        "https://docs.rs/crate/pcap-file/3.0.0/source/src/lib.rs",
+        "https://docs.rs/crate/pcap-parser/0.17.0/source/src/lib.rs"
+      ],
+      "gap": "Covered by embedded-sec-capture-records (this repository); no separate package.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "coordinator",
       "repo": null,
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "SPECIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a"
     },
     {
       "id": "pcapng-stream",
@@ -855,34 +896,52 @@
       "package": "embedded-sec-modbus-observation",
       "priority": "P1",
       "scope": "Validate supplied frames and read-only policy findings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/mbus-core",
+        "https://github.com/slowtec/modbus-core",
+        "https://github.com/alttch/rmodbus",
+        "https://github.com/slowtec/tokio-modbus",
+        "https://crates.io/crates/modbus-rtu"
+      ],
+      "gap": "No permissive no_std crate validates observed Modbus TCP/RTU frames against a read-only policy with request/response pairing; mbus-core is GPL-3.0/commercial (not used), modbus-core needs 1.85.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-13",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-modbus-observation",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8"
     },
     {
       "id": "can-observation",
       "package": "embedded-sec-can-observation",
       "priority": "P1",
       "scope": "Bounded CAN frame metadata and error statistics",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/embedded-can/0.4.1",
+        "https://crates.io/crates/dbc-rs",
+        "https://crates.io/crates/sae-j1939-rs",
+        "https://crates.io/crates/canopen-rs"
+      ],
+      "gap": "embedded-can only defines frame traits; no no_std bounded per-ID CAN/CAN FD statistics, bus load and error-state findings found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-13",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-can-observation",
+      "dependencies": [
+        {
+          "name": "embedded-can",
+          "version": "0.4",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8"
     },
     {
       "id": "ndef-inspect",

@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-firmware-metadata-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep the fuzz crate outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-firmware-metadata = { path = "..", features = ["sha2"] }
+
+[[bin]]
+name = "parse_image"
+path = "fuzz_targets/parse_image.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-partition-inspect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep the fuzz crate outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-partition-inspect = { path = "..", features = ["md5"] }
+
+[[bin]]
+name = "parse_table"
+path = "fuzz_targets/parse_table.rs"
+test = false
+doc = false
+bench = false

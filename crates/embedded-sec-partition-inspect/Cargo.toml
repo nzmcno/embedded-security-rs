@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-partition-inspect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "no_std validation of supplied ESP-IDF binary partition tables with typed findings. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "esp32", "partition"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Verify the table's MD5 checksum entry with RustCrypto md-5.
+md5 = ["dep:md-5"]
+
+[dependencies]
+md-5 = { version = "0.10.6", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+# Used by tests to build synthetic tables with a correct MD5 entry.
+md-5 = { version = "0.10.6", default-features = false }

@@ -61,6 +61,48 @@
       "tests": "address sub-types, dedup, eviction, expiry, saturation, redaction, proptest"
     },
     {
+      "name": "embedded-sec-can-observation",
+      "capability": "can-observation",
+      "path": "crates/embedded-sec-can-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-can-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8",
+      "files": 26,
+      "tests": "~38 unit, 11 integration, 3 proptest; hand-derived bit counts"
+    },
+    {
+      "name": "embedded-sec-capture-records",
+      "capability": "capture-records",
+      "path": "crates/embedded-sec-capture-records",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-capture-records",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a",
+      "files": 26,
+      "tests": "hand-derived header bytes, snaplen boundaries, truncation sweeps, round trips, proptest, 2 fuzz"
+    },
+    {
+      "name": "embedded-sec-capture-redaction",
+      "capability": "capture-redaction",
+      "path": "crates/embedded-sec-capture-redaction",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-capture-redaction",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a",
+      "files": 28,
+      "tests": "hand-derived IPv4 checksums, frames with byte comments, truncation sweeps, proptest idempotence, fuzz"
+    },
+    {
       "name": "embedded-sec-dhcp-observation",
       "capability": "dhcp-observation",
       "path": "crates/embedded-sec-dhcp-observation",
@@ -101,6 +143,20 @@
       "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
       "files": 21,
       "tests": "19 unit, 13 embedded-hal-mock, 2 proptest, 1 integration"
+    },
+    {
+      "name": "embedded-sec-modbus-observation",
+      "capability": "modbus-observation",
+      "path": "crates/embedded-sec-modbus-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-modbus-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8",
+      "files": 29,
+      "tests": "~62 unit, 25 integration, 7 proptest, fuzz; CRC check 0x4B37"
     },
     {
       "name": "embedded-sec-network-baseline",

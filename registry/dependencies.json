@@ -4,6 +4,15 @@
   "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled.",
   "dependencies": [
     {
+      "name": "embedded-can",
+      "version": "0.4",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-can-observation"
+      ]
+    },
+    {
       "name": "embedded-hal",
       "version": "1.0",
       "license": "MIT OR Apache-2.0",
@@ -22,6 +31,15 @@
       ]
     },
     {
+      "name": "embedded-io",
+      "version": "0.6.1",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-capture-records"
+      ]
+    },
+    {
       "name": "etherparse",
       "version": "0.21",
       "license": "MIT OR Apache-2.0",
@@ -36,7 +54,8 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": true,
       "used_by": [
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-capture-redaction"
       ]
     },
     {
@@ -82,7 +101,8 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": true,
       "used_by": [
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-capture-redaction"
       ]
     },
     {
@@ -91,7 +111,8 @@
       "license": "Apache-2.0 OR MIT",
       "optional_or_dev": true,
       "used_by": [
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-capture-redaction"
       ]
     }
   ]
