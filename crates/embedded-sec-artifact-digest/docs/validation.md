@@ -39,3 +39,17 @@ Hash a 1 MiB flash region on an ESP32-S3 in 4 KiB chunks; compare with host
 - Property `tests/properties.rs`: arbitrary chunking equals one-shot; hex round trip;
   `parse_hex` never panics.
 - No fuzz target: no byte-format parser beyond strict hex (covered by property tests).
+
+## Static review (independent)
+
+- Reviewer: reviewer-09. Date: 2026-12-19. Static reading only; nothing compiled or run. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`, README, `docs/`, THIRD_PARTY_NOTICES (no `fuzz/`; documented as intentional).
+  - sha2 0.10.9 / digest 0.10.7 against local registry sources: `Sha256`/`Sha512` aliases always present without default features; `Digest::{new, update, finalize, digest}` reached through `use sha2::Digest as _`; SHA-1 via fully qualified `sha2::Digest` calls (same `digest` 0.10 trait).
+  - subtle 2.6.1 (local): `impl<T: ConstantTimeEq> ConstantTimeEq for [T]`, `From<Choice> for bool`; not gated by the disabled `std`/`i128` features.
+  - Known-answer strings compared byte for byte with the NIST values: SHA-256("") e3b0c442…b855, SHA-256("abc") ba7816bf…15ad, SHA-256(56-byte two-block message) 248d6a61…06c1, SHA-1("abc") a9993e36…d89d, SHA-512("abc") ddaf35a1…a54ca49f (line continuation joins the two halves without whitespace).
+  - Compile details: `#[cfg]` on `if let` statements and on struct-literal fields, partial moves out of `self` in `finalize`, reborrow `&'b mut [u8]` → `&'b str` in `encode_hex`, `std::io::Error::new(kind, Error)` (needs `core::error::Error + Send + Sync`), `const fn` constructors that move `ArtifactId` (no drop glue), proptest `any::<[u8; 32]>()` and regex strategy (`regex-syntax` enabled by proptest's `std` feature, checked in local proptest 1.12.0 Cargo.toml).
+  - Limit/overflow tests re-derived (atomic update, `HasherLimits::new(0, 0)` order of checks, `Manifest<0>`).
+- Fixes: none needed (no definite errors found).
+- Open:
+  - sha1 0.10.6 source is not in the local registry (only 0.11.0); API assumed identical to the other RustCrypto 0.10 hashes.
+  - README estimate `Manifest<N>` ~`N * 112` bytes ignores the `Option` tag (likely ~120 bytes per slot); unmeasured either way.

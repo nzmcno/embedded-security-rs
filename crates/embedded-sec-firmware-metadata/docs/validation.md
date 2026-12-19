@@ -43,3 +43,17 @@ Also check MSRV with `cargo +1.81 check --all-features`.
 - Property (`tests/robustness.rs`): arbitrary bytes and mutated valid images never
   panic; length invariants hold.
 - Fuzz (`fuzz/fuzz_targets/parse_image.rs`).
+
+## Static review (independent)
+
+- Reviewer: reviewer-09. Date: 2026-12-19. Static reading only; nothing compiled or run. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/` (incl. `common/mod.rs`), `examples/`, `fuzz/`, `Cargo.toml`, README, `docs/`, THIRD_PARTY_NOTICES.
+  - Layout against the ESP-IDF "App Image Format" page (stable, ESP32-S3) and master `esp_app_format.h` / `esp_app_desc.h`: 24-byte header (magic 0xE9 @0, segment_count @1, spi_mode @2, spi_speed low nibble / spi_size high nibble @3, entry_addr @4, wp_pin @8, spi_pin_drv @9..12, chip_id u16 @12, min_chip_rev @14, min/max_chip_rev_full @15/@17, reserved @19..23, hash_appended @23); 8-byte segment header; `ESP_IMAGE_MAX_SEGMENTS` 16; all `esp_chip_id_t` values (incl. C61 0x14, C5 0x17, H21 0x19, H4 0x1C, S31 0x20, INVALID 0xFFFF); SPI mode/speed/size code points; `esp_app_desc_t` 256-byte layout with magic 0xABCD5432 and `spi_flash_mode` at 181 (master). All match.
+  - Checksum placement: `hashed_len = (offset + 16) & !15`, checksum at `hashed_len - 1` gives the smallest position >= end of segment data that is 15 mod 16 (16-byte padded block, checksum last byte); seed 0xEF XOR all segment data bytes; the appended SHA-256 covers bytes `[0, hashed_len)`. Hand-checked offsets 36→47, 47→47, 48→63, 24→31 and the minimal-image KAT (0xEF^1^2^3^4 = 0xEB).
+  - sha2 0.10 / digest 0.10.7 API against local registry sources: `Digest::digest(impl AsRef<[u8]>) -> Output`, `GenericArray::as_slice`, and `Into<[u8; 32]>` for `GenericArray<u8, U32>` (generic-array 0.14.7) used by tests.
+  - MSRV 1.81 APIs (`first_chunk` 1.77, `core::error::Error` 1.81, let-else), `[None; N]` requires `Finding: Copy` (derived), const fns that assign to `mut self` fields (no `&mut`), partial borrows/closure captures in `assess` tests, every expected finding list in `tests/assess.rs` and every truncation offset in `tests/parse.rs` (typical image: data ends at 400, checksum at 415, hash 416..448).
+- Fixes: none needed (no definite errors found).
+- Open:
+  - `spi_flash_mode` (byte 181) exists only in newer ESP-IDF; older images store 0 there (reserved), which is indistinguishable from QIO (0). Documented as a caveat here; no code change.
+  - THIRD_PARTY_NOTICES lists direct dependencies and `digest`; other transitive RustCrypto crates (`block-buffer`, `crypto-common`, `generic-array`, `typenum`, `cpufeatures`, `cfg-if`) are not listed.
+  - RAM estimates in README are unmeasured.
