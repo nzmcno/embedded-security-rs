@@ -52,3 +52,10 @@ use, and compare the self-digest with a host computation over the same JSON.
   - The proptest `std` feature enables the `&str` regex strategy (`regex-syntax`) and `btree_set`.
 - Fixes made: none. No definite errors found.
 - Open issues: none blocking. The fuzz target's comment says it re-serializes to "exactly the same bytes", but it only checks the line count.
+
+## Follow-up (coordinator)
+
+- `fuzz/fuzz_targets/sha256sum_lines.rs` strengthened per reviewer-13: the
+  harness now asserts name/digest equality per entry and byte-identical
+  re-serialization, matching its comment. Not compiled, not fuzzed.
+  Validation: NOT_RUN.

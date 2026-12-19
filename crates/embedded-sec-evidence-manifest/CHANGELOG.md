@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fuzz target `sha256sum_lines` now checks a full round trip: re-parsed
+  names and digests match the manifest in order, and re-serializing the
+  re-parsed manifest is byte-identical (was: line count only; raised by
+  reviewer-13). Not run.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source: `Manifest<N>`, `Entry`, `ArtifactKind`,
