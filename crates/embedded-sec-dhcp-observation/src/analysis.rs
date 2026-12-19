@@ -433,7 +433,7 @@ fn read_options<'a, const N: usize>(msg: &Message<'a>, report: &mut Report<N>) -
     let mut seen = [0u64; 4];
     let mut options = msg.options();
     let mut structural_error = false;
-    while let Some(item) = options.next() {
+    for item in options.by_ref() {
         let raw = match item {
             Ok(raw) => raw,
             Err(e) => {

@@ -64,7 +64,7 @@ fn well_formed_query_has_no_findings() {
 fn well_formed_response_decodes_compressed_answer() {
     let m = good_response();
     let msg = Message::parse(&m, Limits::default()).unwrap();
-    let entries: Vec<_> = msg.entries().collect::<Result<_, _>>().unwrap();
+    let entries: Vec<_> = msg.entries().collect::<Result<Vec<_>, _>>().unwrap();
     assert_eq!(entries.len(), 2);
     match entries[1] {
         Entry::Record {

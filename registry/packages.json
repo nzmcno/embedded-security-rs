@@ -194,7 +194,13 @@
       "validation": "NOT_RUN",
       "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77",
       "files": 24,
-      "tests": "30 unit, 17 integration, 3 proptest, 1 fuzz"
+      "tests": "30 unit, 17 integration, 3 proptest, 1 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-05",
+        "definite_errors_fixed": "0 (1 hardening, 1 lint)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-05.md"
+      }
     },
     {
       "name": "embedded-sec-dns-observation",
@@ -208,7 +214,13 @@
       "validation": "NOT_RUN",
       "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77",
       "files": 26,
-      "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz"
+      "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-05",
+        "definite_errors_fixed": "0 (1 hardening, 1 lint)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-05.md"
+      }
     },
     {
       "name": "embedded-sec-entropy-estimate",

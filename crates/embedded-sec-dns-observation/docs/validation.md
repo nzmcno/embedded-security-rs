@@ -35,3 +35,17 @@ message. Record board model, flash/PSRAM size and toolchain version.
   every finding kind listed in the specification acceptance cases.
 - `tests/no_panic.rs`: proptest "never panics" and name invariants.
 - `fuzz/fuzz_targets/analyze_message.rs`: libFuzzer harness.
+
+## Static review (independent)
+
+- Reviewer: reviewer-05. Date: 2026-12-19. Method: reading only; nothing compiled, formatted or executed. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`. In detail:
+  - Compression (RFC 1035 §4.1.4): a pointer is matched by top bits `11` (`len & 0xC0 == 0xC0`) with the 14-bit offset `((len & 0x3F) << 8) | next`. Targets equal to the pointer offset or inside the current label run are `PointerLoop`; targets after the pointer are `ForwardPointer`. Each accepted jump strictly lowers `run_start`, so decoding terminates. `max_pointer_jumps` also bounds it.
+  - The 255-octet name limit counts length octets and the root octet, but not pointer octets (§2.3.4/§3.1). The 255/256 and 63/64 boundary tests were worked out again by hand. Octets `0x40..=0xBF` are rejected.
+  - Author's note on `collect::<Result<_, _>>()` in `tests/messages.rs`: this most likely compiles, because the only `FromIterator<Result<A, E>>` impl for `Result` pins `E` and the `Vec<_>` annotation pins `V`. It was still made explicit (see Fixes).
+  - Also checked: MSRV APIs (`first_chunk` 1.77, `core::net` 1.77, let-else, `is_some_and`, `core::error::Error` 1.81); `const fn` bodies (`Finding::new` calls `const fn severity`); `[None; N]` Copy requirements; derives needed by tests (`Entry`/`Record`/`RData`/`Edns`/`EdnsOptions` `PartialEq + Debug`); field assignment on `#[non_exhaustive]` `Policy`/`Limits` from integration tests; integer widths; no `std::` outside `cfg(test)`; and panic paths (all reads are checked; `remaining -= 1` and `len += 1` are guarded).
+  - Hand re-derivation: all fixture offsets (question 12..33, CNAME rdata at 45, answer 2 at 67), SRV port 0x13C4 = 5060, EDNS TTL 0x0100_8000 → ext 1 / DO / extended RCODE 16, the entropy known answers (16 distinct → 400; 32 distinct → 500; 2×16 → 100), `log2_q10(3)`/`(10)` ranges, RCODE permille 750, the escaped presentation `a\.b.\032\\\255`, and the 1020-octet text bound (≤ 1012).
+- Fixes made:
+  - `tests/messages.rs` `well_formed_response_decodes_compressed_answer`: `collect::<Result<_, _>>()` → `collect::<Result<Vec<_>, _>>()`. This hardens type inference and does not change behaviour. It is not counted as a definite error.
+- Open issues: none blocking. `log2_non_powers_are_close` asserts strict monotonicity of `log2_q10` over 1..255. That holds analytically (the smallest step is about 5.8 LSB at x = 254), but it relies on Q16 truncation error staying below about 2 LSB. This is plausible but unverified.
+- Compile-confidence estimate (not a compilation result): high.
