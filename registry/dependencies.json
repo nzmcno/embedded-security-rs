@@ -65,7 +65,8 @@
       "optional_or_dev": "fuzz-only",
       "used_by": [
         "embedded-sec-pcapng-stream",
-        "embedded-sec-ble-ad-analysis"
+        "embedded-sec-ble-ad-analysis",
+        "embedded-sec-file-signatures"
       ]
     },
     {
@@ -92,7 +93,10 @@
         "embedded-sec-dns-observation",
         "embedded-sec-dhcp-observation",
         "embedded-sec-service-inventory",
-        "embedded-sec-i2c-inventory"
+        "embedded-sec-i2c-inventory",
+        "embedded-sec-entropy-estimate",
+        "embedded-sec-signal-statistics",
+        "embedded-sec-file-signatures"
       ]
     },
     {

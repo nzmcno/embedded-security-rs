@@ -41,3 +41,31 @@ estimates in the README, and time `observe`/`write_jsonl` for N = 64.
 - Property (`tests/properties.rs`): arbitrary observation sequences keep order
   and time invariants; export is single-line ASCII; JSON strings never contain
   raw controls; `diff(x, x)` is identical.
+
+## Static review (independent)
+
+- Reviewer: reviewer-06. Date: 2026-12-19. Method: reading only; nothing was
+  compiled or executed (Validation stays NOT_RUN).
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`,
+  README, docs, notices. Imports/paths, const fn bodies (`Option::as_ref`,
+  `Result` construction, struct update), inline `[const { None }; N]` (Rust
+  1.79, within the 1.81 MSRV), Copy/Clone/PartialEq/Debug derives needed by
+  field copies and tests, borrow flow in `observe`/`remove_at`, slice
+  coercions (`&[]`, `&mut []`), integration tests use only the public API,
+  `#[non_exhaustive]` structs built only through constructors outside the
+  crate. Hand-recomputed: JSON escaping vector, the exact JSON line,
+  IPv4 /25 and IPv6 /32, /64 masks and the RFC 5952 text
+  `2001:db8:0:1::/64`, diff and expiry expectations.
+- `serde` feature: no derive macro is used (hand-written `Serialize` impls),
+  so `features = ["derive"]` is not needed. `core::net::IpAddr: Serialize`
+  confirmed in local `serde_core-1.0.230/src/ser/impls.rs` under
+  `#[cfg(any(feature = "std", not(no_core_net)))]`; `no_core_net` is set by
+  its build script only for rustc < 1.77, so the impl exists with
+  `default-features = false` at MSRV 1.81. `serde::ser::{Serialize,
+  SerializeStruct, Serializer}` are re-exported from `serde_core`.
+- Fixes: THIRD_PARTY_NOTICES now lists the transitive `serde_core` dependency.
+  No code errors found.
+- Open issues: (1) the `serde` `Serialize` output of `ServiceRecord` includes
+  the full address and banner bytes (no redaction, unlike
+  `ExportOptions::redacted()`); document or offer a redacted wrapper.
+  (2) `proptest` 1.12 requires Rust 1.88 for host tests (already noted).

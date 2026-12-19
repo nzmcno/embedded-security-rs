@@ -57,3 +57,34 @@ newer toolchain than the library MSRV (1.81).
 - Property (`tests/properties.rs`): address validation never panics and
   matches reserved rules; arbitrary `record_presence` sequences keep order,
   time and counter invariants.
+
+## Static review (independent)
+
+- Reviewer: reviewer-06. Date: 2026-12-19. Method: reading only; nothing was
+  compiled or executed (Validation stays NOT_RUN).
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`,
+  README, docs, notices; borrow flow, const fn bodies, `[None; N]` (valid
+  because `DeviceRecord: Copy`), derives needed by tests, public-API-only
+  integration tests, hand-recomputed counters (insert/refresh/change/stale),
+  sweep order and counts (112 targets, 111 absent), budget and capacity cases.
+- embedded-hal 1.0.0 (`src/i2c.rs` on docs.rs): `Error::kind(&self) ->
+  ErrorKind`; `ErrorKind` (`#[non_exhaustive]`: `Bus`, `ArbitrationLoss`,
+  `NoAcknowledge(NoAcknowledgeSource)`, `Overrun`, `Other`; Copy/Eq/Hash);
+  `NoAcknowledgeSource` (`Address`, `Data`, `Unknown`; not non-exhaustive);
+  `impl Error for ErrorKind`; `ErrorType { type Error: Error }`;
+  `SevenBitAddress = u8`; `Operation::{Read(&mut [u8]), Write(&[u8])}`;
+  `I2c<A = SevenBitAddress>` with required `transaction` and provided
+  `read`/`write`/`write_read`. All uses match.
+- embedded-hal-mock 0.11.1 (`src/eh1/i2c.rs`, `src/common.rs`):
+  `Mock = Generic<Transaction>`, `Generic::new(IntoIterator<Item = &T>)`,
+  `done(&mut self)` (drop without `done()` panics), `Transaction::write(u8,
+  Vec<u8>)`, `::read(u8, Vec<u8>)`, `.with_error(ErrorKind)`, `ErrorType::Error
+  = ErrorKind`; mock `write`/`read` are overridden (no transaction_start/end
+  needed); `read` asserts buffer length == response length (tests use 1-byte
+  responses for the 1-byte probe buffer). Features: `eh1 = ["dep:eh1",
+  "dep:embedded-hal-nb"]`, default includes `eh0`, so `default-features =
+  false, features = ["eh1"]` is correct. All uses match.
+- Fixes: none required.
+- Open issues: none blocking. `ErrorKind`/`NoAcknowledgeSource` are part of
+  the public `classify` signature, so an `embedded-hal` major bump is a
+  breaking change of this crate (expected for an adapter).

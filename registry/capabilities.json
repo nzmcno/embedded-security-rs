@@ -1084,51 +1084,97 @@
       "package": "embedded-sec-signal-statistics",
       "priority": "P1",
       "scope": "Bounded streaming signal statistics",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/embedded-stats-f32",
+        "https://crates.io/crates/no-std-moving-average",
+        "https://crates.io/crates/welford",
+        "https://crates.io/crates/p-square",
+        "https://crates.io/crates/hysteresis",
+        "https://crates.io/crates/integer-sqrt"
+      ],
+      "gap": "No single no_std integer overflow-reporting crate combining exact stats, crossings, hysteresis, moving averages, histograms and windowed percentiles.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-14",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-signal-statistics",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128"
     },
     {
       "id": "entropy-estimate",
       "package": "embedded-sec-entropy-estimate",
       "priority": "P1",
       "scope": "Statistical entropy estimates, not cryptographic guarantees",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/entropy",
+        "https://crates.io/crates/approx_shannon_entropy",
+        "https://crates.io/crates/rune-entropy",
+        "https://crates.io/crates/cleansh-entropy",
+        "https://crates.io/crates/oxicrypt-entropy",
+        "https://doi.org/10.6028/NIST.SP.800-90B"
+      ],
+      "gap": "No heap-free integer-only crate at MSRV 1.81 offering Shannon entropy, chi-square, SP 800-90B MCV estimate and bounded window profiles.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-14",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-entropy-estimate",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128"
     },
     {
       "id": "file-signatures",
       "package": "embedded-sec-file-signatures",
       "priority": "P1",
       "scope": "Bounded file type identification",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/infer",
+        "https://crates.io/crates/file-format",
+        "https://crates.io/crates/tree_magic_mini",
+        "https://github.com/microsoft/uf2"
+      ],
+      "gap": "infer (MIT, no_std) lacks confidence levels, alloc-free custom rules, pcap/pcapng/UF2/Intel HEX/ESP/CBOR and an inspection bound; alternatives need std or GPL data.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-14",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-file-signatures",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": "fuzz-only"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128"
     },
     {
       "id": "binary-regions",

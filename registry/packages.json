@@ -145,6 +145,34 @@
       "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz"
     },
     {
+      "name": "embedded-sec-entropy-estimate",
+      "capability": "entropy-estimate",
+      "path": "crates/embedded-sec-entropy-estimate",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-entropy-estimate",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
+      "files": 21,
+      "tests": "derivable exact answers, window agreement, proptest"
+    },
+    {
+      "name": "embedded-sec-file-signatures",
+      "capability": "file-signatures",
+      "path": "crates/embedded-sec-file-signatures",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-file-signatures",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
+      "files": 21,
+      "tests": "synthetic header per rule, near misses, caller rules, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-firmware-metadata",
       "capability": "firmware-metadata",
       "path": "crates/embedded-sec-firmware-metadata",
@@ -170,7 +198,13 @@
       "validation": "NOT_RUN",
       "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
       "files": 21,
-      "tests": "19 unit, 13 embedded-hal-mock, 2 proptest, 1 integration"
+      "tests": "19 unit, 13 embedded-hal-mock, 2 proptest, 1 integration",
+      "independent_review": {
+        "reviewer": "reviewer-06",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-06.md"
+      }
     },
     {
       "name": "embedded-sec-modbus-observation",
@@ -254,7 +288,27 @@
       "validation": "NOT_RUN",
       "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
       "files": 23,
-      "tests": "36 unit, 5 integration, 4 proptest"
+      "tests": "36 unit, 5 integration, 4 proptest",
+      "independent_review": {
+        "reviewer": "reviewer-06",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-06.md"
+      }
+    },
+    {
+      "name": "embedded-sec-signal-statistics",
+      "capability": "signal-statistics",
+      "path": "crates/embedded-sec-signal-statistics",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-signal-statistics",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
+      "files": 24,
+      "tests": "textbook data set derivations, crossing sequences, SMA/EMA, percentiles, proptest"
     },
     {
       "name": "embedded-sec-wifi-channel-metrics",
