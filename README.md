@@ -14,6 +14,77 @@ The authorized namespace for this work is this single repository. The master pla
 
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
+<!-- BEGIN GENERATED PACKAGES -->
+35 packages authored; validation NOT_RUN for all.
+
+| Package | Priority | Decision | Target | Status | Independent review |
+|---|---|---|---|---|---|
+| [`embedded-sec-arp-observation`](crates/embedded-sec-arp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
+| [`embedded-sec-artifact-digest`](crates/embedded-sec-artifact-digest/) | P0 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-audit-findings`](crates/embedded-sec-audit-findings/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-audit-records`](crates/embedded-sec-audit-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-ble-ad-analysis`](crates/embedded-sec-ble-ad-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
+| [`embedded-sec-ble-gatt-audit`](crates/embedded-sec-ble-gatt-audit/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
+| [`embedded-sec-ble-inventory`](crates/embedded-sec-ble-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
+| [`embedded-sec-capture-records`](crates/embedded-sec-capture-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-capture-redaction`](crates/embedded-sec-capture-redaction/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-dhcp-observation`](crates/embedded-sec-dhcp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
+| [`embedded-sec-dns-observation`](crates/embedded-sec-dns-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
+| [`embedded-sec-firmware-metadata`](crates/embedded-sec-firmware-metadata/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-network-baseline`](crates/embedded-sec-network-baseline/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
+| [`embedded-sec-network-flow-summary`](crates/embedded-sec-network-flow-summary/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
+| [`embedded-sec-partition-inspect`](crates/embedded-sec-partition-inspect/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-scope-policy`](crates/embedded-sec-scope-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-wifi-channel-metrics`](crates/embedded-sec-wifi-channel-metrics/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
+| [`embedded-sec-wifi-ie-analysis`](crates/embedded-sec-wifi-ie-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-04 |
+| [`embedded-sec-wifi-inventory`](crates/embedded-sec-wifi-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
+| [`embedded-sec-wifi-security-profile`](crates/embedded-sec-wifi-security-profile/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-04 |
+| [`embedded-sec-binary-regions`](crates/embedded-sec-binary-regions/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-can-observation`](crates/embedded-sec-can-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-coap-policy`](crates/embedded-sec-coap-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-entropy-estimate`](crates/embedded-sec-entropy-estimate/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-evidence-manifest`](crates/embedded-sec-evidence-manifest/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-file-signatures`](crates/embedded-sec-file-signatures/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-i2c-inventory`](crates/embedded-sec-i2c-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
+| [`embedded-sec-modbus-observation`](crates/embedded-sec-modbus-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-mqtt-policy`](crates/embedded-sec-mqtt-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-pcapng-stream`](crates/embedded-sec-pcapng-stream/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
+| [`embedded-sec-rfid-format-inspect`](crates/embedded-sec-rfid-format-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-service-inventory`](crates/embedded-sec-service-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
+| [`embedded-sec-signal-statistics`](crates/embedded-sec-signal-statistics/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-signature-match`](crates/embedded-sec-signature-match/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+
+### Capabilities without a package (yet)
+
+| Capability | Priority | Decision | Status | Note |
+|---|---|---|---|---|
+| certificate-summary | P0 | RESEARCH | CLAIMED |  |
+| http-policy | P0 | RESEARCH | CLAIMED |  |
+| tls-policy | P0 | RESEARCH | CLAIMED |  |
+| config-audit | P1 | RESEARCH | CLAIMED |  |
+| dependency-manifest | P1 | RESEARCH | CLAIMED |  |
+| hid-descriptor-inspect | P1 | RESEARCH | CLAIMED |  |
+| ir-timing-analysis | P1 | RESEARCH | CLAIMED |  |
+| log-normalize | P1 | RESEARCH | CLAIMED |  |
+| lora-metadata | P1 | RESEARCH | CLAIMED |  |
+| mdns-inventory | P1 | RESEARCH | CLAIMED |  |
+| ntp-observation | P1 | RESEARCH | CLAIMED |  |
+| pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
+| protocol-identify | P1 | RESEARCH | CLAIMED |  |
+| serial-records | P1 | RESEARCH | CLAIMED |  |
+| snmp-metadata | P1 | RESEARCH | CLAIMED |  |
+| ssdp-observation | P1 | RESEARCH | CLAIMED |  |
+| usb-descriptor-audit | P1 | RESEARCH | CLAIMED |  |
+| zigbee-metadata | P1 | RESEARCH | CLAIMED |  |
+| firmware-verification-adapter | P2 | RESEARCH | CLAIMED |  |
+| protocol-fixtures | P2 | RESEARCH | CLAIMED |  |
+| radio-observation-adapter | P2 | RESEARCH | CLAIMED |  |
+| report-export | P2 | RESEARCH | CLAIMED |  |
+| resource-budget | P2 | RESEARCH | CLAIMED |  |
+| storage-records | P2 | RESEARCH | CLAIMED |  |
+<!-- END GENERATED PACKAGES -->
+
 ## Layout
 
 | Path | Purpose |
