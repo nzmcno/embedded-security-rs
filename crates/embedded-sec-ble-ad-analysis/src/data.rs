@@ -839,13 +839,14 @@ mod tests {
     #[test]
     fn uri_scheme_code() {
         // 0x17 is a scheme code; the rest is "//x.test" (synthetic).
-        let p = [0x0A, 0x24, 0x17, b'/', b'/', b'x', b'.', b't', b'e', b's'];
+        // Length 0x0A = AD type + 9 data octets (0x17 + 8 text octets).
+        let p = [0x0A, 0x24, 0x17, b'/', b'/', b'x', b'.', b't', b'e', b's', b't'];
         let d = one(&p).decode().unwrap();
         assert_eq!(
             d,
             AdData::Uri {
                 scheme_code: 0x17,
-                rest: "//x.tes"
+                rest: "//x.test"
             }
         );
         assert!(one(&[0x01, 0x24]).decode().is_err());

@@ -44,7 +44,13 @@
       "validation": "NOT_RUN",
       "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
       "files": 24,
-      "tests": "unit; iBeacon/Eddystone/malformed/boundary integration; proptest; fuzz ad_parser"
+      "tests": "unit; iBeacon/Eddystone/malformed/boundary integration; proptest; fuzz ad_parser",
+      "independent_review": {
+        "reviewer": "reviewer-02",
+        "definite_errors_fixed": "1 (ad-analysis test fixture)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-02.md"
+      }
     },
     {
       "name": "embedded-sec-ble-gatt-audit",
@@ -58,7 +64,13 @@
       "validation": "NOT_RUN",
       "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
       "files": 19,
-      "tests": "every finding kind, key sizes, policy toggles, UUID matching, capacity, proptest"
+      "tests": "every finding kind, key sizes, policy toggles, UUID matching, capacity, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-02",
+        "definite_errors_fixed": "1 (ad-analysis test fixture)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-02.md"
+      }
     },
     {
       "name": "embedded-sec-ble-inventory",
@@ -72,7 +84,13 @@
       "validation": "NOT_RUN",
       "commit": "d226e54f26678a3c7f3fb87b5224bc19f55984b184495f016e2063fb7d38f197",
       "files": 19,
-      "tests": "address sub-types, dedup, eviction, expiry, saturation, redaction, proptest"
+      "tests": "address sub-types, dedup, eviction, expiry, saturation, redaction, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-02",
+        "definite_errors_fixed": "1 (ad-analysis test fixture)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-02.md"
+      }
     },
     {
       "name": "embedded-sec-can-observation",
