@@ -189,6 +189,20 @@
       "tests": "hand-derived IPv4 checksums, frames with byte comments, truncation sweeps, proptest idempotence, fuzz"
     },
     {
+      "name": "embedded-sec-certificate-summary",
+      "capability": "certificate-summary",
+      "path": "crates/embedded-sec-certificate-summary",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-certificate-summary",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
+      "files": 26,
+      "tests": "~31 unit, 24 integration on synthetic DER builder, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-coap-policy",
       "capability": "coap-policy",
       "path": "crates/embedded-sec-coap-policy",
@@ -297,6 +311,20 @@
       "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e",
       "files": 27,
       "tests": "~50 incl. checksum KAT, truncation sweeps, every finding, proptest, fuzz"
+    },
+    {
+      "name": "embedded-sec-http-policy",
+      "capability": "http-policy",
+      "path": "crates/embedded-sec-http-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-http-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
+      "files": 30,
+      "tests": "28 unit, 19 integration, 2 httparse, 2 proptest, 2 fuzz"
     },
     {
       "name": "embedded-sec-i2c-inventory",
@@ -585,6 +613,20 @@
       "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
       "files": 22,
       "tests": "every split point, nibble wildcards, offset boundaries, budget, 4 proptests vs naive, 2 fuzz"
+    },
+    {
+      "name": "embedded-sec-tls-policy",
+      "capability": "tls-policy",
+      "path": "crates/embedded-sec-tls-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-tls-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06",
+      "files": 27,
+      "tests": "24 unit, 29 integration, proptest"
     },
     {
       "name": "embedded-sec-wifi-channel-metrics",

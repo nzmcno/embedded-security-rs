@@ -68,6 +68,15 @@
       ]
     },
     {
+      "name": "httparse",
+      "version": "1.10.1",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-http-policy"
+      ]
+    },
+    {
       "name": "libfuzzer-sys",
       "version": "0.4",
       "license": "(MIT OR Apache-2.0) AND NCSA",
@@ -161,7 +170,8 @@
       "optional_or_dev": true,
       "used_by": [
         "embedded-sec-firmware-metadata",
-        "embedded-sec-artifact-digest"
+        "embedded-sec-artifact-digest",
+        "embedded-sec-certificate-summary"
       ]
     },
     {

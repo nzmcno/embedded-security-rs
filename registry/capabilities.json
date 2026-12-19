@@ -438,51 +438,82 @@
       "package": "embedded-sec-tls-policy",
       "priority": "P0",
       "scope": "Evaluate certificate metadata and negotiated settings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/check-tls-suites",
+        "https://crates.io/crates/testls-data",
+        "https://crates.io/crates/iana-gen-shared",
+        "https://crates.io/crates/rustls-webpki"
+      ],
+      "gap": "No no_std crate checks negotiated TLS parameters and certificate facts against explicit policy with typed findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-07",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-tls-policy",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06"
     },
     {
       "id": "certificate-summary",
       "package": "embedded-sec-certificate-summary",
       "priority": "P0",
       "scope": "Bounded certificate metadata extraction using established parsers",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/x509-cert",
+        "https://crates.io/crates/der",
+        "https://crates.io/crates/x509-parser",
+        "https://crates.io/crates/rustls-webpki",
+        "https://crates.io/crates/x509-certificate"
+      ],
+      "gap": "No MSRV-1.81 no_std alloc-free crate extracts bounded X.509 metadata into a fixed-size summary (x509-cert 0.3/der 0.8 need 1.85+, x509-parser needs std).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-07",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-certificate-summary",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06"
     },
     {
       "id": "http-policy",
       "package": "embedded-sec-http-policy",
       "priority": "P0",
       "scope": "Analyze response headers and cookie attributes",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/httparse",
+        "https://crates.io/crates/content-security-policy",
+        "https://crates.io/crates/cookie",
+        "https://crates.io/crates/http-security-headers",
+        "https://crates.io/crates/set-cookie-parser"
+      ],
+      "gap": "No no_std bounded analyzer for security headers and Set-Cookie attributes; existing crates need std or only emit headers.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-07",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-http-policy",
+      "dependencies": [
+        {
+          "name": "httparse",
+          "version": "1.10.1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "820c72801a4a08412b57fe1e685cbf82aaf33547fea9154699a971e376ddad06"
     },
     {
       "id": "audit-findings",

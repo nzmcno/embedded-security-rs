@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-40 packages authored; validation NOT_RUN for all.
+43 packages authored; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 |---|---|---|---|---|---|
@@ -28,13 +28,16 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ble-inventory`](crates/embedded-sec-ble-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
 | [`embedded-sec-capture-records`](crates/embedded-sec-capture-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-capture-redaction`](crates/embedded-sec-capture-redaction/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-certificate-summary`](crates/embedded-sec-certificate-summary/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-dhcp-observation`](crates/embedded-sec-dhcp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
 | [`embedded-sec-dns-observation`](crates/embedded-sec-dns-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
 | [`embedded-sec-firmware-metadata`](crates/embedded-sec-firmware-metadata/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-http-policy`](crates/embedded-sec-http-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-network-baseline`](crates/embedded-sec-network-baseline/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-network-flow-summary`](crates/embedded-sec-network-flow-summary/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-partition-inspect`](crates/embedded-sec-partition-inspect/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-scope-policy`](crates/embedded-sec-scope-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-tls-policy`](crates/embedded-sec-tls-policy/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-wifi-channel-metrics`](crates/embedded-sec-wifi-channel-metrics/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
 | [`embedded-sec-wifi-ie-analysis`](crates/embedded-sec-wifi-ie-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-04 |
 | [`embedded-sec-wifi-inventory`](crates/embedded-sec-wifi-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
@@ -64,9 +67,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 
 | Capability | Priority | Decision | Status | Note |
 |---|---|---|---|---|
-| certificate-summary | P0 | RESEARCH | CLAIMED |  |
-| http-policy | P0 | RESEARCH | CLAIMED |  |
-| tls-policy | P0 | RESEARCH | CLAIMED |  |
 | config-audit | P1 | RESEARCH | CLAIMED |  |
 | dependency-manifest | P1 | RESEARCH | CLAIMED |  |
 | hid-descriptor-inspect | P1 | RESEARCH | CLAIMED |  |

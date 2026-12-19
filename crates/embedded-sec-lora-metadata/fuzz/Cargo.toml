@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-lora-metadata-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-lora-metadata]
+path = ".."
+
+# Keep this package out of any parent workspace.
+[workspace]
+
+[[bin]]
+name = "analyze"
+path = "fuzz_targets/analyze.rs"
+test = false
+doc = false
+bench = false

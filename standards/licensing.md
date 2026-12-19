@@ -7,3 +7,4 @@
 - Do not reproduce restricted standards text. Cite clause numbers and paraphrase.
 - Fixtures: synthetic, or redistributable with recorded source and license.
 - `libfuzzer-sys` (fuzz harnesses only) is `(MIT OR Apache-2.0) AND NCSA`. NCSA (University of Illinois/NCSA Open Source License) is a permissive BSD-style license; it is accepted for fuzz-only packages that are never linked into a library. Confirm the license file at the exact version during the validation phase.
+- `0BSD` (zero-clause BSD) imposes no conditions and is accepted like MIT; transitive dependencies still need their own check (e.g. the optional `ieee802154` bridge in zigbee-metadata pulls `ccm`, `cipher`, `hash32`, recorded as PENDING).
