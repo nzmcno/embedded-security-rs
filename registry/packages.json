@@ -178,7 +178,13 @@
       "validation": "NOT_RUN",
       "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a",
       "files": 26,
-      "tests": "hand-derived header bytes, snaplen boundaries, truncation sweeps, round trips, proptest, 2 fuzz"
+      "tests": "hand-derived header bytes, snaplen boundaries, truncation sweeps, round trips, proptest, 2 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-07",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-07.md"
+      }
     },
     {
       "name": "embedded-sec-capture-redaction",
@@ -192,7 +198,13 @@
       "validation": "NOT_RUN",
       "commit": "e0417404d75fa1f1929d81770926587ae9a26ad751f994316d606a783874279a",
       "files": 28,
-      "tests": "hand-derived IPv4 checksums, frames with byte comments, truncation sweeps, proptest idempotence, fuzz"
+      "tests": "hand-derived IPv4 checksums, frames with byte comments, truncation sweeps, proptest idempotence, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-07",
+        "definite_errors_fixed": "1",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-07.md"
+      }
     },
     {
       "name": "embedded-sec-certificate-summary",
@@ -446,7 +458,13 @@
       "validation": "NOT_RUN",
       "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1",
       "files": 26,
-      "tests": "unit in 7 modules, integration per finding family, proptest, 2 fuzz targets"
+      "tests": "unit in 7 modules, integration per finding family, proptest, 2 fuzz targets",
+      "independent_review": {
+        "reviewer": "reviewer-11",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-11.md"
+      }
     },
     {
       "name": "embedded-sec-network-baseline",
@@ -582,7 +600,13 @@
       "validation": "NOT_RUN",
       "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1",
       "files": 25,
-      "tests": "ATQA/SAK/UID/BCC/cascade/ATS units with hand derivations, integration per finding, proptest, 2 fuzz targets"
+      "tests": "ATQA/SAK/UID/BCC/cascade/ATS units with hand derivations, integration per finding, proptest, 2 fuzz targets",
+      "independent_review": {
+        "reviewer": "reviewer-11",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-11.md"
+      }
     },
     {
       "name": "embedded-sec-scope-policy",

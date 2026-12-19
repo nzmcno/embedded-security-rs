@@ -254,8 +254,8 @@ pub fn find_ndef_message(data: &[u8]) -> Result<Option<Tlv<'_>>, Error> {
 ///
 /// Octet 0: page address (high nibble) and byte offset (low nibble).
 /// Octet 1: size (lock bits or reserved bytes; raw, not interpreted).
-/// Octet 2: high nibble = bytes locked per lock bit (Lock Control only),
-/// low nibble = `log2(bytes per page)`.
+/// Octet 2: high nibble = `log2(bytes locked per lock bit)` (Lock Control
+/// only), low nibble = `log2(bytes per page)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ControlTlv {
     position: u8,
@@ -282,8 +282,9 @@ impl ControlTlv {
         self.size
     }
 
-    /// High nibble of the page-control octet (bytes locked per lock bit for a
-    /// Lock Control TLV; reserved for Memory Control).
+    /// High nibble of the page-control octet, raw: for a Lock Control TLV the
+    /// exponent `e` such that one lock bit locks `2^e` bytes; reserved for
+    /// Memory Control.
     #[must_use]
     pub const fn page_control_high(&self) -> u8 {
         self.page_control >> 4
@@ -390,7 +391,7 @@ mod tests {
 
     #[test]
     fn control_tlv_decoding() {
-        // position 0xA0: page 10, offset 0; size 0x10; page control 0x44: 4 bytes/lock bit, 2^4 bytes/page
+        // position 0xA0: page 10, offset 0; size 0x10; page control 0x44: 2^4 bytes/lock bit, 2^4 bytes/page
         let c = parse_control_tlv(&[0xA0, 0x10, 0x44]).unwrap();
         assert_eq!(c.page_address(), 10);
         assert_eq!(c.byte_offset(), 0);

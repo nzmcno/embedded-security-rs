@@ -47,3 +47,38 @@ counts, lengths and timestamps.
   `&mut` sink, metadata from records; proptest: reader never panics, valid
   header + random tail, write→read round trip.
 - Fuzz: `pcap_reader`, `meta_decode`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-07. Date: 2026-12-19. Method: static reading only; nothing
+  was compiled, run, tested or fuzzed. Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`,
+  README, docs, THIRD_PARTY_NOTICES. Imports and paths, const-fn bodies (only
+  const-callable operations, no drop glue), integer widths, `?` conversions
+  (`WriteError<S::Error>` inferred through the reflexive `From`), borrow scopes
+  in tests, trait bounds needed by `unwrap`/`unwrap_err`/`assert_eq!`,
+  `#[non_exhaustive]` use from integration tests (field reads only), MSRV 1.81
+  APIs (let-else, `is_some_and`, `finish_non_exhaustive`, `core::error::Error`),
+  panic freedom on input paths (all variable offsets via `get`/`array_at`/
+  checked arithmetic), and hand derivations (LE/BE headers, record header,
+  metadata encoding, LinkType FCS bits, timestamp splits).
+- `embedded-io` 0.6.1 API checked on docs.rs: `Write: ErrorType`, required
+  `write(&mut self, &[u8]) -> Result<usize, Self::Error>` and `flush`, provided
+  `write_all` panics on `Ok(0)` (hence the own loop); `ErrorType::Error:
+  embedded_io::Error`, which has `Debug` as supertrait, so
+  `EmbeddedIoSinkError<W::Error>: Debug` holds.
+- Test literals `file_with(&[(.., &[0xAA, 0xBB]), (.., &[])])` in
+  `src/reader.rs`: the parameter type `&[(u32, u32, u32, u32, &[u8])]` is
+  propagated into the array elements and tuple fields, so each `&[u8; N]` is
+  coerced to `&[u8]` individually; judged to compile, not changed.
+- Fixes:
+  1. `src/sink.rs`: `EmbeddedIoSink` derived `Debug`, which prints the wrapped
+     writer (for `&mut [u8]` that is the packet buffer), contrary to the
+     redacting-Debug rule. Replaced by a manual impl printing
+     `EmbeddedIoSink { .. }` (also drops the `W: Debug` requirement).
+  2. `src/sink.rs`: added a feature-gated unit test with a mock 0.6 writer:
+     short writes are looped, a writer error maps to `Io`, `Ok(0)` maps to
+     `WriteZero`, empty input succeeds, Debug is redacted.
+- Open (not changed): `LinkType::Other(v)` for a named value (e.g. `Other(1)`)
+  is not equal to the named variant although it encodes identically; reader
+  strictness on reserved LinkType bits may reject some real files (documented).

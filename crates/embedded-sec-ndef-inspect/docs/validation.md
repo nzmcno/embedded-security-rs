@@ -37,3 +37,32 @@ synthetic, self-written test tags. Measure: stack use of `assess_message` with
   Type 2 area → findings), `tests/robustness.rs` (proptest: no panics, bounds,
   single-record round trip).
 - Fuzz: `fuzz/fuzz_targets/assess_message.rs`, `fuzz/fuzz_targets/type2_tlv.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-11. Date: 2026-12-19. Method: reading only; nothing was
+  compiled, formatted, tested or executed. Validation stays **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus
+  `Cargo.toml`, `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`. Compile-level
+  items: imports, slice/byte-string patterns on `&[u8]` scrutinees, MSRV 1.81
+  APIs (`split_first_chunk`/`first_chunk` 1.77, `split_at_checked` 1.80,
+  `trim_ascii` 1.80, `is_some_and` 1.70, let-else), `[None; N]` in `const fn`
+  (needs `Option<Finding>: Copy`, satisfied), derives required by
+  `assert_eq!` on `Result<Record|SmartPoster|Tlv, Error>`, `Ctx` lifetimes and
+  borrows, `#[non_exhaustive]` field mutation / variant construction from
+  integration tests (allowed), proptest strategies, fuzz harnesses, ignored
+  doc tests. Input-derived indexing / arithmetic: none unchecked in library
+  paths. Bit layouts checked against the NDEF header (MB 0x80, ME 0x40,
+  CF 0x20, SR 0x10, IL 0x08, TNF 0x07), TNF values 0–7, URI prefix table
+  0x00–0x23 (all 36 entries), Type 2 TLV tags (0x00, 0x01, 0x02, 0x03, 0xFD,
+  0xFE) and the `0xFF hi lo` length form (0xFFFF rejected).
+- Hand re-derivations: every fixture in `tests/assess.rs` and the unit tests
+  (record lengths, chunk sequences, UTF-16 cases, TLV offsets,
+  `byte_address` 160 and 491 535, URI lengths, finding sets and counts).
+- Fixes: `src/tlv.rs` `ControlTlv` docs and a test comment said the Lock
+  Control page-control high nibble is "bytes locked per lock bit"; per the
+  Type 2 Tag specification it is the base-2 exponent. Doc/comment only.
+- Open: none blocking. Notes: Type 2 3-octet length values below 0xFF are
+  accepted (lenient); Lock Control `size = 0` meaning 256 bits is not
+  interpreted (raw accessor only).
+- Compile confidence (estimate, not a compilation result): high.

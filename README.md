@@ -26,8 +26,8 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ble-ad-analysis`](crates/embedded-sec-ble-ad-analysis/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
 | [`embedded-sec-ble-gatt-audit`](crates/embedded-sec-ble-gatt-audit/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
 | [`embedded-sec-ble-inventory`](crates/embedded-sec-ble-inventory/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-02 |
-| [`embedded-sec-capture-records`](crates/embedded-sec-capture-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-capture-redaction`](crates/embedded-sec-capture-redaction/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-capture-records`](crates/embedded-sec-capture-records/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-07 |
+| [`embedded-sec-capture-redaction`](crates/embedded-sec-capture-redaction/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-07 |
 | [`embedded-sec-certificate-summary`](crates/embedded-sec-certificate-summary/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-dhcp-observation`](crates/embedded-sec-dhcp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
 | [`embedded-sec-dns-observation`](crates/embedded-sec-dns-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-05 |
@@ -54,10 +54,10 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-lora-metadata`](crates/embedded-sec-lora-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-modbus-observation`](crates/embedded-sec-modbus-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-08 |
 | [`embedded-sec-mqtt-policy`](crates/embedded-sec-mqtt-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
 | [`embedded-sec-pcapng-stream`](crates/embedded-sec-pcapng-stream/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
 | [`embedded-sec-protocol-identify`](crates/embedded-sec-protocol-identify/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-rfid-format-inspect`](crates/embedded-sec-rfid-format-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-rfid-format-inspect`](crates/embedded-sec-rfid-format-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
 | [`embedded-sec-serial-records`](crates/embedded-sec-serial-records/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-service-inventory`](crates/embedded-sec-service-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
 | [`embedded-sec-signal-statistics`](crates/embedded-sec-signal-statistics/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |

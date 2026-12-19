@@ -142,8 +142,16 @@ impl ByteSink for alloc::vec::Vec<u8> {
 /// buffer is reported as [`EmbeddedIoSinkError::WriteZero`] instead of panicking.
 /// The adapter does not call `flush`; use [`EmbeddedIoSink::inner_mut`].
 #[cfg(feature = "embedded-io")]
-#[derive(Debug)]
 pub struct EmbeddedIoSink<W>(W);
+
+#[cfg(feature = "embedded-io")]
+impl<W> fmt::Debug for EmbeddedIoSink<W> {
+    // The wrapped writer may be a buffer holding packet bytes (e.g. `&mut [u8]`):
+    // never print it.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EmbeddedIoSink").finish_non_exhaustive()
+    }
+}
 
 #[cfg(feature = "embedded-io")]
 impl<W> EmbeddedIoSink<W> {
@@ -245,5 +253,61 @@ mod tests {
         let text = std::format!("{s:?}");
         assert!(text.contains("len: 1"));
         assert!(!text.contains("90")); // 0x5A
+    }
+
+    /// Mock `embedded_io::Write` (0.6 API: `ErrorType` + required `write` and
+    /// `flush`) accepting at most `chunk` bytes per call into an 8-byte buffer.
+    /// `chunk == 0` models a stalled writer; a full buffer reports an error.
+    #[cfg(feature = "embedded-io")]
+    struct ChunkWriter {
+        buf: [u8; 8],
+        len: usize,
+        chunk: usize,
+    }
+
+    #[cfg(feature = "embedded-io")]
+    impl embedded_io::ErrorType for ChunkWriter {
+        type Error = embedded_io::ErrorKind;
+    }
+
+    #[cfg(feature = "embedded-io")]
+    impl embedded_io::Write for ChunkWriter {
+        fn write(&mut self, data: &[u8]) -> Result<usize, Self::Error> {
+            let free = self.buf.len() - self.len;
+            if free == 0 && !data.is_empty() {
+                return Err(embedded_io::ErrorKind::Other);
+            }
+            let n = data.len().min(self.chunk).min(free);
+            self.buf[self.len..self.len + n].copy_from_slice(&data[..n]);
+            self.len += n;
+            Ok(n)
+        }
+
+        fn flush(&mut self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    #[cfg(feature = "embedded-io")]
+    #[test]
+    fn embedded_io_sink_loops_and_reports_errors() {
+        // 7 bytes in chunks of 3: three `write` calls (3 + 3 + 1).
+        let mut s = EmbeddedIoSink::new(ChunkWriter { buf: [0; 8], len: 0, chunk: 3 });
+        assert!(s.write_all(&[1, 2, 3, 4, 5, 6, 7]).is_ok());
+        assert_eq!(s.inner_mut().len, 7);
+        // One byte left: the second byte hits a full buffer -> writer error.
+        assert!(matches!(s.write_all(&[8, 9]), Err(EmbeddedIoSinkError::Io(_))));
+        let w = s.into_inner();
+        assert_eq!(&w.buf[..w.len], &[1, 2, 3, 4, 5, 6, 7, 8]);
+
+        // A writer that accepts nothing is reported, not looped on or panicked.
+        let mut stalled = EmbeddedIoSink::new(ChunkWriter { buf: [0; 8], len: 0, chunk: 0 });
+        assert!(matches!(stalled.write_all(&[1]), Err(EmbeddedIoSinkError::WriteZero)));
+        assert!(stalled.write_all(&[]).is_ok());
+        assert_eq!(stalled.remaining_capacity(), None);
+
+        // Debug never shows the wrapped writer.
+        let text = std::format!("{stalled:?}");
+        assert_eq!(text, "EmbeddedIoSink { .. }");
     }
 }
