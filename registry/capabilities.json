@@ -312,34 +312,66 @@
       "package": "embedded-sec-dns-observation",
       "priority": "P0",
       "scope": "Analyze supplied DNS records and malformed responses",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/domain",
+        "https://crates.io/crates/simple-dns",
+        "https://crates.io/crates/hickory-proto",
+        "https://crates.io/crates/dns-parser",
+        "https://crates.io/crates/dnsparse",
+        "https://crates.io/crates/flex-dns",
+        "https://crates.io/crates/edge-mdns",
+        "https://www.rfc-editor.org/rfc/rfc1035",
+        "https://www.rfc-editor.org/rfc/rfc6891"
+      ],
+      "gap": "No no_std allocation-free DNS reader reports typed malformation and suspicious-pattern findings under explicit policy.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-06",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dns-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77"
     },
     {
       "id": "dhcp-observation",
       "package": "embedded-sec-dhcp-observation",
       "priority": "P0",
       "scope": "Lease metadata validation and configuration findings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/dhcproto",
+        "https://crates.io/crates/edge-dhcp",
+        "https://crates.io/crates/smoltcp",
+        "https://crates.io/crates/dhcparse",
+        "https://crates.io/crates/littlecore-dhcp",
+        "https://www.rfc-editor.org/rfc/rfc2131",
+        "https://www.rfc-editor.org/rfc/rfc2132"
+      ],
+      "gap": "No no_std allocation-free DHCPv4 reader with option overload producing lease/addressing/allowlist findings and bounded rogue-server detection.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-06",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dhcp-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77"
     },
     {
       "id": "arp-observation",

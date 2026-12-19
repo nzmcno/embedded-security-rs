@@ -61,6 +61,34 @@
       "tests": "address sub-types, dedup, eviction, expiry, saturation, redaction, proptest"
     },
     {
+      "name": "embedded-sec-dhcp-observation",
+      "capability": "dhcp-observation",
+      "path": "crates/embedded-sec-dhcp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dhcp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77",
+      "files": 24,
+      "tests": "30 unit, 17 integration, 3 proptest, 1 fuzz"
+    },
+    {
+      "name": "embedded-sec-dns-observation",
+      "capability": "dns-observation",
+      "path": "crates/embedded-sec-dns-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dns-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "df4df0ac217cd3c43487b140d6c8eeab1e210cdf9cba512725902b209cff3c77",
+      "files": 26,
+      "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz"
+    },
+    {
       "name": "embedded-sec-network-baseline",
       "capability": "network-baseline",
       "path": "crates/embedded-sec-network-baseline",

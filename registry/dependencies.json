@@ -42,7 +42,9 @@
         "embedded-sec-pcapng-stream",
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-inventory",
-        "embedded-sec-ble-gatt-audit"
+        "embedded-sec-ble-gatt-audit",
+        "embedded-sec-dns-observation",
+        "embedded-sec-dhcp-observation"
       ]
     },
     {

@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-service-inventory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded, authorization-tagged inventory of reported network service metadata with merge, diff and redacted JSON Lines export. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "inventory"]
+categories = ["no-std", "embedded", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1.0.230", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

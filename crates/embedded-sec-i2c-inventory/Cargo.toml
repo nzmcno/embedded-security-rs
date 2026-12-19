@@ -1,0 +1,34 @@
+[package]
+name = "embedded-sec-i2c-inventory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Authorized I2C peripheral inventory records and an allowlist-gated, budgeted embedded-hal 1.0 presence check. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "i2c", "inventory"]
+categories = ["no-std", "embedded", "hardware-support"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+# Presence-check adapter generic over `embedded_hal::i2c::I2c`.
+embedded-hal = ["dep:embedded-hal"]
+
+[dependencies]
+embedded-hal = { version = "1.0", optional = true }
+
+[[example]]
+name = "allowlist_scan"
+required-features = ["embedded-hal"]
+
+[[test]]
+name = "mock_scan"
+required-features = ["embedded-hal"]
+
+[dev-dependencies]
+embedded-hal-mock = { version = "0.11", default-features = false, features = ["eh1"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
