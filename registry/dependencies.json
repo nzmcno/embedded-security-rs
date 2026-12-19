@@ -104,7 +104,10 @@
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-file-signatures",
         "embedded-sec-ndef-inspect",
-        "embedded-sec-rfid-format-inspect"
+        "embedded-sec-rfid-format-inspect",
+        "embedded-sec-mdns-inventory",
+        "embedded-sec-ssdp-observation",
+        "embedded-sec-ntp-observation"
       ]
     },
     {
@@ -136,7 +139,10 @@
         "embedded-sec-signal-statistics",
         "embedded-sec-file-signatures",
         "embedded-sec-ndef-inspect",
-        "embedded-sec-rfid-format-inspect"
+        "embedded-sec-rfid-format-inspect",
+        "embedded-sec-mdns-inventory",
+        "embedded-sec-ssdp-observation",
+        "embedded-sec-ntp-observation"
       ]
     },
     {
@@ -199,7 +205,8 @@
       "optional_or_dev": false,
       "used_by": [
         "embedded-sec-artifact-digest",
-        "embedded-sec-snmp-metadata"
+        "embedded-sec-snmp-metadata",
+        "embedded-sec-config-audit"
       ]
     },
     {

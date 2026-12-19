@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-49 packages authored; validation NOT_RUN for all.
+55 packages authored; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 |---|---|---|---|---|---|
@@ -45,16 +45,21 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-binary-regions`](crates/embedded-sec-binary-regions/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-13 |
 | [`embedded-sec-can-observation`](crates/embedded-sec-can-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-08 |
 | [`embedded-sec-coap-policy`](crates/embedded-sec-coap-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-14 |
+| [`embedded-sec-config-audit`](crates/embedded-sec-config-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-dependency-manifest`](crates/embedded-sec-dependency-manifest/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-entropy-estimate`](crates/embedded-sec-entropy-estimate/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-10 |
 | [`embedded-sec-evidence-manifest`](crates/embedded-sec-evidence-manifest/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-13 |
 | [`embedded-sec-file-signatures`](crates/embedded-sec-file-signatures/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-10 |
 | [`embedded-sec-hid-descriptor-inspect`](crates/embedded-sec-hid-descriptor-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-20 |
 | [`embedded-sec-i2c-inventory`](crates/embedded-sec-i2c-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
 | [`embedded-sec-ir-timing-analysis`](crates/embedded-sec-ir-timing-analysis/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-16 |
+| [`embedded-sec-log-normalize`](crates/embedded-sec-log-normalize/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-lora-metadata`](crates/embedded-sec-lora-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
+| [`embedded-sec-mdns-inventory`](crates/embedded-sec-mdns-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-modbus-observation`](crates/embedded-sec-modbus-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-08 |
 | [`embedded-sec-mqtt-policy`](crates/embedded-sec-mqtt-policy/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-14 |
 | [`embedded-sec-ndef-inspect`](crates/embedded-sec-ndef-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
+| [`embedded-sec-ntp-observation`](crates/embedded-sec-ntp-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-pcapng-stream`](crates/embedded-sec-pcapng-stream/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-01 |
 | [`embedded-sec-protocol-identify`](crates/embedded-sec-protocol-identify/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-rfid-format-inspect`](crates/embedded-sec-rfid-format-inspect/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-11 |
@@ -63,6 +68,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-signal-statistics`](crates/embedded-sec-signal-statistics/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-10 |
 | [`embedded-sec-signature-match`](crates/embedded-sec-signature-match/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-13 |
 | [`embedded-sec-snmp-metadata`](crates/embedded-sec-snmp-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-ssdp-observation`](crates/embedded-sec-ssdp-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-usb-descriptor-audit`](crates/embedded-sec-usb-descriptor-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-20 |
 | [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
 | [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
@@ -73,13 +79,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 
 | Capability | Priority | Decision | Status | Note |
 |---|---|---|---|---|
-| config-audit | P1 | RESEARCH | CLAIMED |  |
-| dependency-manifest | P1 | RESEARCH | CLAIMED |  |
-| log-normalize | P1 | RESEARCH | CLAIMED |  |
-| mdns-inventory | P1 | RESEARCH | CLAIMED |  |
-| ntp-observation | P1 | RESEARCH | CLAIMED |  |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| ssdp-observation | P1 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |

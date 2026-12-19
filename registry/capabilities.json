@@ -830,34 +830,73 @@
       "package": "embedded-sec-mdns-inventory",
       "priority": "P1",
       "scope": "Interpret supplied discovery records",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/mdns-sd",
+        "https://crates.io/crates/mdns-proto",
+        "https://crates.io/crates/edge-mdns",
+        "https://crates.io/crates/simple-dns",
+        "https://crates.io/crates/domain",
+        "https://docs.rs/crate/edge-mdns/0.9.0/source/src/lib.rs"
+      ],
+      "gap": "No no_std crate keeps a bounded DNS-SD service inventory (PTR/SRV/TXT/A/AAAA, TTL/goodbye, cache-flush/QU) with typed findings for supplied messages.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-12",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mdns-inventory",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814"
     },
     {
       "id": "ssdp-observation",
       "package": "embedded-sec-ssdp-observation",
       "priority": "P1",
       "scope": "Parse and validate discovery messages",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/cotton-ssdp",
+        "https://crates.io/crates/ssdp-client",
+        "https://crates.io/crates/ssdp",
+        "https://crates.io/crates/httparse",
+        "https://docs.rs/crate/cotton-ssdp/0.1.0/source/src/lib.rs"
+      ],
+      "gap": "No no_std crate parses supplied SSDP/HTTPU datagrams, checks them against UDA 2.0 header rules with findings, and keeps a bounded USN inventory with expiry.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-12",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ssdp-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814"
     },
     {
       "id": "mqtt-policy",
@@ -916,17 +955,37 @@
       "package": "embedded-sec-ntp-observation",
       "priority": "P1",
       "scope": "Validate time metadata and report anomalies",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/sntpc",
+        "https://crates.io/crates/ntp-proto",
+        "https://crates.io/crates/ntp_usg-proto",
+        "https://crates.io/crates/packet-dissector-ntp",
+        "https://crates.io/crates/ntp",
+        "https://docs.rs/crate/sntpc/0.11.0/source/src/lib.rs"
+      ],
+      "gap": "No no_std crate gives anomaly findings (KoD, mode 6/7 incl. monlist, LI/stratum, origin mismatch, offset threshold) with overflow-safe, era-aware offset/delay for supplied NTP packets.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-12",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ntp-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814"
     },
     {
       "id": "snmp-metadata",
@@ -1410,17 +1469,25 @@
       "package": "embedded-sec-log-normalize",
       "priority": "P1",
       "scope": "Parse and normalize bounded log records",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://www.rfc-editor.org/rfc/rfc5424",
+        "https://www.rfc-editor.org/rfc/rfc3339",
+        "https://www.rfc-editor.org/rfc/rfc3164",
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/log.html",
+        "https://crates.io/crates/syslog_loose",
+        "https://crates.io/crates/syslog_rfc5424",
+        "https://howardhinnant.github.io/date_algorithms.html"
+      ],
+      "gap": "No no_std, allocation-free normalizer covering RFC 5424/3164, ESP-IDF and logfmt with redacting JSON Lines export at MSRV 1.81.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-22",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-log-normalize",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341"
     },
     {
       "id": "evidence-manifest",
@@ -1484,34 +1551,53 @@
       "package": "embedded-sec-config-audit",
       "priority": "P1",
       "scope": "Typed local configuration policy evaluation",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/v5.3/esp32s3/api-reference/kconfig.html",
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/kconfig-reference.html",
+        "https://crates.io/crates/subtle",
+        "https://crates.io/crates/nom-kconfig",
+        "https://crates.io/crates/kconfirm-lib"
+      ],
+      "gap": "No no_std, table-driven config rule engine that keeps values out of findings and checks secrets in constant time, with a bounded sdkconfig parser.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-22",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-config-audit",
+      "dependencies": [
+        {
+          "name": "subtle",
+          "version": "2.5",
+          "license": "BSD-3-Clause",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341"
     },
     {
       "id": "dependency-manifest",
       "package": "embedded-sec-dependency-manifest",
       "priority": "P1",
       "scope": "Parse supplied dependency/SBOM metadata within limits",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://toml.io/en/v1.0.0",
+        "https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/",
+        "https://crates.io/crates/cargo-lock",
+        "https://crates.io/crates/spdx",
+        "https://crates.io/crates/cyclonedx-bom"
+      ],
+      "gap": "No no_std, allocation-free, MSRV-1.81 Cargo.lock reader plus SPDX expression evaluator that emits supply-chain policy findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-22",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dependency-manifest",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341"
     },
     {
       "id": "storage-records",

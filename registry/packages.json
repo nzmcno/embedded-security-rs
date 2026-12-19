@@ -265,6 +265,34 @@
       }
     },
     {
+      "name": "embedded-sec-config-audit",
+      "capability": "config-audit",
+      "path": "crates/embedded-sec-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
+      "files": 25,
+      "tests": "37 tests + proptest + 1 fuzz target"
+    },
+    {
+      "name": "embedded-sec-dependency-manifest",
+      "capability": "dependency-manifest",
+      "path": "crates/embedded-sec-dependency-manifest",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dependency-manifest",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
+      "files": 24,
+      "tests": "27 tests + proptest + 2 fuzz targets"
+    },
+    {
       "name": "embedded-sec-dhcp-observation",
       "capability": "dhcp-observation",
       "path": "crates/embedded-sec-dhcp-observation",
@@ -465,6 +493,20 @@
       }
     },
     {
+      "name": "embedded-sec-log-normalize",
+      "capability": "log-normalize",
+      "path": "crates/embedded-sec-log-normalize",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-log-normalize",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "af31956ec14613cfe923f3c8ff13373ba4215867624ce35cde1d3206f2b43341",
+      "files": 30,
+      "tests": "88 unit/integration + proptest + 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-lora-metadata",
       "capability": "lora-metadata",
       "path": "crates/embedded-sec-lora-metadata",
@@ -483,6 +525,20 @@
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-18.md"
       }
+    },
+    {
+      "name": "embedded-sec-mdns-inventory",
+      "capability": "mdns-inventory",
+      "path": "crates/embedded-sec-mdns-inventory",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mdns-inventory",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
+      "files": 26,
+      "tests": "~72 unit/integration + 2 proptest + 1 fuzz target"
     },
     {
       "name": "embedded-sec-modbus-observation",
@@ -583,6 +639,20 @@
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-03.md"
       }
+    },
+    {
+      "name": "embedded-sec-ntp-observation",
+      "capability": "ntp-observation",
+      "path": "crates/embedded-sec-ntp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ntp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
+      "files": 21,
+      "tests": "~35 unit/integration + 2 proptest + 1 fuzz target"
     },
     {
       "name": "embedded-sec-partition-inspect",
@@ -831,6 +901,20 @@
       "commit": "a998931d2d9eed5b9e8698425ba511f03c4251dfcb45b53075e06ab2c5ce11fc",
       "files": 29,
       "tests": "hand-derived v2c vector, v1/v2c/v3 cases, truncations, limits, every finding, proptest, fuzz"
+    },
+    {
+      "name": "embedded-sec-ssdp-observation",
+      "capability": "ssdp-observation",
+      "path": "crates/embedded-sec-ssdp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ssdp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "dbb03652cb1a210bd4327cbe5d3ab8af4b03e563d6e09679408904fb0eac6814",
+      "files": 22,
+      "tests": "~45 unit/integration + 2 proptest + 1 fuzz target"
     },
     {
       "name": "embedded-sec-tls-policy",
