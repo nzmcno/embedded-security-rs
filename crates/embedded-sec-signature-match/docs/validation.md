@@ -38,3 +38,15 @@ bytes, and measure throughput and stack use for 1/8/16 patterns.
   Display/parse round trip.
 - Fuzz: `hex_pattern` (const and runtime parsers agree), `chunked_scan`
   (chunked == one-shot).
+
+## Static review (independent)
+
+- Reviewer: reviewer-13. Date: 2026-12-19. Method: reading only. Nothing was compiled or executed, so Validation stays NOT_RUN.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`. Specifically:
+  - Cross-chunk carry. By induction `carry_len == min(CARRY, position)`: `update_carry` keeps `min(carry_len, CARRY - len) + len`, and its `- CARRY` / `CARRY -` subtractions are guarded by the branch condition; `CARRY = 0` is handled. Each candidate is tested only in the chunk where its end offset `e ∈ (pos_before, pos_after]` arrives. Those intervals partition the stream, so each absolute start is tested exactly once. `start = e - m >= pos_before + 1 - m >= pos_before - CARRY` (`m <= CARRY + 1` is validated) and `>= window_start`, so `rel` is always inside `carry ++ data`. Ends are increasing across and within chunks, so the first recorded offset is the lowest. Retired patterns are skipped (`Some(None)` check).
+  - Budget accounting: `remaining = budget - position`. A chunk is truncated to `remaining` (`usize::try_from` succeeds because `remaining < chunk.len()`). `position <= budget`. Using exactly the budget does not count as exhaustion. A zero budget is handled.
+  - `const fn` validity at 1.81: `PatternBuf::parse`, `next_token` and `nibble` use only built-in slice indexing, local array element assignment, `match` instead of `?`, and `Copy` types with no drop glue. `panic!` with a literal in const context (1.57) is used in tests and the example. `end_bounds` uses a match guard (allowed).
+  - Arithmetic in `find_first`: `pos_before + 1`, `end - m` (`end >= min_end >= m`) and `end += 1` (`end < hi`) cannot overflow. `At(x)` with `x + m > u64::MAX` yields `None`.
+  - All unit, integration and doc-test expectations were worked out again by hand: every split point, 1-byte chunks, nibble wildcards, `at`/`within` boundaries, result vectors, budget cases, validation-error order, the "LICENSE" offset 49 and the config magic at 10.
+- Fixes made: `tests/matching.rs` `parser_never_panics`: `n >= 1 && n <= 8` → `(1..=8).contains(&n)`. The old form trips clippy `manual_range_contains` under the documented `--all-targets -D warnings`. Lint only, not a compile error.
+- Open issues: `Condition`, `OffsetConstraint`, `Verdict` and `FeedStatus` are not `#[non_exhaustive]` (api.md suggests it for enums that may grow). Changing that now would break the exhaustive `match` in `tests/matching.rs::naive_first`, so it is left to the author.

@@ -39,3 +39,16 @@ use, and compare the self-digest with a host computation over the same JSON.
   arbitrary printable sources.
 - Fuzz: `fuzz/fuzz_targets/sha256sum_lines.rs` (parse → manifest → write →
   re-parse).
+
+## Static review (independent)
+
+- Reviewer: reviewer-13. Date: 2026-12-19. Method: reading only. Nothing was compiled or executed, so Validation stays NOT_RUN.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`. Specifically:
+  - `civil_from_days` was compared line by line with Hinnant's algorithm (era/doe/yoe/doy/mp/d/m and the `y + (m <= 2)` step). The `era` negative-branch is dropped, which is correct for unsigned `days`. Every unsigned subtraction is non-negative because of how the algorithm is built.
+  - Known answers were recomputed by hand, both through the algorithm and from day counts: 0 → 1970-01-01 (z=719468, era 4, doe 135080, yoe 369, doy 306, mp 10). 68_169_600 → 1972-02-29 (789 days). 951_782_400 → 2000-02-29 (11016 days; doe 146096, yoe 399, doy 365). 1_709_208_000 → 2024-02-29T12:00 (19782 days). 1_798_761_600 → 2027-01-01 (20819 days). 4_107_542_400 → 2100-03-01 (47541 days; doe 36524, yoe 100, doy 0). 253_402_300_799 → 9999-12-31T23:59:59 (2_932_896 days; doe 146036, doy 305, mp 9, d 31; 86399 s). 10000-01-01 = 8030·365 + 1947 leap days = 2_932_897 days = 253_402_300_800 s.
+  - `subtle` 2.6.1 (local source): `impl<T: ConstantTimeEq> ConstantTimeEq for [T]` (`ct_eq(&self, &[T]) -> Choice`) and `impl From<Choice> for bool`. These match `bool::from(a[..].ct_eq(&b[..]))`.
+  - `sha2` 0.10.9 / `digest` 0.10.7 (local source): `Digest::{new, update(impl AsRef<[u8]>), finalize(self) -> Output<Self>, digest}`, with `Sha256 = CoreWrapper<…>`. These match `self_digest.rs` (UFCS calls avoid ambiguity with `Update`). Neither crate declares a `rust-version` above 1.81.
+  - Canonical JSON expected strings (key order, escapes, `{{`/`}}` in `format!`), `sha256sum` line limit arithmetic (194 + LF; 195-byte window), all parser rejection cases and their order, and `SliceWriter` atomic overflow giving `BufferTooSmall` at every shorter length.
+  - The proptest `std` feature enables the `&str` regex strategy (`regex-syntax`) and `btree_set`.
+- Fixes made: none. No definite errors found.
+- Open issues: none blocking. The fuzz target's comment says it re-serializes to "exactly the same bytes", but it only checks the line count.

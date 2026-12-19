@@ -96,7 +96,13 @@
       "validation": "NOT_RUN",
       "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
       "files": 23,
-      "tests": "u64 edges, overlap/gap sweeps, chunked fill runs, 3 proptests vs naive reference, fuzz"
+      "tests": "u64 edges, overlap/gap sweeps, chunked fill runs, 3 proptests vs naive reference, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-13",
+        "definite_errors_fixed": "0 (1 lint)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-13.md"
+      }
     },
     {
       "name": "embedded-sec-ble-ad-analysis",
@@ -324,7 +330,13 @@
       "validation": "NOT_RUN",
       "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
       "files": 25,
-      "tests": "RFC 3339 KATs, exact canonical JSON, sha256sum round trip + 13 rejections, proptests, fuzz"
+      "tests": "RFC 3339 KATs, exact canonical JSON, sha256sum round trip + 13 rejections, proptests, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-13",
+        "definite_errors_fixed": "0 (1 lint)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-13.md"
+      }
     },
     {
       "name": "embedded-sec-file-signatures",
@@ -744,7 +756,13 @@
       "validation": "NOT_RUN",
       "commit": "bb2c439b2420461dc06b5eb1120deb766ba55e5c322b2b096215ba9604cbc00d",
       "files": 22,
-      "tests": "every split point, nibble wildcards, offset boundaries, budget, 4 proptests vs naive, 2 fuzz"
+      "tests": "every split point, nibble wildcards, offset boundaries, budget, 4 proptests vs naive, 2 fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-13",
+        "definite_errors_fixed": "0 (1 lint)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-13.md"
+      }
     },
     {
       "name": "embedded-sec-snmp-metadata",

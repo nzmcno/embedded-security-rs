@@ -184,7 +184,7 @@ proptest! {
         let _ = PatternBuf::<8>::parse(&text);
         let mut buf = [PatternByte::ANY; 8];
         if let Ok(n) = parse_hex_into(&text, &mut buf) {
-            prop_assert!(n >= 1 && n <= 8);
+            prop_assert!((1..=8).contains(&n));
             prop_assert!(buf[..n].iter().any(|b| !b.is_any()));
             // Valid text has the exact shape 3n - 1.
             prop_assert_eq!(text.len(), 3 * n - 1);
