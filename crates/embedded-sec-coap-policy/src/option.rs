@@ -538,7 +538,7 @@ mod tests {
         let o = parse_options(&[0xE0, 0x00, 0x01]).next().unwrap().unwrap();
         assert_eq!(o.number, 270);
         assert!(o.value.is_empty());
-        // 0x0D: delta 0, length 13 -> +1 byte (0x02 => 15 bytes).
+        // 0x3D: delta 3 (Uri-Host), length 13 -> +1 byte (0x02 => 2 + 13 = 15 bytes).
         let mut bytes = std::vec![0x3D, 0x02];
         bytes.extend_from_slice(&[b'h'; 15]);
         let o = parse_options(&bytes).next().unwrap().unwrap();

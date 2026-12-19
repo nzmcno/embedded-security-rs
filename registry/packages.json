@@ -232,7 +232,13 @@
       "validation": "NOT_RUN",
       "commit": "0e1bb36a4a48c6eef78905be78a2c5a37108eebfa7da3cc33589060a9d4e326d",
       "files": 28,
-      "tests": "30 unit + 25 integration, all 20 registered options, proptest, fuzz"
+      "tests": "30 unit + 25 integration, all 20 registered options, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-14",
+        "definite_errors_fixed": "1 (test comment)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-14.md"
+      }
     },
     {
       "name": "embedded-sec-dhcp-observation",
@@ -286,7 +292,13 @@
       "validation": "NOT_RUN",
       "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
       "files": 21,
-      "tests": "derivable exact answers, window agreement, proptest"
+      "tests": "derivable exact answers, window agreement, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-10",
+        "definite_errors_fixed": "2 (docs)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-10.md"
+      }
     },
     {
       "name": "embedded-sec-evidence-manifest",
@@ -314,7 +326,13 @@
       "validation": "NOT_RUN",
       "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
       "files": 21,
-      "tests": "synthetic header per rule, near misses, caller rules, proptest, fuzz"
+      "tests": "synthetic header per rule, near misses, caller rules, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-10",
+        "definite_errors_fixed": "2 (docs)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-10.md"
+      }
     },
     {
       "name": "embedded-sec-firmware-metadata",
@@ -444,7 +462,13 @@
       "validation": "NOT_RUN",
       "commit": "0e1bb36a4a48c6eef78905be78a2c5a37108eebfa7da3cc33589060a9d4e326d",
       "files": 30,
-      "tests": "48 unit + 47 integration, truncation sweeps, password-redaction, proptest, fuzz"
+      "tests": "48 unit + 47 integration, truncation sweeps, password-redaction, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-14",
+        "definite_errors_fixed": "1 (test comment)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-14.md"
+      }
     },
     {
       "name": "embedded-sec-ndef-inspect",
@@ -682,7 +706,13 @@
       "validation": "NOT_RUN",
       "commit": "d7d86c90a5a1647e5bb2f42ce0abd0be146c12e7b384bfff47e21788fad4c128",
       "files": 24,
-      "tests": "textbook data set derivations, crossing sequences, SMA/EMA, percentiles, proptest"
+      "tests": "textbook data set derivations, crossing sequences, SMA/EMA, percentiles, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-10",
+        "definite_errors_fixed": "2 (docs)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-10.md"
+      }
     },
     {
       "name": "embedded-sec-signature-match",

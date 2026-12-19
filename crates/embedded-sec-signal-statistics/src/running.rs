@@ -241,7 +241,10 @@ impl RunningStats {
         div_floor_q16(c, den)
     }
 
-    /// Population standard deviation in Q16.16 (floor).
+    /// Population standard deviation in Q16.16: the floor square root of the
+    /// floor-rounded Q16.16 variance. It can therefore be below the exact
+    /// floor of the true value, by less than 2^-8 (worst case for variances
+    /// under about 2^-16).
     ///
     /// # Errors
     ///

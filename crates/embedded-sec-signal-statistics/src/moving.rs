@@ -103,8 +103,13 @@ impl<const N: usize> Default for MovingAverage<N> {
 ///
 /// `alpha_q16` ranges over `1..=65536` (`65536` = 1.0: output equals the
 /// latest sample). The first sample initialises the state. Intermediates use
-/// `i128`; the arithmetic right shift rounds toward negative infinity, so the
-/// state can settle up to 1 Q16 unit below a constant negative-going input.
+/// `i128`; the arithmetic right shift rounds toward negative infinity. From
+/// above, the state converges exactly to a constant input (every step moves
+/// at least 1 Q16 unit). From below, a step `alpha * d / 65536` (with `d` the
+/// gap in Q16 units) is lost once it falls under 1 unit, so the state can
+/// settle below a constant input by up to `ceil(65536 / alpha_q16) - 1` Q16
+/// units: 0 for `alpha_q16 = 65536`, 65 (about 0.001) for `alpha_q16 =
+/// 1000`, and almost one whole sample unit for `alpha_q16 = 1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Ema {
     alpha_q16: u32,

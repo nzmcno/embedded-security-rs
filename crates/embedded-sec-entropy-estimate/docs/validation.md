@@ -41,3 +41,23 @@ cargo run --example region_triage
 - `tests/public_api.rs`: known answers, errors, streaming, synthetic image
   profile/regions, proptests (never panics, bounds, MCV ≤ Shannon, profile
   output bounds).
+
+## Static review (independent)
+
+Reviewer: reviewer-10, 2026-12-19. Read-only review: nothing was compiled or run.
+
+Checked: every file in `src/`, `tests/` and `examples/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`. Covered compile issues (imports, integer widths, const fn bodies, derives that tests need, `#[non_exhaustive]` structs used from `tests/`, `&[]` coercions, let-else and `array::from_fn` against MSRV 1.81), panics on input, the API standard and whether the tests' expected values hold.
+
+Hand-verified:
+- `log2_q16`: the mantissa stays in `[2^31, 2^32)`, so `m * m < 2^64` and nothing overflows. Powers of two are exact. `log2(2x) - log2(x)` is exactly `1 << 16`, because the right shift makes `(2x) >> (k+1) == x >> k`. The function is monotone. `u64::MAX` gives `63 << 16 | 0xFFFF`.
+- `isqrt_u128` is the standard base-4 digit-by-digit method and cannot overflow.
+- Shannon: 256 symbols once each → exactly 8.0. Each symbol 3 times → exactly 8.0. Two equiprobable symbols (k = 3) → exactly 1.0. `[1,2,3,4] x2` → exactly 2.0. `(1/4, 3/4)`: computed 131072 - floor(3·L3/4) = 53168 (true 53167.9). Counts 1..4: computed 217705 - 96697 = 121008 (true 121008.4).
+- Chi-square: uniform → 0; `[0; 1000]` → 255000; `[42]` → 255; `[1,2,1,2]` → 508. All exact.
+- MCV against SP 800-90B §6.3.1 (`p̂ = max/L`, `p_u = min(1, p̂ + 2.576·sqrt(p̂(1−p̂)/(L−1)))`, `H = −log2 p_u`). The formula matches. Each value once: var_q64 = 2^48, sd = 2^24, delta = 43218108, p_u = 59995324. `−log2(3.576/256)` = 6.16165 → 403810 Q16, which matches the test. `[0,1]` saturates p_u at 1 → 0 bits. Constant input → 0 bits.
+- Profile window counts (9/4/4 → 3, 8/4/2 → 3, 20/4/10 → 3, 300/64/16 → 16 with tail at 236). The synthetic image gives exact 0 / 4 / 8 bit windows and 3 regions.
+
+Fixes made: none needed. No definite errors found.
+
+Open issues (minor, not errors):
+- Every rounding step in the MCV bound (floor of `p̂`, floor of `isqrt`, floor of `·2576/1000`, truncated `log2`) lowers `p_u`. That makes `bits_per_byte` up to a few Q16 units higher than the exact value, i.e. very slightly less conservative than the real-number formula. Consider rounding `p_u` up if strict conservativeness matters.
+- The log2 error bound (< 2^-14) is an estimate, not a proof. The tests' 66-unit (0.001 bit) and 8-unit tolerances are generous compared with the expected ≤ 3-unit error.

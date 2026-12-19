@@ -61,13 +61,18 @@ See `examples/rssi_summary.rs`.
 
 - Samples convert to `i64` exactly. `RunningStats` keeps exact sums of
   deviations from the first sample (`i128` / `u128`), so mean and variance are
-  exact rationals floor-rounded to Q16.16. Std dev and RMS are floor integer
-  square roots (≤ 1 Q16 unit below the true value, before rounding of inputs).
+  exact rationals floor-rounded to Q16.16. RMS is the exact floor of the true
+  value in Q16.16. Std dev is the floor square root of the already
+  floor-rounded Q16.16 variance, so it can sit below the exact floor: by less
+  than 2^-8 in the worst case (variance below about 2^-16), and by much less
+  as the variance grows.
 - Rounding is toward negative infinity throughout (e.g. mean of `-1, 0` is
   `-1` as an integer and `-0.5` in Q16).
 - Overflow is checked and reported as `Error::Overflow` (latched for sums);
   limits are estimated in `docs/design.md`.
-- EMA: Q16 state, `i128` intermediates, floor shift (≤ 1 Q16 unit bias).
+- EMA: Q16 state, `i128` intermediates, floor shift. It converges exactly
+  from above. From below it can settle up to `ceil(65536 / alpha_q16) - 1`
+  Q16 units under a constant input (see `Ema` docs).
 
 ## Resource use (estimates, not measurements)
 

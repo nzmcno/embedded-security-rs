@@ -44,9 +44,10 @@ consumer. A private `Ring<N>` is shared by the two windowed types.
 | sums `S1 = Σ(x - x0)`, `S2 = Σ(x - x0)²` | `i128`, `u128` | exact | checked; latches `is_overflowed` |
 | mean | `i64` / Q16 `i64` | toward −∞ | `Overflow` only if latched |
 | variance | Q16 `u128` | floor (computed as quotient and remainder, no `·2^16` product) | `n·S2` must fit `u128` |
-| std dev, RMS | Q16 `u64` | floor sqrt | checked |
+| std dev | Q16 `u64` | floor sqrt of the floor-rounded Q16 variance (below the exact floor by < 2^-8) | checked |
+| RMS | Q16 `u64` | exact floor (sqrt of exact floor of mean square in Q32) | checked |
 | SMA sum | `i128` | exact | impossible for realistic `N` (`N·2^32`) |
-| EMA | Q16 `i64`, `i128` temp | floor shift | impossible (`2^65` temp) |
+| EMA | Q16 `i64`, `i128` temp | floor shift; exact convergence from above, may settle up to `ceil(65536 / alpha) - 1` units below from below | impossible (`2^65` temp) |
 
 Variance overflow estimate: with deviations bounded by `D`,
 `n·S2 ≤ n²·D² < 2^128` requires `n < 2^(64 - log2 D)`: about `2^48` samples

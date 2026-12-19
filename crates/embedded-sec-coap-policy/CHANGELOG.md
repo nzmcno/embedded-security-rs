@@ -7,3 +7,4 @@
   payload marker rule), option registry (RFC 7252, 7641, 7959, 8613) and
   critical/unsafe/NoCacheKey derivation.
 - `validate_message`, `assess_message` and `CoapMonitor` (counters, Observe accounting).
+- Static review (reviewer-14): corrected a test derivation comment in `src/option.rs`.

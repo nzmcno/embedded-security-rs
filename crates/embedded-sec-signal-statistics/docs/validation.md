@@ -48,3 +48,21 @@ cargo run --example rssi_summary
   contents; proptests: stats never panic and mean within [min, max], SMA and
   percentile within the window range, EMA within the input range, hysteresis
   events alternate.
+
+## Static review (independent)
+
+Reviewer: reviewer-10, 2026-12-19. Read-only review: nothing was compiled or run.
+
+Checked: every file in `src/`, `tests/` and `examples/`, plus `Cargo.toml`, `README.md`, `docs/` and `THIRD_PARTY_NOTICES.md`. Covered compile issues: const fn bodies, derives on `[i64; N]` with const generic `N`, disjoint field borrows in `Ring::push` and `remove_sorted`, slice/array comparisons in tests, `usize::div_ceil` (1.73) and `u64::abs_diff` (1.60) against MSRV 1.81. Also checked the sealed `Sample` trait (pub trait in a private module, the standard pattern; `i64::from` exists for all six types), overflow paths, panics on input, and the hand-derived test values.
+
+Hand-verified: classic data set (S1 = 24, S2 = 104, variance 4, sd 2, sample variance floor(32/7·65536) = 299593, RMS floor(sqrt(29)·65536) = 352922). Negative means -1/-0.5 and -2. Single sample -7, full-scale i32 mean -1, constant -60. SMA 4.5 and -3.5. Nearest-rank 1..10 (p90 = 9, p91 = 10). Ring and percentile eviction sequences. Crossing and hysteresis event sequences. Edge-histogram bins. Integration RSSI sum -678, SMA -72, median -69, 2 events. Jitter variance floor(8.8·65536) = 576716. ADC bins [1,2,3,2] with 1 crossing.
+
+Overflow paths: `d² < 2^66`, so sums are checked and overflow latches. `div_floor_q16` avoids the `·2^16` product. RMS uses checked arithmetic. The EMA temporary is below 2^65 and its output stays between the old state and the input, so `unwrap_or(0)` is unreachable. The SMA `i128` sum is bounded by `N·2^32`. `Ring` index arithmetic stays below `N`. `copy_within` ranges are guarded by `len < N`.
+
+Fixes made (documentation only; these were definite errors in rounding claims):
+- `src/moving.rs` (`Ema` docs), README and `docs/design.md` said the EMA settles "up to 1 Q16 unit below a constant negative-going input". In fact the floor shift converges exactly from above. From below it can stall up to `ceil(65536/alpha_q16) - 1` Q16 units under the input: 65 units for alpha 1000, almost one whole sample unit for alpha 1. The claim is corrected.
+- README, `docs/design.md` and the `std_dev_q16` rustdoc said std dev is within 1 Q16 unit of the true value. Std dev is `isqrt(floor(var_q16)·2^16)`, so the variance floor can push it below the exact floor by up to < 2^-8. RMS is an exact floor. The claim is corrected.
+
+Open issues:
+- To make std dev an exact floor, compute `isqrt(floor(c·2^32/n²))` directly instead of going through the floored Q16 variance. This changes behaviour, so it was left to the author.
+- RAM estimates are low: `RunningStats` is about 80 bytes with 16-byte-aligned `i128` on 64-bit hosts, not ~64. `MovingAverage` overhead is given as "~32 B" in lib.rs and "~40 bytes" in the README. These are estimates only.
