@@ -69,6 +69,15 @@
       ]
     },
     {
+      "name": "md-5",
+      "version": "0.10.6",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-partition-inspect"
+      ]
+    },
+    {
       "name": "proptest",
       "version": "1",
       "license": "MIT OR Apache-2.0",
@@ -96,6 +105,15 @@
       ]
     },
     {
+      "name": "sha1",
+      "version": "0.10.6",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-artifact-digest"
+      ]
+    },
+    {
       "name": "sha2",
       "version": "0.10",
       "license": "MIT OR Apache-2.0",
@@ -103,6 +121,25 @@
       "used_by": [
         "embedded-sec-wifi-inventory",
         "embedded-sec-capture-redaction"
+      ]
+    },
+    {
+      "name": "sha2",
+      "version": "0.10.9",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-firmware-metadata",
+        "embedded-sec-artifact-digest"
+      ]
+    },
+    {
+      "name": "subtle",
+      "version": "2.5",
+      "license": "BSD-3-Clause",
+      "optional_or_dev": false,
+      "used_by": [
+        "embedded-sec-artifact-digest"
       ]
     },
     {

@@ -19,6 +19,20 @@
       "tests": "synthetic frames, truncations, 8 finding kinds, TTL/window boundaries; proptest; fuzz parse_arp"
     },
     {
+      "name": "embedded-sec-artifact-digest",
+      "capability": "artifact-digest",
+      "path": "crates/embedded-sec-artifact-digest",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-artifact-digest",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "WRAP",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e",
+      "files": 21,
+      "tests": "~26 incl. NIST SHA-256/512/1 KATs, limits, hex, proptest chunk invariance"
+    },
+    {
       "name": "embedded-sec-ble-ad-analysis",
       "capability": "ble-ad-analysis",
       "path": "crates/embedded-sec-ble-ad-analysis",
@@ -131,6 +145,20 @@
       "tests": "46 unit, 19 integration, 4 proptest, 1 fuzz"
     },
     {
+      "name": "embedded-sec-firmware-metadata",
+      "capability": "firmware-metadata",
+      "path": "crates/embedded-sec-firmware-metadata",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-firmware-metadata",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e",
+      "files": 27,
+      "tests": "~50 incl. checksum KAT, truncation sweeps, every finding, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-i2c-inventory",
       "capability": "i2c-inventory",
       "path": "crates/embedded-sec-i2c-inventory",
@@ -185,6 +213,20 @@
       "commit": "9bdd0c6444971abebc671c6954d779b3a8e4f52026547ea7b77b552863ba6a4c",
       "files": 22,
       "tests": "directions/flags, capacity, idle reclaim, LRU, expiry, top-K; proptest conservation; etherparse bridge tests"
+    },
+    {
+      "name": "embedded-sec-partition-inspect",
+      "capability": "partition-inspect",
+      "path": "crates/embedded-sec-partition-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-partition-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e",
+      "files": 26,
+      "tests": "~47 incl. IDF default layouts clean, every finding, proptest, fuzz"
     },
     {
       "name": "embedded-sec-pcapng-stream",

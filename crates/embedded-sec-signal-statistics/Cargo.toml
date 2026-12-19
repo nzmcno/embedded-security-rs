@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-signal-statistics"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded, allocation-free streaming statistics over integer samples (RSSI, ADC, jitter). Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "statistics", "signal", "fixed-point"]
+categories = ["no-std", "embedded", "mathematics"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved: no API depends on allocation today.
+alloc = []
+# Reserved: no API depends on std today.
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }

@@ -540,51 +540,102 @@
       "package": "embedded-sec-firmware-metadata",
       "priority": "P0",
       "scope": "Read-only image metadata parsing",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/app_image_format.html",
+        "https://github.com/espressif/esp-idf/blob/master/components/bootloader_support/include/esp_app_format.h",
+        "https://github.com/espressif/esp-idf/blob/master/components/esp_app_format/include/esp_app_desc.h",
+        "https://crates.io/crates/espflash",
+        "https://crates.io/crates/esp-bootloader-esp-idf",
+        "https://github.com/espressif/esptool"
+      ],
+      "gap": "No no_std target-neutral read-only ESP app image parser with typed findings (espflash std-only MSRV 1.95; esp-bootloader-esp-idf tied to esp-hal, walker private).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-09",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-firmware-metadata",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e"
     },
     {
       "id": "partition-inspect",
       "package": "embedded-sec-partition-inspect",
       "priority": "P0",
       "scope": "Validate supplied ESP partition table bytes",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/partition-tables.html",
+        "https://github.com/espressif/esp-idf/blob/release/v5.3/components/partition_table/gen_esp32part.py",
+        "https://crates.io/crates/esp-idf-part",
+        "https://crates.io/crates/esp-partition-table",
+        "https://docs.rs/md-5/0.10.6/md5/"
+      ],
+      "gap": "esp-idf-part std-only; esp-partition-table no_std but rejects types 0x02/0x03 and unknown subtypes; no table-level analysis crate found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-09",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-partition-inspect",
+      "dependencies": [
+        {
+          "name": "md-5",
+          "version": "0.10.6",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e"
     },
     {
       "id": "artifact-digest",
       "package": "embedded-sec-artifact-digest",
       "priority": "P0",
       "scope": "Streaming evidence hashing with established crypto crates",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "WRAP",
+      "evidence": [
+        "https://crates.io/crates/sha2",
+        "https://crates.io/crates/subtle",
+        "https://crates.io/crates/sha1",
+        "https://csrc.nist.gov/projects/cryptographic-standards-and-guidelines/example-values"
+      ],
+      "gap": "No general no_std evidence-hashing wrapper with limits, constant-time digest type, strict hex and bounded manifest entry found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-09",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-artifact-digest",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "subtle",
+          "version": "2.5",
+          "license": "BSD-3-Clause",
+          "optional": false
+        },
+        {
+          "name": "sha1",
+          "version": "0.10.6",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "828a69cb4e7ed95e1f4469b9c2224b4141171368d7d8d98cd60903684ed77e9e"
     },
     {
       "id": "pcap-stream",
