@@ -67,7 +67,8 @@ frame costs O(P + U + n).
 
 `Error` covers structural failures (truncation, oversize, protocol id, MBAP length, CRC,
 trailing bytes, invalid function code). `FieldIssue` covers field-level violations and is
-carried inside findings. Neither type carries strings.
+carried inside findings. Neither type carries strings. Both implement `Display` and
+`core::error::Error`.
 
 ## Dependencies and features
 

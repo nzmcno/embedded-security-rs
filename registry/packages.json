@@ -152,7 +152,13 @@
       "validation": "NOT_RUN",
       "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8",
       "files": 26,
-      "tests": "~38 unit, 11 integration, 3 proptest; hand-derived bit counts"
+      "tests": "~38 unit, 11 integration, 3 proptest; hand-derived bit counts",
+      "independent_review": {
+        "reviewer": "reviewer-08",
+        "definite_errors_fixed": "0",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-08.md"
+      }
     },
     {
       "name": "embedded-sec-capture-records",
@@ -324,7 +330,13 @@
       "validation": "NOT_RUN",
       "commit": "f4b89453641045f018c076aa3123ac33239551ebf43d01b49efa699a101a90d8",
       "files": 29,
-      "tests": "~62 unit, 25 integration, 7 proptest, fuzz; CRC check 0x4B37"
+      "tests": "~62 unit, 25 integration, 7 proptest, fuzz; CRC check 0x4B37",
+      "independent_review": {
+        "reviewer": "reviewer-08",
+        "definite_errors_fixed": "1 (FieldIssue core::error::Error impl)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-08.md"
+      }
     },
     {
       "name": "embedded-sec-mqtt-policy",

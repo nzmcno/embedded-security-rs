@@ -7,3 +7,4 @@
 - `Observer` with read-only `ObservationPolicy`, bounded request/response pairing and
   per-unit exception-storm windows. Typed findings.
 - Unit, integration and property tests, plus a cargo-fuzz target `modbus_frames` (all authored, none run).
+- Static review (reviewer-08): `FieldIssue` now implements `core::error::Error`.

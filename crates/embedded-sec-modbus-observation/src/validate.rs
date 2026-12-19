@@ -109,6 +109,9 @@ impl fmt::Display for FieldIssue {
     }
 }
 
+// `FieldIssue` is the error type of `validate_request` / `validate_response`.
+impl core::error::Error for FieldIssue {}
+
 /// What a response to a validated request must look like (kept by the pairing table).
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ExpectedResponse {

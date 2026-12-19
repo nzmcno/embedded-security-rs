@@ -37,3 +37,39 @@ estimate). CAN FD paths need a controller other than TWAI.
   observer table exhaustion with N = 0, bus-load preconditions, state transitions, adapter
   conversions with a mock `embedded_can::Frame`.
 - Integration: `tests/observer.rs` end-to-end scenarios, `tests/proptest_no_panic.rs`.
+
+## Static review (independent)
+
+Reviewer: reviewer-08. Date: 2026-12-19. Method: read-only static review; nothing was compiled
+or run. Validation remains **NOT_RUN**.
+
+Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`, README, docs and notices. This
+covered imports, const-fn bodies (struct update `..self` on `Copy` types, `[None; N]` with
+`Option<IdStats>: Copy`), the `if let … get_mut … else if let … get_mut` borrow pattern in
+`observe_frame` (accepted by NLL), lifetime variance in `Default for CanObserver<'_, N>`, and the
+`dep:` feature syntax. Integration tests use only the public API. Also checked: no panics on input,
+and every hand-derived expected value, recomputed (bit lengths 47/55, 111/135, 131/160, FD 30+549,
+163+549, 62, 30+293; durations 270 000 ns and 334 500 ns; mean 9 966 µs; 270 ‰ load; strict
+period tolerance; error-burst windows; FNV-1a("a") = 0xE40C292C; ID display formatting).
+
+`embedded-can` 0.4.1 adapter, checked against docs.rs (`embedded_can` 0.4.1 `Frame` trait page and
+the `lib.rs`/`id.rs` source views):
+- `trait Frame: Sized` requires `new(impl Into<Id>, &[u8]) -> Option<Self>`,
+  `new_remote(impl Into<Id>, usize) -> Option<Self>`, `is_extended`, `is_remote_frame`, `id() -> Id`,
+  `dlc() -> usize` and `data() -> &[u8]`. `is_standard`/`is_data_frame` are provided. The mock
+  `MockFrame` implements all seven required methods with matching signatures.
+- `Id::{Standard(StandardId), Extended(ExtendedId)}` is `Copy`. `StandardId::as_raw(&self) -> u16`,
+  `ExtendedId::as_raw(&self) -> u32`, and `From<StandardId>`/`From<ExtendedId> for Id` exist.
+- `ErrorKind` is `#[non_exhaustive]` with `Overrun, Bit, Stuff, Crc, Form, Acknowledge, Other`.
+  The adapter's wildcard arm is required and present.
+No mismatches found.
+
+Fixes made: none (no definite errors found).
+
+Open issues (not definite errors):
+- `embedded-can` 0.4.1 and `nb` 1.x are assumed to build on Rust 1.81. Their `rust-version` was not
+  inspected locally; check with `cargo +1.81 check --features embedded-can`.
+- The README size estimates (`IdStats` ≈ 88–96 B, `Findings` ≈ 8×32 B) are unmeasured.
+
+Confidence that it compiles (reviewer estimate, not a compilation result): high (with and
+without the `embedded-can` feature).
