@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-coap-policy-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-coap-policy]
+path = ".."
+
+# Keep this package out of the repository's convenience workspace.
+[workspace]
+
+[[bin]]
+name = "parse_message"
+path = "fuzz_targets/parse_message.rs"
+test = false
+doc = false
+bench = false
