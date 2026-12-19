@@ -25,7 +25,7 @@ Decision: CREATE.
 
 | Item | Purpose |
 |---|---|
-| `LinkType`, `LinkTypeField` | registry values with `Other(u16)`; 32-bit field codec with FCS length |
+| `LinkType`, `LinkTypeField` | registry values with `Other(u16)` (decoding is canonical; `PartialEq`/`Eq`/`Hash` compare the registry value, so a hand-built `Other(1)` equals `Ethernet`; `canonical()` normalises before `match`); 32-bit field codec with FCS length |
 | `Timestamp` | u32 seconds + nanoseconds, caller-supplied |
 | `Endianness`, `TimestampResolution` | file byte order; µs/ns magic |
 | `PcapHeader`, `RecordHeader` | 24/16-byte codecs |

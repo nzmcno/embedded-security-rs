@@ -15,6 +15,8 @@
 //! (including other Apple manufacturer data types) are
 //! [`Classification::NotApplicable`].
 
+use core::fmt;
+
 use crate::{AdStructure, AdType};
 
 /// Company identifier assigned to Apple, Inc. (Assigned Numbers, Company Identifiers).
@@ -29,7 +31,11 @@ const IBEACON_DATA_LEN: usize = 23;
 
 /// Fields of the iBeacon layout. Measured power is the calibrated RSSI at 1 m
 /// in dBm.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// `Debug` does not print the beacon identifiers (proximity UUID, major,
+/// minor); it prints placeholders and the non-identifying measured power.
+/// Read the fields explicitly when the identifiers are needed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct IBeacon {
     /// Proximity UUID as a number (transmitted most significant octet first).
@@ -118,7 +124,12 @@ impl EddystoneTlm {
 }
 
 /// An Eddystone frame.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// `Debug` does not print identifiers or opaque octets: UID namespace and
+/// instance, the EID and the encoded URL are shown as placeholders or
+/// lengths. TX power, the URL scheme code, the RFU flag and TLM telemetry
+/// (battery, temperature, counters) are printed.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum EddystoneFrame<'a> {
     /// UID frame (0x00).
@@ -151,6 +162,60 @@ pub enum EddystoneFrame<'a> {
         /// 8-octet ephemeral identifier.
         eid: [u8; 8],
     },
+}
+
+/// `Debug` placeholder printed verbatim in place of a redacted value.
+struct Redacted(&'static str);
+
+impl fmt::Debug for Redacted {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+impl fmt::Debug for IBeacon {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("IBeacon")
+            .field("proximity_uuid", &Redacted("<16 octets>"))
+            .field("major", &Redacted("<redacted>"))
+            .field("minor", &Redacted("<redacted>"))
+            .field("measured_power", &self.measured_power)
+            .finish()
+    }
+}
+
+impl fmt::Debug for EddystoneFrame<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Uid {
+                tx_power_0m,
+                rfu_present,
+                ..
+            } => f
+                .debug_struct("Uid")
+                .field("tx_power_0m", tx_power_0m)
+                .field("namespace", &Redacted("<10 octets>"))
+                .field("instance", &Redacted("<6 octets>"))
+                .field("rfu_present", rfu_present)
+                .finish(),
+            Self::Url {
+                tx_power_0m,
+                scheme,
+                encoded,
+            } => f
+                .debug_struct("Url")
+                .field("tx_power_0m", tx_power_0m)
+                .field("scheme", scheme)
+                .field("encoded_len", &encoded.len())
+                .finish_non_exhaustive(),
+            Self::Tlm(tlm) => f.debug_tuple("Tlm").field(tlm).finish(),
+            Self::Eid { tx_power_0m, .. } => f
+                .debug_struct("Eid")
+                .field("tx_power_0m", tx_power_0m)
+                .field("eid", &Redacted("<8 octets>"))
+                .finish(),
+        }
+    }
 }
 
 /// A classified beacon.
@@ -583,5 +648,72 @@ mod tests {
     fn url_scheme_prefixes() {
         assert_eq!(EddystoneUrlScheme::from_u8(0).prefix(), Some("http://www."));
         assert_eq!(EddystoneUrlScheme::from_u8(9).prefix(), None);
+    }
+
+    #[test]
+    fn ibeacon_debug_redacts_identifiers() {
+        // major 0xBEEF = 48879, minor 0x1234 = 4660, UUID octets all 0x11.
+        let b = IBeacon {
+            proximity_uuid: 0x1111_1111_1111_1111_1111_1111_1111_1111,
+            major: 0xBEEF,
+            minor: 0x1234,
+            measured_power: -59,
+        };
+        let text = std::format!("{b:?}");
+        assert_eq!(
+            text,
+            "IBeacon { proximity_uuid: <16 octets>, major: <redacted>, \
+             minor: <redacted>, measured_power: -59 }"
+        );
+        for needle in ["1111", "48879", "BEEF", "beef", "4660"] {
+            assert!(!text.contains(needle), "{needle} leaked");
+        }
+        // Wrapping types delegate to the redacting impl.
+        let c = Classification::Beacon(Beacon::IBeacon(b));
+        let wrapped = std::format!("{c:?}");
+        assert!(wrapped.contains("<16 octets>"));
+        assert!(!wrapped.contains("48879"));
+    }
+
+    #[test]
+    fn eddystone_debug_redacts_identifiers() {
+        let uid = EddystoneFrame::Uid {
+            tx_power_0m: -18,
+            namespace: [0xA5; 10],
+            instance: [0x5A; 6],
+            rfu_present: true,
+        };
+        assert_eq!(
+            std::format!("{uid:?}"),
+            "Uid { tx_power_0m: -18, namespace: <10 octets>, instance: <6 octets>, \
+             rfu_present: true }"
+        );
+        let eid = EddystoneFrame::Eid {
+            tx_power_0m: 0,
+            eid: [0xC3; 8],
+        };
+        assert_eq!(
+            std::format!("{eid:?}"),
+            "Eid { tx_power_0m: 0, eid: <8 octets> }"
+        );
+        let url = EddystoneFrame::Url {
+            tx_power_0m: -12,
+            scheme: EddystoneUrlScheme::Https,
+            encoded: b"zq.t",
+        };
+        assert_eq!(
+            std::format!("{url:?}"),
+            "Url { tx_power_0m: -12, scheme: Https, encoded_len: 4, .. }"
+        );
+        // 0xA5 = 165, 0x5A = 90, 0xC3 = 195; 'z' = 122, 'q' = 113.
+        for text in [
+            std::format!("{uid:?}"),
+            std::format!("{eid:?}"),
+            std::format!("{url:?}"),
+        ] {
+            for needle in ["165", "90", "195", "122", "113", "zq"] {
+                assert!(!text.contains(needle), "{needle} leaked in {text}");
+            }
+        }
     }
 }

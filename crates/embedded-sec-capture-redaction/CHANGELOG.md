@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Follow-up (followup-01): `Unparsed` is now `#[non_exhaustive]` (only the redactor builds it; tests, example and fuzz target only read its fields). Other crates can no longer build it with a struct literal and must use `..` when destructuring. Integration test added for field access, `..` destructuring and `Display`.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

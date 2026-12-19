@@ -36,3 +36,10 @@ Instantiate `BaselineMonitor<'static, 32, 64>` in a `static` on ESP32-S3, feed h
 - `const fn` builders (`with_new_host_rate`, `with_host_missing_timeout`, `with_suppression_window`, taking `mut self` and assigning a field): kept `const`. Mutable bindings and assignment (including field assignment to a local / by-value parameter) have been allowed in `const fn` since Rust 1.33 (`const_let`); 1.83's `const_mut_refs` concerns `&mut` references, which these bodies do not create. The overwritten fields (`Option<NewHostRate>`, `u64`) have no drop glue, so E0493 does not apply.
 - Fixes: none required.
 - Open: README size estimate for `Deviations<M>` (`56 × M + 16`) is approximate; the largest variant (`HostMissing`) may round to 64 bytes on 64-bit hosts.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- README "Resource use" and `docs/design.md` "Resource limits": `Deviations<M>` is now stated as an
+  unmeasured range (`56 × M + 16` to `64 × M + 24` bytes) with a pointer-width / layout note and a
+  pointer to measure `size_of` on the target. Resolves the open item above. No code change.

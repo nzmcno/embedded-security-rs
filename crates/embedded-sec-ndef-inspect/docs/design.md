@@ -34,7 +34,8 @@ GPL crates were looked at; no implementation code was read or copied.
 - `rtd`: `TextEncoding`, `TextRecord`, `parse_text`, `URI_PREFIXES`,
   `uri_prefix`, `UriRecord`, `parse_uri`, `SmartPosterAction`, `SmartPoster`,
   `parse_smart_poster`, `TYPE_TEXT`, `TYPE_URI`, `TYPE_SMART_POSTER`.
-- `tlv`: `TlvTag`, `Tlv`, `TlvIter`, `tlvs`, `find_ndef_message`, `ControlTlv`,
+- `tlv`: `TlvTag`, `Tlv` (incl. `has_non_minimal_length`), `TlvIter`, `tlvs`,
+  `find_ndef_message`, `ControlTlv` (incl. `size_units`, `lock_bytes`),
   `parse_control_tlv`.
 - `policy`: `NdefPolicy`, `DEFAULT_MIME_WATCHLIST`, `MAX_NESTING_DEPTH`,
   `Severity`, `FindingClass`, `FindingKind`, `Location`, `Finding`,
@@ -89,3 +90,11 @@ caller limit before slicing; `usize` conversion is checked for 16-bit targets.
 - Should the URI host check also detect integer/hex IPv4 forms?
 - Empty Text language code is reported as malformed; confirm against the RTD
   text when a licensed copy is available.
+- TLV-level observations (non-minimal 3-octet length) are exposed as
+  `Tlv::has_non_minimal_length()` rather than as `policy::Finding`s, because
+  `Finding::location` is record-based. Should a Type 2 data-area assessment
+  with its own finding kinds be added?
+- Lock/Memory Control `size = 0` is read as 256 (`ControlTlv::size_units`),
+  following the Type 2 Tag specification as paraphrased by nfcpy
+  (`src/nfc/tag/tt2.py`, `get_lock_byte_range` / `get_rsvd_byte_range`,
+  https://github.com/nfcpy/nfcpy); confirm with a licensed copy.

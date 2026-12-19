@@ -240,7 +240,8 @@ pub enum AkmSuite {
     SuiteB,
     /// IEEE 802.1X Suite B 192-bit, SHA-384 (type 12).
     SuiteB192,
-    /// FT over IEEE 802.1X, SHA-384 (type 13).
+    /// FT over IEEE 802.1X, SHA-384 (type 13). hostapd names this selector
+    /// FT-802.1X-SUITE-B-192; the Linux kernel names it FT-8021X-SHA384.
     FtIeee8021xSha384,
     /// FILS, SHA-256 (type 14).
     FilsSha256,
@@ -256,6 +257,18 @@ pub enum AkmSuite {
     FtPskSha384,
     /// PSK, SHA-384 (type 20).
     PskSha384,
+    /// Pre-association security negotiation, PASN (type 21; added after
+    /// 802.11-2020 by IEEE 802.11az). Not an access AKM of any profile
+    /// family.
+    Pasn,
+    /// FT over IEEE 802.1X with SHA-384 key derivation, the selector that is
+    /// not tied to Suite B 192-bit (type 22; added after 802.11-2020 —
+    /// hostapd `RSN_AUTH_KEY_MGMT_FT_802_1X_SHA384`). Distinct from type 13
+    /// ([`AkmSuite::FtIeee8021xSha384`]).
+    FtIeee8021xSha384Akm22,
+    /// IEEE 802.1X with SHA-384 key derivation (type 23; added after
+    /// 802.11-2020 — hostapd `RSN_AUTH_KEY_MGMT_802_1X_SHA384`).
+    Ieee8021xSha384,
     /// SAE with group-dependent hash, "SAE-EXT-KEY" (type 24; added after
     /// 802.11-2020 — verify against the current standard).
     SaeExtKey,
@@ -294,6 +307,9 @@ impl AkmSuite {
                 18 => Self::Owe,
                 19 => Self::FtPskSha384,
                 20 => Self::PskSha384,
+                21 => Self::Pasn,
+                22 => Self::FtIeee8021xSha384Akm22,
+                23 => Self::Ieee8021xSha384,
                 24 => Self::SaeExtKey,
                 25 => Self::FtSaeExtKey,
                 _ => Self::Unknown(sel),
@@ -351,6 +367,8 @@ impl AkmSuite {
                 | Self::FilsSha384
                 | Self::FtFilsSha256
                 | Self::FtFilsSha384
+                | Self::FtIeee8021xSha384Akm22
+                | Self::Ieee8021xSha384
         )
     }
 
@@ -378,6 +396,9 @@ impl AkmSuite {
             Self::Owe => "OWE",
             Self::FtPskSha384 => "FT-PSK-SHA384",
             Self::PskSha384 => "PSK-SHA384",
+            Self::Pasn => "PASN",
+            Self::FtIeee8021xSha384Akm22 => "FT-802.1X-SHA384 (AKM 22)",
+            Self::Ieee8021xSha384 => "802.1X-SHA384",
             Self::SaeExtKey => "SAE-EXT-KEY",
             Self::FtSaeExtKey => "FT-SAE-EXT-KEY",
             Self::Unknown(_) => "unknown",
@@ -408,6 +429,9 @@ impl AkmSuite {
             Self::Owe => 18,
             Self::FtPskSha384 => 19,
             Self::PskSha384 => 20,
+            Self::Pasn => 21,
+            Self::FtIeee8021xSha384Akm22 => 22,
+            Self::Ieee8021xSha384 => 23,
             Self::SaeExtKey => 24,
             Self::FtSaeExtKey => 25,
             Self::Unknown(_) => 31,
@@ -479,6 +503,8 @@ const ENTERPRISE_MASK: u32 = mask_of_akms(&[
     AkmSuite::FilsSha384,
     AkmSuite::FtFilsSha256,
     AkmSuite::FtFilsSha384,
+    AkmSuite::FtIeee8021xSha384Akm22,
+    AkmSuite::Ieee8021xSha384,
 ]);
 
 /// Set of cipher suites seen in a list (including suites beyond
@@ -701,7 +727,28 @@ mod tests {
         }
         assert_eq!(AkmSuite::from_rsn_selector(s(8)), AkmSuite::Sae);
         assert_eq!(AkmSuite::from_rsn_selector(s(18)), AkmSuite::Owe);
-        assert_eq!(AkmSuite::from_rsn_selector(s(21)), AkmSuite::Unknown(s(21)));
+        // Types 21-23 per hostapd wpa_common.h (see docs/design.md).
+        assert_eq!(AkmSuite::from_rsn_selector(s(21)), AkmSuite::Pasn);
+        assert_eq!(
+            AkmSuite::from_rsn_selector(s(22)),
+            AkmSuite::FtIeee8021xSha384Akm22
+        );
+        assert_eq!(AkmSuite::from_rsn_selector(s(23)), AkmSuite::Ieee8021xSha384);
+        assert!(AkmSuite::Ieee8021xSha384.is_enterprise());
+        assert!(AkmSuite::FtIeee8021xSha384Akm22.is_enterprise());
+        let pasn = AkmSuite::Pasn;
+        assert!(!pasn.is_enterprise() && !pasn.is_psk_family() && !pasn.is_sae_family());
+        // Unassigned in this table: 0, 26.
+        assert_eq!(AkmSuite::from_rsn_selector(s(0)), AkmSuite::Unknown(s(0)));
+        assert_eq!(AkmSuite::from_rsn_selector(s(26)), AkmSuite::Unknown(s(26)));
+        // Each named type maps to bit `1 << type`.
+        for t in [21u8, 22, 23] {
+            let akm = AkmSuite::from_rsn_selector(s(t));
+            assert_eq!(akm.bit(), 1u32 << t);
+            assert!(!AkmSet::EMPTY.with(akm).has_unknown());
+        }
+        assert_eq!(AkmSuite::Ieee8021xSha384.name(), "802.1X-SHA384");
+        assert_eq!(AkmSuite::Pasn.name(), "PASN");
         assert_eq!(
             AkmSuite::from_wpa_selector(SuiteSelector::new(WPA_OUI, 2)),
             AkmSuite::Psk

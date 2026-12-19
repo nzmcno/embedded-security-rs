@@ -52,6 +52,22 @@ fn ibeacon_end_to_end() {
 }
 
 #[test]
+fn summary_debug_does_not_print_beacon_identifiers() {
+    let p = ibeacon_adv();
+    let mut f = Findings::<8>::new();
+    let s = analyze(&p, PayloadKind::Legacy, &mut f);
+    let text = std::format!("{s:?}");
+    // Placeholders and the non-identifying measured power are printed.
+    assert!(text.contains("proximity_uuid: <16 octets>"), "{text}");
+    assert!(text.contains("measured_power: -65"), "{text}");
+    // major 0x1234 = 4660, minor 0x5678 = 22136; neither may appear in
+    // decimal or hex.
+    for needle in ["4660", "22136", "1234", "5678"] {
+        assert!(!text.contains(needle), "{needle} leaked in {text}");
+    }
+}
+
+#[test]
 fn eddystone_url_with_uuid_list() {
     // 03 03 AA FE | 09 16 AA FE 10 EB 02 'x' '.' 't'
     let p = [

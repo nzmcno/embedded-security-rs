@@ -8,6 +8,22 @@
 //! WPA3-Enterprise transition modes (PSK alongside SAE, or 802.1X alongside
 //! 802.1X-SHA256, with PMF capable but not required); verify against the
 //! current specification version.
+//!
+//! Two kinds of WPA3 rule are applied:
+//!
+//! - AKM-defined profiles (SAE family, OWE, Suite B 192-bit AKM 12) are
+//!   labelled from the AKM alone; missing PMF is then reported by
+//!   [`assess`](fn@crate::assess) as a finding rather than changing the label.
+//! - WPA3-Enterprise uses AKMs that WPA2-Enterprise also uses, so the PMF
+//!   bits and ciphers are part of the label (rule as paraphrased from the
+//!   WPA3 Specification sections 3.2 / 3.3 by the Android Open Source
+//!   Project's `ScanResultUtil`; see `docs/design.md`):
+//!   - `Wpa3Enterprise`: AKM 5 (802.1X-SHA256) present, AKM 1 (802.1X)
+//!     absent, MFPC = 1 and MFPR = 1, no WEP/TKIP group or pairwise cipher.
+//!   - `Wpa3EnterpriseTransition`: AKM 5 plus AKM 1 or AKM 3 (FT-802.1X),
+//!     MFPC = 1, MFPR = 0, no WEP/TKIP.
+//!   - Anything else with an 802.1X / FILS AKM, including AKM 1 alone with
+//!     MFPR = 1 and AKM 1 + 5 with MFPR = 1, is `Wpa2Enterprise`.
 
 use core::fmt;
 
@@ -42,11 +58,14 @@ pub enum SecurityProfile {
     Wpa3Personal,
     /// RSN with both SAE-family and PSK-family AKMs.
     Wpa3PersonalTransition,
-    /// RSN with 802.1X-SHA256 (00-0F-AC:5) and MFPR set.
+    /// RSN with 802.1X-SHA256 (00-0F-AC:5), without 802.1X (00-0F-AC:1),
+    /// MFPC and MFPR set, and no WEP/TKIP cipher.
     Wpa3Enterprise,
-    /// RSN with 802.1X-SHA256 plus 802.1X or FT-802.1X, MFPC set, MFPR clear.
+    /// RSN with 802.1X-SHA256 plus 802.1X or FT-802.1X, MFPC set, MFPR
+    /// clear, and no WEP/TKIP cipher.
     Wpa3EnterpriseTransition,
-    /// RSN with the Suite B 192-bit AKM (00-0F-AC:12).
+    /// RSN with the Suite B 192-bit AKM (00-0F-AC:12), whatever the PMF bits
+    /// (missing PMF is reported as a finding by `assess`).
     Wpa3Enterprise192,
     /// RSN whose AKMs fit none of the above (e.g. only unknown or vendor
     /// AKMs).
@@ -161,11 +180,20 @@ fn classify_rsn(rsne: &Rsne) -> SecurityProfile {
         };
     }
     if akm.any_enterprise() {
+        // WPA3-Enterprise (only / transition) rule; see the module docs and
+        // docs/design.md "WPA3-Enterprise labelling".
         let sha256 = akm.contains(AkmSuite::Ieee8021xSha256);
-        let legacy = akm.contains(AkmSuite::Ieee8021x) || akm.contains(AkmSuite::FtIeee8021x);
-        return if sha256 && caps.mfp_required() {
+        let sha1 = akm.contains(AkmSuite::Ieee8021x);
+        let legacy = sha1 || akm.contains(AkmSuite::FtIeee8021x);
+        let ciphers = rsne
+            .effective_pairwise_set()
+            .with(rsne.effective_group_cipher());
+        let modern_ciphers = !ciphers.any_wep() && !ciphers.any_tkip();
+        let pmf_required = caps.mfp_capable() && caps.mfp_required();
+        let pmf_optional = caps.mfp_capable() && !caps.mfp_required();
+        return if sha256 && !sha1 && modern_ciphers && pmf_required {
             SecurityProfile::Wpa3Enterprise
-        } else if sha256 && legacy && caps.mfp_capable() {
+        } else if sha256 && legacy && modern_ciphers && pmf_optional {
             SecurityProfile::Wpa3EnterpriseTransition
         } else {
             SecurityProfile::Wpa2Enterprise
@@ -188,7 +216,15 @@ mod tests {
     /// RSNE body with group/pairwise CCMP-128, the given AKM types
     /// (00-0F-AC:t each) and capabilities.
     fn rsne_with(akms: &[u8], caps: u16) -> Rsne {
-        let mut v = std::vec::Vec::from([0x01u8, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04]);
+        rsne_with_ciphers(0x04, 0x04, akms, caps)
+    }
+
+    /// RSNE body: version 1, group cipher 00-0F-AC:`group`, one pairwise
+    /// cipher 00-0F-AC:`pairwise`, the given AKM types and capabilities.
+    fn rsne_with_ciphers(group: u8, pairwise: u8, akms: &[u8], caps: u16) -> Rsne {
+        let mut v = std::vec::Vec::from([
+            0x01u8, 0x00, 0x00, 0x0f, 0xac, group, 0x01, 0x00, 0x00, 0x0f, 0xac, pairwise,
+        ]);
         v.extend_from_slice(&u16::try_from(akms.len()).unwrap().to_le_bytes());
         for t in akms {
             v.extend_from_slice(&[0x00, 0x0f, 0xac, *t]);
@@ -223,14 +259,77 @@ mod tests {
         assert_eq!(c(&[1], 0), SecurityProfile::Wpa2Enterprise);
         assert_eq!(c(&[1], MFPC | MFPR), SecurityProfile::Wpa2Enterprise);
         assert_eq!(c(&[5], MFPC | MFPR), SecurityProfile::Wpa3Enterprise);
-        assert_eq!(c(&[1, 5], MFPC | MFPR), SecurityProfile::Wpa3Enterprise);
         assert_eq!(c(&[1, 5], MFPC), SecurityProfile::Wpa3EnterpriseTransition);
         assert_eq!(c(&[5], MFPC), SecurityProfile::Wpa2Enterprise);
         assert_eq!(c(&[1, 5], 0), SecurityProfile::Wpa2Enterprise);
         assert_eq!(c(&[12], MFPC | MFPR), SecurityProfile::Wpa3Enterprise192);
         assert_eq!(c(&[18], MFPC | MFPR), SecurityProfile::Owe);
-        assert_eq!(c(&[21], 0), SecurityProfile::RsnOther);
         assert_eq!(c(&[], 0), SecurityProfile::RsnOther);
+    }
+
+    #[test]
+    fn wpa3_enterprise_labelling_rule() {
+        fn c(akms: &[u8], caps: u16) -> SecurityProfile {
+            classify(Some(&rsne_with(akms, caps)), None, true, false)
+        }
+        // Only mode: AKM 5 without AKM 1, MFPC + MFPR.
+        assert_eq!(c(&[5], MFPC | MFPR), SecurityProfile::Wpa3Enterprise);
+        assert_eq!(c(&[3, 5], MFPC | MFPR), SecurityProfile::Wpa3Enterprise);
+        // AKM 1 present with PMF required: neither only mode (AKM 1
+        // enabled) nor transition mode (MFPR set).
+        assert_eq!(c(&[1, 5], MFPC | MFPR), SecurityProfile::Wpa2Enterprise);
+        assert_eq!(c(&[1], MFPC | MFPR), SecurityProfile::Wpa2Enterprise);
+        // MFPR without MFPC is invalid, so not WPA3-Enterprise.
+        assert_eq!(c(&[5], MFPR), SecurityProfile::Wpa2Enterprise);
+        // Transition: AKM 5 plus AKM 1 or 3, MFPC only.
+        assert_eq!(c(&[1, 5], MFPC), SecurityProfile::Wpa3EnterpriseTransition);
+        assert_eq!(c(&[3, 5], MFPC), SecurityProfile::Wpa3EnterpriseTransition);
+        assert_eq!(c(&[1, 3], MFPC), SecurityProfile::Wpa2Enterprise);
+        // TKIP (type 2) or WEP-104 (type 5) as group or pairwise cipher
+        // rules out the WPA3-Enterprise labels.
+        let tkip_pairwise = rsne_with_ciphers(0x04, 0x02, &[5], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&tkip_pairwise), None, true, false),
+            SecurityProfile::Wpa2Enterprise
+        );
+        let tkip_group = rsne_with_ciphers(0x02, 0x04, &[1, 5], MFPC);
+        assert_eq!(
+            classify(Some(&tkip_group), None, true, false),
+            SecurityProfile::Wpa2Enterprise
+        );
+        let wep_group = rsne_with_ciphers(0x05, 0x04, &[5], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&wep_group), None, true, false),
+            SecurityProfile::Wpa2Enterprise
+        );
+        // GCMP-256 (type 9) is fine.
+        let gcmp = rsne_with_ciphers(0x09, 0x09, &[5], MFPC | MFPR);
+        assert_eq!(
+            classify(Some(&gcmp), None, true, false),
+            SecurityProfile::Wpa3Enterprise
+        );
+        // Suite B 192-bit is labelled from the AKM alone; `assess` reports
+        // the missing PMF requirement as a finding.
+        assert_eq!(c(&[12], 0), SecurityProfile::Wpa3Enterprise192);
+        assert_eq!(c(&[1, 12], MFPC), SecurityProfile::Wpa3Enterprise192);
+    }
+
+    #[test]
+    fn akm_types_21_to_23() {
+        fn c(akms: &[u8], caps: u16) -> SecurityProfile {
+            classify(Some(&rsne_with(akms, caps)), None, true, false)
+        }
+        // PASN is in no profile family.
+        assert_eq!(c(&[21], 0), SecurityProfile::RsnOther);
+        assert_eq!(c(&[21], MFPC | MFPR), SecurityProfile::RsnOther);
+        // 802.1X-SHA384 and FT-802.1X-SHA384 (22) are enterprise AKMs but
+        // meet no WPA3 rule above.
+        assert_eq!(c(&[23], MFPC | MFPR), SecurityProfile::Wpa2Enterprise);
+        assert_eq!(c(&[22], MFPC | MFPR), SecurityProfile::Wpa2Enterprise);
+        // They do not prevent the WPA3-Enterprise label when AKM 5 is there.
+        assert_eq!(c(&[5, 23], MFPC | MFPR), SecurityProfile::Wpa3Enterprise);
+        // Mixed with PSK: enterprise is checked first, as before.
+        assert_eq!(c(&[2, 23], MFPC), SecurityProfile::Wpa2Enterprise);
     }
 
     #[test]

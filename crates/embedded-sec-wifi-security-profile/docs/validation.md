@@ -74,3 +74,17 @@ cd fuzz && cargo +nightly fuzz run assess_ies -- -max_total_time=300
      - AKM 00-0F-AC:1 with MFPR=1 is classified `Wpa2Enterprise`. Some platforms label this WPA3-Enterprise only.
      - AKM 23 (802.1X-SHA384, 802.11-2024) and 21/22 are `Unknown` and raise `UnknownAkm`. This is already documented in the README.
   3. The line at `src/profile.rs:191` is wider than rustfmt's 100 columns. That only affects formatting.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `src/suite.rs`: AKM types 21 (`Pasn`), 22 (`FtIeee8021xSha384Akm22`), 23 (`Ieee8021xSha384`) added
+  to `from_rsn_selector`, `name`, `bit`, `is_enterprise` and `ENTERPRISE_MASK`; unit test extended.
+- `src/profile.rs`: WPA3-Enterprise rule (AKM 5 without AKM 1, MFPC+MFPR, no WEP/TKIP;
+  transition AKM 5 + 1/3, MFPC only, no WEP/TKIP); new tests `wpa3_enterprise_labelling_rule`,
+  `akm_types_21_to_23`; long helper line wrapped.
+- `src/rsn.rs`: `RsnCapabilities` constants as hex (`identity_op`).
+- `tests/vectors.rs`: new hand-derived vectors `enterprise_akm_1_and_5_with_pmf_required_is_wpa2_enterprise`,
+  `enterprise_only_mode_akm_5`, `akm_23_is_recognised_enterprise`,
+  `suite_b_192_without_pmf_required_keeps_label_and_reports`.
+- Evidence for the AKM table and the labelling rule: `docs/design.md`.

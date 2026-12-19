@@ -82,3 +82,11 @@ checksums are reported valid.
   and `source_and_destination_get_distinct_pseudonyms` rely on HMAC outputs
   differing (overwhelmingly likely, not derivable by hand); sha2 0.10 soft
   backend on Xtensa unverified.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `src/report.rs`: `#[non_exhaustive]` on `Unparsed`. Checked by reading that no test, example,
+  fuzz target or doc builds `Unparsed` with a struct literal outside `src/`.
+- `tests/ethernet.rs::truncated_vlan_tag`: added `..` destructuring and `Display` check.
+- Resolves the open item "`Unparsed` is a public struct without `#[non_exhaustive]`" above.

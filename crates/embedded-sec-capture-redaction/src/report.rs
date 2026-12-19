@@ -77,7 +77,13 @@ impl fmt::Display for UnparsedReason {
 
 /// Where and why classification stopped. Every byte from `offset` on was
 /// handled by [`RedactionPolicy::unparsed`](crate::RedactionPolicy::unparsed).
+///
+/// Produced only by the redactor and read through its public fields; it is
+/// `#[non_exhaustive]` so fields can be added without a breaking change
+/// (other crates cannot build it with a struct literal and must use `..`
+/// when destructuring).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Unparsed {
     /// Layer concerned.
     pub layer: Layer,

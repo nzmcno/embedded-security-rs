@@ -107,6 +107,17 @@ impl<'a> Tlv<'a> {
     pub const fn uses_three_octet_length(&self) -> bool {
         self.three_octet_length
     }
+
+    /// `true` when the 3-octet length format encodes a length below `0xFF`,
+    /// which the 1-octet format could have carried (non-minimal encoding).
+    ///
+    /// This is an observation, not an error: the TLV is still yielded and
+    /// iteration continues. Readers that only accept the minimal form may
+    /// reject such a tag, so callers may want to report it.
+    #[must_use]
+    pub const fn has_non_minimal_length(&self) -> bool {
+        self.three_octet_length && self.value.len() < 0xFF
+    }
 }
 
 impl fmt::Debug for Tlv<'_> {
@@ -253,7 +264,8 @@ pub fn find_ndef_message(data: &[u8]) -> Result<Option<Tlv<'_>>, Error> {
 /// Decoded value of a Lock Control or Memory Control TLV (3 octets).
 ///
 /// Octet 0: page address (high nibble) and byte offset (low nibble).
-/// Octet 1: size (lock bits or reserved bytes; raw, not interpreted).
+/// Octet 1: size: number of lock bits (Lock Control) or reserved bytes
+/// (Memory Control); the value 0 means 256 ([`ControlTlv::size_units`]).
 /// Octet 2: high nibble = `log2(bytes locked per lock bit)` (Lock Control
 /// only), low nibble = `log2(bytes per page)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -276,10 +288,32 @@ impl ControlTlv {
         self.position & 0x0F
     }
 
-    /// Raw size octet.
+    /// Raw size octet (0 stands for 256; see [`ControlTlv::size_units`]).
     #[must_use]
     pub const fn size(&self) -> u8 {
         self.size
+    }
+
+    /// Interpreted size, `1..=256`: the number of dynamic lock bits for a
+    /// Lock Control TLV, or of reserved bytes for a Memory Control TLV. A
+    /// raw size of 0 means 256 (NFC Forum Type 2 Tag specification,
+    /// paraphrased; the same reading is used by nfcpy's `tt2.py`).
+    #[must_use]
+    pub const fn size_units(&self) -> u16 {
+        if self.size == 0 {
+            256
+        } else {
+            self.size as u16
+        }
+    }
+
+    /// Lock Control only: number of bytes that hold the lock bits,
+    /// `ceil(size_units / 8)`, so `1..=32`.
+    #[must_use]
+    pub const fn lock_bytes(&self) -> u16 {
+        // `u16::div_ceil` is a const fn since Rust 1.73; size_units() is
+        // 1..=256, so the result is 1..=32.
+        self.size_units().div_ceil(8)
     }
 
     /// High nibble of the page-control octet, raw: for a Lock Control TLV the
@@ -405,6 +439,62 @@ mod tests {
         assert_eq!(c.byte_address(), 491_535);
         assert_eq!(parse_control_tlv(&[1, 2]), Err(Error::InvalidTlvLength { offset: 0 }));
         assert_eq!(parse_control_tlv(&[1, 2, 3, 4]), Err(Error::InvalidTlvLength { offset: 0 }));
+    }
+
+    #[test]
+    fn control_tlv_size_zero_means_256() {
+        // Size octet 0x00 -> 256 lock bits -> 256 / 8 = 32 lock bytes.
+        let c = parse_control_tlv(&[0xA0, 0x00, 0x44]).unwrap();
+        assert_eq!(c.size(), 0);
+        assert_eq!(c.size_units(), 256);
+        assert_eq!(c.lock_bytes(), 32);
+        // 0x10 = 16 bits -> 2 bytes; 1 bit -> 1 byte; 8 -> 1; 9 -> 2;
+        // 0xFF = 255 bits -> ceil(255 / 8) = 32 bytes.
+        for (size, units, bytes) in [
+            (0x10u8, 16u16, 2u16),
+            (1, 1, 1),
+            (8, 8, 1),
+            (9, 9, 2),
+            (0xFF, 255, 32),
+        ] {
+            let c = parse_control_tlv(&[0xA0, size, 0x44]).unwrap();
+            assert_eq!((c.size_units(), c.lock_bytes()), (units, bytes), "size {size}");
+        }
+    }
+
+    #[test]
+    fn non_minimal_three_octet_length_is_reported_not_rejected() {
+        // NDEF TLV with 3-octet length 0x0003: the 1-octet form would do.
+        let data = [0x03, 0xFF, 0x00, 0x03, 1, 2, 3, 0xFE];
+        let mut it = tlvs(&data);
+        let t = it.next().unwrap().unwrap();
+        assert!(t.uses_three_octet_length());
+        assert!(t.has_non_minimal_length());
+        assert_eq!(t.value(), &[1, 2, 3]);
+        // Iteration continues to the Terminator.
+        assert_eq!(it.next().unwrap().unwrap().tag(), TlvTag::Terminator);
+        assert_eq!(it.next(), None);
+
+        // 3-octet length 0x0000 (empty NDEF TLV) is non-minimal too.
+        let empty = [0x03, 0xFF, 0x00, 0x00];
+        assert!(tlvs(&empty).next().unwrap().unwrap().has_non_minimal_length());
+
+        // 1-octet length: never non-minimal.
+        let short = [0x03, 0x03, 1, 2, 3];
+        assert!(!tlvs(&short).next().unwrap().unwrap().has_non_minimal_length());
+
+        // Boundary: 0x00FE in 3-octet form is non-minimal, 0x00FF is minimal
+        // (0xFF cannot be a 1-octet length).
+        let mut fe = [0u8; 4 + 0xFE];
+        fe[..4].copy_from_slice(&[0x03, 0xFF, 0x00, 0xFE]);
+        let t = tlvs(&fe).next().unwrap().unwrap();
+        assert_eq!(t.value().len(), 0xFE);
+        assert!(t.has_non_minimal_length());
+        let mut ff = [0u8; 4 + 0xFF];
+        ff[..4].copy_from_slice(&[0x03, 0xFF, 0x00, 0xFF]);
+        let t = tlvs(&ff).next().unwrap().unwrap();
+        assert_eq!(t.value().len(), 0xFF);
+        assert!(!t.has_non_minimal_length());
     }
 
     #[test]

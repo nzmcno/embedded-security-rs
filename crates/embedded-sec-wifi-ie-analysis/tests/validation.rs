@@ -90,7 +90,8 @@ fn every_truncation_point_is_reported_or_clean() {
         assert_eq!(complete, boundaries.contains(&cut), "cut {cut}");
         if !complete {
             assert_eq!(report.summary().highest_severity, Some(Severity::Error));
-            assert_eq!(report.summary().bytes_walked, boundaries.iter().copied().filter(|b| *b < cut).max().unwrap());
+            let last_complete = boundaries.iter().copied().filter(|b| *b < cut).max().unwrap();
+            assert_eq!(report.summary().bytes_walked, last_complete);
         }
     }
 }

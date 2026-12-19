@@ -66,3 +66,14 @@ synthetic, self-written test tags. Measure: stack use of `assess_message` with
   accepted (lenient); Lock Control `size = 0` meaning 256 bits is not
   interpreted (raw accessor only).
 - Compile confidence (estimate, not a compilation result): high.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `src/tlv.rs`: `ControlTlv::size_units()` (raw 0 → 256) and `ControlTlv::lock_bytes()`
+  (`ceil(size_units / 8)`, `u16::div_ceil`, const since Rust 1.73); `Tlv::has_non_minimal_length()`
+  (3-octet length below 0xFF; observation, not an error).
+- Tests: `tlv::tests::control_tlv_size_zero_means_256` (0→256/32, 16→2, 1→1, 8→1, 9→2, 255→32),
+  `tlv::tests::non_minimal_three_octet_length_is_reported_not_rejected` (0x0003, 0x0000, 1-octet,
+  boundary 0x00FE vs 0x00FF); proptest invariant in `tests/robustness.rs`.
+- Resolves both notes above (size 0 not interpreted; lenient 3-octet length now observable).

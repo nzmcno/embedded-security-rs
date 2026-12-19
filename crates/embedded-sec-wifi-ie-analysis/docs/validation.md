@@ -49,3 +49,11 @@ cd fuzz && cargo +nightly fuzz run validate_ies -- -max_total_time=300
   - `src/validate.rs` (DSSS channel check): `*channel < min || *channel > max` is now `!(min..=max).contains(channel)`. Behaviour is the same. This avoids clippy `manual_range_contains`, which would fail `clippy -D warnings`.
   - `src/lib.rs` crate docs: the link to `validate` is now `fn@validate`. The private module `validate` and the function `validate` share a name, so rustdoc would report an ambiguous link.
 - Open issues: none blocking. Some lines in `tests/validation.rs:93` and `src/validate.rs:330` are probably wider than rustfmt's 100 columns. That only affects formatting.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed;
+  `rustfmt --check` not run either).
+- Wrapped the >100-column lines reported by reviewer-04: `src/validate.rs` (`finding_from_error`,
+  `TruncatedHeader` arm now a block) and `tests/validation.rs` (truncation test: expected
+  `bytes_walked` bound to a local first). Same behaviour.

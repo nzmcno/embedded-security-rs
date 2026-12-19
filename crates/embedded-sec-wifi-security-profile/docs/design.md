@@ -62,9 +62,81 @@ None at runtime. `alloc`/`std` features for skeleton conformity. Dev: `proptest`
 - Privacy: no SSIDs/BSSIDs/PMKIDs retained; `Debug` of parsed structures exposes only suite selectors and counts.
 - Policy misuse: severities are caller-configurable opinions; defaults are documented as such.
 
+## AKM suite types 21–23 (follow-up followup-01, checked 2026-12-19)
+
+The IEEE 802.11-2024 text (AKM suite selector table, clause 9.4.2.24.3)
+was not available. Classification uses these public sources (consulted,
+not copied):
+
+- hostapd `src/common/wpa_common.h` (BSD), read from the GitHub mirror
+  https://github.com/greearb/hostap-ct/blob/master/src/common/wpa_common.h
+  (fork of `git://w1.fi/srv/git/hostap.git`; the w1.fi web view refused
+  automated access): selector 00-0F-AC:21 is `RSN_AUTH_KEY_MGMT_PASN`, 22 is
+  `RSN_AUTH_KEY_MGMT_FT_802_1X_SHA384`, 23 is `RSN_AUTH_KEY_MGMT_802_1X_SHA384`,
+  24/25 SAE-EXT-KEY / FT-SAE-EXT-KEY. The same header names type 13
+  `RSN_AUTH_KEY_MGMT_FT_802_1X_SUITE_B_192`.
+- hostapd `src/common/defs.h` (same mirror): `wpa_key_mgmt_wpa_ieee8021x()`
+  includes FT-802.1X-SHA384 and 802.1X-SHA384, so 22 and 23 are 802.1X
+  (enterprise) AKMs; PASN is not in that set.
+- hostap mailing list, "[PATCH 1/2] 802.1X: Add support for AKM 23"
+  (https://lists.infradead.org/pipermail/hostap/2023-November/041864.html):
+  AKM 23 is authentication over IEEE 802.1X with a SHA-384 key derivation.
+- Wireshark `epan/dissectors/packet-ieee80211.c`
+  (https://github.com/wireshark/wireshark), `ieee80211_rsn_keymgmt_vals`:
+  21 = PASN (22/23 not listed there).
+- Linux `include/linux/ieee80211.h`
+  (https://github.com/torvalds/linux/blob/master/include/linux/ieee80211.h)
+  defines `WLAN_AKM_SUITE_*` only up to 20 and names type 13
+  `WLAN_AKM_SUITE_FT_8021X_SHA384`; it gives no evidence for 21–23.
+
+Result: 21 → `AkmSuite::Pasn` (no family; an RSN with only PASN is
+`RsnOther`), 22 → `AkmSuite::FtIeee8021xSha384Akm22` (enterprise), 23 →
+`AkmSuite::Ieee8021xSha384` (enterprise). Type 13 keeps its existing name
+`FtIeee8021xSha384`; the type-22 variant carries the number in its name to
+avoid a rename of the existing public variant. Neither 22 nor 23 alone
+yields a WPA3-Enterprise label (no public WPA3 text checked here assigns
+them one), so they classify as `Wpa2Enterprise`.
+
+## WPA3-Enterprise labelling (follow-up followup-01)
+
+The Wi-Fi Alliance WPA3 Specification PDF requires a login, so the rule is
+taken from a public paraphrase: AOSP `ScanResultUtil`
+(`isScanResultForWpa3EnterpriseOnlyNetwork`,
+`isScanResultForWpa3EnterpriseTransitionNetwork`,
+`isScanResultForEapSuiteBNetwork`, Apache-2.0; read from the mirror
+https://github.com/Reginer/aosp-android-jar, `android-36/src/android/net/wifi/util/ScanResultUtil.java`),
+whose comments cite WPA3 Specification section 3.2 (only mode) and 3.3
+(transition mode). Supporting secondary sources: Meraki "WPA3 Encryption
+and Configuration Guide" (WPA3-Enterprise defined by the 802.1X-SHA256 AKM;
+plain 802.1X stays WPA2 even with PMF enforced) and
+https://mrncciew.com/2020/08/17/wpa3-enterprise/ (WPA3 Specification 2.0
+summary: PMF required in only mode; MFPC=1, MFPR=0 in transition mode;
+AKM 12/13 for 192-bit mode).
+
+Rule implemented in `profile::classify_rsn`:
+
+| Condition | Label |
+|---|---|
+| AKM 12 present | `Wpa3Enterprise192` (PMF bits do not change the label; `assess` reports `Wpa3PmfNotRequired` when MFPR is clear, as for SAE and OWE) |
+| AKM 5, no AKM 1, MFPC=1, MFPR=1, no WEP/TKIP group or pairwise cipher | `Wpa3Enterprise` |
+| AKM 5 and (AKM 1 or AKM 3), MFPC=1, MFPR=0, no WEP/TKIP | `Wpa3EnterpriseTransition` |
+| any other 802.1X / FILS AKM set | `Wpa2Enterprise` |
+
+Changes from the first version: AKM 1 + 5 with MFPR=1 was `Wpa3Enterprise`
+and is now `Wpa2Enterprise` (AOSP: only mode does not enable EAP/SHA1;
+transition mode has MFPR clear). MFPR without MFPC, and WEP/TKIP ciphers,
+now rule out both WPA3-Enterprise labels. AKM 1 alone with MFPR=1 stays
+`Wpa2Enterprise`. AKM 3 is still accepted as the legacy AKM of transition
+mode (AOSP checks AKM 1 only; the WPA3 2.0 summary lists AKMs 1, 3 and 5).
+
 ## Open questions
 
 - Confirm AKM selector table entries 19–25 and transition-mode wording against IEEE 802.11-2024 / current WPA3 specification.
+- Should AKM 13 (FT-802.1X-SHA384, hostapd "FT-802.1X-SUITE-B-192") alone
+  also yield `Wpa3Enterprise192`? The WPA3 2.0 summary lists AKM 12 or 13
+  for 192-bit mode; AOSP checks AKM 12 only. Currently `Wpa2Enterprise`.
+- Should AKM 3 + 5 count as WPA3-Enterprise transition (kept) and should
+  the WEP/TKIP exclusion also apply to the WPA3-Personal labels (not done)?
 - Whether to treat WPA2-Personal (PSK without SAE) as a policy finding of its own (currently not reported).
 - Whether to parse RSNXE (ID 244) for SAE-H2E and the OWE transition BSSID/SSID.
 - Whether to expose an `assess_parts` entry point for callers who already located elements with `embedded-sec-wifi-ie-analysis`.

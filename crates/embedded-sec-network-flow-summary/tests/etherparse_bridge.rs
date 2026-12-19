@@ -102,7 +102,10 @@ fn ipv4_tcp_syn_is_extracted() {
 
 #[test]
 fn raw_ipv4_packet_is_extracted() {
-    let ip_part = IPV4_TCP_SYN.get(14..).expect("frame longer than Ethernet header");
+    // Copy the `const` into a local so the borrow does not rely on constant
+    // promotion of the method-call autoref.
+    let frame = IPV4_TCP_SYN;
+    let ip_part = frame.get(14..).expect("frame longer than Ethernet header");
     let p = extract_from_ip(ip_part).expect("valid packet");
     assert_eq!(p.key.src_port(), 50_000);
     assert_eq!(p.wire_length, 40);
@@ -140,8 +143,9 @@ fn unknown_ethertype_is_not_ip() {
 
 #[test]
 fn truncated_frames_are_malformed_never_panic() {
-    for cut in 0..IPV4_TCP_SYN.len() {
-        let prefix = IPV4_TCP_SYN.get(..cut).expect("cut within bounds");
+    let frame = IPV4_TCP_SYN;
+    for cut in 0..frame.len() {
+        let prefix = frame.get(..cut).expect("cut within bounds");
         // Must not panic; every strict prefix ending inside a header is an error.
         let result = extract_from_ethernet(prefix);
         if cut < 14 + 20 {

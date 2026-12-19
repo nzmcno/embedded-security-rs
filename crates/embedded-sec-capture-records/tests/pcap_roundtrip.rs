@@ -52,6 +52,18 @@ fn write_then_read_all_header_variants() {
 }
 
 #[test]
+fn hand_built_other_with_listed_value_is_canonical_after_round_trip() {
+    // `Other(1)` encodes as 1 like `Ethernet`; decoding yields `Ethernet`,
+    // and both compare equal by registry value.
+    let header = PcapHeader::new(LinkType::Other(1), 100).unwrap();
+    let parsed = PcapHeader::parse(&header.encode()).unwrap();
+    assert!(matches!(parsed.link_type(), LinkType::Ethernet));
+    assert_eq!(parsed.link_type(), LinkType::Other(1));
+    assert_eq!(parsed, header);
+    assert!(matches!(LinkType::Other(1).canonical(), LinkType::Ethernet));
+}
+
+#[test]
 fn fcs_field_survives_round_trip() {
     let field = LinkTypeField::with_fcs_words(LinkType::Ethernet, 2).unwrap();
     let header = PcapHeader::new(LinkType::Ethernet, 100).unwrap().with_link_field(field);

@@ -43,6 +43,9 @@ end (EXTERNAL_HARDWARE). This crate never talks to hardware; it analyses bytes.
   size, type, icons).
 - **Type 2 Tag TLVs** (`tlv`): NULL, Lock Control, Memory Control, NDEF
   Message (1- or 3-octet length), Proprietary, Terminator, unknown tags.
+  Control TLV size 0 is read as 256 (`ControlTlv::size_units`); a
+  non-minimal 3-octet length is accepted and reported by
+  `Tlv::has_non_minimal_length`.
 - **Policy findings** (`policy::assess_message`):
 
 | Code | Severity | Class |

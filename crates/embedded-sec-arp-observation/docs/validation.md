@@ -37,3 +37,10 @@ On ESP32-S3 with an Ethernet PHY or Wi-Fi STA on an authorized test LAN, feed re
 - Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README, docs, THIRD_PARTY_NOTICES; MSRV APIs (`first_chunk`/`split_first_chunk` stable since 1.77, `NonZeroU16::new` const, let-else, `is_some_and`), constant indices into fixed arrays only, borrows in `learn` / `remember_request` (NLL ends `get_mut` borrows before `check_many_ips`), `[None; N]` / `[None; R]` Copy requirements, functional record update with `ArpMonitorConfig::DEFAULT` from other crates (struct is not `#[non_exhaustive]`, all fields pub), fixture byte offsets (frame lengths 60/42/46, tpa at frame offset 38, inner EtherType at 16), every truncation prefix, request-window boundary (500 ms inclusive), stale boundary (TTL inclusive), eviction order, proptest and fuzz invariants.
 - Fixes: README `Findings<M>` size estimate corrected to `48 × M + 16` (largest `Finding` variant has 40 bytes of fields plus a tag, 8-byte aligned).
 - Open: tests call `.get(..)` directly on `const` arrays and keep the returned borrow (relies on constant promotion of the autoref; expected to compile).
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `tests/arp.rs` (`every_truncation_of_a_frame_is_an_error`): `FRAME_REQUEST` and
+  `FRAME_VLAN_REQUEST` are copied into locals before `.get(..)`. Resolves the open item above.
+  No library change.

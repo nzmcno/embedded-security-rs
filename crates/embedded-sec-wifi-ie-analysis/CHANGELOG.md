@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Follow-up (followup-01): wrapped two lines wider than rustfmt's 100 columns (`src/validate.rs` `finding_from_error`, `tests/validation.rs` truncation test). Formatting only; no behaviour change.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

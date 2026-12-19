@@ -327,7 +327,9 @@ struct WalkState {
 
 fn finding_from_error(err: Error) -> (FindingKind, Option<usize>) {
     match err {
-        Error::TruncatedHeader { offset, id } => (FindingKind::TruncatedHeader { id }, Some(offset)),
+        Error::TruncatedHeader { offset, id } => {
+            (FindingKind::TruncatedHeader { id }, Some(offset))
+        }
         Error::TruncatedBody {
             offset,
             id,

@@ -7,12 +7,25 @@
 //! bit 26 says whether an FCS length is present, and bits 28..=31 hold the FCS
 //! length in 16-bit words.
 
+use core::hash::{Hash, Hasher};
+
 use crate::Error;
 
 /// Link-layer header type of the records in a capture.
 ///
 /// Values not listed map to [`LinkType::Other`]; no value is rejected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// # Equality is by registry value
+///
+/// [`LinkType::from_u16`] (and `From<u16>`) always returns the named variant
+/// for a listed value, so decoded values are canonical. `Other` can still be
+/// built by hand with a listed value (e.g. `LinkType::Other(1)`); because it
+/// encodes exactly like the named variant, `PartialEq`, `Eq` and `Hash`
+/// compare the registry value ([`LinkType::to_u16`]):
+/// `LinkType::Other(1) == LinkType::Ethernet`. `match` patterns remain
+/// structural, so call [`LinkType::canonical`] before matching a value that
+/// may have been built by hand. `Debug` shows the variant as constructed.
+#[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
 pub enum LinkType {
     /// `LINKTYPE_NULL` (0): BSD loopback encapsulation.
@@ -101,10 +114,33 @@ impl LinkType {
         }
     }
 
+    /// Returns the canonical form: the named variant if the registry value
+    /// is listed (so `Other(1).canonical()` is `Ethernet`), otherwise
+    /// `self` unchanged.
+    #[must_use]
+    pub const fn canonical(self) -> Self {
+        Self::from_u16(self.to_u16())
+    }
+
     /// Returns `true` for values in the private-use range 147..=162.
     #[must_use]
     pub const fn is_private_use(self) -> bool {
         matches!(self.to_u16(), 147..=162)
+    }
+}
+
+impl PartialEq for LinkType {
+    fn eq(&self, other: &Self) -> bool {
+        self.to_u16() == other.to_u16()
+    }
+}
+
+impl Eq for LinkType {}
+
+impl Hash for LinkType {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        // Consistent with `PartialEq`: equal values hash the same.
+        self.to_u16().hash(state);
     }
 }
 
@@ -226,6 +262,38 @@ mod tests {
     fn unknown_values_map_to_other() {
         assert_eq!(LinkType::from_u16(2), LinkType::Other(2));
         assert_eq!(LinkType::from_u16(u16::MAX).to_u16(), u16::MAX);
+    }
+
+    #[test]
+    fn decoding_is_canonical() {
+        // A listed value never decodes to `Other`.
+        assert!(matches!(LinkType::from_u16(1), LinkType::Ethernet));
+        assert!(matches!(LinkType::from(105u16), LinkType::Ieee80211));
+        assert!(matches!(LinkType::from_u16(2), LinkType::Other(2)));
+    }
+
+    #[test]
+    fn hand_built_other_equals_named_variant() {
+        use core::hash::BuildHasher;
+        use std::collections::hash_map::RandomState;
+
+        let manual = LinkType::Other(1);
+        assert_eq!(manual, LinkType::Ethernet);
+        assert_eq!(LinkType::Ethernet, manual);
+        assert_eq!(manual.to_u16(), LinkType::Ethernet.to_u16());
+        assert!(matches!(manual.canonical(), LinkType::Ethernet));
+        assert!(matches!(LinkType::Other(2).canonical(), LinkType::Other(2)));
+        assert_ne!(LinkType::Other(2), LinkType::Ethernet);
+        assert_ne!(LinkType::Other(2), LinkType::Other(3));
+        // Hash agrees with Eq (same hasher state for both values).
+        let s = RandomState::new();
+        assert_eq!(s.hash_one(manual), s.hash_one(LinkType::Ethernet));
+        // Fields built from either form are equal and encode the same.
+        let a = LinkTypeField::new(manual);
+        let b = LinkTypeField::new(LinkType::Ethernet);
+        assert_eq!(a, b);
+        assert_eq!(a.to_u32(), b.to_u32());
+        assert_eq!(LinkTypeField::from_u32(a.to_u32()), Ok(b));
     }
 
     #[test]

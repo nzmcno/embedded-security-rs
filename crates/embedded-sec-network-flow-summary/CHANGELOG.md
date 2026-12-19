@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Follow-up (followup-01): `tests/etherparse_bridge.rs` copies the `const` frame into a local before calling `.get(..)`, so the kept borrow no longer relies on constant promotion of the autoref. Tests only.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

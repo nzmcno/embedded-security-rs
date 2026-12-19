@@ -44,7 +44,7 @@ evictions; saturating arithmetic; `last_seen` never moves backwards.
 
 ## Resource limits (estimates)
 
-`16 × H + 48 × D + ~120` bytes for the monitor; `56 × M + 16` for the buffer.
+`16 × H + 48 × D + ~120` bytes for the monitor; roughly `56 × M + 16` to `64 × M + 24` for the buffer (unmeasured; depends on pointer width, `u64` alignment and enum layout).
 
 ## Error model
 

@@ -135,6 +135,11 @@ fn truncated_vlan_tag() {
     let u = r.unparsed.unwrap();
     assert_eq!((u.layer, u.reason, u.offset), (Layer::Vlan, UnparsedReason::Truncated, 14));
     assert_eq!(r.new_len, 14);
+    // `Unparsed` is `#[non_exhaustive]`: outside the crate it is read via
+    // fields or destructured with `..`.
+    let embedded_sec_capture_redaction::Unparsed { layer, offset, .. } = u;
+    assert_eq!((layer, offset), (Layer::Vlan, 14));
+    assert_eq!(std::format!("{u}"), std::format!("{} truncated at offset 14", Layer::Vlan));
 }
 
 #[test]

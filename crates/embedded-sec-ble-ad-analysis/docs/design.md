@@ -66,7 +66,13 @@ Attacker-controlled octets. Mitigations: checked slicing (`get`,
 into fixed-size arrays, saturating counters, UTF-8 validated with
 `core::str::from_utf8`. OOB pairing data types are flagged High and their
 octets are never printed by `Debug`. Names, addresses and payload octets are
-printed as lengths only in `Debug`.
+printed as lengths only in `Debug`. Beacon identifiers are treated as
+identifying data: `IBeacon` prints placeholders for the proximity UUID, major
+and minor; `EddystoneFrame` prints placeholders for the UID namespace and
+instance and the EID, and only the length of the encoded URL; `UuidList` and
+`UuidIter` print width and count only. TX power / measured power, the URL
+scheme code, the RFU flag and TLM telemetry are printed because they do not
+identify a beacon on their own (follow-up followup-01).
 
 ## Open questions
 
@@ -75,3 +81,9 @@ printed as lengths only in `Debug`.
 - Should a scan-response mode check Flags placement?
 - Eddystone-UID without the two RFU octets is accepted (`rfu_present: false`);
   confirm whether strictness is preferred.
+- `Uuid` (and therefore `AdData::ServiceData`'s `Debug`) still prints the
+  service UUID value. Assigned 16/32-bit service UUIDs name a service type,
+  not a device; a vendor-specific 128-bit UUID could be per-deployment.
+  Decide whether 128-bit service UUIDs should be redacted too.
+- TLM telemetry (advertising count, uptime) is printed by `Debug`; it is not
+  an identifier but could help correlate frames over time.

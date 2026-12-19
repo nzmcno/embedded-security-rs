@@ -64,6 +64,8 @@ proptest! {
             prop_assert!(steps <= bytes.len());
             if let Ok(t) = tlv {
                 prop_assert!(t.offset() < bytes.len());
+                // Non-minimal only applies to the 3-octet length form.
+                prop_assert!(!t.has_non_minimal_length() || t.uses_three_octet_length());
             }
         }
         let _ = find_ndef_message(&bytes);

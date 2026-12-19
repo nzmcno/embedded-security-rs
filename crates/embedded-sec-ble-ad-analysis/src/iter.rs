@@ -110,7 +110,7 @@ impl fmt::Debug for AdIter<'_> {
     }
 }
 
-impl<'a> AdIter<'a> {
+impl AdIter<'_> {
     /// Why iteration ended, or `None` while items may still be produced.
     #[must_use]
     pub const fn end(&self) -> Option<AdEnd> {

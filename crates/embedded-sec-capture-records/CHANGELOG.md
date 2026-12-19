@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Follow-up (followup-01): `LinkType` `PartialEq`/`Eq`/`Hash` are now implemented by registry value (`to_u16`) instead of derived, so a hand-built `LinkType::Other(1)` equals `LinkType::Ethernet` (and hashes the same). Added `LinkType::canonical()` to normalise before `match`. Decoding (`from_u16`, `From<u16>`) was already canonical. Behaviour change only for hand-built `Other(v)` with a listed `v`.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

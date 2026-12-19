@@ -82,3 +82,12 @@ counts, lengths and timestamps.
 - Open (not changed): `LinkType::Other(v)` for a named value (e.g. `Other(1)`)
   is not equal to the named variant although it encodes identically; reader
   strictness on reserved LinkType bits may reject some real files (documented).
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `src/linktype.rs`: manual `PartialEq`/`Eq`/`Hash` for `LinkType` by registry value; new
+  `LinkType::canonical()`; unit tests `decoding_is_canonical`,
+  `hand_built_other_equals_named_variant` (uses `BuildHasher::hash_one`, Rust 1.71, test host only).
+- `tests/pcap_roundtrip.rs`: `hand_built_other_with_listed_value_is_canonical_after_round_trip`.
+- Resolves the open item "`LinkType::Other(1) != LinkType::Ethernet`" above.

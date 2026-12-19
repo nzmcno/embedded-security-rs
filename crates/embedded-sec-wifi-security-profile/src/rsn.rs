@@ -34,13 +34,13 @@ pub struct RsnCapabilities(pub u16);
 
 impl RsnCapabilities {
     /// Bit 0: Preauthentication.
-    pub const PREAUTHENTICATION: u16 = 1 << 0;
+    pub const PREAUTHENTICATION: u16 = 0x0001;
     /// Bit 1: No Pairwise.
-    pub const NO_PAIRWISE: u16 = 1 << 1;
+    pub const NO_PAIRWISE: u16 = 0x0002;
     /// Bit 6: Management Frame Protection Required (MFPR).
-    pub const MFP_REQUIRED: u16 = 1 << 6;
+    pub const MFP_REQUIRED: u16 = 0x0040;
     /// Bit 7: Management Frame Protection Capable (MFPC).
-    pub const MFP_CAPABLE: u16 = 1 << 7;
+    pub const MFP_CAPABLE: u16 = 0x0080;
 
     /// Raw field value.
     #[must_use]

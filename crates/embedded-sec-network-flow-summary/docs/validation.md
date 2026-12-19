@@ -43,3 +43,11 @@ measure `.bss` size and worst-case `record` latency at N = 64/256.
 - etherparse 0.21.1 API verified on docs.rs (2026-12-19): `SlicedPacket::{from_ethernet, from_ip}(&'a [u8]) -> Result<SlicedPacket<'a>, SliceError>`; fields `net: Option<NetSlice>`, `transport: Option<TransportSlice>`; `NetSlice::{Ipv4, Ipv6, Arp}` (not `#[non_exhaustive]`; the `_` arm catches `Arp`); `TransportSlice::{Icmpv4, Icmpv6, Igmp, Udp, Tcp}`; `Ipv4Slice::header() -> Ipv4HeaderSlice`, `Ipv6Slice::header() -> Ipv6HeaderSlice`, `payload() -> &IpPayloadSlice` with pub field `ip_number: IpNumber`, `IpNumber(pub u8)`; `Ipv4HeaderSlice::source/destination -> [u8; 4]`, `Ipv6HeaderSlice::source/destination -> [u8; 16]`; `TcpSlice`/`UdpSlice` `source_port/destination_port -> u16`; `TcpSlice::{fin, syn, rst, psh, ack, urg, ece, cwr} -> bool`; etherparse `rust-version = "1.83.0"`, features `default = ["std"]`. All uses in `src/bridge.rs` match; no change needed.
 - Fixes: README `TopFlows<K>` size estimate corrected (references are 4 bytes on 32-bit targets: `4 × K + 4`, not `8 × K + 8`).
 - Open: (1) behaviour of strict `SlicedPacket::from_ethernet` on truncated IPv4 headers and on unknown EtherType/ARP is assumed (see "Assumptions to confirm"); (2) tests call `.get(..)` directly on `const` arrays and keep the returned borrow (relies on constant promotion of the autoref; expected to compile).
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- `tests/etherparse_bridge.rs` (`raw_ipv4_packet_is_extracted`,
+  `truncated_frames_are_malformed_never_panic`): `let frame = IPV4_TCP_SYN;` then `frame.get(..)`,
+  so the borrow is of a named local. Resolves open item (2) above. No library change; README
+  resource estimates unchanged (`TopFlows<K>` was already corrected by reviewer-03).

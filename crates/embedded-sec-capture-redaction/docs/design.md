@@ -27,7 +27,7 @@ Decision: CREATE.
 |---|---|
 | `RedactionPolicy` + `MacAction`, `IpAction`, `PayloadAction`, `FallbackAction` | caller configuration; presets `strict`, `network_prefixes`, `pseudonymous` |
 | `Redactor<'k>` | `new`, `with_key` (feature), `ethernet`, `ieee80211`, `radiotap`, `raw_ip`, `policy` |
-| `RedactionReport`, `Unparsed`, `Layer`, `UnparsedReason` | counts and the first unparsed location |
+| `RedactionReport`, `Unparsed` (`#[non_exhaustive]`), `Layer`, `UnparsedReason` | counts and the first unparsed location |
 | `PseudonymKey`, `KEY_LEN` | 32-byte key, zeroized on drop, redacted `Debug` (feature) |
 | `ipv4_header_checksum` | RFC 1071 helper |
 | `MAX_VLAN_TAGS`, `MAX_IPV6_EXTENSION_HEADERS` | documented walk bounds |

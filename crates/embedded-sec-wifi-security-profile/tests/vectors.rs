@@ -4,7 +4,8 @@
 //! IEEE 802.11-2020 clause 9.4.2.24 (integers little-endian, suite selectors
 //! as OUI 00-0F-AC followed by the suite type). Cipher types used: 1 WEP-40,
 //! 2 TKIP, 4 CCMP-128, 9 GCMP-256, 12 BIP-GMAC-256. AKM types used: 1
-//! 802.1X, 2 PSK, 5 802.1X-SHA256, 8 SAE, 12 Suite B 192-bit, 18 OWE.
+//! 802.1X, 2 PSK, 5 802.1X-SHA256, 8 SAE, 12 Suite B 192-bit, 18 OWE, 23
+//! 802.1X-SHA384 (0x17).
 //! RSN Capabilities: bit 6 (0x0040) MFPR, bit 7 (0x0080) MFPC.
 //! Capability Information: bit 0 (0x0001) ESS, bit 4 (0x0010) Privacy.
 //! All other octets (SSIDs, BSSIDs, vendor OUIs other than the WPA / OWE
@@ -365,6 +366,60 @@ fn enterprise_transition() {
     let a = run(CAP_ESS_PRIVACY, &region(&[element(48, &body)]));
     assert_eq!(a.profile(), SecurityProfile::Wpa3EnterpriseTransition);
     assert!(a.contains(FindingKind::Wpa3TransitionPmfOptional));
+}
+
+#[test]
+fn enterprise_akm_1_and_5_with_pmf_required_is_wpa2_enterprise() {
+    // Same body as `enterprise_transition` but caps C0 00 (MFPC | MFPR).
+    // AKM 1 is enabled, so the WPA3-Enterprise only-mode rule is not met,
+    // and MFPR is set, so the transition rule is not met either.
+    let body = [
+        0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x02, 0x00, 0x00,
+        0x0f, 0xac, 0x01, 0x00, 0x0f, 0xac, 0x05, 0xc0, 0x00,
+    ];
+    let a = run(CAP_ESS_PRIVACY, &region(&[element(48, &body)]));
+    assert_eq!(a.profile(), SecurityProfile::Wpa2Enterprise);
+    // MFPC is set, so no PMF finding; nothing else applies.
+    assert_eq!(a.finding_count(), 0, "{:?}", a.findings());
+}
+
+#[test]
+fn enterprise_only_mode_akm_5() {
+    // 01 00 | 00 0F AC 04 | 01 00 00 0F AC 04 |
+    // 01 00 | 00 0F AC 05 (802.1X-SHA256) | C0 00 (MFPC | MFPR)
+    let body = [
+        0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00,
+        0x0f, 0xac, 0x05, 0xc0, 0x00,
+    ];
+    let a = run(CAP_ESS_PRIVACY, &region(&[element(48, &body)]));
+    assert_eq!(a.profile(), SecurityProfile::Wpa3Enterprise);
+    assert_eq!(a.finding_count(), 0, "{:?}", a.findings());
+}
+
+#[test]
+fn akm_23_is_recognised_enterprise() {
+    // 01 00 | 00 0F AC 04 | 01 00 00 0F AC 04 |
+    // 01 00 | 00 0F AC 17 (type 23, 802.1X-SHA384) | C0 00 (MFPC | MFPR)
+    let body = [
+        0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00,
+        0x0f, 0xac, 0x17, 0xc0, 0x00,
+    ];
+    let a = run(CAP_ESS_PRIVACY, &region(&[element(48, &body)]));
+    assert_eq!(a.profile(), SecurityProfile::Wpa2Enterprise);
+    assert!(!a.contains(FindingKind::UnknownAkm));
+    assert_eq!(a.finding_count(), 0, "{:?}", a.findings());
+    let first = a.rsne().unwrap().akm_suites.unwrap().first();
+    assert_eq!(first, Some(AkmSuite::Ieee8021xSha384));
+}
+
+#[test]
+fn suite_b_192_without_pmf_required_keeps_label_and_reports() {
+    // RSNE_WPA3_192 with caps octet 18 changed from C0 to 80 (MFPC only).
+    let mut body = RSNE_WPA3_192;
+    body[18] = 0x80;
+    let a = run(CAP_ESS_PRIVACY, &region(&[element(48, &body)]));
+    assert_eq!(a.profile(), SecurityProfile::Wpa3Enterprise192);
+    assert!(a.contains(FindingKind::Wpa3PmfNotRequired));
 }
 
 #[test]

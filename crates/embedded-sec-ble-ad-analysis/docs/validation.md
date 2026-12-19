@@ -43,3 +43,14 @@ cd fuzz && cargo +nightly fuzz run ad_parser -- -max_total_time=600
 - Open issues (not changed):
   - Derived `Debug` on `beacon::IBeacon`, `EddystoneFrame` (namespace/instance/EID/encoded URL octets) and `UuidList` (raw bytes), and therefore `Summary`'s `Debug`, prints beacon identifiers and payload octets. Package AGENTS.md says `Debug` must not print opaque payload octets; decide whether beacon identifiers count and redact if so.
   - Possible `clippy::needless_lifetimes` on `impl<'a> AdIter<'a>` (`src/iter.rs`) under newer Clippy with `-D warnings`; not a compile error.
+
+## Follow-up (followup-01)
+
+- Date: 2026-12-19. Validation: **NOT_RUN** (authoring only; nothing compiled or executed).
+- Changed: manual redacting `Debug` for `IBeacon`, `EddystoneFrame`, `UuidList`, `UuidIter`
+  (`src/beacon.rs`, `src/data.rs`); `impl AdIter<'_>` in `src/iter.rs`.
+- New tests: `beacon::tests::{ibeacon_debug_redacts_identifiers, eddystone_debug_redacts_identifiers}`,
+  `data::tests::debug_redacts_uuid_list_octets`,
+  `tests/public_api.rs::summary_debug_does_not_print_beacon_identifiers`.
+  Expected strings follow the `core::fmt::DebugStruct` output format
+  (`Name { a: v, b: v }`; `finish_non_exhaustive` appends `..`).

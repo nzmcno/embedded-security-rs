@@ -153,15 +153,19 @@ fn non_arp_ethertype_is_rejected_with_value() {
 
 #[test]
 fn every_truncation_of_a_frame_is_an_error() {
+    // Copy the `const` arrays into locals so the borrowed prefixes point at
+    // a named value (no reliance on constant promotion of the autoref).
+    let frame = FRAME_REQUEST;
+    let vlan_frame = FRAME_VLAN_REQUEST;
     // 14-byte header + 28-byte packet = 42 bytes needed.
     for cut in 0..42 {
-        let prefix = FRAME_REQUEST.get(..cut).expect("in bounds");
+        let prefix = frame.get(..cut).expect("in bounds");
         assert_eq!(parse_ethernet_arp(prefix), Err(Error::Truncated), "cut {cut}");
     }
-    assert!(parse_ethernet_arp(FRAME_REQUEST.get(..42).expect("in bounds")).is_ok());
+    assert!(parse_ethernet_arp(frame.get(..42).expect("in bounds")).is_ok());
     // VLAN frame: 18-byte header + 28 = 46.
     for cut in 0..46 {
-        let prefix = FRAME_VLAN_REQUEST.get(..cut).expect("in bounds");
+        let prefix = vlan_frame.get(..cut).expect("in bounds");
         assert_eq!(parse_ethernet_arp(prefix), Err(Error::Truncated), "vlan cut {cut}");
     }
 }

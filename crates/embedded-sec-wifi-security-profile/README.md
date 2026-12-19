@@ -60,12 +60,12 @@ assert!(rsne.effective_akm_set().any_enterprise()); // default AKM 00-0F-AC:1
 
 | Advertised | Profile |
 |---|---|
-| RSN with AKM 12 (Suite B 192-bit) | `Wpa3Enterprise192` |
+| RSN with AKM 12 (Suite B 192-bit), any PMF bits (missing MFPR is a finding) | `Wpa3Enterprise192` |
 | RSN with SAE-family AKM, no PSK-family | `Wpa3Personal` |
 | RSN with SAE-family and PSK-family AKMs | `Wpa3PersonalTransition` |
-| RSN with AKM 5 and MFPR | `Wpa3Enterprise` |
-| RSN with AKM 5 plus AKM 1 or 3, MFPC, no MFPR | `Wpa3EnterpriseTransition` |
-| RSN with other 802.1X / FILS AKMs | `Wpa2Enterprise` |
+| RSN with AKM 5, no AKM 1, MFPC and MFPR, no WEP/TKIP | `Wpa3Enterprise` |
+| RSN with AKM 5 plus AKM 1 or 3, MFPC, no MFPR, no WEP/TKIP | `Wpa3EnterpriseTransition` |
+| RSN with other 802.1X / FILS AKMs (incl. AKM 1 + MFPR, AKM 1 + 5 + MFPR, AKMs 22/23) | `Wpa2Enterprise` |
 | RSN with PSK-family AKMs | `Wpa2Personal` |
 | RSN with OWE AKM only | `Owe` |
 | WPA element only | `Wpa1Personal` / `Wpa1Enterprise` / `Wpa1Other` |
@@ -82,7 +82,8 @@ assert!(rsne.effective_akm_set().any_enterprise()); // default AKM 00-0F-AC:1
 
 - Findings describe what is advertised; any transmitter can advertise anything. Nothing here proves enforcement or authenticity.
 - Profile names mirror Wi-Fi Alliance terminology but are not certification statements. Transition-mode rules paraphrase the Wi-Fi Alliance WPA3 Specification and should be re-checked against its current version.
-- AKM 24/25 (SAE-EXT-KEY) values come from post-2020 amendments; AKMs 21–23 and others are reported as `Unknown` (and trigger `UnknownAkm`). Verify the table during validation.
+- AKMs 21 (PASN), 22 (FT-802.1X-SHA384, not the Suite B one), 23 (802.1X-SHA384), 24/25 (SAE-EXT-KEY) come from post-2020 amendments and are taken from hostapd `src/common/wpa_common.h` (see `docs/design.md`), not from the standard text. PASN belongs to no profile family. Other unassigned types are `Unknown` (and trigger `UnknownAkm`). Verify the table during validation.
+- WPA3-Enterprise labels follow the WPA3 Specification sections 3.2 / 3.3 as paraphrased in the Android Open Source Project (`ScanResultUtil`); the primary specification text was not available for this review.
 - WPA element defaults (TKIP, 802.1X when fields are omitted) follow the conventional WPA specification behaviour; verify.
 - The OWE Transition Mode element is recognised by its Wi-Fi Alliance OUI/type prefix only; its BSSID/SSID payload is not parsed.
 - RSNXE (SAE hash-to-element), WPS, Hotspot 2.0, FILS details and per-STA negotiated settings are out of scope.

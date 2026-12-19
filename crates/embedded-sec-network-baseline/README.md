@@ -60,7 +60,7 @@ See `examples/allowlist.rs`.
 ## Resource use (estimates, not measurements)
 
 - `BaselineMonitor<H, D>` ≈ `16 × H + 48 × D + ~120` bytes (+ borrowed baseline, usually in flash).
-- `Deviations<M>` ≈ `56 × M + 16` bytes.
+- `Deviations<M>`: unmeasured estimate, roughly `56 × M + 16` to `64 × M + 24` bytes. The per-slot size (`size_of::<Option<Deviation>>()`) depends on pointer width (`usize` fields), `u64` alignment and enum layout; the largest variant (`HostMissing`) may round up to 64 bytes on 64-bit hosts. Measure with `size_of` on the target before choosing `M`.
 - `observe`: O(hosts + services + protocols + D). `check_missing`: O(hosts × D). No allocation, no recursion.
 
 ## Limitations and unsupported cases

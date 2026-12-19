@@ -161,7 +161,9 @@ impl UuidWidth {
 }
 
 /// A validated list of UUIDs (length is a whole multiple of the width).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+///
+/// `Debug` prints the width and the number of UUIDs, never the raw octets.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UuidList<'a> {
     width: UuidWidth,
     bytes: &'a [u8],
@@ -212,11 +214,31 @@ impl<'a> IntoIterator for UuidList<'a> {
     }
 }
 
+impl fmt::Debug for UuidList<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UuidList")
+            .field("width", &self.width)
+            .field("len", &self.len())
+            .finish_non_exhaustive()
+    }
+}
+
 /// Iterator over a [`UuidList`].
-#[derive(Debug, Clone)]
+///
+/// `Debug` prints the width and the number of remaining UUIDs only.
+#[derive(Clone)]
 pub struct UuidIter<'a> {
     width: UuidWidth,
     chunks: ChunksExact<'a, u8>,
+}
+
+impl fmt::Debug for UuidIter<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UuidIter")
+            .field("width", &self.width)
+            .field("remaining", &self.chunks.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Iterator for UuidIter<'_> {
@@ -861,6 +883,30 @@ mod tests {
         assert!(!text.contains("171")); // 0xAB
         let u = one(&[0x02, 0x42, 0x00]).decode().unwrap();
         assert!(matches!(u, AdData::Raw(s) if s.ad_type() == AdType::Unknown(0x42)));
+    }
+
+    #[test]
+    fn debug_redacts_uuid_list_octets() {
+        // Complete 128-bit list with one UUID whose octets are all 0xA7
+        // (decimal 167); Length 0x11 = AD type + 16 octets.
+        let mut p = [0xA7u8; 18];
+        p[0] = 0x11;
+        p[1] = 0x07;
+        let d = one(&p).decode().unwrap();
+        let AdData::ServiceUuids { list, .. } = d else { panic!("not a UUID list") };
+        assert_eq!(
+            std::format!("{list:?}"),
+            "UuidList { width: Bits128, len: 1, .. }"
+        );
+        let iter = list.iter();
+        assert_eq!(
+            std::format!("{iter:?}"),
+            "UuidIter { width: Bits128, remaining: 1, .. }"
+        );
+        let text = std::format!("{d:?}");
+        for needle in ["167", "A7", "a7"] {
+            assert!(!text.contains(needle), "{needle} leaked in {text}");
+        }
     }
 
     #[test]
