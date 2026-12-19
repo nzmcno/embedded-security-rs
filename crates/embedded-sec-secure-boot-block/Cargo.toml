@@ -1,0 +1,27 @@
+[package]
+name = "embedded-sec-secure-boot-block"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Read-only, heap-free parser for ESP32-S3 RSA Secure Boot v2 signature blocks (no verification). Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "esp32", "secure-boot", "security"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+# SHA-256 key digest of the public-key material (compare with eFuse digests).
+sha2 = ["dep:sha2"]
+
+[dependencies]
+# sha2 0.10.x: MSRV 1.72, edition 2021 (sha2 0.11 needs Rust 1.85 — not used).
+sha2 = { version = "0.10", default-features = false, optional = true }
+
+[dev-dependencies]
+# Host-only. proptest MSRV (1.88) is accepted for host tests only.
+proptest = { version = "1", default-features = false, features = ["std"] }

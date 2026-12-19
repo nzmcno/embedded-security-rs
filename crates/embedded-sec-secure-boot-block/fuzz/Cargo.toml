@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-secure-boot-block-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-secure-boot-block = { path = "..", features = ["sha2"] }
+
+[[bin]]
+name = "parse_sector"
+path = "fuzz_targets/parse_sector.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this package out of the repository's root workspace.
+[workspace]
