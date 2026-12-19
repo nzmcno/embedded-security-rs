@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-ssdp-observation-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-ssdp-observation]
+path = ".."
+
+[[bin]]
+name = "parse_validate_observe"
+path = "fuzz_targets/parse_validate_observe.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this crate out of the repository's convenience workspace.
+[workspace]

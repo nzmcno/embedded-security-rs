@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-mdns-inventory"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded no_std mDNS/DNS-SD record reader, service inventory and findings for supplied messages. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "mdns", "dns-sd"]
+categories = ["no-std", "embedded", "parser-implementations", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved: no allocation-dependent API exists yet.
+alloc = []
+# Reserved: implies `alloc`.
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
