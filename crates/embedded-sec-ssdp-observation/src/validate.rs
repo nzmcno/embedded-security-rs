@@ -206,6 +206,9 @@ pub struct SsdpPolicy {
     /// search responses (UDA 1.1 and later). Default `false` because many
     /// UDA 1.0 devices omit them.
     pub require_uda11_headers: bool,
+    /// Require `CPFN.UPNP.ORG` in multicast `M-SEARCH` (UDA 2.0 §1.3.2).
+    /// Default `false` because UDA 1.0/1.1 control points never send it.
+    pub require_uda20_cpfn: bool,
     /// Smallest acceptable `MX`. Default 1.
     pub mx_min: u32,
     /// Largest acceptable `MX`. Default 5.
@@ -221,6 +224,7 @@ impl SsdpPolicy {
             max_location_len: 256,
             flag_non_private_location: true,
             require_uda11_headers: false,
+            require_uda20_cpfn: false,
             mx_min: 1,
             mx_max: 5,
         }
@@ -255,6 +259,15 @@ impl SsdpPolicy {
     pub const fn with_require_uda11_headers(self, require_uda11_headers: bool) -> Self {
         Self {
             require_uda11_headers,
+            ..self
+        }
+    }
+
+    /// Enables or disables the UDA 2.0 `CPFN.UPNP.ORG` requirement for
+    /// multicast `M-SEARCH`.
+    pub const fn with_require_uda20_cpfn(self, require_uda20_cpfn: bool) -> Self {
+        Self {
+            require_uda20_cpfn,
             ..self
         }
     }
@@ -325,7 +338,8 @@ const NONE: &[K] = &[];
 /// alive: HOST, CACHE-CONTROL, LOCATION, NT, NTS, SERVER, USN;
 /// byebye: HOST, NT, NTS, USN; update: HOST, LOCATION, NT, NTS, USN,
 /// BOOTID, CONFIGID, NEXTBOOTID; M-SEARCH: HOST, MAN, ST and, when sent to
-/// the multicast address, MX; 200 response: CACHE-CONTROL, EXT, LOCATION,
+/// the multicast address, MX (and, with `require_uda20_cpfn`,
+/// CPFN.UPNP.ORG); 200 response: CACHE-CONTROL, EXT, LOCATION,
 /// SERVER, ST, USN. With `require_uda11_headers`, alive, byebye and
 /// responses also need BOOTID and CONFIGID.
 pub fn validate<const H: usize, F: FnMut(Finding)>(
@@ -457,6 +471,9 @@ fn check_msearch<const H: usize>(msg: &SsdpMessage<'_, H>, policy: &SsdpPolicy, 
         None if multicast => em.emit(FindingKind::MissingHeader(K::Mx)),
         None => {}
     }
+    if policy.require_uda20_cpfn && multicast && msg.get(K::Cpfn).is_none() {
+        em.emit(FindingKind::MissingHeader(K::Cpfn));
+    }
 }
 
 fn check_usn<const H: usize>(msg: &SsdpMessage<'_, H>, type_value: Option<&[u8]>, em: &mut Emitter<'_>) {
@@ -578,6 +595,24 @@ mod tests {
         assert_eq!(run(base("0").as_bytes(), &p), [FindingKind::MxOutOfRange(0)]);
         assert_eq!(run(base("6").as_bytes(), &p), [FindingKind::MxOutOfRange(6)]);
         assert_eq!(run(base("x").as_bytes(), &p), [FindingKind::MxInvalid]);
+    }
+
+    #[test]
+    fn cpfn_required_only_when_enabled_and_multicast() {
+        let multicast = b"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nST: ssdp:all\r\nMX: 2\r\n\r\n";
+        let with_cpfn = b"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nST: ssdp:all\r\nMX: 2\r\nCPFN.UPNP.ORG: Example CP\r\n\r\n";
+        let unicast = b"M-SEARCH * HTTP/1.1\r\nHOST: 192.0.2.10:1900\r\nMAN: \"ssdp:discover\"\r\nST: ssdp:all\r\n\r\n";
+        let off = SsdpPolicy::new();
+        let on = SsdpPolicy::new().with_require_uda20_cpfn(true);
+        assert!(run(multicast, &off).is_empty());
+        assert_eq!(run(multicast, &on), [FindingKind::MissingHeader(K::Cpfn)]);
+        assert!(run(with_cpfn, &on).is_empty());
+        // Unicast M-SEARCH: neither MX nor CPFN is required.
+        assert!(run(unicast, &on).is_empty());
+        assert_eq!(
+            Finding::new(FindingKind::MissingHeader(K::Cpfn)).to_string(),
+            "SSDP-MISSING-HEADER (CPFN.UPNP.ORG)"
+        );
     }
 
     #[test]

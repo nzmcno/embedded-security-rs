@@ -67,3 +67,10 @@ cd fuzz && cargo +nightly fuzz run parse_validate_observe -- -max_total_time=600
   more than 10 digits even if they are zero-padded. UDA 2.0 marks BOOTID and
   CONFIGID "Required" on alive; the default policy does not require them
   (documented design choice).
+
+## Follow-up (coordinator)
+
+- Added opt-in UDA 2.0 `CPFN.UPNP.ORG` requirement for multicast `M-SEARCH`
+  (`require_uda20_cpfn`, default `false`) and the `KnownHeader::Cpfn`
+  variant; test `cpfn_required_only_when_enabled_and_multicast`. Not
+  compiled, not run. Validation: NOT_RUN.

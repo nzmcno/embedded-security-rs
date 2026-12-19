@@ -68,7 +68,9 @@ See `examples/observe.rs`.
   independent reviewer against the 2020-04-17 OCF PDF); larger 31-bit values
   are reserved, so they are reported as `ConfigIdInvalid`.
 - UDA 2.0 §1.3.2 marks `CPFN.UPNP.ORG` as required in multicast `M-SEARCH`;
-  this crate does not model that header and does not report its absence.
+  its absence is reported only with `SsdpPolicy::with_require_uda20_cpfn(true)`
+  (default off, because UDA 1.0/1.1 control points never send it). Unicast
+  `M-SEARCH` is not checked for it.
 
 ## Reused crates vs. new code
 

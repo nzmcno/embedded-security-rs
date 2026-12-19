@@ -197,11 +197,14 @@ pub enum KnownHeader {
     SearchPort,
     /// `SECURELOCATION.UPNP.ORG`.
     SecureLocation,
+    /// `CPFN.UPNP.ORG` (UDA 2.0 control point friendly name, sent in
+    /// `M-SEARCH`).
+    Cpfn,
 }
 
 impl KnownHeader {
     /// Every known header, in a fixed order.
-    pub const ALL: [KnownHeader; 18] = [
+    pub const ALL: [KnownHeader; 19] = [
         Self::Host,
         Self::CacheControl,
         Self::Location,
@@ -220,6 +223,7 @@ impl KnownHeader {
         Self::NextBootId,
         Self::SearchPort,
         Self::SecureLocation,
+        Self::Cpfn,
     ];
 
     /// Canonical header name.
@@ -243,6 +247,7 @@ impl KnownHeader {
             Self::NextBootId => "NEXTBOOTID.UPNP.ORG",
             Self::SearchPort => "SEARCHPORT.UPNP.ORG",
             Self::SecureLocation => "SECURELOCATION.UPNP.ORG",
+            Self::Cpfn => "CPFN.UPNP.ORG",
         }
     }
 
