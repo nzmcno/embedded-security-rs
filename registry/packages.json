@@ -626,7 +626,13 @@
       "validation": "NOT_RUN",
       "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
       "files": 23,
-      "tests": "RFC 8949 App. A vectors, RFC 8259 escapes, misuse errors, sink exhaustion, proptest"
+      "tests": "RFC 8949 App. A vectors, RFC 8259 escapes, misuse errors, sink exhaustion, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-15",
+        "definite_errors_fixed": "1 (MSRV note)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-15.md"
+      }
     },
     {
       "name": "embedded-sec-resource-budget",
@@ -640,7 +646,13 @@
       "validation": "NOT_RUN",
       "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
       "files": 22,
-      "tests": "boundaries, atomic failure, sub-budget chains, clock edge cases, proptest"
+      "tests": "boundaries, atomic failure, sub-budget chains, clock edge cases, proptest",
+      "independent_review": {
+        "reviewer": "reviewer-15",
+        "definite_errors_fixed": "1 (MSRV note)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-15.md"
+      }
     },
     {
       "name": "embedded-sec-rfid-format-inspect",
@@ -694,7 +706,13 @@
       "validation": "NOT_RUN",
       "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
       "files": 24,
-      "tests": "CRC KAT and bit flips, offsets, boundaries, slot classification, proptest, fuzz"
+      "tests": "CRC KAT and bit flips, offsets, boundaries, slot classification, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-15",
+        "definite_errors_fixed": "1 (MSRV note)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-15.md"
+      }
     },
     {
       "name": "embedded-sec-serial-records",

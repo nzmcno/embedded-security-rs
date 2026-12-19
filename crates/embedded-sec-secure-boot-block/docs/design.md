@@ -36,7 +36,7 @@ See README.
 `Error::{Truncated{needed, available}, BadMagic(u8), UnsupportedVersion(u8), CrcMismatch{stored, computed}}`, `Copy + Eq + Hash + Display + core::error::Error`, `#[non_exhaustive]`.
 
 ## Dependencies and features
-`sha2` 0.10 optional (MSRV 1.72; 0.11 deliberately not used because it needs Rust 1.85).
+`sha2` 0.10 optional (sha2 0.10.9: edition 2018, README MSRV 1.41; 0.11 deliberately not used because it needs Rust 1.85).
 
 ## Threat model
 Untrusted image bytes. CRC is not authentication. Consumers must never present `Valid` as

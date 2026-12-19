@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Unit tests for rejoin-request type 2 (field decode, 18/20-octet lengths,
+  truncation inside RJcount0) and unknown rejoin types (minimum MHDR + type +
+  MIC, no DevEUI/counter decoded). Coverage gap raised by reviewer-18. Not run.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

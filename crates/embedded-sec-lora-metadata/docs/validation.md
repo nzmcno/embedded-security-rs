@@ -57,3 +57,9 @@ cd fuzz && cargo +nightly fuzz run analyze -- -max_total_time=600
 - Open issues (none blocking):
   - The proptest MSRV (1.88) is above the library's 1.81. This applies to the host-side tests only and is accepted by the standards.
   - The tests do not cover the 1.1 rejoin type 2, or a rejoin type that is not 0, 1 or 2.
+
+## Follow-up (coordinator)
+
+- Added `rejoin_type2_fields` and `rejoin_unknown_type` unit tests in
+  `src/phy.rs` (hand-derived fixtures documented inline). Not compiled, not
+  run. Validation: NOT_RUN.

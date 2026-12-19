@@ -548,4 +548,72 @@ mod tests {
             Err(Error::InvalidLength)
         );
     }
+
+    #[test]
+    fn rejoin_type2_fields() {
+        // MHDR 0xC0 (MType 110), type 2, NetID 01 02 03, DevEUI little-endian
+        // 08 07 06 05 04 03 02 01 (= 0x0102_0304_0506_0708), RJcount0
+        // little-endian 34 12 (= 0x1234), MIC A1..A4: 1+1+3+8+2+4 = 19 octets.
+        let b = [
+            0xC0, 0x02, 0x01, 0x02, 0x03, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0x34,
+            0x12, 0xA1, 0xA2, 0xA3, 0xA4,
+        ];
+        let Ok(PhyPayload::RejoinRequest(rj)) = parse_phy_payload(&b, LorawanVersion::V1_1) else {
+            panic!("expected a type 2 rejoin-request");
+        };
+        assert_eq!(rj.rejoin_type, 2);
+        assert_eq!(rj.dev_eui, Some(Eui64::new(0x0102_0304_0506_0708)));
+        assert_eq!(rj.rj_count, Some(0x1234));
+        assert_eq!(rj.len, 19);
+        // Type 2 shares the type 0 layout: 18 and 20 octets are wrong lengths.
+        assert_eq!(
+            parse_phy_payload(&b[..18], LorawanVersion::V1_1),
+            Err(Error::InvalidLength)
+        );
+        let mut long = [0u8; 20];
+        long[..19].copy_from_slice(&b);
+        assert_eq!(
+            parse_phy_payload(&long, LorawanVersion::V1_1),
+            Err(Error::InvalidLength)
+        );
+        // Cut inside RJcount0 (MHDR + type + NetID + DevEUI + 1 = 14 octets).
+        assert_eq!(
+            parse_phy_payload(&b[..14], LorawanVersion::V1_1),
+            Err(Error::Truncated)
+        );
+    }
+
+    #[test]
+    fn rejoin_unknown_type() {
+        // Type 3 is not defined: only MHDR, type and a 4-octet MIC are required,
+        // and no DevEUI or counter is decoded.
+        let b = [0xC0, 0x03, 0xA1, 0xA2, 0xA3, 0xA4];
+        assert_eq!(
+            parse_phy_payload(&b, LorawanVersion::V1_1),
+            Ok(PhyPayload::RejoinRequest(RejoinRequest {
+                rejoin_type: 3,
+                dev_eui: None,
+                rj_count: None,
+                len: 6,
+            }))
+        );
+        let mut longer = [0u8; 12];
+        longer[0] = 0xC0;
+        longer[1] = 0xFF;
+        let Ok(PhyPayload::RejoinRequest(rj)) = parse_phy_payload(&longer, LorawanVersion::V1_1)
+        else {
+            panic!("expected an unknown-type rejoin-request");
+        };
+        assert_eq!((rj.rejoin_type, rj.dev_eui, rj.rj_count, rj.len), (0xFF, None, None, 12));
+        // One octet short of MHDR + type + MIC.
+        assert_eq!(
+            parse_phy_payload(&b[..5], LorawanVersion::V1_1),
+            Err(Error::Truncated)
+        );
+        // Only the MHDR: the type octet itself is missing.
+        assert_eq!(
+            parse_phy_payload(&b[..1], LorawanVersion::V1_1),
+            Err(Error::Truncated)
+        );
+    }
 }
