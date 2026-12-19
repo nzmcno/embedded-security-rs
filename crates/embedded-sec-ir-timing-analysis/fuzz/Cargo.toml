@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-ir-timing-analysis-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-ir-timing-analysis]
+path = ".."
+
+# Keep this harness out of the repository's convenience workspace.
+[workspace]
+
+[[bin]]
+name = "analyze_train"
+path = "fuzz_targets/analyze_train.rs"
+test = false
+doc = false
+bench = false

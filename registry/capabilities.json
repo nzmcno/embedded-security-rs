@@ -1409,85 +1409,118 @@
       "package": "embedded-sec-storage-records",
       "priority": "P2",
       "scope": "Power-loss-aware record format research; reuse existing storage",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "REUSE",
+      "evidence": [
+        "https://crates.io/crates/sequential-storage",
+        "https://docs.rs/sequential-storage/8.0.2/sequential_storage/",
+        "https://crates.io/crates/ekv",
+        "https://crates.io/crates/tickv"
+      ],
+      "gap": "None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over NorFlash (MSRV 1.87, firmware composition only); hardware power-cut validation pending.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-23",
       "repo": null,
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "SPECIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     },
     {
       "id": "firmware-verification-adapter",
       "package": "embedded-sec-firmware-verification-adapter",
       "priority": "P2",
       "scope": "Integrate established verification APIs; no new crypto",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html",
+        "https://crates.io/crates/espsign",
+        "https://crates.io/crates/rsa",
+        "https://reveng.sourceforge.io/crc-catalogue/17plus.htm#crc.cat.crc-32-iso-hdlc"
+      ],
+      "gap": "No heap-free panic-free parser for the three RSA Secure Boot v2 signature slots; verification deferred (espsign needs alloc; on-device = HARDWARE_REQUIRED).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-23",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-secure-boot-block",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     },
     {
       "id": "radio-observation-adapter",
       "package": "embedded-sec-radio-observation-adapter",
       "priority": "P2",
       "scope": "Hardware-specific receive-only metadata adapter where supported",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "HARDWARE_REQUIRED",
+      "evidence": [
+        "https://crates.io/crates/esp-radio",
+        "https://crates.io/crates/esp-wifi",
+        "https://crates.io/crates/trouble-host",
+        "https://crates.io/crates/bt-hci"
+      ],
+      "gap": "Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt-hci 0.9/0.10 skew; cannot verify without hardware.",
       "target": "ESP32_ADAPTER",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-23",
       "repo": null,
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "SPECIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     },
     {
       "id": "report-export",
       "package": "embedded-sec-report-export",
       "priority": "P2",
       "scope": "Streaming JSON/CBOR/text report output",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/serde-json-core",
+        "https://crates.io/crates/emjson",
+        "https://crates.io/crates/minicbor",
+        "https://www.rfc-editor.org/rfc/rfc8259",
+        "https://www.rfc-editor.org/rfc/rfc8949"
+      ],
+      "gap": "No no_std streaming JSON writer that rejects invalid nesting; minicbor BlueOak-1.0.0 pending review so a small CBOR subset was written.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-23",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-report-export",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     },
     {
       "id": "resource-budget",
       "package": "embedded-sec-resource-budget",
       "priority": "P2",
       "scope": "Bounded resource accounting and diagnostic counters",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/reliakit-ratelimit",
+        "https://crates.io/crates/throttle-machines",
+        "https://crates.io/crates/qubit-budget",
+        "https://crates.io/crates/portable-atomic"
+      ],
+      "gap": "No dependency-free crate at MSRV 1.81 combining nested budgets, step meter, counters/gauges, registry and token bucket.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-23",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-resource-budget",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     },
     {
       "id": "protocol-fixtures",
@@ -1495,16 +1528,18 @@
       "priority": "P2",
       "scope": "Reusable synthetic fixtures if duplication justifies a package",
       "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
-      "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "evidence": [
+        "crates/*/tests survey 2026-12-19"
+      ],
+      "gap": "Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one protocol.",
+      "target": "HOST_ONLY",
+      "license_review": "DONE",
       "owner": "agent-23",
       "repo": null,
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "SPECIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85"
     }
   ]
 }

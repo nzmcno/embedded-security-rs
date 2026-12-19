@@ -1,0 +1,34 @@
+[package]
+name = "embedded-sec-serial-records"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded no_std serial log framing, redaction and link diagnostics, plus streaming SLIP/COBS frame decoders. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "serial", "slip", "cobs"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no allocation-dependent API exists yet.
+alloc = []
+std = ["alloc"]
+# Streaming COBS decoding via the established `cobs` crate.
+cobs = ["dep:cobs"]
+
+[dependencies]
+# 0.4.x: edition 2021, no declared rust-version. 0.5.x requires Rust 1.86/1.87 (edition 2024),
+# above this package's MSRV. `default-features = false` keeps it no_std (default is "std").
+cobs = { version = "0.4", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[example]]
+name = "uart_log"
+
+[package.metadata.docs.rs]
+all-features = true

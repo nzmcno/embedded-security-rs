@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-35 packages authored; validation NOT_RUN for all.
+38 packages authored; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 |---|---|---|---|---|---|
@@ -54,6 +54,9 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-service-inventory`](crates/embedded-sec-service-inventory/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-06 |
 | [`embedded-sec-signal-statistics`](crates/embedded-sec-signal-statistics/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-signature-match`](crates/embedded-sec-signature-match/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-report-export`](crates/embedded-sec-report-export/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-resource-budget`](crates/embedded-sec-resource-budget/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 
 ### Capabilities without a package (yet)
 
@@ -77,12 +80,9 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | ssdp-observation | P1 | RESEARCH | CLAIMED |  |
 | usb-descriptor-audit | P1 | RESEARCH | CLAIMED |  |
 | zigbee-metadata | P1 | RESEARCH | CLAIMED |  |
-| firmware-verification-adapter | P2 | RESEARCH | CLAIMED |  |
-| protocol-fixtures | P2 | RESEARCH | CLAIMED |  |
-| radio-observation-adapter | P2 | RESEARCH | CLAIMED |  |
-| report-export | P2 | RESEARCH | CLAIMED |  |
-| resource-budget | P2 | RESEARCH | CLAIMED |  |
-| storage-records | P2 | RESEARCH | CLAIMED |  |
+| protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
+| radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
+| storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 <!-- END GENERATED PACKAGES -->
 
 ## Layout

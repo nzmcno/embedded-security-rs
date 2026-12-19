@@ -441,6 +441,34 @@
       }
     },
     {
+      "name": "embedded-sec-report-export",
+      "capability": "report-export",
+      "path": "crates/embedded-sec-report-export",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-report-export",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
+      "files": 23,
+      "tests": "RFC 8949 App. A vectors, RFC 8259 escapes, misuse errors, sink exhaustion, proptest"
+    },
+    {
+      "name": "embedded-sec-resource-budget",
+      "capability": "resource-budget",
+      "path": "crates/embedded-sec-resource-budget",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-resource-budget",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
+      "files": 22,
+      "tests": "boundaries, atomic failure, sub-budget chains, clock edge cases, proptest"
+    },
+    {
       "name": "embedded-sec-rfid-format-inspect",
       "capability": "rfid-format-inspect",
       "path": "crates/embedded-sec-rfid-format-inspect",
@@ -467,6 +495,20 @@
       "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
       "files": 24,
       "tests": "CIDR edges, DNS suffix, window, deny precedence incl. IPv4-mapped, budgets, token bucket, proptest vs reference, fuzz"
+    },
+    {
+      "name": "embedded-sec-secure-boot-block",
+      "capability": "firmware-verification-adapter",
+      "path": "crates/embedded-sec-secure-boot-block",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-secure-boot-block",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
+      "files": 24,
+      "tests": "CRC KAT and bit flips, offsets, boundaries, slot classification, proptest, fuzz"
     },
     {
       "name": "embedded-sec-service-inventory",

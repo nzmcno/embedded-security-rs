@@ -141,7 +141,8 @@
         "embedded-sec-wifi-inventory",
         "embedded-sec-capture-redaction",
         "embedded-sec-audit-records",
-        "embedded-sec-evidence-manifest"
+        "embedded-sec-evidence-manifest",
+        "embedded-sec-firmware-verification-adapter"
       ]
     },
     {
