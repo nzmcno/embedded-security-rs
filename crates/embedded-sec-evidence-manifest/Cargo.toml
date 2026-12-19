@@ -1,0 +1,31 @@
+[package]
+name = "embedded-sec-evidence-manifest"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded evidence manifest model with canonical JSON and sha256sum-format serialization for no_std. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "forensics", "manifest"]
+categories = ["no-std", "embedded", "encoding"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no additional API in 0.1.0.
+alloc = []
+# Reserved; implies `alloc`. No additional API in 0.1.0.
+std = ["alloc"]
+# Manifest self-digest (SHA-256 of the canonical JSON) via RustCrypto `sha2`.
+sha2 = ["dep:sha2"]
+
+[dependencies]
+subtle = { version = "2.6", default-features = false }
+sha2 = { version = "0.10", default-features = false, optional = true }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[example]]
+name = "build_manifest"

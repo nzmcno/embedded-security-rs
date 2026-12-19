@@ -1,0 +1,31 @@
+[package]
+name = "embedded-sec-signature-match-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-signature-match]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "hex_pattern"
+path = "fuzz_targets/hex_pattern.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "chunked_scan"
+path = "fuzz_targets/chunked_scan.rs"
+test = false
+doc = false
+bench = false

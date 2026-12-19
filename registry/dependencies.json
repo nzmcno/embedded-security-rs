@@ -105,6 +105,17 @@
     },
     {
       "name": "serde",
+      "version": "1",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-audit-findings",
+        "embedded-sec-audit-records",
+        "embedded-sec-scope-policy"
+      ]
+    },
+    {
+      "name": "serde",
       "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": true,
@@ -128,7 +139,8 @@
       "optional_or_dev": true,
       "used_by": [
         "embedded-sec-wifi-inventory",
-        "embedded-sec-capture-redaction"
+        "embedded-sec-capture-redaction",
+        "embedded-sec-audit-records"
       ]
     },
     {

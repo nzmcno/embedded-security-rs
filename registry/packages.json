@@ -39,6 +39,34 @@
       "tests": "~26 incl. NIST SHA-256/512/1 KATs, limits, hex, proptest chunk invariance"
     },
     {
+      "name": "embedded-sec-audit-findings",
+      "capability": "audit-findings",
+      "path": "crates/embedded-sec-audit-findings",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-audit-findings",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
+      "files": 24,
+      "tests": "code boundaries, redaction matrix, dedup, sort, RFC 8259 escapes, proptest"
+    },
+    {
+      "name": "embedded-sec-audit-records",
+      "capability": "audit-records",
+      "path": "crates/embedded-sec-audit-records",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-audit-records",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
+      "files": 23,
+      "tests": "hand-derived frames, round trips, truncation sweeps, ring policies, chain tamper cases, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-ble-ad-analysis",
       "capability": "ble-ad-analysis",
       "path": "crates/embedded-sec-ble-ad-analysis",
@@ -339,6 +367,20 @@
       "commit": "da6b462aa1e363eab1ac7ada800ece035817461971c54a38bee4dff20a93a7d1",
       "files": 25,
       "tests": "ATQA/SAK/UID/BCC/cascade/ATS units with hand derivations, integration per finding, proptest, 2 fuzz targets"
+    },
+    {
+      "name": "embedded-sec-scope-policy",
+      "capability": "scope-policy",
+      "path": "crates/embedded-sec-scope-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-scope-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ea357f31dbd7e95d49409a5283d63d28a934c49eb760588f88d928a1ba89176b",
+      "files": 24,
+      "tests": "CIDR edges, DNS suffix, window, deny precedence incl. IPv4-mapped, budgets, token bucket, proptest vs reference, fuzz"
     },
     {
       "name": "embedded-sec-service-inventory",

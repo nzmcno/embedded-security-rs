@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-evidence-manifest-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-evidence-manifest]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "sha256sum_lines"
+path = "fuzz_targets/sha256sum_lines.rs"
+test = false
+doc = false
+bench = false

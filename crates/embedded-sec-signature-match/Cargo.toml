@@ -1,0 +1,27 @@
+[package]
+name = "embedded-sec-signature-match"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded streaming matching of wildcard byte patterns against caller-supplied benign rules (tiny YARA-inspired subset, not YARA-compatible) for no_std. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "pattern", "signature"]
+categories = ["no-std", "embedded", "algorithms"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no additional API in 0.1.0.
+alloc = []
+# Reserved; implies `alloc`. No additional API in 0.1.0.
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[example]]
+name = "scan_markers"
