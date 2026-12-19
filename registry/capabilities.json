@@ -25,34 +25,79 @@
       "package": "embedded-sec-wifi-channel-metrics",
       "priority": "P0",
       "scope": "Bounded channel and RSSI summaries from supplied observations",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/sergii-ziborov/radiochron",
+        "https://crates.io/crates/ieee80211",
+        "https://crates.io/crates/embedded-stats-f32",
+        "https://crates.io/crates/welford",
+        "https://crates.io/crates/wifi_scan"
+      ],
+      "gap": "No no_std, heap-free, const-generic per-channel RSSI/noise/SNR statistics with histogram, caller-clock sliding window, 2.4 GHz overlap heuristic and deterministic channel ranking (closest, radiochron 0.6.0, needs alloc+serde_json and std for analysis).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-02",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-channel-metrics",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02"
     },
     {
       "id": "wifi-inventory",
       "package": "embedded-sec-wifi-inventory",
       "priority": "P0",
       "scope": "Bounded AP inventory with privacy-aware identifiers",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/sergii-ziborov/radiochron",
+        "https://github.com/svartalf/rust-macaddr",
+        "https://github.com/abaumhauer/eui48",
+        "https://github.com/GamePad64/advmac",
+        "https://crates.io/crates/hmac",
+        "https://crates.io/crates/sha2"
+      ],
+      "gap": "No no_std fixed-capacity AP table keyed by BSSID with eviction/expiry, sorted iteration and privacy export (BSSID masking, SSID suppression, keyed HMAC pseudonyms); MAC crates are types only.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-02",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-inventory",
+      "dependencies": [
+        {
+          "name": "hmac",
+          "version": "0.12",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "zeroize",
+          "version": ">=1.6, <1.9",
+          "license": "Apache-2.0 OR MIT",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": "dev"
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02"
     },
     {
       "id": "wifi-ie-analysis",

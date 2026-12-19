@@ -3,5 +3,34 @@
   "updated": "2026-12-19",
   "repository": "https://github.com/nzmcno/embedded-security-rs",
   "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
-  "packages": []
+  "packages": [
+    {
+      "name": "embedded-sec-wifi-channel-metrics",
+      "capability": "wifi-channel-metrics",
+      "path": "crates/embedded-sec-wifi-channel-metrics",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-channel-metrics",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02",
+      "files": 24,
+      "tests": "unit tests per module; integration survey with hand-derived values; proptest never-panic/invariants"
+    },
+    {
+      "name": "embedded-sec-wifi-inventory",
+      "capability": "wifi-inventory",
+      "path": "crates/embedded-sec-wifi-inventory",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-inventory",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "05cb8d0ab898acacc4188e90a5237274c1d8793e4a061129c2e8616f3ede2b02",
+      "files": 23,
+      "tests": "unit + integration lifecycle/export-privacy; feature-gated pseudonymize; proptest op sequences"
+    }
+  ]
 }

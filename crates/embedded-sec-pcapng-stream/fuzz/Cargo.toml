@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-pcapng-stream-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-pcapng-stream]
+path = ".."
+
+[[bin]]
+name = "parse_blocks"
+path = "fuzz_targets/parse_blocks.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this crate out of the repository's convenience workspace.
+[workspace]

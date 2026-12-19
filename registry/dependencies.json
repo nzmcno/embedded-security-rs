@@ -2,5 +2,43 @@
   "schema": 1,
   "updated": "2026-12-19",
   "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled.",
-  "dependencies": []
+  "dependencies": [
+    {
+      "name": "hmac",
+      "version": "0.12",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-wifi-inventory"
+      ]
+    },
+    {
+      "name": "proptest",
+      "version": "1",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": "dev",
+      "used_by": [
+        "embedded-sec-wifi-channel-metrics",
+        "embedded-sec-wifi-inventory"
+      ]
+    },
+    {
+      "name": "sha2",
+      "version": "0.10",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-wifi-inventory"
+      ]
+    },
+    {
+      "name": "zeroize",
+      "version": ">=1.6, <1.9",
+      "license": "Apache-2.0 OR MIT",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-wifi-inventory"
+      ]
+    }
+  ]
 }
