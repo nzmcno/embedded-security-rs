@@ -60,7 +60,7 @@ See `examples/assess.rs` (authored, not executed).
 | `NTP-UNSYNCHRONIZED-STRATUM` | Medium | stratum 16 |
 | `NTP-RESERVED-STRATUM` | Low | stratum 17–255 |
 | `NTP-LEAP-UNSYNCHRONIZED` | Medium | LI = 3 in a non-KoD mode 1/2/4/5 packet |
-| `NTP-ZERO-TRANSMIT` / `NTP-ZERO-RECEIVE` | Low | zero T3 / zero T2 in a server response |
+| `NTP-ZERO-TRANSMIT` / `NTP-ZERO-RECEIVE` | Low | zero T3 in any non-KoD packet (RFC 5905 §8 treats it as invalid) / zero T2 in a server response |
 | `NTP-ORIGIN-MISMATCH` | High | origin ≠ caller's T1 |
 | `NTP-UNEXPECTED-MODE` | Low | exchange supplied but packet is not mode 4 |
 | `NTP-NEGATIVE-DELAY` | Low | computed delay < 0 |

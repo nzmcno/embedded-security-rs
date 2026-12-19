@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- README and rustdoc: `NTP-ZERO-TRANSMIT` applies to non-KoD packets of any
+  mode, matching the code (reviewer-21 open item). Docs only.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source: NTPv3/v4 header decoding (modes 0–5), mode 6

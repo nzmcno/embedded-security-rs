@@ -37,7 +37,8 @@ pub enum FindingKind {
     ReservedStratum(u8),
     /// Leap indicator 3 (unsynchronized) in a server-like, non-KoD packet.
     LeapUnsynchronized,
-    /// Transmit timestamp is zero (RFC 5905 §8: packet invalid).
+    /// Transmit timestamp is zero in a non-KoD packet of any mode (RFC 5905
+    /// §8: packet invalid).
     ZeroTransmitTimestamp,
     /// Server response with a zero receive timestamp.
     ZeroReceiveTimestamp,
