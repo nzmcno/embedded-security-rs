@@ -49,3 +49,9 @@ cargo +1.81 check --no-default-features   # MSRV check of the library (dev-deps 
 - Open issues:
   - `tests/properties.rs` uses `any::<String>()`. proptest generates this from the `\PC*` regex, so control characters are probably not exercised there. The deterministic unit tests cover them.
   - The `serde_json` licence is UNVERIFIED at an exact version (dev-only).
+
+## Follow-up (coordinator)
+
+- `tests/properties.rs`: string strategies now include control, DEL, NEL,
+  quote, backslash and bidi-override characters (reviewer-15 open item).
+  Not compiled, not run. Validation: NOT_RUN.

@@ -46,14 +46,36 @@ enum Op {
     Null,
 }
 
+/// Strings drawn from the whole `char` range. `any::<String>()` is `\PC*`
+/// (no control characters), which would never exercise escaping or
+/// terminal-control sanitisation; `any::<char>()` includes control and
+/// bidirectional-override characters.
+fn text() -> impl Strategy<Value = String> {
+    proptest::collection::vec(any::<char>(), 0..48).prop_map(|v| v.into_iter().collect())
+}
+
+/// Strings built only from characters that must be escaped or replaced.
+fn hostile_text() -> impl Strategy<Value = String> {
+    let special = prop_oneof![
+        (0u32..0x20).prop_map(|c| char::from_u32(c).unwrap_or('\0')),
+        Just('\u{7F}'),
+        Just('\u{85}'),
+        Just('"'),
+        Just('\\'),
+        Just('\u{202E}'),
+        Just('\u{2066}'),
+    ];
+    proptest::collection::vec(special, 1..32).prop_map(|v| v.into_iter().collect())
+}
+
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         Just(Op::BeginObject),
         Just(Op::EndObject),
         Just(Op::BeginArray),
         Just(Op::EndArray),
-        any::<String>().prop_map(Op::Key),
-        any::<String>().prop_map(Op::Str),
+        text().prop_map(Op::Key),
+        text().prop_map(Op::Str),
         any::<u64>().prop_map(Op::U64),
         any::<i64>().prop_map(Op::I64),
         Just(Op::Null),
@@ -62,11 +84,13 @@ fn op() -> impl Strategy<Value = Op> {
 
 proptest! {
     #[test]
-    fn json_string_round_trips(s in any::<String>()) {
+    fn json_string_round_trips(s in prop_oneof![any::<String>(), text(), hostile_text()]) {
         let mut out = String::new();
         let mut j = JsonWriter::<_, 1>::new(&mut out);
         j.str(&s).unwrap();
         j.finish().unwrap();
+        // RFC 8259 §7: no unescaped U+0000..U+001F in the output.
+        prop_assert!(!out.chars().any(|c| u32::from(c) < 0x20), "raw control: {:?}", out);
         let back: String = serde_json::from_str(&out).unwrap();
         prop_assert_eq!(back, s);
     }
@@ -137,7 +161,11 @@ proptest! {
     }
 
     #[test]
-    fn table_lines_have_bounded_width(cells in proptest::collection::vec(any::<String>(), 2), w0 in 1u8..20, w1 in 1u8..20) {
+    fn table_lines_have_bounded_width(
+        cells in proptest::collection::vec(prop_oneof![any::<String>(), text(), hostile_text()], 2),
+        w0 in 1u8..20,
+        w1 in 1u8..20
+    ) {
         let mut out = String::new();
         let mut t = TableWriter::new(
             &mut out,
