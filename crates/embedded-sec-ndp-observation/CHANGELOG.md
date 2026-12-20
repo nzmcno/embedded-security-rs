@@ -8,3 +8,4 @@
 - `validate` with the RFC 4861 §6.1.1/§6.1.2/§7.1.1/§7.1.2/§8.1 and RFC 6980 rules.
 - `NdpMonitor<N, R, P, D>` with typed, severity-ranked findings (rogue RA, router deprecation, configuration changes, prefix lifecycle, allowlists, MTU < 1280, NA mapping changes and flip-flops, DAD conflicts, Redirects), deterministic expiry and counted eviction. Bounded `Findings<M>` output.
 - Fuzz target `observe_ndp`; proptest no-panic properties.
+- Static review (reviewer-29): Router Advertisement SLLA now learned as a neighbour binding (`LearnSource::RouterAdvertisement`) as documented; `Violation` implements `core::error::Error`; test temporary-lifetime fix in `tests/parse.rs`.

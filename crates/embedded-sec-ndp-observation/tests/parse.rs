@@ -77,7 +77,8 @@ fn neighbor_solicitation_and_advertisement_fields() {
     let opt = m.options().next().expect("TLLA").decode();
     assert_eq!(opt, Ok(NdOption::TargetLinkLayer(LinkLayerAddr::Ethernet(MAC_A))));
     // R and S flags
-    let m = parse_ndp(&na(0xC0, HOST, None)).expect("NA");
+    let rs_flags = na(0xC0, HOST, None);
+    let m = parse_ndp(&rs_flags).expect("NA");
     let NdpBody::NeighborAdvertisement(adv) = m.body else {
         panic!("not an NA");
     };

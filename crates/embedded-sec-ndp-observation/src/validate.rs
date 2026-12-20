@@ -110,6 +110,8 @@ impl fmt::Display for Violation {
     }
 }
 
+impl core::error::Error for Violation {}
+
 /// Applies the RFC 4861 (§6.1.1, §6.1.2, §7.1.1, §7.1.2, §8.1) and RFC 6980
 /// validity checks that need IPv6 metadata. Returns the first violated rule
 /// in this order: fragmented, hop limit, code, checksum (if

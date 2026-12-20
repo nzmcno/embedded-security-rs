@@ -413,6 +413,11 @@ impl<const N: usize, const R: usize, const P: usize, const D: usize> NdpMonitor<
             }
             NdpBody::RouterAdvertisement(ra) => {
                 self.observe_ra(policy, message, &ra, meta, &summary, now_ms, out);
+                // RA source link-layer option binds the router's link-local
+                // address (RFC 4861 §6.3.4), as documented in the README.
+                if let Some(mac) = summary.slla {
+                    self.learn(meta.source, mac, LearnSource::RouterAdvertisement, None, now_ms, out);
+                }
             }
             NdpBody::NeighborSolicitation { target } => {
                 if is_unspecified(&meta.source) {

@@ -696,7 +696,13 @@
       "validation": "NOT_RUN",
       "commit": "c3693339c57a7c9410b0a8afa1d68778dc12b3517cba29f28daf2f66f1119d9a",
       "files": 30,
-      "tests": "28 unit + 72 integration + 5 proptest + fuzz"
+      "tests": "28 unit + 72 integration + 5 proptest + fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-29",
+        "definite_errors_fixed": "3 (E0716 temporary, RA SLLA not learned, Violation Error impl)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-29.md"
+      }
     },
     {
       "name": "embedded-sec-network-baseline",
