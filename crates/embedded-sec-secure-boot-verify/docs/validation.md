@@ -140,6 +140,9 @@ Open:
 - The ESP-IDF line citations (for example `esp32c6/rom/secure_boot.h` L89–107) may be off by a
   few lines. The fetch tool reported the struct at about L93–109.
 - The proptest dev-dependency is built with `default-features = false, features = ["std"]`, so
-  `bit-set` is off. That `collection::vec` works without it was not confirmed.
+  `bit-set` is off. Coordinator follow-up (source reading, proptest 1.12.0): `bit_set` is
+  referenced only from `src/lib.rs` (`#[cfg(feature = "bit-set")] extern crate bit_set;`) and
+  `src/bits.rs`; `src/collection.rs` does not use it, so `collection::vec` is available
+  without the feature. Not compiled.
 - Transitive MSRV is unresolved without a lockfile (`der`, `pkcs1`, `spki`, `num-bigint-dig`,
   `libm`). Run `cargo +1.81 check` and `cargo tree`.

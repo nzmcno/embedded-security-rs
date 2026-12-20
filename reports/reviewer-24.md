@@ -44,7 +44,7 @@ Files read:
 | Open | The `R`/`M'` convention and the `R` LE byte order are unconfirmed. `check_rsa_precomputed` stays off by default. | Open (documented) |
 | Open | The ECDSA `key_digest` assumes the C6/H2 65-byte key. ROM layouts that support P-384 may differ. | Open |
 | Open | ESP-IDF line citations (for example `esp32c6/rom/secure_boot.h` L89–107) may be a few lines off. The fetch tool reported about L93–109. | Open (minor) |
-| Open | proptest uses `default-features = false, features = ["std"]` (no `bit-set`). That `collection::vec` works without it was not confirmed. | Open |
+| Open | proptest uses `default-features = false, features = ["std"]` (no `bit-set`). That `collection::vec` works without it was not confirmed. | Resolved by coordinator source reading: only `bits.rs` uses `bit_set` in proptest 1.12.0 (not compiled) |
 | Open | Transitive MSRV under 1.81 (`der`, `pkcs1`, `spki`, `num-bigint-dig`, `libm`) still needs `cargo +1.81 check` and `cargo tree`. | Open |
 
 Definite compile errors found: 0. Fixes made: 1 (documentation and provenance accuracy).
