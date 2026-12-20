@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-wifi-mgmt-anomaly-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-wifi-mgmt-anomaly]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "observe_frames"
+path = "fuzz_targets/observe_frames.rs"
+test = false
+doc = false
+bench = false
