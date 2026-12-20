@@ -120,6 +120,15 @@
       ]
     },
     {
+      "name": "p256",
+      "version": "0.13.2",
+      "license": "Apache-2.0 OR MIT",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-secure-boot-verify"
+      ]
+    },
+    {
       "name": "proptest",
       "version": "1",
       "license": "MIT OR Apache-2.0",
@@ -143,6 +152,15 @@
         "embedded-sec-mdns-inventory",
         "embedded-sec-ssdp-observation",
         "embedded-sec-ntp-observation"
+      ]
+    },
+    {
+      "name": "rsa",
+      "version": "0.9.10",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": true,
+      "used_by": [
+        "embedded-sec-secure-boot-verify"
       ]
     },
     {
@@ -184,7 +202,8 @@
         "embedded-sec-capture-redaction",
         "embedded-sec-audit-records",
         "embedded-sec-evidence-manifest",
-        "embedded-sec-firmware-verification-adapter"
+        "embedded-sec-firmware-verification-adapter",
+        "embedded-sec-secure-boot-verify"
       ]
     },
     {
@@ -206,7 +225,8 @@
       "used_by": [
         "embedded-sec-artifact-digest",
         "embedded-sec-snmp-metadata",
-        "embedded-sec-config-audit"
+        "embedded-sec-config-audit",
+        "embedded-sec-secure-boot-verify"
       ]
     },
     {
@@ -225,7 +245,8 @@
       "optional_or_dev": true,
       "used_by": [
         "embedded-sec-wifi-inventory",
-        "embedded-sec-capture-redaction"
+        "embedded-sec-capture-redaction",
+        "embedded-sec-secure-boot-verify"
       ]
     }
   ]

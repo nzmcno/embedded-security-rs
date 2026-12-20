@@ -859,6 +859,20 @@
       }
     },
     {
+      "name": "embedded-sec-secure-boot-verify",
+      "capability": "secure-boot-verify",
+      "path": "crates/embedded-sec-secure-boot-verify",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-secure-boot-verify",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "WRAP",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "a1565c717cd8bbb3f4ad914d6e602bdc7e05f81d0d062769628275a96cb3ebb0",
+      "files": 30,
+      "tests": "Wycheproof RSA-PSS-3072 5 valid/6 invalid, P-256 3/3, structural/order/policy, proptest, fuzz"
+    },
+    {
       "name": "embedded-sec-serial-records",
       "capability": "serial-records",
       "path": "crates/embedded-sec-serial-records",

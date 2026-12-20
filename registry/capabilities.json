@@ -1778,17 +1778,59 @@
       "priority": "P2",
       "scope": "Secure Boot v2 signature verification of supplied images via established RustCrypto crates (firmware-verification-adapter, P2); no new crypto",
       "source": "wave-2 gap from MASTER_PLAN tool-family map: P2 firmware-verification-adapter",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "WRAP",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html",
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32c6/security/secure-boot-v2.html",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/bootloader_support/src/secure_boot_v2/secure_boot_rsa_signature.c",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/bootloader_support/src/secure_boot_v2/secure_boot_signatures_app.c",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/esp_rom/esp32c6/include/esp32c6/rom/secure_boot.h",
+        "https://crates.io/crates/rsa",
+        "https://crates.io/crates/p256",
+        "https://crates.io/crates/espsign",
+        "https://github.com/C2SP/wycheproof/tree/cb2308fa39a7451e03405ef4796d62dc9924d82d/testvectors_v1",
+        "https://rustsec.org/advisories/RUSTSEC-2023-0071.html"
+      ],
+      "gap": "No MSRV-1.81 no_std verifier that adapts ESP Secure Boot v2 blocks (LE byte order, key digest, trusted slot selection) to RustCrypto RSA-PSS/ECDSA; espsign needs Rust 1.82, async+alloc, first slot only.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-26",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-secure-boot-verify",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "subtle",
+          "version": "2.5",
+          "license": "BSD-3-Clause",
+          "optional": false
+        },
+        {
+          "name": "rsa",
+          "version": "0.9.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "p256",
+          "version": "0.13.2",
+          "license": "Apache-2.0 OR MIT",
+          "optional": true
+        },
+        {
+          "name": "zeroize",
+          "version": ">=1.6, <1.9",
+          "license": "Apache-2.0 OR MIT",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "a1565c717cd8bbb3f4ad914d6e602bdc7e05f81d0d062769628275a96cb3ebb0"
     },
     {
       "id": "ble-pairing-audit",
