@@ -944,7 +944,13 @@
       "validation": "NOT_RUN",
       "commit": "a1565c717cd8bbb3f4ad914d6e602bdc7e05f81d0d062769628275a96cb3ebb0",
       "files": 30,
-      "tests": "Wycheproof RSA-PSS-3072 5 valid/6 invalid, P-256 3/3, structural/order/policy, proptest, fuzz"
+      "tests": "Wycheproof RSA-PSS-3072 5 valid/6 invalid, P-256 3/3, structural/order/policy, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-24",
+        "definite_errors_fixed": "0 (1 provenance note)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-24.md"
+      }
     },
     {
       "name": "embedded-sec-serial-records",

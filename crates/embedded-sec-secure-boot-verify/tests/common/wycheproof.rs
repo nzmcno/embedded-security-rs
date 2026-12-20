@@ -2,7 +2,8 @@
 //! https://github.com/C2SP/wycheproof, commit cb2308fa39a7451e03405ef4796d62dc9924d82d
 //! (2026-12-14), directory `testvectors_v1/`. Licensed under the Apache License 2.0;
 //! see THIRD_PARTY_NOTICES.md. Selected by tcId; `msg`, `sig` and key values unchanged
-//! except that the leading 0x00 sign byte of the RSA modulus is dropped (384 bytes).
+//! except that the leading 0x00 sign byte of the RSA modulus (384 bytes) and of the
+//! P-256 `wy` coordinate (32 bytes) is dropped.
 
 #![allow(dead_code)]
 

@@ -27,7 +27,7 @@ rust 1.56), `num-traits`, `num-integer`, `num-iter` (MIT OR Apache-2.0), `libm` 
   `testvectors_v1/rsa_pss_3072_sha256_mgf1_32_test.json` (tcIds 1, 2, 7, 8, 62, 67, 71, 73, 99,
   102, 108) and `testvectors_v1/ecdsa_secp256r1_sha256_p1363_test.json` (tcIds 1, 4, 12, 19, 61, 62).
   Licensed under the Apache License, Version 2.0 (`LICENSE` at that commit, checked 2026-12-19).
-  Values are copied unchanged (hex); the RSA modulus's leading `00` sign byte is dropped.
+  Values are copied unchanged (hex); the leading `00` sign byte of the RSA modulus and of the P-256 `wy` coordinate is dropped.
   Copyright the Wycheproof authors; see the upstream repository for the full notice.
 
 ## Specifications and sources consulted (facts cited, nothing copied)
