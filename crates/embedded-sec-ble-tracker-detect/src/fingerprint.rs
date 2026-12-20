@@ -8,11 +8,13 @@
 //! per session by the caller (e.g. from the hardware RNG) and never leaves
 //! the device. Under those conditions:
 //!
-//! - the 32-bit output is far shorter than the hashed input (48-bit address
-//!   or ≥ 8-octet fragment), so a key does not reveal the input;
+//! - without the salt a key does not reveal the hashed input (48-bit
+//!   address or a fragment of 1–32 octets; a DULT payload fragment can be
+//!   as short as one octet, so the salt, not the input length, carries this);
 //! - keys from different sessions (different salts) cannot be linked;
-//! - a collision (≈ 2⁻³² per pair) merges two entries, which can only make
-//!   an alert *more* likely, not suppress one.
+//! - a collision (≈ 2⁻³² per pair, same format) merges two entries: the
+//!   merged entry reaches the follow rule no later than either identity
+//!   alone, but both then share one re-alert hold-off.
 //!
 //! FNV-1a offers no resistance against an attacker who knows the salt and
 //! wants to confirm a guessed input or craft collisions. That is outside this

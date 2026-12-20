@@ -45,3 +45,102 @@ hand-derived in comments; FNV-1a vectors are the published reference values.
 Inequality assertions on 32-bit keys (salt/address/fragment changes) are
 deterministic for the fixed inputs but rest on a 2⁻³² non-collision
 assumption that has not been verified by execution.
+
+## Static review (independent)
+
+Reviewer: reviewer-26. Date: 2026-12-19. Method: reading only; no cargo,
+rustc, rustfmt, tests, examples, fuzzing or scripts were run. "Would
+compile" statements are estimates, not compilation results.
+
+Checked:
+
+- Every file in `src/`, `tests/`, `examples/`, `fuzz/`, plus `Cargo.toml`,
+  `README.md`, `docs/`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md`.
+- MSRV 1.81 APIs: `split_at_checked` (1.80), `split_first_chunk` (1.77),
+  `is_some_and` (1.70), let-else, `core::error::Error` (1.81),
+  `finish_non_exhaustive`. No let-chains or `is_none_or`.
+- `BUILTIN_RULES` const builder chain: `TrackerRule::new`, `with_prefix`,
+  `with_body_len`, `with_state`, `with_fragment`, `with_network_id_at`,
+  `Prefix::{exact1, exact2, masked1, new}` and `ValueSet::of` are all
+  `const fn`; they use only field assignment on a by-value `Copy` `self`
+  (no drop glue), built-in integer shifts/comparisons, slice `len()` and
+  slice indexing — no trait method calls, no `&mut`. `&[...]` in the `const`
+  item initializer is lifetime-extended to `'static`.
+- `[None; N]` needs `Option<Entry>: Copy` — `Entry` derives `Copy` and every
+  field is `Copy`. `tracked() -> impl Iterator + '_` hides the private
+  `Entry` (not nameable in the signature: allowed).
+- Array-literal coercions in tests (`concat(&[&FLAGS, &vec, &[x; n]])`,
+  `classify_with(adv, &[BUILTIN_RULES, &RULES])`, `&[&[]]`): the expected
+  slice element type is propagated into the array literal, so each element
+  is coerced (unsize / deref) to `&[u8]` / `&[TrackerRule]`.
+- AD walker: Length includes the AD type octet; zero Length stops; Length
+  overrunning the input stops; each item consumes ≥ 2 octets.
+- Built-in rules against sources: DULT (draft-ietf-dult-accessory-protocol-01
+  Table 1, §3.6, §3.8, §3.9 — 0xFCB2, body = Network ID, near-owner LSB
+  1 = near owner, ≤ 22 payload octets): confirmed. Apple Find My full key
+  (PoPETs 2021 Table 2, AirGuard 2022 Table 1 — 0x004C, 0x12, 25, status,
+  22 key octets, key bits, hint = 27-octet body): confirmed; nearby state
+  omits the second key part (AirGuard 2022 §2.2.2): confirmed. SmartTag
+  (arXiv:2210.14702v2 §3.3, Fig. 3, Table 1 — FD5A for registered tags,
+  20-octet body, states 1–6, privacy ID bytes 4–11 rotating every 15 min /
+  24 h overmature): confirmed; section/figure/table numbers cited in the
+  crate (§4.5.1, Fig. 6, Table 12) refer to the USENIX version and were not
+  checked. Tile 0xFEED (SIG member UUIDs: Tile, Inc.; PoPETs 2024 §2.1.3
+  static address, payload changes every 15 min, no owner-proximity
+  indication): confirmed. FMDN (Google FHN spec Tables 16/17 — 0xFEAA,
+  0x40 normal / 0x41 UTP, 20/32-octet EID, optional hashed flags, UTP maps
+  to DULT separated, EID rotates while address fixed in UTP): confirmed.
+  FMDN 0x40 ⇒ near-owner: **not documented** by the FHN spec (inference).
+- Follow rule boundaries re-derived by hand for every test in
+  `tests/follow_rule.rs` and `src/follow.rs` (K−1/K, T−1 min/T−1 s/T,
+  hold-off 25 199 / 25 200 s, idle expiry 7 200 / 7 201 s, eviction tuples,
+  flood, N = 0 / 1, `u64::MAX` times). All expected values are consistent
+  with the code.
+- FNV-1a-32 vectors: "" = 0x811C9DC5, "a" = 0xE40C292C (hand derivation
+  rechecked), "foobar" = 0xBF9CF968.
+- Scope: no advertisement construction/emission API; `TrackerCandidate`
+  `Debug` prints only `fragment_len`; `Finding`/`Tracked`/`FollowDetector`
+  carry/print no address, payload, fragment or bucket id; `SessionSalt`
+  `Debug` redacted; no serde.
+
+Fixes made (documentation only, no code change):
+
+- `src/lib.rs`: crate-root intra-doc links `[`classify`]` → `[`classify()`]`
+  (the name is both a private module and a re-exported function; rustdoc
+  ambiguity warning).
+- `src/fingerprint.rs`: module docs claimed every hashed fragment is
+  ≥ 8 octets (DULT fragments can be 1 octet) and that a collision can never
+  suppress an alert (merged entries share one hold-off); wording corrected.
+
+Open issues (not changed; design decisions for the owner, specification is
+outside the reviewer's edit scope):
+
+1. DULT fragment (`FragmentRule::Rest { offset: 2 }`): §3.8 only requires
+   payload values *that differ between accessories* to rotate with the
+   address; it does not say the payload is unique per accessory. Constant
+   or short (1–2 octet) payloads would merge distinct accessories of one
+   vendor into one identity (key omits address and Network ID) → false
+   "travelling with you" alerts in crowded places. Since DULT payload and
+   address rotate together (§3.5.1, §3.8), the address basis loses nothing
+   for receivers that report the real address. Recommend: no fragment for
+   DULT, or a minimum fragment length (e.g. ≥ 6 octets, cf. §3.8).
+2. FMDN 0x40 ⇒ `NearOwner` is not documented (the spec ties neither frame
+   type to proximity; UTP is activated by the Seeker). Because `NearOwner`
+   is not counted by default, a separated FMDN tag whose owner never
+   activated UTP can never alert. Package rules forbid guessing a state;
+   recommend `NotIndicated` (already listed under design open questions).
+3. Apple short-form rule accepts any 0x12 body of 2..=26 octets as
+   near-owner (uncounted); only the 0x12 0x02 form is corroborated
+   (AirGuard source). A narrower rule (`exact2(0x12, 0x02)`, body 4) would
+   send other lengths to `UnknownRegistered` (counted). Low confidence is
+   already declared.
+4. Tile also holds SIG UUID 0xFEEC (not matched); FMDN 0x41 with a 21/33
+   octet body (no hashed flags) is accepted although the spec only allows
+   omitting flags outside UTP — harmless (over-reports separated).
+5. Follow span runs from the first to the latest *counted* sighting even
+   across long uncounted (near-owner) intervals that keep the entry alive.
+
+Estimate (not a compilation result): high confidence that the library,
+unit tests, integration tests, doc tests, example and fuzz target compile
+at Rust 1.81 (proptest dev-dependency needs a newer host toolchain, as
+documented in the standards).

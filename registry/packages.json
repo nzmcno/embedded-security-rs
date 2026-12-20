@@ -196,7 +196,13 @@
       "validation": "NOT_RUN",
       "commit": "1e1823e8e8368bc0050aeed3eb1a6d6cd743140497e3f83d43a4f9aecfda258c",
       "files": 25,
-      "tests": "35 unit + 51 integration + 5 proptest + 2 doctests + fuzz"
+      "tests": "35 unit + 51 integration + 5 proptest + 2 doctests + fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-26",
+        "definite_errors_fixed": "0 (2 doc)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-26.md"
+      }
     },
     {
       "name": "embedded-sec-can-observation",

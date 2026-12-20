@@ -13,7 +13,7 @@
 //!
 //! Layers:
 //!
-//! - [`classify`] / [`classify_with`]: data-driven recognition of documented
+//! - [`classify()`] / [`classify_with()`]: data-driven recognition of documented
 //!   tracker advertisement formats ([`BUILTIN_RULES`]: IETF DULT accessory
 //!   protocol, Apple Find My, Samsung SmartTag, Tile, Google FMDN) in
 //!   caller-supplied AD structures. Undocumented layouts are never guessed.
