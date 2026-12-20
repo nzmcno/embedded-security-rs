@@ -359,6 +359,20 @@
       }
     },
     {
+      "name": "embedded-sec-efuse-posture",
+      "capability": "efuse-posture",
+      "path": "crates/embedded-sec-efuse-posture",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-efuse-posture",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "534efe32e1008c69b9092d87f081c9d5add4875a17f2027c7e167e122ed034de",
+      "files": 30,
+      "tests": "~82 unit/integration + 5 proptest + fuzz decode_block0"
+    },
+    {
       "name": "embedded-sec-entropy-estimate",
       "capability": "entropy-estimate",
       "path": "crates/embedded-sec-entropy-estimate",

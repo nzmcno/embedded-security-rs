@@ -1760,17 +1760,26 @@
       "priority": "P2",
       "scope": "Interpret supplied ESP32-S3 eFuse block bytes into a security posture summary (secure boot, flash encryption, JTAG, download mode, key purposes)",
       "source": "wave-2 gap from MASTER_PLAN tool-family map: Firmware forensics / hardware security",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://raw.githubusercontent.com/espressif/esp-idf/v6.1.1/components/efuse/esp32s3/esp_efuse_table.csv",
+        "https://github.com/espressif/esp-idf/tree/v6.1.1/components/bootloader_support/src",
+        "https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/security/flash-encryption.html",
+        "https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/security/secure-boot-v2.html",
+        "https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/system/efuse.html",
+        "https://www.espressif.com/sites/default/files/documentation/esp32-s3_technical_reference_manual_en.pdf",
+        "https://crates.io/crates/esp-hal",
+        "https://crates.io/crates/espflash"
+      ],
+      "gap": "No crate turns supplied ESP32-S3 eFuse BLOCK0 words into a typed security posture with cited, severity-ranked findings in no_std, host-usable form.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-25",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-efuse-posture",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "534efe32e1008c69b9092d87f081c9d5add4875a17f2027c7e167e122ed034de"
     },
     {
       "id": "secure-boot-verify",
