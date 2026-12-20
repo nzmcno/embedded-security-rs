@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-efuse-posture-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-efuse-posture = { path = ".." }
+
+[[bin]]
+name = "decode_block0"
+path = "fuzz_targets/decode_block0.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this package out of the repository's root workspace.
+[workspace]

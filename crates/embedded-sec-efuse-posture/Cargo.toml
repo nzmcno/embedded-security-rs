@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-efuse-posture"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Interprets supplied ESP32-S3 eFuse BLOCK0 words into a typed security posture with cited findings (read-only, no_std). Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "esp32", "efuse", "security"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# No API change; kept for template parity with the other packages.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+# None. The crate interprets caller-supplied words only.
+
+[dev-dependencies]
+# Host-only. proptest MSRV (1.88) is accepted for host tests only.
+proptest = { version = "1", default-features = false, features = ["std"] }
