@@ -18,12 +18,9 @@ fn direction(b: bool) -> Direction {
 proptest! {
     #[test]
     fn parse_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..96)) {
-        match parse_pdu(&bytes) {
-            Ok(pdu) => {
-                prop_assert_eq!(pdu.encoded_len(), bytes.len());
-                prop_assert_eq!(Some(pdu.command().to_u8()), bytes.first().copied());
-            }
-            Err(_) => {}
+        if let Ok(pdu) = parse_pdu(&bytes) {
+            prop_assert_eq!(pdu.encoded_len(), bytes.len());
+            prop_assert_eq!(Some(pdu.command().to_u8()), bytes.first().copied());
         }
     }
 

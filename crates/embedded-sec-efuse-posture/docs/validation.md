@@ -56,3 +56,34 @@ cd fuzz && cargo +nightly fuzz run decode_block0 -- -max_total_time=600
   `with_field` isolation.
 - `fuzz/fuzz_targets/decode_block0.rs`: byte and word paths, invariants, `Display` into a
   sink.
+
+## Static review (independent)
+
+- Reviewer: reviewer-25. Date: 2026-12-19. Method: reading only (nothing compiled or run);
+  Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, `README.md`,
+  `docs/`. All 29 `ESP32S3_BLOCK0_FIELDS` rows (word, bit, width) and all 23 `WrDisBit`
+  values re-verified against ESP-IDF v6.1.1 `components/efuse/esp32s3/esp_efuse_table.csv`
+  (fetched file SHA-256 `cdbede45…c248a6`, identical to the hash recorded in `table.rs`);
+  word mapping `word = bit_start / 32`, `bit = bit_start % 32`, word 0 = `WR_DIS`, words
+  1..=5 = `REPEAT_DATA0..4` confirmed. `RD_DIS` bits 0..=5 → `BLOCK_KEY0..5`, bit 6 →
+  `BLOCK_SYS_DATA2` confirmed (CSV 32..38). `KeyPurpose` 0..=11 names/numbers match
+  `esp_efuse_purpose_t` (`esp32s3/include/esp_efuse_chip.h`). Secret purposes match the
+  read-protect list in `esp_efuse_write_key`; BLOCK9 XTS quirk matches
+  `SOC_EFUSE_BLOCK9_KEY_PURPOSE_QUIRK`. Secure Boot rules (download mode, `WR_DIS_RD_DIS`,
+  revoked slots skipped, digest blocks not read-protected, soft-JTAG completeness) match
+  `esp_secure_boot_cfg_verify_release_mode` (non-ESP32 branch). Compile risks: `const`
+  slice of `FieldDef::new(..)` rows (const fn, `Copy` fields, promoted in a `const`
+  initializer) OK; slice/array literal coercions in tests OK; `any::<[u32; 6]>()` OK
+  (proptest 1.x implements `Arbitrary` for arrays up to 32); derives on `[Finding; 40]` OK
+  (const-generic array impls). Findings capacity: at most 11 device + 3 slot + 19 key =
+  33 ≤ 40. No library indexing, no unchecked overflowing arithmetic, no unwrap/expect in
+  library paths. Docs state "posture only" and contain no bypass guidance.
+- Fix (definite, semantic): `Posture::flash_encryption` reported `Release` without
+  `DIS_DOWNLOAD_ICACHE`/`DIS_DOWNLOAD_DCACHE`. ESP-IDF v6.1.1 `esp_get_flash_encryption_mode`
+  requires both on ESP32-S3 (`SOC_EFUSE_DIS_DOWNLOAD_ICACHE/DCACHE` = 1 in `soc_caps.h`).
+  Rule, `FlashEncryption` / `EFP-002` / `EFP-014` docs, `posture.rs` unit test and
+  `tests/findings.rs::efp014_download_cache_not_disabled` (now expects EFP-002 + EFP-014)
+  updated; CHANGELOG and design.md noted.
+- Open: `specifications/efuse-posture.md` §"Release mode" (line ~195, outside this
+  package) still states the old rule and should be updated by its owner.

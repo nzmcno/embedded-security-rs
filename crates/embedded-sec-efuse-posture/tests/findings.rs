@@ -218,13 +218,22 @@ fn efp013_disable_flags_not_write_protected() {
 
 #[test]
 fn efp014_download_cache_not_disabled() {
+    // On ESP32-S3 both download-cache bits are also release-mode
+    // preconditions (ESP-IDF `esp_get_flash_encryption_mode`), so clearing
+    // either one demotes the hardened baseline to development mode (EFP-002).
     assert_codes(
         hardened().with_field(Field::DisDownloadDcache, 0),
-        &[FindingCode::DownloadCacheNotDisabled],
+        &[
+            FindingCode::FlashEncryptionDevelopmentMode,
+            FindingCode::DownloadCacheNotDisabled,
+        ],
     );
     assert_codes(
         hardened().with_field(Field::DisDownloadIcache, 0),
-        &[FindingCode::DownloadCacheNotDisabled],
+        &[
+            FindingCode::FlashEncryptionDevelopmentMode,
+            FindingCode::DownloadCacheNotDisabled,
+        ],
     );
     assert_codes(
         hardened()

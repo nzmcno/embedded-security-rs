@@ -80,6 +80,10 @@ Findings contain risk statements and source citations only.
 - **ESP-IDF semantics where documented**: release-mode rules, "complete" soft JTAG
   disable, first-match digest lookup and skipping revoked slots mirror
   `esp_*_cfg_verify_release_mode` and `esp_efuse_find_purpose` (facts only; no code).
+- **Flash encryption mode** mirrors `esp_get_flash_encryption_mode` for ESP32-S3:
+  release ⇔ enabled ∧ counter locked (`WR_DIS` bit 4 or `0b111`) ∧
+  `DIS_DOWNLOAD_MANUAL_ENCRYPT` ∧ `DIS_DOWNLOAD_ICACHE` ∧ `DIS_DOWNLOAD_DCACHE`
+  (the two cache bits apply because `SOC_EFUSE_DIS_DOWNLOAD_ICACHE/DCACHE` = 1).
 
 ## Open questions
 

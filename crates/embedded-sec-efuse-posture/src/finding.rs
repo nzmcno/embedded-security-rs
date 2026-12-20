@@ -89,8 +89,10 @@ pub enum FindingCode {
     /// Source: FE guide, "Relevant eFuses".
     FlashEncryptionDisabled,
     /// `EFP-002` (High): flash encryption is in development mode
-    /// (`DIS_DOWNLOAD_MANUAL_ENCRYPT` clear, or `SPI_BOOT_CRYPT_CNT` neither
-    /// write-protected nor at `0b111`). The guide notes that development mode
+    /// (`DIS_DOWNLOAD_MANUAL_ENCRYPT`, `DIS_DOWNLOAD_ICACHE` or
+    /// `DIS_DOWNLOAD_DCACHE` clear, or `SPI_BOOT_CRYPT_CNT` neither
+    /// write-protected nor at `0b111`; ESP-IDF `esp_get_flash_encryption_mode`
+    /// for ESP32-S3). The guide notes that development mode
     /// allows plaintext re-flashing that the hardware encrypts, which
     /// indirectly exposes firmware plaintext. Source: FE guide, "Flash
     /// Encryption Process", "Development Mode", "Release Mode"; FE release check.
@@ -149,7 +151,9 @@ pub enum FindingCode {
     /// `EFP-014` (Medium): flash encryption is enabled but ICache or DCache is
     /// still enabled in download mode (`DIS_DOWNLOAD_ICACHE` /
     /// `DIS_DOWNLOAD_DCACHE`). Source: FE guide, "Flash Encryption Process"
-    /// (set in both development and release mode); FE release check.
+    /// (set in both development and release mode); FE release check. On
+    /// ESP32-S3 both bits are also release-mode preconditions, so this code
+    /// is always accompanied by `EFP-002`.
     DownloadCacheNotDisabled,
     /// `EFP-015` (Medium): flash encryption or Secure Boot is enabled but
     /// direct boot is not disabled (`DIS_DIRECT_BOOT`). Source: FE guide,

@@ -14,19 +14,23 @@ use crate::table::{Field, WrDisBit, DIGEST_SLOTS, FIRST_KEY_EFUSE_BLOCK, KEY_BLO
 /// "Relevant eFuses" (enabled iff an odd number of `SPI_BOOT_CRYPT_CNT` bits
 /// is set) and "Flash Encryption Process" (release mode additionally sets
 /// `DIS_DOWNLOAD_MANUAL_ENCRYPT` and write-protects `SPI_BOOT_CRYPT_CNT`);
-/// `esp_flash_encryption_cfg_verify_release_mode` in
-/// `components/bootloader_support/src/flash_encrypt.c` accepts a counter at
-/// its maximum (`0b111`) in place of the write protection.
+/// `esp_get_flash_encryption_mode` in
+/// `components/bootloader_support/src/flash_encrypt.c`: the counter counts as
+/// locked when write-protected or at its maximum (`0b111`), and on ESP32-S3
+/// (`SOC_EFUSE_DIS_DOWNLOAD_ICACHE` / `SOC_EFUSE_DIS_DOWNLOAD_DCACHE` = 1)
+/// release mode also requires `DIS_DOWNLOAD_ICACHE` and `DIS_DOWNLOAD_DCACHE`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FlashEncryption {
     /// Even number of `SPI_BOOT_CRYPT_CNT` bits set.
     Disabled,
-    /// Enabled, but `DIS_DOWNLOAD_MANUAL_ENCRYPT` is clear or the counter is
-    /// neither write-protected nor at its maximum.
+    /// Enabled, but the counter is neither write-protected nor at its
+    /// maximum, or any of `DIS_DOWNLOAD_MANUAL_ENCRYPT`,
+    /// `DIS_DOWNLOAD_ICACHE`, `DIS_DOWNLOAD_DCACHE` is clear.
     Development,
-    /// Enabled, `DIS_DOWNLOAD_MANUAL_ENCRYPT` set and the counter locked
-    /// (write-protected or `0b111`).
+    /// Enabled, the counter locked (write-protected or `0b111`) and
+    /// `DIS_DOWNLOAD_MANUAL_ENCRYPT`, `DIS_DOWNLOAD_ICACHE` and
+    /// `DIS_DOWNLOAD_DCACHE` all set.
     Release,
 }
 
@@ -230,7 +234,10 @@ impl Posture {
         }
         let counter_locked = self.spi_boot_crypt_cnt() == 0b111
             || self.is_write_protected(WrDisBit::SpiBootCryptCnt);
-        if self.download_manual_encrypt_disabled() && counter_locked {
+        let download_restricted = self.download_manual_encrypt_disabled()
+            && self.download_icache_disabled()
+            && self.download_dcache_disabled();
+        if download_restricted && counter_locked {
             FlashEncryption::Release
         } else {
             FlashEncryption::Development
@@ -556,24 +563,41 @@ mod tests {
         let base = Block0::ZERO.with_field(Field::SpiBootCryptCnt, 0b001);
         // Enabled, nothing else: development.
         assert_eq!(posture(base).flash_encryption(), FlashEncryption::Development);
-        // Manual encrypt disabled but counter not locked: development.
-        let b = base.with_field(Field::DisDownloadManualEncrypt, 1);
-        assert_eq!(posture(b).flash_encryption(), FlashEncryption::Development);
+        // Download restrictions (manual encrypt, ICache, DCache) set but
+        // counter not locked: development.
+        let restricted = base
+            .with_field(Field::DisDownloadManualEncrypt, 1)
+            .with_field(Field::DisDownloadIcache, 1)
+            .with_field(Field::DisDownloadDcache, 1);
+        assert_eq!(
+            posture(restricted).flash_encryption(),
+            FlashEncryption::Development
+        );
         // + WR_DIS bit 4: release.
-        let b = b.with_field(Field::WrDis, 1 << 4);
+        let b = restricted.with_field(Field::WrDis, 1 << 4);
         assert_eq!(posture(b).flash_encryption(), FlashEncryption::Release);
-        // Counter write-protected but manual encrypt still allowed: development.
+        // Any one of the three download restrictions missing: development
+        // (ESP-IDF `esp_get_flash_encryption_mode` on ESP32-S3).
+        for field in [
+            Field::DisDownloadManualEncrypt,
+            Field::DisDownloadIcache,
+            Field::DisDownloadDcache,
+        ] {
+            assert_eq!(
+                posture(b.with_field(field, 0)).flash_encryption(),
+                FlashEncryption::Development,
+                "{field}"
+            );
+        }
+        // Counter write-protected but downloads unrestricted: development.
         let b = base.with_field(Field::WrDis, 1 << 4);
         assert_eq!(posture(b).flash_encryption(), FlashEncryption::Development);
         // Counter at maximum 0b111 replaces the write protection.
-        let b = Block0::ZERO
-            .with_field(Field::SpiBootCryptCnt, 0b111)
-            .with_field(Field::DisDownloadManualEncrypt, 1);
+        let b = restricted.with_field(Field::SpiBootCryptCnt, 0b111);
         assert_eq!(posture(b).flash_encryption(), FlashEncryption::Release);
         // 0b011 (two bits) is disabled whatever else is set.
-        let b = Block0::ZERO
+        let b = restricted
             .with_field(Field::SpiBootCryptCnt, 0b011)
-            .with_field(Field::DisDownloadManualEncrypt, 1)
             .with_field(Field::WrDis, 1 << 4);
         assert_eq!(posture(b).flash_encryption(), FlashEncryption::Disabled);
     }

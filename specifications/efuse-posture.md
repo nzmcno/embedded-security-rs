@@ -192,8 +192,11 @@ wafer/block-version check disables (out of scope) and is carried but not interpr
 
 - Flash encryption enabled ⇔ popcount(SPI_BOOT_CRYPT_CNT) is odd (values 1, 2, 4, 7 →
   enabled; 0, 3, 5, 6 → disabled).
-- **Release mode** ⇔ enabled ∧ DIS_DOWNLOAD_MANUAL_ENCRYPT ∧ (SPI_BOOT_CRYPT_CNT = 0b111
-  ∨ WR_DIS bit 4). Otherwise enabled ⇒ **development mode** (flash-encryption guide
+- **Release mode** ⇔ enabled ∧ DIS_DOWNLOAD_MANUAL_ENCRYPT ∧ DIS_DOWNLOAD_ICACHE ∧
+  DIS_DOWNLOAD_DCACHE ∧ (SPI_BOOT_CRYPT_CNT = 0b111 ∨ WR_DIS bit 4) — the two cache bits
+  were added after independent review (reviewer-25): on ESP32-S3 the SoC capability flags
+  for both download-cache eFuses are set, so ESP-IDF v6.1.1 `esp_get_flash_encryption_mode`
+  requires them before reporting RELEASE. Otherwise enabled ⇒ **development mode** (flash-encryption guide
   "Flash Encryption Process": release mode additionally sets DIS_DOWNLOAD_MANUAL_ENCRYPT
   and write-protects SPI_BOOT_CRYPT_CNT; `esp_flash_encryption_cfg_verify_release_mode`
   accepts a counter at its maximum in place of the write protection).

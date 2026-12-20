@@ -176,7 +176,13 @@
       "validation": "NOT_RUN",
       "commit": "fbbba4ad1b58f97efc25c88de52dc8d578dc68d4d87aaaddb72f2d7e7e677d5d",
       "files": 26,
-      "tests": "Table 2.8 25 IO pairs x legacy/SC, Tables 2.6/2.7 16 cases, key sizes, truncation per code, withheld PDUs, proptest, fuzz"
+      "tests": "Table 2.8 25 IO pairs x legacy/SC, Tables 2.6/2.7 16 cases, key sizes, truncation per code, withheld PDUs, proptest, fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-23",
+        "definite_errors_fixed": "0 (1 clippy)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-23.md"
+      }
     },
     {
       "name": "embedded-sec-ble-tracker-detect",
@@ -384,7 +390,13 @@
       "validation": "NOT_RUN",
       "commit": "534efe32e1008c69b9092d87f081c9d5add4875a17f2027c7e167e122ed034de",
       "files": 30,
-      "tests": "~82 unit/integration + 5 proptest + fuzz decode_block0"
+      "tests": "~82 unit/integration + 5 proptest + fuzz decode_block0",
+      "independent_review": {
+        "reviewer": "reviewer-25",
+        "definite_errors_fixed": "1 (release-mode rule)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-25.md"
+      }
     },
     {
       "name": "embedded-sec-entropy-estimate",
