@@ -679,6 +679,20 @@
       }
     },
     {
+      "name": "embedded-sec-ndp-observation",
+      "capability": "ndp-observation",
+      "path": "crates/embedded-sec-ndp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ndp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "c3693339c57a7c9410b0a8afa1d68778dc12b3517cba29f28daf2f66f1119d9a",
+      "files": 30,
+      "tests": "28 unit + 72 integration + 5 proptest + fuzz"
+    },
+    {
       "name": "embedded-sec-network-baseline",
       "capability": "network-baseline",
       "path": "crates/embedded-sec-network-baseline",
