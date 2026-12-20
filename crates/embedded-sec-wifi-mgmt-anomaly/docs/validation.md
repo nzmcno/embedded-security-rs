@@ -79,3 +79,54 @@ need a newer host toolchain than the library MSRV.
 - Fuzz: `fuzz/fuzz_targets/observe_frames.rs`.
 - Expected values are derived by hand from the fixtures' byte comments and the
   documented rules; no values were produced by running code.
+
+## Static review (independent)
+
+Reviewer: reviewer-28. Date: 2026-12-19. Method: reading only; nothing was
+compiled or executed (Validation stays **NOT_RUN**).
+
+Checked:
+
+- Scope: no API in `src/`, `examples/`, `fuzz/` or docs constructs,
+  serializes, injects or transmits frames; the only byte-patching helpers
+  (`patched`, `with_addr`, `with_tsf`) live in `tests/common/mod.rs`.
+- Parser vs IEEE 802.11 (public summaries): Frame Control LE bit layout
+  (version 0–1, type 2–3, subtype 4–7, flags 8–15), 24-octet header plus
+  4-octet HT Control when +HTC/Order is set, subtype table (7/15 reserved),
+  Reason Code LE, Beacon/Probe Response fixed fields (8 + 2 + 2), SSID (0),
+  DS Parameter Set (3, 1 octet), RSN (48: version, group, pairwise and AKM
+  lists skipped by count, then RSN Capabilities; MFPR 0x0040, MFPC 0x0080),
+  MMIE (76). Every byte-commented fixture offset in `src/frame.rs`,
+  `src/body.rs`, `tests/common/mod.rs` and the example re-derived by hand.
+- Detection logic: half-open window, threshold `>=`, re-alert `>=`, reorder
+  clamp `<=` tolerance vs reset, rebase on reset, LRU `(last_seen, address)`
+  eviction, expiry `>=`, BSS suppression periods, PMF sources, evil-twin
+  rules, TSF tolerance (saturating). All boundary tests in `tests/*.rs`
+  recomputed by hand.
+- Compile risks: const fn builders (`mut self` field assignment, array index
+  writes, no trait calls, no `&mut`) used in `static` allowlists (all fields
+  `Sync`); statics referencing statics; `[None; N]` needs `Copy`
+  (`BssSlot`, `FloodEntry<W>`, `FindingKind`, `Finding` all `Copy`); disjoint
+  field borrows in `on_teardown` / `on_beacon`; `prop_oneof!` with a `move`
+  `prop_map` closure (`Fn`, same `Vec<u8>` value type); `impl Iterator + '_`
+  returns; MSRV 1.81 APIs (`split_first_chunk` 1.77, `split_at_checked` 1.80,
+  `core::error::Error` 1.81, let-else, `abs_diff`).
+- No panics in library paths; Debug/Display redaction of addresses and SSIDs.
+
+Fixes made:
+
+- `src/policy.rs`: `Policy::network_for_ssid` matched an over-long
+  (> 32 octet, invalid) frame SSID against an identical over-long allowlist
+  entry, contradicting the `KnownNetwork::ssid` doc ("Longer values never
+  match a frame"). It now rejects SSIDs longer than `SSID_MAX_LEN`; unit test
+  added; `docs/design.md` and `CHANGELOG.md` updated.
+
+Open issues (not errors):
+
+- `tests/tables.rs` `assert_eq!(*d.stats(), Default::default())` relies on
+  single-impl inference of `PartialEq`; expected to compile, low risk.
+- Unprotected-teardown suppression is per flood key: with
+  `FloodKey::Transmitter` and randomized transmitters every frame allocates a
+  new entry, so WMA-003 is not suppressed and the flood table churns
+  (by design; consider documenting in README limitations).
+- `proptest 1.12` needs a host toolchain ≥ 1.88 (already noted above).

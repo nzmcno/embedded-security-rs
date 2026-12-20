@@ -82,7 +82,7 @@ MAC frames starting at Frame Control (no radiotap). Findings are typed values;
   802.11-2020 12.6.19), so they indicate spoofing or a peer without keys (often
   reason 6/7 — the reason is included for triage).
 - Evil twin (WMA-010..013): first `KnownNetwork` with an equal, non-hidden
-  SSID; BSSID not allowlisted (skipped if the list is empty), security class
+  SSID of at most 32 octets; BSSID not allowlisted (skipped if the list is empty), security class
   differs, channel (DS, else reception channel if non-zero) outside a
   non-empty `ChannelSet`, PMF required but RSN without MFPR.
 - Beacon anomalies (WMA-020..023), per BSSID after the first sighting:

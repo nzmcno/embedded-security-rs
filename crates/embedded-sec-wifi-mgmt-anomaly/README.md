@@ -105,7 +105,10 @@ Repeats of the same finding for the same key/BSS are suppressed for
 
 - Indicators only: every address can be forged. Keying floods by transmitter
   is evadable by address randomization (hence the BSSID default); keying by
-  BSSID merges all directions of one BSS.
+  BSSID merges all directions of one BSS. Repeat-alert suppression is per
+  flood key, so with `FloodKey::Transmitter` and randomized transmitter
+  addresses every new address can alert again and the flood table keeps
+  evicting entries (counted in `flood_evictions`).
 - No MIC verification (no keys): a forged Management MIC element counts as
   "present". Protected unicast frames are not inspected.
 - Table exhaustion: many spoofed BSSIDs/keys evict legitimate state (LRU,

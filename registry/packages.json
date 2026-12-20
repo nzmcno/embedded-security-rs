@@ -1184,7 +1184,13 @@
       "validation": "NOT_RUN",
       "commit": "658bb7ee7079e92fc2b42113169897f931d9ebda9b035de85291e90d07584b4e",
       "files": 34,
-      "tests": "49 unit + 65 integration + 3 proptest + fuzz"
+      "tests": "49 unit + 65 integration + 3 proptest + fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-28",
+        "definite_errors_fixed": "1 (over-long SSID allowlist match)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-28.md"
+      }
     },
     {
       "name": "embedded-sec-wifi-security-profile",

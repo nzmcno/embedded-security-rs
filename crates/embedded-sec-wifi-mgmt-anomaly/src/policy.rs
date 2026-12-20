@@ -6,7 +6,7 @@
 
 use core::fmt;
 
-use crate::body::SecurityClass;
+use crate::body::{SecurityClass, SSID_MAX_LEN};
 use crate::mac::MacAddr;
 
 /// A set of channel numbers 0–255. The empty set means "any channel".
@@ -212,10 +212,11 @@ impl<'a> Policy<'a> {
     }
 
     /// The first network whose SSID equals `ssid`, with its index.
-    /// Empty / all-zero SSIDs never match.
+    /// Empty / all-zero SSIDs and SSIDs longer than [`SSID_MAX_LEN`] (32)
+    /// octets never match.
     #[must_use]
     pub fn network_for_ssid(&self, ssid: &[u8]) -> Option<(usize, &KnownNetwork<'a>)> {
-        if ssid.iter().all(|&b| b == 0) {
+        if ssid.len() > SSID_MAX_LEN || ssid.iter().all(|&b| b == 0) {
             return None;
         }
         self.networks.iter().enumerate().find(|(_, n)| n.ssid == ssid)
@@ -291,6 +292,12 @@ mod tests {
         assert_eq!(policy.configured_pmf(&AP2), None);
         assert!(nets[0].allows_bssid(&AP1));
         assert!(!nets[0].allows_bssid(&AP2));
+        // Over-long (33-octet, invalid) SSIDs never match, even an identical entry.
+        let long = [b'a'; 33];
+        let long_nets = [KnownNetwork::new(&long, SecurityClass::Open)];
+        let long_policy = Policy::new().with_networks(&long_nets);
+        assert!(long_policy.network_for_ssid(&long).is_none());
+        assert!(long_policy.network_for_ssid(&long[..32]).is_none()); // different SSID
     }
 
     #[test]
