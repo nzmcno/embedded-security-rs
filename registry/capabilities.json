@@ -1742,17 +1742,39 @@
       "priority": "P2",
       "scope": "Read-only ESP-IDF NVS partition metadata (namespaces, keys, types, CRC state) with values never exposed; posture findings",
       "source": "wave-2 gap from MASTER_PLAN tool-family map: Firmware forensics / Binwalk family",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_flash.html",
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_encryption.html",
+        "https://github.com/espressif/esp-idf/tree/v6.1.1/components/nvs_flash",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/esp_rom/include/esp_rom_crc.h",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/esp_wifi/test_apps/wifi_nvs_config/nvs_data.csv",
+        "https://crates.io/crates/esp-nvs",
+        "https://crates.io/crates/esp-nvs-partition-tool",
+        "https://github.com/lhemala/esp-nvs"
+      ],
+      "gap": "No no_std, MSRV-1.81, unsafe-free, read-only NVS auditor reporting integrity and encryption-posture findings without exposing item values (esp-nvs: edition 2024, alloc, unsafe, returns values; esp-nvs-partition-tool: std, MSRV 1.87; nvs_tool.py prints values).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-24",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-nvs-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e4c8d2d8cdd187b42ec1f29a9f928881e793304ef14c6a28903919347a932438"
     },
     {
       "id": "efuse-posture",

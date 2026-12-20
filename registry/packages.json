@@ -739,6 +739,20 @@
       }
     },
     {
+      "name": "embedded-sec-nvs-inspect",
+      "capability": "nvs-inspect",
+      "path": "crates/embedded-sec-nvs-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-nvs-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e4c8d2d8cdd187b42ec1f29a9f928881e793304ef14c6a28903919347a932438",
+      "files": 35,
+      "tests": "38 unit + 67 integration + 3 proptest + fuzz"
+    },
+    {
       "name": "embedded-sec-partition-inspect",
       "capability": "partition-inspect",
       "path": "crates/embedded-sec-partition-inspect",
