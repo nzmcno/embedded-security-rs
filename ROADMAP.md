@@ -12,7 +12,8 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 4 | P2 research + report-export / resource-budget / secure-boot-block (agent-23) | PUSHED_UNVERIFIED (3 packages); storage-records REUSE, radio-observation-adapter HARDWARE_REQUIRED, protocol-fixtures not justified |
 | 5 | Independent static review (reviewer-01..22), one reviewer per worker batch | RECORDED per package in `docs/validation.md`, `reports/reviewer-NN.md`, registry `independent_review` |
 | 6 | Follow-up fixes for reviewer open items (followup-01/02 + coordinator) | IN PROGRESS |
-| 6b | Wave 2 gaps from the tool-family map (agents 24–30): nvs-inspect, efuse-posture, secure-boot-verify, ble-pairing-audit, wifi-mgmt-anomaly, ndp-observation, ble-tracker-detect; followup-03 | IN PROGRESS |
+| 6b | Wave 2 gaps from the tool-family map (agents 24–30): nvs-inspect, efuse-posture, secure-boot-verify, ble-pairing-audit, wifi-mgmt-anomaly, ndp-observation, ble-tracker-detect; followup-03 | PUSHED_UNVERIFIED (independent static reviews 23–29 in progress) |
+| 6c | Wave 3 gaps (agents 31–36): otadata-inspect, advisory-match, elf-hardening, crl-inspect, matter-onboarding-audit, flow-acl | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
