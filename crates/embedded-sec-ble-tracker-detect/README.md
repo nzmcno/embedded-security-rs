@@ -1,0 +1,119 @@
+# embedded-sec-ble-tracker-detect
+
+> **Experimental source.** Code and tests authored but not compiled or executed. ESP32 compatibility is a design target, not a verified claim. Not ready for production use.
+
+A privacy-protective, allocation-free detector of **unwanted Bluetooth LE
+location trackers** for people who want to know whether an unknown tracker is
+travelling with them. It recognises the documented advertisement formats of
+IETF DULT accessories, Apple Find My, Samsung SmartTag, Tile and Google FMDN
+in caller-supplied AD structures, reads the separated / near-owner state where
+the format documents it, and applies a configurable "seen in ≥ K distinct
+places over ≥ T minutes while separated" rule. It is receive-only analysis of
+data the caller supplies. It cannot locate, follow or identify a person or a
+tracker owner, and it contains no ability to construct, impersonate, clone or
+spoof a tracker advertisement.
+
+| Property | Value |
+|---|---|
+| Target class | PORTABLE_NO_STD |
+| Compatibility | DESIGNED_NOT_VERIFIED |
+| Validation | NOT_RUN |
+| License | MIT OR Apache-2.0 |
+
+## Features
+
+| Feature | Default | Effect |
+|---|---|---|
+| `alloc` | no | Reserved; no API change today |
+| `std` | no | Implies `alloc`; reserved |
+
+## Example
+
+```rust
+use embedded_sec_ble_tracker_detect::{
+    classify, CorrelationKey, FindingKind, FollowDetector, FollowPolicy, LocationBucket,
+    SessionSalt, Sighting,
+};
+
+let salt = SessionSalt::new([0x5A; 16]); // fresh random salt per session in real use
+let mut det = FollowDetector::<32>::new(FollowPolicy::balanced()).unwrap();
+// Synthetic DULT accessory, separated mode, 4-octet synthetic payload.
+let adv = [0x09, 0x16, 0xB2, 0xFC, 0x01, 0x00, 0xAA, 0xAA, 0xAA, 0xAA];
+let addr = [0x02, 0, 0, 0, 0, 0x01];
+let mut alert = None;
+for (minute, bucket) in [(0u64, 1u32), (30, 2), (60, 3)] {
+    let cand = classify(&adv).unwrap();
+    let key = CorrelationKey::derive(&salt, &cand, &addr);
+    let s = Sighting::from_candidate(minute * 60, LocationBucket(bucket), key, &cand);
+    if let Some(f) = det.observe(&s).unwrap().following {
+        alert = Some(f.kind);
+    }
+}
+assert_eq!(alert, Some(FindingKind::CandidateFollowing));
+```
+
+See `examples/follow.rs`.
+
+## Recognised formats (built-in, data-driven, caller-extensible)
+
+| Format | Identifier | State | Correlation | Confidence |
+|---|---|---|---|---|
+| DULT accessory | Service Data 0xFCB2 | near-owner bit (body[1] bit 0) | proprietary payload (rotates with address) or address | High |
+| Apple Find My (full key) | Mfr 0x004C, 0x12 0x19, 27-octet body | separated | public-key bytes | High |
+| Apple Find My (short) | Mfr 0x004C, 0x12, 2..=26-octet body | near owner | address | Low |
+| Samsung SmartTag | Service Data 0xFD5A, version 1, 20-octet body | tag state (low 3 bits) | privacy ID | Medium |
+| Tile | Service Data 0xFEED | not indicated | address | Medium |
+| Google FMDN (UTP 0x41) | Service Data 0xFEAA, EID 20/32 (+flags) | separated | address (EID rotates in UTP) | High |
+| Google FMDN (0x40) | Service Data 0xFEAA, EID 20/32 (+flags) | near owner (inference) | EID | Medium |
+
+A registered marker with an undocumented layout (e.g. wrong length, new
+SmartTag version) is reported as `UnknownRegistered` with state `NotIndicated`
+and confidence `Low` — never guessed. Sources and confidence rationale:
+`../../specifications/ble-tracker-detect.md`. Add rules with
+`classify_with(adv, &[BUILTIN_RULES, &MY_RULES])`.
+
+## Follow rule defaults
+
+K = 3 distinct buckets, T = 60 min, counting separated and not-indicated
+sightings (AirGuard "medium", Heinrich et al. PoPETs 2024 §2.4.1); presets
+`conservative()` (5 / 120 min) and `sensitive()` (2 / 30 min). Re-alert
+hold-off 7 h (AirGuard 2022). Idle expiry 2 h and 8 stored buckets per
+identity are our own choices. Location buckets are caller-assigned coarse ids
+(suggested ~150 m clusters), never coordinates.
+
+## Privacy
+
+- Correlation keys are 32-bit FNV-1a fingerprints salted with a caller-supplied
+  per-session salt. FNV-1a is **not cryptographic**; this is acceptable only
+  because keys live in RAM for one session and serve de-duplication (see
+  `src/fingerprint.rs`). Do not export or persist them.
+- No API returns addresses, payload bytes or fragments. `Debug` prints formats,
+  states, lengths and the salted key only; `SessionSalt` is redacted.
+- `clear()` the detector and discard the salt at the end of a session.
+
+## Resource use (estimates, not measurements)
+
+- `Option<Entry>` ≈ 112–128 octets; `FollowDetector<32>` ≈ 4 KiB,
+  `FollowDetector<64>` ≈ 8 KiB.
+- `classify`: no heap, stack-only, O(structures × rules); `observe`: O(N).
+
+## Limitations and unsupported cases
+
+- Trackers that rotate identities faster than T, use undocumented formats,
+  or never indicate separation are not detected (AirGuard 2022 §5.3).
+- FMDN 0x40 → near-owner and SmartTag bit order are inferences (Medium).
+- Apple short-form layout is undocumented; it is reported near-owner, Low.
+- A truncated Find My full frame with body 2..=26 matches the short-form rule.
+- No owner-accessory suppression, no RSSI distance, no GATT actions
+  (sound/identifier retrieval are owner-protected DULT procedures, out of
+  scope), no clock access; sightings must arrive in time order.
+
+## Reused crates vs. new code
+
+No runtime dependencies. `radiochron` 0.6.0 (generic BLE co-travel, needs
+`alloc`, no tracker formats) and `bugsweep` (desktop app) were evaluated; see
+`docs/design.md`. FNV-1a is 8 lines inline instead of the `fnv` crate.
+
+## License
+
+Licensed under either of MIT or Apache-2.0 at your option.

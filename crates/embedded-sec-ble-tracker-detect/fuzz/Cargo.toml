@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-ble-tracker-detect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table keeps this package outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-ble-tracker-detect = { path = ".." }
+
+[[bin]]
+name = "classify_and_follow"
+path = "fuzz_targets/classify_and_follow.rs"
+test = false
+doc = false
+bench = false
