@@ -1147,6 +1147,20 @@
       }
     },
     {
+      "name": "embedded-sec-wifi-mgmt-anomaly",
+      "capability": "wifi-mgmt-anomaly",
+      "path": "crates/embedded-sec-wifi-mgmt-anomaly",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wifi-mgmt-anomaly",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "658bb7ee7079e92fc2b42113169897f931d9ebda9b035de85291e90d07584b4e",
+      "files": 34,
+      "tests": "49 unit + 65 integration + 3 proptest + fuzz"
+    },
+    {
       "name": "embedded-sec-wifi-security-profile",
       "capability": "wifi-security-profile",
       "path": "crates/embedded-sec-wifi-security-profile",
