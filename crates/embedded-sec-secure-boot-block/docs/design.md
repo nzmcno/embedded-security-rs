@@ -11,7 +11,7 @@ Signature verification, signing, key handling, eFuse access, ECDSA/v1 blocks, im
 header parsing, flash encryption.
 
 ## Evidence of gap (links, date checked 2026-12-19)
-- Layout: https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html ; ESP-IDF `components/esp_rom/esp32s3/include/esp32s3/rom/secure_boot.h`, `rsa_pss.h`, `components/esp_image_verify/src/secure_boot_v2/secure_boot_signatures_bootloader.c`, `components/esp_rom/include/esp_rom_crc.h` (all Apache-2.0).
+- Layout: https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/secure-boot-v2.html ; ESP-IDF `components/esp_rom/esp32s3/include/esp32s3/rom/secure_boot.h`, `rsa_pss.h`, `components/esp_image_verify/src/secure_boot_v2/secure_boot_signatures_bootloader.c` (ESP-IDF master; at tag v6.1.1 the same file is `components/bootloader_support/src/secure_boot_v2/secure_boot_signatures_bootloader.c`)`, `components/esp_rom/include/esp_rom_crc.h` (all Apache-2.0).
 - espsign 0.1.0 https://crates.io/crates/espsign — verifier/signer, alloc + async, first slot only, can panic on a small buffer.
 - rsa 0.10.0 (alloc, MSRV 1.87), p256 0.14 / ecdsa 0.17 (ECDSA only), ed25519-dalek 3.0 (not used by Espressif).
 - crates.io searches "secure boot", "esp32 signature", "espsecure", "esp32 secure boot": no heap-free multi-slot inspector found (absence not proven).

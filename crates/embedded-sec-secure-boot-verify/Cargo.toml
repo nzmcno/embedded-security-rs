@@ -1,0 +1,42 @@
+[package]
+name = "embedded-sec-secure-boot-verify"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Offline verification of ESP Secure Boot v2 signature blocks (RSA-3072-PSS, optional ECDSA P-256) using RustCrypto. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "esp32", "secure-boot", "security"]
+categories = ["no-std", "embedded", "cryptography"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = ["rsa"]
+alloc = []
+std = ["alloc"]
+# RSA-3072 RSASSA-PSS (SHA-256, MGF1-SHA-256, salt 32) via RustCrypto `rsa` 0.9.
+# `rsa` 0.9 needs a heap (`extern crate alloc` unconditionally), hence `alloc`.
+rsa = ["dep:rsa", "dep:zeroize", "alloc"]
+# ECDSA P-256 / SHA-256 Secure Boot v2 blocks (ESP32-C6, -H2, ... — not ESP32-S3) via `p256` 0.13.
+ecdsa = ["dep:p256", "dep:zeroize"]
+
+[dependencies]
+# sha2 0.10.x: edition 2018, no rust-version field (README MSRV 1.41). 0.11 needs Rust 1.85+.
+sha2 = { version = "0.10", default-features = false }
+# subtle 2.6.1: edition 2018, no rust-version field. Constant-time digest comparison.
+subtle = { version = "2.5", default-features = false }
+# rsa 0.9.10: rust-version 1.65. 0.10.0 needs 1.87. See SECURITY.md for RUSTSEC-2023-0071.
+rsa = { version = "0.9.10", default-features = false, optional = true }
+# p256 0.13.2: rust-version 1.65 (ecdsa 0.16.9, elliptic-curve 0.13.8). 0.14 needs 1.85.
+p256 = { version = "0.13.2", default-features = false, features = ["ecdsa"], optional = true }
+# Not used directly: caps the transitively selected zeroize below 1.9 (1.9.x declares Rust 1.85).
+zeroize = { version = ">=1.6, <1.9", default-features = false, optional = true }
+
+[dev-dependencies]
+# Host-only. proptest MSRV (1.88) is accepted for host tests only.
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[example]]
+name = "verify_dump"
+required-features = ["rsa"]

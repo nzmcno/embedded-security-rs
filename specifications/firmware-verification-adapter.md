@@ -42,7 +42,7 @@ verification is the second, separate step.
   and `struct ets_secure_boot_signature { block[3]; _padding[4096 - 3*sizeof(block)] }`.
 - `components/esp_rom/esp32s3/include/esp32s3/rom/rsa_pss.h`:
   `ets_rsa_pubkey_t { uint8_t n[384]; uint32_t e; uint8_t rinv[384]; uint32_t mdash; }` (776 bytes).
-- `components/esp_image_verify/src/secure_boot_v2/secure_boot_signatures_bootloader.c`:
+- `components/esp_image_verify/src/secure_boot_v2/secure_boot_signatures_bootloader.c` (ESP-IDF master; at tag v6.1.1 the same file is `components/bootloader_support/src/secure_boot_v2/secure_boot_signatures_bootloader.c`)`:
   a block is valid iff `magic_byte == 0xE7` and
   `block_crc == esp_rom_crc32_le(0, block, CRC_SIGN_BLOCK_LEN)`; blocks are checked
   independently (the loop does not stop at the first invalid block); the key digest is
