@@ -1908,17 +1908,41 @@
       "priority": "P2",
       "scope": "Unwanted location tracker detection from supplied BLE observations following the public IETF DULT approach; privacy-protective",
       "source": "wave-2 gap from MASTER_PLAN tool-family map: Bleak / BLE tools",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://datatracker.ietf.org/doc/draft-ietf-dult-accessory-protocol/",
+        "https://datatracker.ietf.org/doc/draft-detecting-unwanted-location-trackers/",
+        "https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn",
+        "https://arxiv.org/abs/2202.11813",
+        "https://petsymposium.org/popets/2024/popets-2024-0082.php",
+        "https://arxiv.org/abs/2103.02282",
+        "https://arxiv.org/abs/2210.14702",
+        "https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/member_uuids.yaml",
+        "https://crates.io/crates/radiochron",
+        "https://github.com/danjdewhurst/bugsweep"
+      ],
+      "gap": "No no_std Rust library recognises documented DULT/Find My/SmartTag/Tile/FMDN tracker advertisements with separated-state and applies a privacy-preserving, rotation-aware follow rule.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-30",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-tracker-detect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": true
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "1e1823e8e8368bc0050aeed3eb1a6d6cd743140497e3f83d43a4f9aecfda258c"
     }
   ]
 }

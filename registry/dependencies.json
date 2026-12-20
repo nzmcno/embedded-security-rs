@@ -107,7 +107,8 @@
         "embedded-sec-rfid-format-inspect",
         "embedded-sec-mdns-inventory",
         "embedded-sec-ssdp-observation",
-        "embedded-sec-ntp-observation"
+        "embedded-sec-ntp-observation",
+        "embedded-sec-ble-tracker-detect"
       ]
     },
     {
@@ -151,7 +152,8 @@
         "embedded-sec-rfid-format-inspect",
         "embedded-sec-mdns-inventory",
         "embedded-sec-ssdp-observation",
-        "embedded-sec-ntp-observation"
+        "embedded-sec-ntp-observation",
+        "embedded-sec-ble-tracker-detect"
       ]
     },
     {

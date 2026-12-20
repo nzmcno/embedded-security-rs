@@ -179,6 +179,20 @@
       "tests": "Table 2.8 25 IO pairs x legacy/SC, Tables 2.6/2.7 16 cases, key sizes, truncation per code, withheld PDUs, proptest, fuzz"
     },
     {
+      "name": "embedded-sec-ble-tracker-detect",
+      "capability": "ble-tracker-detect",
+      "path": "crates/embedded-sec-ble-tracker-detect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-tracker-detect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "1e1823e8e8368bc0050aeed3eb1a6d6cd743140497e3f83d43a4f9aecfda258c",
+      "files": 25,
+      "tests": "35 unit + 51 integration + 5 proptest + 2 doctests + fuzz"
+    },
+    {
       "name": "embedded-sec-can-observation",
       "capability": "can-observation",
       "path": "crates/embedded-sec-can-observation",
