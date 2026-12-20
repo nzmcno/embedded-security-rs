@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-ndp-observation-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table: keeps this package out of the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-ndp-observation]
+path = ".."
+
+[[bin]]
+name = "observe_ndp"
+path = "fuzz_targets/observe_ndp.rs"
+test = false
+doc = false
+bench = false
