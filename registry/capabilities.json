@@ -2093,6 +2093,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "boot-log-posture",
+      "package": "embedded-sec-boot-log-posture",
+      "priority": "P2",
+      "scope": "Heuristic security-posture extraction from supplied ESP-IDF ROM/bootloader/app console logs (secure boot, flash encryption mode, chip revision, IDF/app version, partition table, reset reason, rollback) with cited message sources",
+      "source": "wave-3 gap: serial-records frames console lines; efuse-posture needs BLOCK0 dumps that are often unavailable",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": null,
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-37",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "sbom-export",
+      "package": "embedded-sec-sbom-export",
+      "priority": "P2",
+      "scope": "Allocation-free CycloneDX 1.6 JSON and SPDX 2.3 tag-value SBOM writers for a caller-supplied component inventory (name, version, purl, license expression, hashes, supplier)",
+      "source": "wave-3 gap: dependency-manifest builds inventories; no no_std SBOM writer",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": null,
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-38",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
