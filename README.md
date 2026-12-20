@@ -76,7 +76,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-efuse-posture`](crates/embedded-sec-efuse-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-25 |
 | [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-27 |
 | [`embedded-sec-report-export`](crates/embedded-sec-report-export/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
 | [`embedded-sec-resource-budget`](crates/embedded-sec-resource-budget/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
 | [`embedded-sec-secure-boot-verify`](crates/embedded-sec-secure-boot-verify/) | P2 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-24 |

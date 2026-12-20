@@ -770,7 +770,13 @@
       "validation": "NOT_RUN",
       "commit": "e4c8d2d8cdd187b42ec1f29a9f928881e793304ef14c6a28903919347a932438",
       "files": 35,
-      "tests": "38 unit + 67 integration + 3 proptest + fuzz"
+      "tests": "38 unit + 67 integration + 3 proptest + fuzz",
+      "independent_review": {
+        "reviewer": "reviewer-27",
+        "definite_errors_fixed": "0 (1 doc, 1 test added)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-27.md"
+      }
     },
     {
       "name": "embedded-sec-partition-inspect",

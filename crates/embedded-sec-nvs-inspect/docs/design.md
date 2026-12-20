@@ -71,7 +71,9 @@ See the spec's "Format facts". Key points:
 ## Resource limits (estimates)
 
 - Entries per page: 126 (bounded loop). Pages: `max_pages` (default 64).
-- Cross-item checks: O(n^2) over recorded items; `n <= scratch.len()`. With 6 pages
+- Cross-item checks: O(n^2) over recorded items; `n <= scratch.len()`. Each blob index
+  adds up to 255 (declared chunk count) scans of the recorded items, and sensitive-key
+  matching one scan per rule whose key matches. With 6 pages
   (default 24 KiB NVS) `n <= 756`, about 285 k header comparisons.
 - `assess` revisits pages a second time only when the partition is plaintext and has
   unverified entries.

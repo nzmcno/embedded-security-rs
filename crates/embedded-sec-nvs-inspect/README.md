@@ -76,7 +76,8 @@ entry is treated as evidence of plaintext.
 - No heap, no recursion. Each page yields at most 126 records.
 - `assess`: at most `AuditPolicy::max_pages` pages (default 64 = 256 KiB). Cross-item
   checks are O(n^2) over the `n` items recorded in the caller's scratch (`ItemRef`
-  about 8 bytes each). Stack use well under 1 KiB plus the closure.
+  about 8 bytes each), times up to 255 (declared chunk count) per blob index and the
+  rule count for sensitive-key matching. Stack use well under 1 KiB plus the closure.
 - CRC: bit-wise (no table), about 8 shift steps per byte.
 - `Summary<N>`: about `48 * N` bytes. `FindingList<N>`: about `40 * N` bytes.
 

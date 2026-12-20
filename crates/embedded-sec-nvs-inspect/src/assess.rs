@@ -238,7 +238,9 @@ impl<F: FnMut(Finding)> Emitter<F> {
 /// - Examines at most `policy.max_pages()` pages.
 /// - Records consistent items in `scratch` for cross-item checks; items that do not fit
 ///   produce one [`Finding::AnalysisIncomplete`]. Cross checks are O(n^2) in the number
-///   of recorded items.
+///   `n` of recorded items, with an extra factor of up to 255 (declared chunk count) for
+///   each blob index and of the rule count for sensitive-key matching; `n` is bounded by
+///   `scratch.len()`.
 /// - Never reads item values. The only value decoded is the u8 namespace index of
 ///   namespace-table entries.
 pub fn assess<F: FnMut(Finding)>(

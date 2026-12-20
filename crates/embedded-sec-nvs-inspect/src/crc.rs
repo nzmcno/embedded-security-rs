@@ -69,6 +69,17 @@ mod tests {
     }
 
     #[test]
+    fn single_byte_hand_derivations() {
+        // NVS variant of [0x01]: register 0 ^ 0x01 = 0x01; the 8 shift steps give
+        // 0xEDB88320, 0x76DC4190, 0x3B6E20C8, 0x1DB71064, 0x0EDB8832, 0x076DC419,
+        // 0xEE0E612C, 0x77073096 (= reflected table entry 1); output !0x77073096.
+        assert_eq!(nvs_crc32(&[0x01]), 0x88F8_CF69);
+        // ISO-HDLC of [0x00]: register 0xFFFFFFFF; 8 steps give table[0xFF] ^ 0x00FFFFFF
+        // = 0x2D02EF8D ^ 0x00FFFFFF = 0x2DFD1072; output !0x2DFD1072 (CRC-32 of one NUL).
+        assert_eq!(crc32_le(0, &[0x00]), 0xD202_EF8D);
+    }
+
+    #[test]
     fn nvs_variant_differs_from_iso_hdlc() {
         assert_ne!(nvs_crc32(b"123456789"), crc32_le(0, b"123456789"));
     }
