@@ -3445,17 +3445,37 @@
       "priority": "P2",
       "scope": "Audit of systemd service and socket unit text from the owner's firmware image: root shells without a login, network services in clear text, commands from writable places, missing or cancelled sandboxing, sockets open to the network, secrets in the environment; companion to init-service-audit",
       "source": "wave-9 gap: systemd-unit-edit, systemd-parser and freedesktop_entry_parser read unit files, none found that judges them in no_std; systemd-analyze security is a host tool",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/systemd-lsp",
+        "https://crates.io/crates/systemd-linter",
+        "https://crates.io/crates/pledgeshield",
+        "https://crates.io/crates/systemd-unit-edit",
+        "https://github.com/priv-kweihmann/systemdlint",
+        "https://github.com/systemd/systemd/tree/v263/man"
+      ],
+      "gap": "Parsers judge nothing; systemd-lsp and systemd-linter check validity; pledgeshield audits the running PC; systemd-analyze security rates restrictions only; no no_std audit of supplied unit text found",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-69",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-systemd-unit-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "249be2afd3a4dbcd203779252b77853805578f1c2979ad5c952aeae6a1491b53"
     },
     {
       "id": "dnsmasq-config-audit",

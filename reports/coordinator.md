@@ -397,3 +397,12 @@ found nothing copied, and rewrote the splitter of kernel arguments because it fo
 of the Linux function closely. The licence review is set to DONE on this basis; it is a technical
 reading, not legal advice. The coordinator read the whole change. Open: uboot-env-audit has the
 same gaps for dm-verity and `ro=1`; a separate task corrects them.
+
+systemd-unit-audit (agent-69) was pushed as 249be2afd3a4. The coordinator read all source files
+apart from the unchanged parts of two modules and traced the tests by hand; no error was found,
+and nothing was compiled or run. Two precautions were added: the port parser names its number
+type, and a PEM header in a test is split so that no scanner takes it for a key. The command
+rules (`command.rs`, `program.rs`, the checks in `exec.rs`) are a changed copy of those in
+init-service-audit, and both packages say so. They stay two copies: packages here do not depend
+on each other, and a shared package is worth its cost only if a third one needs these rules.
+A test file, `tests/agreement.rs`, names what both must judge alike.

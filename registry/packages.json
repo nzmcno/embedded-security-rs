@@ -2157,6 +2157,24 @@
       }
     },
     {
+      "name": "embedded-sec-systemd-unit-audit",
+      "capability": "systemd-unit-audit",
+      "path": "crates/embedded-sec-systemd-unit-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-systemd-unit-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "249be2afd3a4dbcd203779252b77853805578f1c2979ad5c952aeae6a1491b53",
+      "files": 33,
+      "tests": "41 unit, 60 integration (3 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 41,
+        "tests": 60
+      }
+    },
+    {
       "name": "embedded-sec-thread-dataset-audit",
       "capability": "thread-dataset-audit",
       "path": "crates/embedded-sec-thread-dataset-audit",
