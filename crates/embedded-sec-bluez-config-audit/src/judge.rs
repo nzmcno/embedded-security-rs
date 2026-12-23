@@ -11,6 +11,10 @@ const DAY: u32 = 24 * HOUR;
 
 /// Releases that together show every way in which a single key has been read. A key
 /// that changes in a new release may need another one here.
+///
+/// The errors of 5.67 to 5.69 with numbers are left out, since almost every number
+/// would give a finding: a key size below 16 allows short keys in any case, and
+/// [`Judge::pairing`] handles the timeouts.
 const WAYS: [u8; 3] = [61, 64, NEWEST];
 
 /// Reads a value for a release. See [`crate::value`].
@@ -98,7 +102,7 @@ impl Judge<'_, '_> {
     }
 
     fn visibility(&mut self) {
-        let timeout = self.effective(Key::DiscoverableTimeout, 180, value::number);
+        let timeout = self.effective(Key::DiscoverableTimeout, 180, value::timeout);
         match timeout.value {
             0 | DAY.. => self.found(
                 Severity::Medium,
@@ -113,18 +117,32 @@ impl Judge<'_, '_> {
     }
 
     fn pairing(&mut self) {
-        let always = self.effective(Key::AlwaysPairable, false, value::boolean);
+        // Before 5.51 there is no such setting, and BlueZ pairs without an agent. Not
+        // known counts as that.
+        let default = !self
+            .release
+            .is_some_and(|release| Key::AlwaysPairable.is_known_in(release));
+        let always = self.effective(Key::AlwaysPairable, default, value::boolean);
         if always.value {
             self.found(
                 Severity::High,
                 FindingKind::PairableWithoutAgent,
                 always.line,
             );
+        } else {
+            self.needs_version(Severity::Medium, Key::AlwaysPairable, always.line);
         }
 
-        let timeout = self.effective(Key::PairableTimeout, 0, value::number);
+        let timeout = self.effective(Key::PairableTimeout, 0, value::timeout);
         if matches!(timeout.value, 0 | DAY..) {
             self.found(Severity::Low, FindingKind::PairableUnlimited, timeout.line);
+        } else if self.release.is_none() {
+            // 5.69 refuses every timeout. Then there is no limit.
+            self.found(
+                Severity::Info,
+                FindingKind::ValueNeedsVersion(Key::PairableTimeout),
+                timeout.line,
+            );
         }
 
         let again = self.effective(
@@ -245,8 +263,14 @@ impl Judge<'_, '_> {
             ),
         }
 
-        let encrypted = self.effective(Key::SetEncryption, true, value::boolean);
-        if !encrypted.value {
+        // Off by default from 5.67 to 5.70, although documented as on. Not known counts
+        // as off. Without a key, the default does not matter.
+        let default = self
+            .release
+            .is_some_and(|release| !matches!(release, 67..=70));
+        let encrypted = self.effective(Key::SetEncryption, default, value::boolean);
+        let has_reason = encrypted.line.is_some() || self.settings.has_set_key();
+        if !encrypted.value && has_reason {
             self.found(Severity::Low, FindingKind::SetKeyReadable, encrypted.line);
         }
     }

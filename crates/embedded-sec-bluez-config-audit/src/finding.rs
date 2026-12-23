@@ -34,8 +34,9 @@ impl fmt::Display for Severity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FindingKind {
-    /// The line is malformed. BlueZ ignores the whole file and uses its defaults,
-    /// so only these were judged. Further malformed lines are not reported.
+    /// The line is malformed, or it is `Encoding` in the first section with another
+    /// value than UTF-8. BlueZ ignores the whole file and uses its defaults, so only
+    /// these were judged. Further malformed lines are not reported.
     FileRefused,
     /// The stated release is older or newer than those compared. It was judged like
     /// the nearest one.
@@ -54,9 +55,9 @@ pub enum FindingKind {
     KeyMisplaced(Key),
     /// The key has the wrong letter case and no effect.
     KeyMisspelled(Key),
-    /// The stated release does not know this key. It has no effect.
+    /// The stated release does not use this key. It has no effect.
     KeyNotInVersion(Key),
-    /// The setting protects, but older releases do not know it, and no release was
+    /// The setting protects, but older releases do not use it, and no release was
     /// stated. It was judged as effective.
     KeyNeedsVersion(Key),
     /// The key appears again. Only the last one counts.
@@ -71,7 +72,8 @@ pub enum FindingKind {
     DiscoverableUnlimited,
     /// Once discoverable, the device stays so for more than an hour.
     DiscoverableLong,
-    /// Others can pair although no program asks the user.
+    /// Others can pair although no program for pairing is registered that could ask
+    /// the user. Releases before 5.51 behave like this after each start.
     PairableWithoutAgent,
     /// While a program for pairing is registered, others can pair at any time.
     PairableUnlimited,
@@ -108,7 +110,8 @@ pub enum FindingKind {
     GattSecurityIgnored,
     /// Local programs may write to services that BlueZ uses itself.
     ServicesWritable,
-    /// Others can read the key by which the members of a device set are recognised.
+    /// Others can read the key by which the members of a device set are recognised. The
+    /// default from 5.67 to 5.70, reported if the file sets such a key.
     SetKeyReadable,
     /// Bluetooth is switched on at the start.
     PoweredAtStart,
@@ -226,8 +229,8 @@ impl fmt::Display for FindingKind {
             Self::KeyWithLanguage => "key with a language in brackets; not judged",
             Self::KeyMisplaced(_) => "belongs to this section of its file; no effect here",
             Self::KeyMisspelled(_) => "wrong letter case or place; no effect",
-            Self::KeyNotInVersion(_) => "this release does not know the key; no effect",
-            Self::KeyNeedsVersion(_) => "older releases do not know the key; state the release",
+            Self::KeyNotInVersion(_) => "this release does not use the key; no effect",
+            Self::KeyNeedsVersion(_) => "older releases do not use the key; state the release",
             Self::KeyRepeated(_) => "appears again; the last one counts",
             Self::ValueRefused(_) => {
                 "BlueZ does not accept the value and uses the default; letter case, and \

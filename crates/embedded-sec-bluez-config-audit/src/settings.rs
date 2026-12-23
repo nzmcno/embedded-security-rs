@@ -14,12 +14,20 @@ pub(crate) struct Setting<'a> {
     pub(crate) value: &'a [u8],
 }
 
-/// The last setting of each key.
-pub(crate) struct Settings<'a>([Option<Setting<'a>>; Key::COUNT]);
+pub(crate) struct Settings<'a> {
+    /// The last setting of each key.
+    last: [Option<Setting<'a>>; Key::COUNT],
+    /// Whether the device belongs to a device set, which has a key.
+    has_set_key: bool,
+}
 
 impl<'a> Settings<'a> {
     pub(crate) fn get(&self, key: Key) -> Option<Setting<'a>> {
-        self.0.get(key as usize).copied().flatten()
+        self.last.get(key as usize).copied().flatten()
+    }
+
+    pub(crate) const fn has_set_key(&self) -> bool {
+        self.has_set_key
     }
 
     /// Reads the text. If GLib refuses it, there are no settings.
@@ -29,7 +37,10 @@ impl<'a> Settings<'a> {
         release: Option<u8>,
         report: &mut Report<'_>,
     ) -> Self {
-        let mut settings = Self([None; Key::COUNT]);
+        let mut settings = Self {
+            last: [None; Key::COUNT],
+            has_set_key: false,
+        };
         if let Some(line) = text::first_broken_line(text) {
             report(Finding::at(line, Severity::High, FindingKind::FileRefused));
             return settings;
@@ -94,7 +105,7 @@ impl<'a> Settings<'a> {
             if release.is_some_and(|release| !key.is_known_in(release)) {
                 return found(Severity::Medium, FindingKind::KeyNotInVersion(key));
             }
-            let Some(place) = self.0.get_mut(key as usize) else {
+            let Some(place) = self.last.get_mut(key as usize) else {
                 return;
             };
             if let Some(earlier) = place.replace(setting) {
@@ -114,10 +125,15 @@ impl<'a> Settings<'a> {
             .into_iter()
             .find(|key| key.name().as_bytes().eq_ignore_ascii_case(name));
         if let Some(key) = similar_name {
-            found(Severity::Medium, FindingKind::KeyMisspelled(key));
-        } else if section.is_some_and(|section| !section.has_unjudged(name)) {
-            // In an unknown section, the finding about the section is enough.
-            found(Severity::Low, FindingKind::KeyUnknown);
+            return found(Severity::Medium, FindingKind::KeyMisspelled(key));
+        }
+        // In an unknown section, the finding about the section is enough.
+        if let Some(section) = section {
+            if section.is_set_key(name) {
+                self.has_set_key = true;
+            } else if !section.has_unjudged(name) {
+                found(Severity::Low, FindingKind::KeyUnknown);
+            }
         }
     }
 }

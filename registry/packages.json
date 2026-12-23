@@ -385,10 +385,16 @@
       "validation": "NOT_RUN",
       "commit": "3f52bfa79cbaed1f8fca993959f27efcd1aa8a5a5a391386088c919dd3a406ad",
       "files": 31,
-      "tests": "17 unit, 38 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "19 unit, 41 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 17,
-        "tests": 38
+        "src": 19,
+        "tests": 41
+      },
+      "independent_review": {
+        "reviewer": "reviewer-81",
+        "definite_errors_fixed": "0 compile; 6 behaviour; order of the lists of names in src/key.rs",
+        "compile_confidence_estimate": "estimate: high",
+        "report": "reports/reviewer-81.md"
       }
     },
     {

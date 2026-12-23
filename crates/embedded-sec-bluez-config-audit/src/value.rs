@@ -9,6 +9,9 @@ const OWN_NUMBERS: u8 = 67;
 /// The first release with more than `off` and `device` for privacy.
 const MORE_PRIVACY: u8 = 63;
 
+/// This release refuses every timeout, by an error that 5.70 corrected.
+const NO_TIMEOUTS: u8 = 69;
+
 pub(crate) fn boolean(value: &[u8], _release: u8) -> Option<bool> {
     match value.trim_ascii_end() {
         b"true" | b"1" => Some(true),
@@ -75,9 +78,20 @@ fn with_sign(is_negative: bool, size: u32) -> u32 {
     }
 }
 
+/// Seconds. 0 stands for no limit.
+pub(crate) fn timeout(value: &[u8], release: u8) -> Option<u32> {
+    if release == NO_TIMEOUTS {
+        None
+    } else {
+        number(value, release)
+    }
+}
+
 /// Bytes of a key. 0 stands for no demand.
 pub(crate) fn key_size(value: &[u8], release: u8) -> Option<u32> {
-    number(value, release).filter(|size| matches!(size, 0 | 7..=16))
+    // By an error, 5.67 and 5.68 refuse what is below the largest size.
+    let smallest = if matches!(release, 67 | 68) { 16 } else { 7 };
+    number(value, release).filter(|size| *size == 0 || (smallest..=16).contains(size))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,20 +163,27 @@ pub(crate) fn mode(value: &[u8], _release: u8) -> Option<Mode> {
 
 /// Whether a list of features switches something on.
 pub(crate) fn features(value: &[u8], _release: u8) -> Option<bool> {
-    let has = |words: &[&str]| {
-        value
-            .split(|byte| *byte == b',')
-            .any(|item| words.iter().any(|word| item.eq_ignore_ascii_case(word.as_bytes())))
-    };
     if value.starts_with(b"*") {
         Some(true)
-    } else if has(&["false", "off"]) {
+    } else if has_item(value, &["false", "off"]) {
         Some(false)
-    } else if has(&["true", "on", "*"]) || value.split(|byte| *byte == b',').any(is_uuid) {
+    } else if has_item(value, &["true", "on", "*"]) || items(value).any(is_uuid) {
         Some(true)
     } else {
         None
     }
+}
+
+fn items(list: &[u8]) -> impl Iterator<Item = &[u8]> {
+    list.split(|byte| *byte == b',')
+}
+
+fn has_item(list: &[u8], words: &[&str]) -> bool {
+    items(list).any(|item| {
+        words
+            .iter()
+            .any(|word| item.eq_ignore_ascii_case(word.as_bytes()))
+    })
 }
 
 fn is_uuid(item: &[u8]) -> bool {
@@ -174,9 +195,10 @@ fn is_uuid(item: &[u8]) -> bool {
 }
 
 /// The interfaces of D-Bus. For a few releases the kernel's features were here too.
+/// In these, everything but `false` and `off` switches the interfaces on, even `0`.
 pub(crate) fn experimental(value: &[u8], release: u8) -> Option<bool> {
     match release {
-        62..=64 => features(value, release),
+        62..=64 => Some(!has_item(value, &["false", "off"])),
         _ => boolean(value, release),
     }
 }
@@ -272,6 +294,23 @@ mod tests {
             assert_eq!(key_size(value.as_bytes(), 88), expected, "{value:?}");
             assert_eq!(key_size(value.as_bytes(), 60), expected, "{value:?}");
         }
+        for release in [67, 68] {
+            assert_eq!(key_size(b"0", release), Some(0));
+            assert_eq!(key_size(b"15", release), None);
+            assert_eq!(key_size(b"16", release), Some(16));
+        }
+        assert_eq!(key_size(b"15", 66), Some(15));
+        assert_eq!(key_size(b"15", 69), Some(15));
+    }
+
+    #[test]
+    fn timeouts() {
+        for release in [22, 68, 70, 88] {
+            assert_eq!(timeout(b"60", release), Some(60), "5.{release}");
+            assert_eq!(timeout(b"0", release), Some(0), "5.{release}");
+        }
+        assert_eq!(timeout(b"60", 69), None);
+        assert_eq!(timeout(b"0", 69), None);
     }
 
     #[test]
@@ -337,5 +376,11 @@ mod tests {
         assert_eq!(experimental(uuid, 64), Some(true));
         assert_eq!(experimental(uuid, 65), None);
         assert_eq!(experimental(b"1", 61), Some(true));
+        assert_eq!(experimental(b"0", 61), Some(false));
+        for value in ["0", "no", "", "false "] {
+            assert_eq!(experimental(value.as_bytes(), 63), Some(true), "{value:?}");
+        }
+        assert_eq!(experimental(b"FALSE", 63), Some(false));
+        assert_eq!(experimental(b"*,off", 63), Some(false));
     }
 }

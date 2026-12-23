@@ -84,13 +84,27 @@ places were read:
 | `profiles/network/manager.c` | loading, `DisableSecurity` | 5.88 |
 | `plugins/policy.c` | `AutoEnable` | 5.60, 5.65, 5.88 |
 
-Nothing was copied or translated; the crate has its own structure. Since the author
-has seen this code, the licence review is **PENDING** until somebody has compared
-`src/value.rs`, `src/key.rs` and `src/judge.rs` with these files.
+The author took the finer rules of GLib (escapes, brackets in names, `1` and `0` as
+booleans, bytes behind a number) from `specifications/rauc-config-audit.md` and its
+review (`reports/reviewer-69.md`), which read `gkeyfile.c`.
 
-The finer rules of GLib (escapes, brackets in names, `1` and `0` as booleans, bytes
-behind a number) come from `specifications/rauc-config-audit.md` and its review
-(`reports/reviewer-69.md`), which read `gkeyfile.c`. It was not opened again.
+The reviewer (reviewer-81) compared `src/main.c` and the three published files by key,
+default and way of reading at all tags from 5.22 to 5.88, partly with text searches, read
+the other files above at some tags, and also:
+
+| File | What for | Versions |
+|---|---|---|
+| `src/adapter.c`, `src/agent.c` | pairing without an agent, stored timeouts | excerpts, among others 5.22, 5.50, 5.51 |
+| `profiles/audio/csip.c`, `src/shared/csip.c` | when the key of a device set is published | excerpts, 5.67 to 5.88 |
+| GLib `gkeyfile.c` | rules for lines, `Encoding` | 2.56.4, 2.74.6, 2.84.0, 2.86.0 |
+| Linux `net/bluetooth/smp.c`, `hci_core.c`, `hci_event.c` (GPL-2.0) | what happens without input and output | excerpts, 4.14; `hci_event.c` also 6.6 |
+
+**Licence review: DONE** on 2026-12-23, as a technical reading, not as legal advice.
+`src/value.rs`, `src/judge.rs`, `src/settings.rs` and `src/text.rs` have their own
+structure, order and wording. In `src/key.rs` the lists of names followed the order of
+the source, in `[GATT]` also where the published file has another one. The reviewer put
+sections and names into alphabetical order. A search for equal runs of five words in
+the crate and the files read found only names of licences and one UUID.
 
 ## How the files are read
 
@@ -98,6 +112,7 @@ behind a number) come from `specifications/rauc-config-audit.md` and its review
 |---|---|---|
 | File missing | defaults | caller passes an empty text |
 | Malformed line: no `=`, text behind `]`, `;` comment, a setting before the first section | GLib refuses the file, BlueZ writes a log line and uses all defaults | High finding for the first such line; only defaults are judged |
+| `Encoding=` in the first section with another value than `UTF-8` in any letter case | GLib refuses the file | the same as for a malformed line |
 | UTF-8 byte order mark, UTF-16 | becomes part of the first line, which is then malformed; UTF-16 big endian without a mark reads as empty lines | the same rule, no special case |
 | `#` at the start of a line, also after blanks | comment | the same |
 | `#` behind a value | part of the value | the same; most such values are then refused |
@@ -111,35 +126,37 @@ behind a number) come from `specifications/rauc-config-audit.md` and its review
 | Words | exact, blanks at the end count | the same |
 | Numbers up to 5.66 | decimal; what follows behind a blank is ignored | the same |
 | Numbers since 5.67 | decimal, `0x`, or octal with a leading `0`; nothing may follow; an empty value is 0 | the same |
+| Timeouts in 5.69 | every value is refused, by an error in the check of the range | the same. Without a version, an Info finding for a limited `PairableTimeout` |
+| `KeySize` in 5.67 and 5.68 | 7 to 15 are refused, by a comparison the wrong way round; above 16 is accepted | 7 to 15 the same; above 16 is reported as refused |
 | Negative or very large numbers | depend on the release and on the size of `long` | judged as "no limit" for timeouts |
 | Refused value | the default stays | finding; the default is judged |
 | NUL byte | ends the line | the same, and a finding |
-| Escapes (`\s`, `\t`, ...) | resolved in words and numbers | not resolved; a value with a backslash is reported as refused |
+| Escapes (`\s`, `\t`, ...) | resolved in words and numbers. Since 5.67 blanks before a number are skipped, so `\s0` is 0 | not resolved; a value with a backslash is reported as refused |
 
 A timeout such as `0 # forever` is 0 up to 5.66 and refused since 5.67.
 
 ## Settings that are judged
 
 "Since" and defaults are from the published files of each release, checked against
-the key tables.
+the source. The source counts where the two differ.
 
 | File, section | Key | Since | Default | Accepted |
 |---|---|---|---|---|
 | main, General | `DiscoverableTimeout` | before 5.22 | 180 | seconds, 0 = no limit |
-| | `AlwaysPairable` | 5.22 to 5.46, again since 5.51 (documented since 5.51) | false | boolean |
+| | `AlwaysPairable` | 5.51 | false; before, BlueZ behaves as with true | boolean |
 | | `PairableTimeout` | before 5.22 | 0 | seconds, 0 = no limit |
 | | `DebugKeys` | before 5.22 | false | boolean |
 | | `ControllerMode` | 5.25 | dual | dual, bredr, le |
 | | `Privacy` | 5.43 | off | off, device; since 5.63 also network, on, limited-network, limited-device |
 | | `JustWorksRepairing` | 5.54 | never | never, confirm, always |
-| | `Experimental` | 5.59 | false | boolean; 5.62 to 5.64 a list like the next one |
+| | `Experimental` | 5.59 | false | boolean; 5.62 to 5.64 a list, in which everything but `false` and `off` switches the interfaces on |
 | | `KernelExperimental` | 5.65 | false | true, on, false, off, `*`, list of UUIDs |
 | | `SecureConnections` | 5.67 | on | off, on, only |
 | | `Testing` | 5.76 | false | boolean |
 | main, GATT | `KeySize` | 5.51 (`MinEncKeySize` in 5.50) | 0 | 0, 7 to 16 |
 | | `ExportClaimedServices` | 5.80 | read-only | no, false, off, read-only, read-write |
 | | `Security` | 5.87 | auto | auto, low, medium, high, fips, 1 to 4; only with `Testing` |
-| main, CSIS | `Encryption` | 5.67 | true | boolean |
+| main, CSIS | `Encryption` | 5.67 | false; true since 5.71 | boolean |
 | main, Policy | `AutoEnable` | 5.35 | false; true since 5.65 | boolean |
 | input, General | `ClassicBondedOnly` | 5.54 | false; true since 5.71 | boolean |
 | | `LEAutoSecurity` | 5.55 | true | boolean |
@@ -147,8 +164,13 @@ the key tables.
 
 Notes:
 
-- 5.67 to 5.69 documented `yes` for `CSIS.Encryption`, which is refused. The default
-  is the same, so it has no consequence.
+- `CSIS.Encryption` was documented as on from the start, but the source sets this default
+  only since 5.71. 5.67 to 5.69 documented `yes`, which is refused. The key is published
+  only if `SIRK` is set, so the crate reports the default only then.
+- 5.22 to 5.46 have the name `AlwaysPairable` in the table of known keys, but never read
+  it. 5.47 to 5.50 do not have the name.
+- Up to 5.85 the table of known keys has `ScanIntervalAdvMonitoring` and
+  `ScanWindowAdvMonitoring`. Only the names with `Monitor` have an effect.
 - 5.43 to 5.62 documented `network` for `Privacy`, but the reader refused it and
   privacy stayed off.
 - `network/on` in the documentation means two spellings. Written like that it is
@@ -171,8 +193,12 @@ AutoAcceptMembers`) are unknown to the crate.
 
 ## Versions
 
-- Compared: 5.22 to 5.88. In 5.22 pairing began to depend on a registered agent. An
-  older or newer version is judged like the nearest one, with a finding.
+- Compared: 5.22 to 5.88. An older or newer version is judged like the nearest one, with
+  a finding.
+- **Pairing depends on a registered agent only since 5.51.** Up to 5.50, BlueZ allows
+  pairing at each start and, without an agent, tells the kernel that the device has no
+  input and no output. The kernel then accepts others without a question. A
+  `PairableTimeout` ends this after its time.
 - Without a version, defaults are the worst of all releases, and a value that not
   every release reads in the same way gives a finding. A setting that protects and
   that older releases do not know gives a finding as well.
@@ -226,7 +252,7 @@ Dev: `proptest = "1"`. Fuzz: `libfuzzer-sys = "0.4"`.
 ## Licensing rationale
 
 Own code. Names of sections, keys and values, defaults and releases are facts.
-MIT OR Apache-2.0. Review PENDING, see "Source code read".
+MIT OR Apache-2.0. Review DONE, see "Source code read".
 
 ## Threat model
 

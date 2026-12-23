@@ -45,6 +45,14 @@ fn a_file_that_starts_wrong() {
         // BlueZ ignores the file, so the network stays encrypted.
         assert_eq!(check(Network, Some(88), text), "high FILE-REFUSED 1", "{text:?}");
     }
+    // GLib reads this key in the first section and accepts UTF-8 only.
+    let text = "[General]\nEncoding=ISO-8859-1\nDisableSecurity=true\n";
+    assert_eq!(check(Network, Some(88), text), "high FILE-REFUSED 2");
+    let text = "[General]\nEncoding=UTF-8\nDisableSecurity=true\n";
+    assert_eq!(
+        check(Network, Some(88), text),
+        "low KEY-UNKNOWN 2, high NETWORK-UNENCRYPTED 3"
+    );
     let utf16: Vec<u8> = "\u{FEFF}[General]\n"
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
@@ -82,6 +90,10 @@ fn keys_without_effect() {
         // It has been documented in this section for a while.
         ("[CSIS]\nClient=false", "low KEY-UNKNOWN 11"),
         ("[GATT]\nClient=false", ""),
+        // Up to 5.85, BlueZ does not log the second name as unknown, but never used it.
+        ("[LE]\nScanIntervalAdvMonitor=96", ""),
+        ("[LE]\nScanIntervalAdvMonitoring=96", "low KEY-UNKNOWN 11"),
+        ("[CSIS]\nSIRK=0123456789abcdef0123456789abcdef", ""),
         ("[General]\nDebugKeys[de]=true", "medium KEY-WITH-LANGUAGE 11"),
         ("[General]\nDebugKeys[]=true", "low KEY-UNKNOWN 11"),
         ("[General]\nName=x\nFastConnectable=maybe", ""),

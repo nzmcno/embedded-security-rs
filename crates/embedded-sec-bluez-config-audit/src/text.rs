@@ -32,12 +32,21 @@ pub(crate) fn lines(text: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
 
 /// The first line because of which GLib refuses the file.
 pub(crate) fn first_broken_line(text: &[u8]) -> Option<u32> {
-    let mut is_in_section = false;
+    let mut first_section: Option<&[u8]> = None;
+    let mut is_in_first = false;
     for (number, line) in lines(text) {
         match read_line(line) {
             Line::Empty => {}
-            Line::Section(_) => is_in_section = true,
-            Line::Setting(..) | Line::Translation if is_in_section => {}
+            Line::Section(name) => {
+                is_in_first = *first_section.get_or_insert(name) == name;
+            }
+            // Only the first section of a file can name its encoding.
+            Line::Setting(b"Encoding", value)
+                if is_in_first && !value.eq_ignore_ascii_case(b"UTF-8") =>
+            {
+                return Some(number);
+            }
+            Line::Setting(..) | Line::Translation if first_section.is_some() => {}
             Line::Setting(..) | Line::Translation | Line::Broken => return Some(number),
         }
     }
@@ -188,6 +197,12 @@ mod tests {
             ("a=b\n[General]\n", Some(1)),
             ("\na[de]=b\n", Some(2)),
             ("[General]\na=b\n\nx\ny\n", Some(4)),
+            ("[General]\nEncoding=utf-8\n", None),
+            ("[General]\nEncoding=UTF-8 \n", Some(2)),
+            ("[General]\nEncoding=\n", Some(2)),
+            ("[General]\nencoding=x\n", None),
+            ("[General]\n[LE]\nEncoding=x\n", None),
+            ("[General]\n[LE]\n[General]\nEncoding=x\n", Some(4)),
             ("\u{FEFF}# text\n[General]\n", Some(1)),
             ("\u{FEFF}[General]\n", Some(1)),
             // The name before the equals sign is no comment for GLib.

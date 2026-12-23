@@ -24,10 +24,11 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6k | Wave 11 gaps (agents 72–73): openvpn-config-audit, fstab-audit | PUSHED_UNVERIFIED, reviews 74 and 75 done |
 | 6l | Wave 12 gap (agent 75): lighttpd-config-audit | PUSHED_UNVERIFIED, review 79 done |
 | 6m | Wave 13 gaps (agents 78–79): smb-config-audit, swupdate-config-audit | PUSHED_UNVERIFIED, review 78 running, review 80 done |
-| 6n | Wave 14 gap (agent 80): bluez-config-audit | PUSHED_UNVERIFIED, review 81 running |
+| 6n | Wave 14 gap (agent 80): bluez-config-audit | PUSHED_UNVERIFIED, review 81 done |
 | 6o | Wave 15 gap (agent 81): time-sync-config-audit | IN PROGRESS |
 | 6p | Wave 16 gaps (agents 82–83): dbus-policy-audit, udev-rules-audit | IN PROGRESS |
 | 6q | More kernel arguments in uboot-env-audit, device-tree-audit and kernel-config-audit (agent 84) | IN PROGRESS |
+| 6r | Open points of review 79 in lighttpd-config-audit (agent 85); names of settings for swupdate-config-audit (agent 86, report only) | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

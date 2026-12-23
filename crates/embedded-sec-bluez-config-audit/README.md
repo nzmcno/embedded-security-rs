@@ -21,13 +21,14 @@ Keys and defaults were compared for all releases from 5.22 to 5.88.
 - **Letter case matters**, for sections, keys and values.
 - **A key in the wrong section has no effect.** `AutoEnable` belongs to `[Policy]`, `KeySize` to `[GATT]`.
 - **Sections with the same name are merged. The last of two equal keys counts**, also if BlueZ refuses its value.
-- **Defaults change.** `AutoEnable` is on since 5.65, `ClassicBondedOnly` since 5.71.
+- **Defaults change.** `AutoEnable` is on since 5.65, `ClassicBondedOnly` since 5.71. Up to 5.50, others can pair after each start even if no program for pairing runs. `PairableTimeout` ends that after its time; nothing else in these files does. Since 5.51 it is off unless `AlwaysPairable=true`.
+- **Some releases refuse good numbers.** 5.69 refuses every `PairableTimeout` and `DiscoverableTimeout`, so pairing has no time limit there. 5.67 and 5.68 refuse a `KeySize` from 7 to 15; 16 works.
 
 ## CVE-2023-45866
 
 Up to 5.70, BlueZ by default accepts Classic input devices, such as keyboards, that are not bonded. Set `ClassicBondedOnly=true` below `[General]` in `input.conf`. The setting exists since 5.54.
 
-Distributions fixed this in older versions by changing the default: Debian in packages of 5.50, 5.55 and 5.66, Ubuntu in packages of 5.37 to 5.70. The version number does not show it. For a missing line before 5.71 the crate therefore reports `BLUEZ-UNBONDED-INPUT-BY-DEFAULT`, which can be wrong for such a package. Write the line out, and there is no doubt.
+Distributions fixed this in older versions by changing the default: Debian in packages of 5.50, 5.55 and 5.66, Ubuntu in packages of 5.37 to 5.70. The version number does not show it. For a missing line before 5.71 the crate therefore reports `BLUEZ-UNBONDED-INPUT-BY-DEFAULT`, which can be wrong for such a package. From 5.54 on, write the line out, and there is no doubt. Before 5.54 only a package of a distribution can know the key. The crate then reports `BLUEZ-KEY-NOT-IN-VERSION` and judges the default; ask the documentation of the package.
 
 If Bluetooth Classic is off (`ControllerMode=le` in `main.conf`), Classic input devices cannot connect. The crate looks at one file at a time and does not take this into account.
 
@@ -43,7 +44,7 @@ Change one thing at a time, with a second way into the device. `bluetoothd` read
 | `Privacy=network` | Devices that do not use private addresses themselves (`main.conf`). `Privacy=device` accepts them. In 2021 the developers kept privacy off by default because the kernel was not yet stable enough for it; test it with your kernel. |
 | `KeySize=16` | Devices with shorter keys cannot use protected characteristics. |
 | `LEAutoSecurity=false` | LE input devices have to be paired before they connect. A program that only connects no longer works. |
-| `AlwaysPairable=false` | Pairing needs a program that registers an agent. This is the default. |
+| `AlwaysPairable=false` | Pairing needs a program that registers an agent. This is the default since 5.51. Before, the line has no effect. |
 | `PairableTimeout`, `DiscoverableTimeout` | When the time is over, a program or the user has to switch pairing or visibility on again. Make sure that there is a way to do that. |
 | `AutoEnable=false` | Bluetooth stays off until a program switches it on. |
 
@@ -96,25 +97,25 @@ The severities and the limits of an hour and a day are this crate's own. High: s
 
 | Code | Severity | When |
 |---|---|---|
-| `BLUEZ-FILE-REFUSED` | High | the first malformed line; only defaults were judged |
+| `BLUEZ-FILE-REFUSED` | High | the first malformed line, or `Encoding` in the first section with another value than UTF-8; only defaults were judged |
 | `BLUEZ-VALUE-REFUSED` | Medium | BlueZ does not accept the value; the default was judged |
 | `BLUEZ-KEY-MISPLACED` | Medium | a judged key in another section or file |
 | `BLUEZ-KEY-MISSPELLED` | Medium | a judged key in the wrong letter case |
-| `BLUEZ-KEY-NOT-IN-VERSION` | Medium | the stated release does not know the key |
+| `BLUEZ-KEY-NOT-IN-VERSION` | Medium | the stated release does not use the key |
 | `BLUEZ-KEY-REPEATED` | Medium; Low if the value is the same | the last one was judged |
 | `BLUEZ-KEY-WITH-LANGUAGE` | Medium | `Key[de]`; not judged. With GLib 2.84 or later, `Key[C]` is the key itself |
 | `BLUEZ-SECTION-UNKNOWN` | Medium | nothing in it has an effect |
 | `BLUEZ-KEY-UNKNOWN` | Low | not known in this section up to 5.88 |
 | `BLUEZ-MISLEADING-CHAR` | Medium | control, invisible or text direction characters, unusual blanks, or no valid UTF-8, also in comments |
 | `BLUEZ-VERSION-UNCHECKED` | Low | before 5.22 or after 5.88; judged like the nearest release |
-| `BLUEZ-VALUE-NEEDS-VERSION` | Medium | no version stated, and releases read the value differently; judged like 5.88 |
-| `BLUEZ-KEY-NEEDS-VERSION` | Medium for `ClassicBondedOnly`, else Info | no version stated, and older releases ignore this protection; judged as effective |
+| `BLUEZ-VALUE-NEEDS-VERSION` | Medium; Info for a `PairableTimeout` that only 5.69 refuses | no version stated, and releases read the value differently; judged like 5.88 |
+| `BLUEZ-KEY-NEEDS-VERSION` | Medium for `ClassicBondedOnly` and `AlwaysPairable`, else Info | no version stated, and older releases ignore this protection; judged as effective |
 
 ### `main.conf`
 
 | Code | Severity | When | Default |
 |---|---|---|---|
-| `BLUEZ-PAIRABLE-WITHOUT-AGENT` | High | `AlwaysPairable=true` | |
+| `BLUEZ-PAIRABLE-WITHOUT-AGENT` | High | `AlwaysPairable=true`; every release before 5.51; no version stated and no accepted `AlwaysPairable` | up to 5.50 |
 | `BLUEZ-REPAIRING-WITHOUT-QUESTION` | High | `JustWorksRepairing=always` | |
 | `BLUEZ-GATT-PERMISSIONS-OFF` | High | `Security=low` in `[GATT]` together with `Testing=true` | |
 | `BLUEZ-DISCOVERABLE-UNLIMITED` | Medium | `DiscoverableTimeout` 0, negative, or a day or longer | |
@@ -125,9 +126,9 @@ The severities and the limits of an hour and a day are this crate's own. High: s
 | `BLUEZ-DISCOVERABLE-LONG` | Low | `DiscoverableTimeout` above an hour | |
 | `BLUEZ-PAIRABLE-UNLIMITED` | Low | `PairableTimeout` 0, negative, or a day or longer | yes |
 | `BLUEZ-REPAIRING-ASKS` | Low | `JustWorksRepairing=confirm`. The answer depends on the program for pairing | |
-| `BLUEZ-EXPERIMENTAL-ON`, `BLUEZ-KERNEL-EXPERIMENTAL-ON` | Low | switched on; for the kernel also a list with a UUID | |
+| `BLUEZ-EXPERIMENTAL-ON`, `BLUEZ-KERNEL-EXPERIMENTAL-ON` | Low | switched on; for the kernel also a list with a UUID. From 5.62 to 5.64, every value of `Experimental` but `false` and `off` switches it on, also `0` | |
 | `BLUEZ-SERVICES-WRITABLE` | Low | `ExportClaimedServices=read-write` | |
-| `BLUEZ-SET-KEY-READABLE` | Low | `Encryption=false` in `[CSIS]` | |
+| `BLUEZ-SET-KEY-READABLE` | Low | `Encryption=false` in `[CSIS]`; as a default only if `SIRK` is set | 5.67 to 5.70, although documented otherwise |
 | `BLUEZ-PRIVACY-NOT-FOR-MODE` | Low | `Privacy=limited-...` without `ControllerMode=dual` | |
 | `BLUEZ-FIXED-ADDRESS` | Info | `Privacy=off` | yes |
 | `BLUEZ-SECURE-CONNECTIONS-OPTIONAL` | Info | `SecureConnections=on` | yes |
@@ -173,13 +174,19 @@ Less than 1 KB of stack besides the result, and 20 bytes per finding. About 10 K
 
 - Defaults changed by a distribution.
 - UUIDs of `KernelExperimental` count as switched on, also those that the release does not know.
-- A negative or very large timeout counts as no limit. A 64-bit build since 5.67 refuses it and uses the default.
-- A value with a backslash is reported as refused. BlueZ replaces escapes such as `\s` in words and numbers.
+- A negative or very large timeout counts as no limit. 5.67 to 5.69 refuse a negative one, and since 5.70 a 64-bit build refuses both. Then the default counts.
+- `KernelExperimental` in 5.65 and 5.66 is on only if `*` is a whole item; a value that starts with `*` counts as on.
+- `AutoEnable` missing in 5.65 to 5.76 counts as on. If BlueZ has no usable `main.conf` at all, it is off there.
+- Without a version, High for pairing without an agent, although this is so only up to 5.50. State the version. Up to 5.50 the finding also stays when `PairableTimeout` limits the time.
 
 **It can miss:**
 
 - Values of keys without a judgement. They are not checked: `Name`, `Class`, `DeviceID`, `ReverseServiceDiscovery`, `NameResolving`, `FilterDiscoverable`, `FastConnectable`, `TemporaryTimeout`, `Cache`, `Client`, `Channels`, `SIRK`, `IdleTimeout`, `UserspaceHID`, and the audio, radio and reconnection settings. `Name` contains the BlueZ version by default.
-- Whether the stated release knows such a key.
+- What a value with a backslash means. It is reported as refused, but BlueZ replaces escapes in words and numbers: since 5.67, `DiscoverableTimeout=\s0` is 0, no limit.
+- Numbers such as `0b0`, which newer C libraries may accept. They are reported as refused.
+- A few malformed lines: a language in brackets with unusual characters, and a section line with a NUL byte before the bracket. GLib may refuse the file.
+- That 5.67 and 5.68 accept a `KeySize` above 16. No key is long enough then.
+- Whether the stated release knows a key without a judgement.
 - How LE input devices were paired before 5.55, and what happened before 5.54 when a paired device paired anew. The settings for both did not exist yet.
 - Keys that came after 5.88. They are reported as unknown.
 - A combination of files, such as `ControllerMode=le` with an open `input.conf`.
@@ -189,7 +196,7 @@ An empty result does not mean that nobody can pair.
 
 ## Reused crates vs. new code
 
-No runtime dependencies. The crates found for BlueZ are clients of the running service, and none of the INI readers states that it follows GLib. See `../../specifications/bluez-config-audit.md`, also for the open licence review.
+No runtime dependencies. The crates found for BlueZ are clients of the running service, and none of the INI readers states that it follows GLib. See `../../specifications/bluez-config-audit.md`, also for the licence comparison with BlueZ.
 
 ## License
 

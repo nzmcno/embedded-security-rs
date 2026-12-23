@@ -142,18 +142,18 @@ impl Key {
         }
     }
 
-    /// Whether BlueZ 5.`release` reads the setting.
+    /// Whether the setting has an effect in BlueZ 5.`release`.
     pub(crate) const fn is_known_in(self, release: u8) -> bool {
         let since = match self {
             Self::DiscoverableTimeout
             | Self::PairableTimeout
             | Self::DebugKeys
             | Self::DisableSecurity => 0,
-            Self::AlwaysPairable => 22,
             Self::ControllerMode => 25,
             Self::AutoEnable => 35,
             Self::Privacy => 43,
-            Self::KeySize => 51,
+            // 5.22 to 5.46 have the name of `AlwaysPairable`, but do nothing with it.
+            Self::AlwaysPairable | Self::KeySize => 51,
             Self::JustWorksRepairing | Self::ClassicBondedOnly => 54,
             Self::LeAutoSecurity => 55,
             Self::Experimental => 59,
@@ -163,8 +163,7 @@ impl Key {
             Self::ExportClaimedServices => 80,
             Self::GattSecurity => 87,
         };
-        let was_missing = matches!(self, Self::AlwaysPairable) && matches!(release, 47..=50);
-        release >= since && !was_missing
+        release >= since
     }
 }
 
@@ -196,85 +195,16 @@ impl Section {
     pub(crate) fn has_unjudged(&self, name: &[u8]) -> bool {
         self.unjudged.iter().any(|key| key.as_bytes() == name)
     }
+
+    /// Whether this is the key by which the members of a device set are recognised.
+    pub(crate) fn is_set_key(&self, name: &[u8]) -> bool {
+        self.name == "CSIS" && name == b"SIRK"
+    }
 }
 
-/// The sections up to 5.88.
+/// The sections up to 5.88. Sections and names are in alphabetical order, in which
+/// capital letters come first.
 static SECTIONS: [Section; 12] = [
-    Section {
-        file: ConfigFile::Main,
-        name: "General",
-        unjudged: &[
-            "Name",
-            "Class",
-            "DeviceID",
-            "ReverseServiceDiscovery",
-            "NameResolving",
-            "MaxControllers",
-            "MultiProfile",
-            "FastConnectable",
-            "TemporaryTimeout",
-            "RefreshDiscovery",
-            "RemoteNameRequestRetryDelay",
-            "FilterDiscoverable",
-            // Up to 5.47.
-            "AutoConnectTimeout",
-        ],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "BR",
-        unjudged: &[
-            "PageScanType",
-            "PageScanInterval",
-            "PageScanWindow",
-            "InquiryScanType",
-            "InquiryScanInterval",
-            "InquiryScanWindow",
-            "LinkSupervisionTimeout",
-            "PageTimeout",
-            "IdleTimeout",
-            "MinSniffInterval",
-            "MaxSniffInterval",
-        ],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "LE",
-        unjudged: &[
-            "CentralAddressResolution",
-            "MinAdvertisementInterval",
-            "MaxAdvertisementInterval",
-            "MultiAdvertisementRotationInterval",
-            "ScanIntervalAutoConnect",
-            "ScanWindowAutoConnect",
-            "ScanIntervalSuspend",
-            "ScanWindowSuspend",
-            "ScanIntervalDiscovery",
-            "ScanWindowDiscovery",
-            "ScanIntervalAdvMonitor",
-            "ScanWindowAdvMonitor",
-            "ScanIntervalConnect",
-            "ScanWindowConnect",
-            "MinConnectionInterval",
-            "MaxConnectionInterval",
-            "ConnectionLatency",
-            "ConnectionSupervisionTimeout",
-            "Autoconnecttimeout",
-            "AdvMonAllowlistScanDuration",
-            "AdvMonNoFilterScanDuration",
-            "EnableAdvMonInterleaveScan",
-        ],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "GATT",
-        unjudged: &["Cache", "ExchangeMTU", "Channels", "Client", "NotifyMultiple"],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "CSIS",
-        unjudged: &["SIRK", "Size", "Rank"],
-    },
     Section {
         file: ConfigFile::Main,
         name: "AVDTP",
@@ -283,27 +213,102 @@ static SECTIONS: [Section; 12] = [
     Section {
         file: ConfigFile::Main,
         name: "AVRCP",
-        unjudged: &["VolumeWithoutTarget", "VolumeCategory"],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "ChannelSounding",
-        unjudged: &["Role", "CsSyncAntennaSel", "MaxTxPower", "OndemandRanging"],
-    },
-    Section {
-        file: ConfigFile::Main,
-        name: "Policy",
-        unjudged: &[
-            "ReconnectUUIDs",
-            "ReconnectAttempts",
-            "ReconnectIntervals",
-            "ResumeDelay",
-        ],
+        unjudged: &["VolumeCategory", "VolumeWithoutTarget"],
     },
     Section {
         file: ConfigFile::Main,
         name: "AdvMon",
         unjudged: &["RSSISamplingPeriod"],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "BR",
+        unjudged: &[
+            "IdleTimeout",
+            "InquiryScanInterval",
+            "InquiryScanType",
+            "InquiryScanWindow",
+            "LinkSupervisionTimeout",
+            "MaxSniffInterval",
+            "MinSniffInterval",
+            "PageScanInterval",
+            "PageScanType",
+            "PageScanWindow",
+            "PageTimeout",
+        ],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "CSIS",
+        unjudged: &["Rank", "SIRK", "Size"],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "ChannelSounding",
+        unjudged: &["CsSyncAntennaSel", "MaxTxPower", "OndemandRanging", "Role"],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "GATT",
+        unjudged: &["Cache", "Channels", "Client", "ExchangeMTU", "NotifyMultiple"],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "General",
+        unjudged: &[
+            // Up to 5.47.
+            "AutoConnectTimeout",
+            "Class",
+            "DeviceID",
+            "FastConnectable",
+            "FilterDiscoverable",
+            "MaxControllers",
+            "MultiProfile",
+            "Name",
+            "NameResolving",
+            "RefreshDiscovery",
+            "RemoteNameRequestRetryDelay",
+            "ReverseServiceDiscovery",
+            "TemporaryTimeout",
+        ],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "LE",
+        unjudged: &[
+            "AdvMonAllowlistScanDuration",
+            "AdvMonNoFilterScanDuration",
+            "Autoconnecttimeout",
+            "CentralAddressResolution",
+            "ConnectionLatency",
+            "ConnectionSupervisionTimeout",
+            "EnableAdvMonInterleaveScan",
+            "MaxAdvertisementInterval",
+            "MaxConnectionInterval",
+            "MinAdvertisementInterval",
+            "MinConnectionInterval",
+            "MultiAdvertisementRotationInterval",
+            "ScanIntervalAdvMonitor",
+            "ScanIntervalAutoConnect",
+            "ScanIntervalConnect",
+            "ScanIntervalDiscovery",
+            "ScanIntervalSuspend",
+            "ScanWindowAdvMonitor",
+            "ScanWindowAutoConnect",
+            "ScanWindowConnect",
+            "ScanWindowDiscovery",
+            "ScanWindowSuspend",
+        ],
+    },
+    Section {
+        file: ConfigFile::Main,
+        name: "Policy",
+        unjudged: &[
+            "ReconnectAttempts",
+            "ReconnectIntervals",
+            "ReconnectUUIDs",
+            "ResumeDelay",
+        ],
     },
     Section {
         file: ConfigFile::Input,
@@ -339,10 +344,18 @@ mod tests {
     }
 
     #[test]
+    fn names_are_sorted_and_unique() {
+        for section in &SECTIONS {
+            let is_sorted = section.unjudged.windows(2).all(|pair| pair[0] < pair[1]);
+            assert!(is_sorted, "{}", section.name);
+        }
+    }
+
+    #[test]
     fn first_releases() {
         let known = |key: Key| (0..=100).filter(|release| key.is_known_in(*release)).count();
-        // 22 to 46, and 51 to 100.
-        assert_eq!(known(Key::AlwaysPairable), 25 + 50);
+        // 51 to 100.
+        assert_eq!(known(Key::AlwaysPairable), 50);
         assert_eq!(known(Key::DebugKeys), 101);
         assert_eq!(known(Key::ClassicBondedOnly), 47);
         assert!(!Key::Privacy.is_known_in(42));
@@ -356,5 +369,11 @@ mod tests {
         assert_eq!(Key::ClassicBondedOnly.file().name(), "input.conf");
         assert!(Section::find(ConfigFile::Main, b"general").is_none());
         assert!(Section::find(ConfigFile::Input, b"GATT").is_none());
+
+        let set = Section::find(ConfigFile::Main, b"CSIS").unwrap();
+        assert!(set.is_set_key(b"SIRK"));
+        assert!(!set.is_set_key(b"Size"));
+        let general = Section::find(ConfigFile::Main, b"General").unwrap();
+        assert!(!general.is_set_key(b"SIRK"));
     }
 }

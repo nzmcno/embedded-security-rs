@@ -5,7 +5,7 @@ use embedded_sec_bluez_config_audit::{
 };
 use proptest::prelude::*;
 
-static NAMES: [&str; 22] = [
+static NAMES: [&str; 24] = [
     "DiscoverableTimeout",
     "AlwaysPairable",
     "PairableTimeout",
@@ -25,7 +25,9 @@ static NAMES: [&str; 22] = [
     "ClassicBondedOnly",
     "LEAutoSecurity",
     "DisableSecurity",
+    "Encoding",
     "Name",
+    "SIRK",
     "privacy",
     "Privacy[de]",
 ];

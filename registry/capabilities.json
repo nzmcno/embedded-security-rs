@@ -3777,7 +3777,7 @@
       ],
       "gap": "No crate found judges main.conf, input.conf and network.conf of BlueZ by release without std",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-80",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-bluez-config-audit",
       "dependencies": [

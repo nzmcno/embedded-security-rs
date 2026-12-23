@@ -625,3 +625,13 @@ specification, and compared the calls in the new code with the functions they us
 errors were fixed. Three of them were false protection, the kind that matters most here: a password rule after an
 `else`, a limit to addresses that `url.access-allow` switches off, and patterns with a hidden `|`. Nine points stay
 open; the ones that can be silent go to agent-85. Nothing was compiled or run.
+
+Review 81 (bluez-config-audit): the coordinator read the whole difference of source, tests and README and saw no
+mistake in it. The heaviest error was silent: up to 5.50, BlueZ pairs without asking anybody, and the crate said
+nothing. Licence: the reviewer found that the lists of names in `src/key.rs` followed the order of the BlueZ source
+and put them into alphabetical order. The coordinator checked that part with an own script against 398 downloaded
+files of BlueZ: no list follows their order any more, and the only equal runs of six words are a UUID and names of
+files in the notices. The licence review is therefore DONE, as a technical reading and not legal advice. The first
+version of the lists stays in the history of the repository (commit 3f52bfa7). Open point 4 of the review: the
+finding for old releases stays High although `PairableTimeout` can limit the time, since the first minutes after a
+start are open in any case. Nothing was compiled or run.
