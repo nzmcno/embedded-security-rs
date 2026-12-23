@@ -41,18 +41,30 @@ second scan finds the first `fixed` or `last_affected` event after it for the re
 ### Events at the same version
 
 The schema's pseudocode sorts by version and does not say how ties are ordered. This crate
-uses record order, as a stable sort would, with one exception: `last_affected: X` always
-follows other events at `X`, because it takes effect only above `X`.
+uses record order, as a stable sort would.
 
 | Record | Result |
 |---|---|
 | `introduced X, fixed X` | nothing affected |
 | `fixed X, introduced X` | affected again from `X` |
-| `introduced X, last_affected X`, in either order | only `X` affected |
+| `introduced X, last_affected X` | only `X` affected |
+| `last_affected X, introduced X` | affected from `X` on |
 
 `osv/impact.py` in google/osv.dev also uses a stable sort keyed on the version alone. A
 fixed rule of `introduced` before `fixed` was rejected: for the adjacent intervals
 `introduced 0, fixed X, introduced X, fixed Y` it would report `X` up to `Y` as unaffected.
+Always placing `last_affected` after `introduced` was removed for the same reason: for
+`introduced 0, last_affected X, introduced X, last_affected Y` it reported the versions above
+`X` up to `Y` as unaffected.
+
+## Enumerated versions and entries without ranges
+
+A listed version matches byte-exactly or, for an ecosystem in
+`MatchConfig::semver_ecosystems`, by SemVer precedence, so `1.0.0+a` matches a listed `1.0.0`.
+An entry that names the package but has neither ranges nor versions is `Indeterminate`: the
+schema's pseudocode returns false for it, but it carries no evidence that a version is
+unaffected. The same holds for an entry with only `versions` if the package version is empty,
+or is not SemVer in a listed ecosystem.
 
 ## Default SemVer ecosystems
 
@@ -74,12 +86,15 @@ documentation was not checked. Callers can replace the list.
 - An ordering that is not implemented never yields `Affected` or `NotAffected`.
 - Ranges are checked before `versions` of the same entry, only so that a match can report
   bounds. A listed version still wins over a range that cannot be evaluated.
+- `NotAffected` requires version data in every entry that names the package.
 
 ## Resource limits (estimates)
 
 `MAX_VERSION_LEN` is 256 bytes. The work budget charges one unit per inventory entry, pair,
-`affected` entry visited, range, event and listed version. String comparisons are not
-charged by length.
+`affected` entry visited, range, event and listed version. A unit covers comparing or parsing
+up to 256 bytes; longer inventory ecosystems, names and versions cost one more unit per full
+256 bytes for each comparison. Versions are parsed only up to `MAX_VERSION_LEN`. The scan of
+the caller's `semver_ecosystems` list is not charged.
 
 ## Error model
 

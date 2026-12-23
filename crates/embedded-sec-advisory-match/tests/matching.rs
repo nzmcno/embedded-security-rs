@@ -5,7 +5,8 @@ use core::ops::ControlFlow;
 use embedded_sec_advisory_match::{
     collect_findings, evaluate_advisory, match_inventory, Advisory, Affected, Error, Event,
     Evidence, Finding, FindingBuffer, IndeterminateReason, MatchConfig, Outcome, Package,
-    PackageVersion, Range, RangeType, StopReason, UpperBound, Verdict, VersionError, WorkBudgetExhausted,
+    PackageVersion, Range, RangeType, StopReason, UpperBound, Verdict, VersionError,
+    VersionPart, WorkBudgetExhausted,
 };
 
 const FIXED_1_0_2: &[Event<'static>] = &[Event::Introduced("0"), Event::Fixed("1.0.2")];
@@ -157,8 +158,8 @@ fn definite_match_wins_over_an_indeterminate_range() {
     let Verdict::Indeterminate(detail) = evaluate(&advisory, &demo("1.0.2")) else {
         panic!("1.0.2 should be indeterminate");
     };
-    assert_eq!((detail.affected_index, detail.range_index), (0, 0));
-    assert_eq!(detail.range_type, RangeType::Git);
+    assert_eq!((detail.affected_index, detail.range_index), (0, Some(0)));
+    assert_eq!(detail.range_type, Some(RangeType::Git));
 }
 
 #[test]
@@ -181,6 +182,79 @@ fn malformed_data_is_indeterminate() {
     assert_eq!(
         reason(evaluate(&Advisory::new("TEST-BROKEN", BROKEN), &demo("2.0.0"))),
         Some(IndeterminateReason::Invalid(Error::NoIntroducedEvent))
+    );
+}
+
+#[test]
+fn entry_without_ranges_and_versions_is_indeterminate() {
+    const EMPTY: &[Affected<'static>] =
+        &[Affected::new(Package::new("crates.io", "demo"), &[], &[])];
+    let advisory = Advisory::new("TEST-EMPTY", EMPTY);
+    let Verdict::Indeterminate(detail) = evaluate(&advisory, &demo("1.0.0")) else {
+        panic!("an entry without version data should be indeterminate");
+    };
+    assert_eq!(detail.reason, IndeterminateReason::NoVersionData);
+    assert_eq!((detail.range_index, detail.range_type), (None, None));
+}
+
+#[test]
+fn ecosystem_suffix_on_one_side_only_is_indeterminate() {
+    const SCOPED: &[Affected<'static>] =
+        &[Affected::new(Package::new("Debian:12", "demo"), &[], &["1.0-1"])];
+    const UNSCOPED: &[Affected<'static>] =
+        &[Affected::new(Package::new("Debian", "demo"), &[], &["1.0-1"])];
+    let scoped = Advisory::new("TEST-SCOPED", SCOPED);
+    let unscoped = Advisory::new("TEST-UNSCOPED", UNSCOPED);
+
+    for (advisory, ecosystem) in [(&scoped, "Debian"), (&unscoped, "Debian:12")] {
+        let item = PackageVersion::new(ecosystem, "demo", "1.0-1");
+        let Verdict::Indeterminate(detail) = evaluate(advisory, &item) else {
+            panic!("{ecosystem}: a suffix on one side only should be indeterminate");
+        };
+        assert_eq!(detail.reason, IndeterminateReason::EcosystemSuffix);
+        assert_eq!((detail.range_index, detail.range_type), (None, None));
+    }
+
+    let same = PackageVersion::new("Debian:12", "demo", "1.0-1");
+    assert!(matches!(evaluate(&scoped, &same), Verdict::Affected(_)));
+    // Another release, or a string that is a prefix without a `:` boundary.
+    for ecosystem in ["Debian:11", "Debian:1", "Debian:120", "Debia", "DebianX"] {
+        let item = PackageVersion::new(ecosystem, "demo", "1.0-1");
+        assert_eq!(evaluate(&scoped, &item), Verdict::NotApplicable, "{ecosystem}");
+    }
+    let other = PackageVersion::new("Debian", "other", "1.0-1");
+    assert_eq!(evaluate(&scoped, &other), Verdict::NotApplicable);
+}
+
+#[test]
+fn enumerated_versions_without_ranges() {
+    const LISTED: &[Affected<'static>] = &[
+        Affected::new(Package::new("crates.io", "demo"), &[], &["1.0.0", "1.1.0+a"]),
+        Affected::new(Package::new("PyPI", "demo"), &[], &["1.0.0"]),
+    ];
+    let advisory = Advisory::new("TEST-LISTED", LISTED);
+    // Build metadata does not distinguish versions in a SemVer ecosystem.
+    for version in ["1.0.0", "1.0.0+build", "1.1.0", "1.1.0+b"] {
+        let verdict = evaluate(&advisory, &demo(version));
+        assert!(matches!(verdict, Verdict::Affected(_)), "{version}: {verdict:?}");
+    }
+    for version in ["1.0.0-rc.1", "1.0.1"] {
+        assert_eq!(evaluate(&advisory, &demo(version)), Verdict::NotAffected, "{version}");
+    }
+    // A malformed version cannot be shown to differ from the listed ones.
+    assert_eq!(
+        reason(evaluate(&advisory, &demo("v1.0.0"))),
+        Some(IndeterminateReason::Invalid(Error::PackageVersion(
+            VersionError::InvalidCharacter(VersionPart::Major)
+        )))
+    );
+    // Other ecosystems compare bytes, but an empty version is still missing data.
+    let pypi = |version| evaluate(&advisory, &PackageVersion::new("PyPI", "demo", version));
+    assert!(matches!(pypi("1.0.0"), Verdict::Affected(_)));
+    assert_eq!(pypi("1.0"), Verdict::NotAffected);
+    assert_eq!(
+        reason(pypi("")),
+        Some(IndeterminateReason::Invalid(Error::PackageVersion(VersionError::Empty)))
     );
 }
 

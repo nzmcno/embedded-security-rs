@@ -96,29 +96,16 @@ impl<'a> Bound<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 struct Position<'a> {
     bound: Bound<'a>,
-    /// `last_affected: X` takes effect just after `X`, so it follows every event at `X`.
-    after: bool,
-    /// Record order breaks the remaining ties, like a stable sort.
+    /// Record order breaks ties, like a stable sort.
     index: usize,
-}
-
-impl<'a> Position<'a> {
-    fn new(bound: Bound<'a>, event: &Event<'_>, index: usize) -> Self {
-        Self {
-            bound,
-            after: matches!(event, Event::LastAffected(_)),
-            index,
-        }
-    }
 }
 
 /// Evaluates the events of one range against `version` using SemVer precedence.
 ///
 /// Events may be in any order. For events at the same version, which the schema's
-/// pseudocode leaves open, record order decides between `introduced` and `fixed`, and
-/// `last_affected` always comes after both. So `introduced X, fixed X` is empty,
-/// `fixed X, introduced X` is affected again from `X`, and `introduced X, last_affected X`
-/// affects only `X`.
+/// pseudocode leaves open, record order decides, as in a stable sort. So
+/// `introduced X, fixed X` is empty, `introduced X, last_affected X` affects only `X`, and
+/// `introduced X` recorded after `fixed X` or `last_affected X` starts a new interval at `X`.
 ///
 /// Every event is validated, even those that would not influence the result.
 ///
@@ -164,7 +151,7 @@ pub fn evaluate_semver_events<'a>(
         if !applies {
             continue;
         }
-        let position = Position::new(bound, event, index);
+        let position = Position { bound, index };
         let is_latest = match &deciding {
             Some((latest, _)) => position > *latest,
             None => true,
@@ -205,7 +192,7 @@ fn next_upper_bound<'a>(
             Event::Introduced(_) | Event::Limit(_) => continue,
         };
         let bound = Bound::of(event).map_err(|error| Error::EventVersion { index, error })?;
-        let position = Position::new(bound, event, index);
+        let position = Position { bound, index };
         if position <= *start {
             continue;
         }
@@ -286,16 +273,30 @@ mod tests {
     }
 
     #[test]
-    fn single_version_range_is_independent_of_record_order() {
+    fn introduced_then_last_affected_at_the_same_version_is_a_single_version() {
+        let events = [Event::Introduced("1.2.3"), Event::LastAffected("1.2.3")];
         let upper = Some(UpperBound::LastAffected("1.2.3"));
-        for events in [
-            [Event::Introduced("1.2.3"), Event::LastAffected("1.2.3")],
-            [Event::LastAffected("1.2.3"), Event::Introduced("1.2.3")],
-        ] {
-            assert_eq!(eval(&events, "1.2.2"), Ok(RangeVerdict::NotAffected));
-            assert_eq!(eval(&events, "1.2.3"), Ok(hit("1.2.3", upper)));
-            assert_eq!(eval(&events, "1.2.4"), Ok(RangeVerdict::NotAffected));
+        assert_eq!(eval(&events, "1.2.2"), Ok(RangeVerdict::NotAffected));
+        assert_eq!(eval(&events, "1.2.3"), Ok(hit("1.2.3", upper)));
+        assert_eq!(eval(&events, "1.2.4"), Ok(RangeVerdict::NotAffected));
+    }
+
+    #[test]
+    fn last_affected_then_introduced_at_the_same_version_stays_affected() {
+        // Two touching intervals: [0, 1.0.0] and [1.0.0, 2.0.0].
+        let events = [
+            Event::Introduced("0"),
+            Event::LastAffected("1.0.0"),
+            Event::Introduced("1.0.0"),
+            Event::LastAffected("2.0.0"),
+        ];
+        let first = Some(UpperBound::LastAffected("1.0.0"));
+        let second = Some(UpperBound::LastAffected("2.0.0"));
+        assert_eq!(eval(&events, "0.9.0"), Ok(hit("0", first)));
+        for version in ["1.0.0", "1.5.0", "2.0.0"] {
+            assert_eq!(eval(&events, version), Ok(hit("1.0.0", second)), "{version}");
         }
+        assert_eq!(eval(&events, "2.0.1"), Ok(RangeVerdict::NotAffected));
     }
 
     #[test]

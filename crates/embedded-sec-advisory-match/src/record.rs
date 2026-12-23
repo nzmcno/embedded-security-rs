@@ -96,7 +96,8 @@ impl<'a> Range<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Package<'a> {
-    /// Ecosystem string, e.g. `crates.io`, `npm`, `Debian:12` (compared byte-exactly).
+    /// Ecosystem string, e.g. `crates.io`, `npm`, `Debian:12` (compared byte-exactly; see
+    /// [`crate::IndeterminateReason::EcosystemSuffix`] for a `:` suffix on one side only).
     pub ecosystem: &'a str,
     /// Package name within the ecosystem (compared byte-exactly; `*` = wildcard when used
     /// in an advisory).
@@ -115,8 +116,28 @@ impl<'a> Package<'a> {
     #[must_use]
     pub fn names(&self, candidate: &Package<'_>) -> bool {
         self.ecosystem == candidate.ecosystem
-            && (self.name == WILDCARD_NAME || self.name == candidate.name)
+            && self.covers_name(candidate)
     }
+
+    /// `true` if the names match and one ecosystem string continues the other with a `:`
+    /// suffix, such as `Debian` and `Debian:12`. The schema makes that suffix optional for
+    /// several ecosystems, so the two sides may or may not mean the same package.
+    pub(crate) fn may_name(&self, candidate: &Package<'_>) -> bool {
+        self.covers_name(candidate)
+            && (has_suffix(self.ecosystem, candidate.ecosystem)
+                || has_suffix(candidate.ecosystem, self.ecosystem))
+    }
+
+    fn covers_name(&self, candidate: &Package<'_>) -> bool {
+        self.name == WILDCARD_NAME || self.name == candidate.name
+    }
+}
+
+/// `true` if `ecosystem` is `base` followed by `:` and anything else.
+fn has_suffix(ecosystem: &str, base: &str) -> bool {
+    ecosystem
+        .strip_prefix(base)
+        .is_some_and(|rest| rest.starts_with(':'))
 }
 
 /// One entry of an advisory's `affected` list.
@@ -128,7 +149,8 @@ pub struct Affected<'a> {
     pub package: Option<Package<'a>>,
     /// Affected ranges.
     pub ranges: &'a [Range<'a>],
-    /// Explicitly enumerated affected versions (compared byte-exactly).
+    /// Explicitly enumerated affected versions. Compared byte-exactly, and also by SemVer
+    /// precedence for ecosystems in [`crate::MatchConfig::semver_ecosystems`].
     pub versions: &'a [&'a str],
 }
 

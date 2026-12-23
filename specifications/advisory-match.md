@@ -32,7 +32,8 @@ not implemented (GIT ranges, non-SemVer ecosystems, malformed data).
   Debian, RPM, Maven, RubyGems, Alpine orderings). Those yield `Indeterminate`.
 - No Git commit-graph evaluation (`GIT` ranges yield `Indeterminate`).
 - No severity scoring; an optional opaque severity string is passed through untouched.
-- No package-name normalisation (e.g. PEP 503); names are compared byte-exactly.
+- No package-name normalisation (e.g. PEP 503); names and ecosystems are compared
+  byte-exactly.
 
 ## Evidence of gap
 
@@ -112,7 +113,13 @@ saturating counters and an optional stop reason.
 - Entries without a `package` object (Git-only entries) never name an inventory package.
 - A package is affected by an advisory if, for any `affected` entry whose package matches
   (exact ecosystem string, exact name or wildcard name `*`), the version is in the
-  `versions` list (byte-exact) or within any range.
+  `versions` list or within any range. The list is compared byte-exactly and, for ecosystems
+  in `MatchConfig::semver_ecosystems`, also by SemVer precedence.
+- If the names match but only one ecosystem string has a `:` suffix (`Debian` and
+  `Debian:12`), the entry is `Indeterminate(EcosystemSuffix)` and is not evaluated further.
+- A matching entry with neither ranges nor versions is `Indeterminate(NoVersionData)`. A
+  matching entry with versions but no ranges is `Indeterminate(Invalid(..))` if nothing
+  matches and the package version is empty, or is not SemVer in a listed ecosystem.
 - Range: if limit events exist and the version is not below at least one of them, the
   range does not match (`OutsideLimits`). A `limit` containing `*` is infinity.
 - Otherwise the events are processed in sorted order: `introduced` with `v >= e` sets
@@ -121,11 +128,10 @@ saturating counters and an optional stop reason.
   greatest *applicable* event under the sort key; it scans once for that maximum (O(n),
   no buffer). `introduced: "0"` sorts before every version.
 - Events at the same version (the schema's pseudocode does not define their order; crate
-  decision): record order, as in a stable sort, except that `last_affected` always follows
-  the other events at its version, because it takes effect only above it. So
-  `introduced X, fixed X` is empty, `fixed X, introduced X` is affected again from `X`, and
-  `introduced X, last_affected X` affects only `X`. `osv/impact.py` in google/osv.dev also
-  sorts stably by version alone.
+  decision): record order, as in a stable sort. So `introduced X, fixed X` is empty,
+  `introduced X, last_affected X` affects only `X`, and `introduced X` recorded after
+  `fixed X` or `last_affected X` is affected again from `X`. `osv/impact.py` in
+  google/osv.dev also sorts stably by version alone.
 - Reported "why": the deciding `introduced` event and the smallest `fixed`/`last_affected`
   event sorting after it. The fixed-version hint is that event's version if it is `fixed`.
 
@@ -166,7 +172,9 @@ for `ECOSYSTEM` ranges.
   × version length) time, O(1) stack (a few parsed versions, about 48 bytes each on 32-bit
   targets, estimate).
 - `match_inventory`: work charged in abstract units (1 per inventory entry, 1 per pair, 1 per
-  affected entry visited, `events + 1` per range, `versions.len()` per versions list); stops
+  affected entry visited, `events + 1` per range, `versions.len()` per versions list, plus
+  one per full 256 bytes of inventory ecosystem and name per entry visited, and of inventory
+  version per listed version); stops
   with `StopReason::WorkBudgetExhausted` when `work_budget` (default 1 000 000) would be
   exceeded.
 - `FindingBuffer<N>`: `N × size_of::<Option<Finding>>()`, about 80 bytes per slot on 32-bit
@@ -216,6 +224,8 @@ provenance, e.g. with `embedded-sec-artifact-digest`).
   via `introduced 3.0.0`, upper `fixed 3.2.5`; `2.0.0` not affected.
 - `introduced "0", last_affected "2.1.214"` (`ECOSYSTEM`, ecosystem `npm`): `2.1.214`
   affected, `2.1.215` not affected.
+- `introduced "0", last_affected "1.0.0", introduced "1.0.0", last_affected "2.0.0"`: `1.5.0`
+  affected.
 - `GIT` range → `Indeterminate` with reason `GitRange`; `ECOSYSTEM` range for `PyPI` →
   reason `UnsupportedEcosystemOrdering`.
 

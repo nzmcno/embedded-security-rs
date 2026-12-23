@@ -140,12 +140,7 @@ fn reference(events: &[Event<'_>], version: &Version<'_>) -> bool {
         .filter(|event| !matches!(event, Event::Limit(_)))
         .collect();
     // `None` ("0") sorts before every version; the sort is stable.
-    timeline.sort_by(|left, right| {
-        let key = |event: &Event<'_>| matches!(event, Event::LastAffected(_));
-        parse_or_zero(left)
-            .cmp(&parse_or_zero(right))
-            .then(key(left).cmp(&key(right)))
-    });
+    timeline.sort_by(|left, right| parse_or_zero(left).cmp(&parse_or_zero(right)));
 
     let mut vulnerable = false;
     for event in &timeline {

@@ -58,7 +58,16 @@ Use `collect_findings` with a `FindingBuffer<N>` for fixed-capacity storage,
 | Any other type | `Indeterminate(UnknownRangeType)` |
 | Malformed package or event version, no `introduced`, or both `fixed` and `last_affected` | `Indeterminate(Invalid(..))` |
 
-A version enumerated in `versions` (byte-exact) is affected whatever the ranges give.
+A version enumerated in `versions` is affected whatever the ranges give. The comparison is
+byte-exact; for ecosystems in `MatchConfig::semver_ecosystems`, versions that differ only in
+build metadata are also equal. For entries without ranges:
+
+| Entry | Result if no listed version matches |
+|---|---|
+| No `versions` either | `Indeterminate(NoVersionData)` |
+| Package version empty, or not SemVer in a listed ecosystem | `Indeterminate(Invalid(..))` |
+| Otherwise | `NotAffected` |
+
 Withdrawn advisories are skipped unless `MatchConfig::with_withdrawn(true)` is set.
 
 ## Resource use (estimates, not measurements)
@@ -70,8 +79,8 @@ Withdrawn advisories are skipped unless `MatchConfig::with_withdrawn(true)` is s
 | Time | proportional to packages × advisories, plus the events and listed versions of matching entries |
 
 No heap, no recursion, no `unsafe`. `MatchConfig::work_budget` (default 1 000 000 units)
-bounds one call. Large jobs need a larger budget: 500 packages against 10 000 advisories is
-already 5 million pairs.
+bounds one call; strings longer than 256 bytes cost extra units. Large jobs need a larger
+budget: 500 packages against 10 000 advisories is already 5 million pairs.
 
 ## Limitations and unsupported cases
 
@@ -84,8 +93,14 @@ already 5 million pairs.
 - Parsing is strict SemVer: no `v` prefix, exactly three core numbers, each fitting in
   `u64`, at most 256 bytes. Strip the `v` from Go module versions; Go toolchain versions
   such as `1.20` are `Indeterminate`.
-- Ecosystem and package names are compared byte-exactly. `Debian` does not match
-  `Debian:12`, and names are not normalized. A mismatch gives no finding.
+- Ecosystem and package names are compared byte-exactly and names are not normalized. A
+  mismatch gives no finding, so make sure both sides use the same spelling. The one
+  exception: if only one side has a `:` suffix (`Debian` and `Debian:12`), the result is
+  `Indeterminate(EcosystemSuffix)`. Two different suffixes (`Debian:11` and `Debian:12`) do
+  not match.
+- Outside `MatchConfig::semver_ecosystems`, listed versions are compared byte-exactly: if an
+  entry lists only `1.0` and no ranges, `1.0.0` is `NotAffected`. Listed strings that are
+  not SemVer, such as the Git tag `v1.0.0`, are compared byte-exactly in every ecosystem.
 - `fixed_hint` is not checked against other ranges or advisories, and is absent for matches
   through `versions`.
 - `limit` bounds decide the match but are not part of the reported bounds.
