@@ -4220,17 +4220,38 @@
       "priority": "P2",
       "scope": "Audit of the text of rsyncd.conf from the owner's device: modules that everybody can write or read without a login, no host limits, a chroot that is off or can be left, root as the user of a module, secrets files that others can read, commands before and after a transfer, options of clients that are not refused, a daemon without TLS",
       "source": "wave-21 gap: no hits for rsyncd in this repository; the crates.io API gives 0 results for rsyncd.conf",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/barqsync",
+        "https://crates.io/crates/blit-daemon",
+        "https://crates.io/crates/ssync",
+        "https://crates.io/crates/aerorsync",
+        "https://download.samba.org/pub/rsync/rsyncd.conf.5",
+        "https://download.samba.org/pub/rsync/NEWS.html",
+        "https://rsync.samba.org/security.html"
+      ],
+      "gap": "No crate found that reads or judges rsyncd.conf; a negative search is no proof of absence",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-97",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rsyncd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "991b5937e0c8ba792f18db9ea2284943be14e1c75991470a054b5ad826588ae8"
     },
     {
       "id": "crontab-audit",

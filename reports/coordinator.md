@@ -810,3 +810,10 @@ reviewer-92 reviewed mender-config-audit as a whole. No compile error was found.
 the client only reads files, sessions without a limit before 3.0.0, a refused value in the fallback file), one was too mild, one too
 severe, and three expected test values had agreed with these errors. The coordinator ran its text scans, compared the 60 codes with
 tests and README and read the whole difference. Nothing was compiled or run.
+
+agent-97 wrote rsyncd-config-audit (CREATE, 63 codes). It reads rsyncd.conf and, if given, the secrets files, and reports open modules,
+lists of hosts with gaps, logins that protect nothing, commands that clients can influence and versions without published fixes. The
+source of rsync (GPL-3.0-or-later) was not opened; only its manual, release notes and advisories were read. The author states what the
+manual leaves open: unknown names, wrong values, `;` lines, repeated settings and modules, and letter case. The coordinator ran its text
+scans, compared the codes with tests and README, and read the whole source, the tests, the example, the fuzz target and the README; no
+compile error was seen. The specification was not read. Nothing was compiled or run. reviewer-96 reviews it next.

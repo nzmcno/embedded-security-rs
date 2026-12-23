@@ -2162,6 +2162,24 @@
       ]
     },
     {
+      "name": "embedded-sec-rsyncd-config-audit",
+      "capability": "rsyncd-config-audit",
+      "path": "crates/embedded-sec-rsyncd-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rsyncd-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "991b5937e0c8ba792f18db9ea2284943be14e1c75991470a054b5ad826588ae8",
+      "files": 36,
+      "tests": "43 unit, 46 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 43,
+        "tests": 46
+      }
+    },
+    {
       "name": "embedded-sec-sbom-export",
       "capability": "sbom-export",
       "path": "crates/embedded-sec-sbom-export",
