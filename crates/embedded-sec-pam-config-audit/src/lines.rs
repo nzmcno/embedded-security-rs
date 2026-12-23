@@ -11,7 +11,8 @@ use crate::text::{is_utf16, misleading, Rule, Rules};
 
 /// Since this version, rules can be longer, and blank lines end them.
 const NEW_READER: Version = Version::new(1, 6, 0);
-/// Bytes of a rule that older versions could not read any more.
+/// Bytes of a rule, with its comment, that older versions could not read in one piece.
+/// They took the rest as a new rule.
 const OLD_LIMIT: usize = 1024;
 
 /// Looks at all lines. Returns the texts that others include, for each type.
@@ -37,9 +38,17 @@ pub(crate) fn audit(files: &Files<'_>, policy: &Policy, report: &mut dyn Report)
             report.add(Finding::new(Severity::High, FindingKind::NulByte).at(place));
         }
         if files.is_overridden(file) {
-            report.add(Finding::new(Severity::Info, FindingKind::FileOverridden).at(start));
+            let severity = if files.is_overridden_in_doubt(file) {
+                Severity::Medium
+            } else {
+                Severity::Info
+            };
+            report.add(Finding::new(severity, FindingKind::FileOverridden).at(start));
         }
         characters(file, text, report);
+        if policy.may_be_before(NEW_READER) {
+            comments(file, text, report);
+        }
         rules(files, file, text, policy, &mut included, report);
     }
     included
@@ -66,6 +75,18 @@ fn characters(file: usize, text: &[u8], report: &mut dyn Report) {
         rest = rest.get(len.unwrap_or(1)..).unwrap_or(after);
     }
     tally.report(Severity::Medium, FindingKind::MisleadingCharacter, report);
+}
+
+/// Lines with nothing but a comment, of which old versions read the end as a rule.
+fn comments(file: usize, text: &[u8], report: &mut dyn Report) {
+    let mut tally = Tally::default();
+    for (line, bytes) in (1_u32..).zip(text.split(|byte| *byte == b'\n')) {
+        let first = bytes.iter().find(|byte| !matches!(**byte, b' ' | b'\t'));
+        if first == Some(&b'#') && bytes.len() >= OLD_LIMIT {
+            tally.add(Place { file, line });
+        }
+    }
+    tally.report(Severity::High, FindingKind::LineLong, report);
 }
 
 fn rules(
@@ -134,11 +155,12 @@ fn rules(
 /// Problems with the form of a rule, before its words are looked at.
 fn shape(rule: &Rule<'_>, place: Place, policy: &Policy, report: &mut dyn Report) {
     let has_old_reader = policy.may_be_before(NEW_READER);
+    // High: what an old version reads instead is not judged.
     if rule.is_joined && has_old_reader {
-        report.add(Finding::new(Severity::Medium, FindingKind::LineJoined).at(place));
+        report.add(Finding::new(Severity::High, FindingKind::LineJoined).at(place));
     }
-    if rule.len() >= OLD_LIMIT && has_old_reader {
-        report.add(Finding::new(Severity::Medium, FindingKind::LineLong).at(place));
+    if rule.size >= OLD_LIMIT && has_old_reader {
+        report.add(Finding::new(Severity::High, FindingKind::LineLong).at(place));
     }
     if rule.words().has(|word| word.is_open) {
         report.add(Finding::new(Severity::High, FindingKind::BracketOpen).at(place));

@@ -72,6 +72,19 @@ fn values_of_faillock() {
             "deny=5 fail_interval=0",
             vec!["medium PAM-ATTEMPTS-OFF 0:1"],
         ),
+        // A sign is allowed, and the number ends at the `x`.
+        ("deny=+0", vec!["medium PAM-ATTEMPTS-OFF 0:1"]),
+        ("deny=0x5", vec!["medium PAM-ATTEMPTS-OFF 0:1"]),
+        // Not accepted, so the earlier values stay.
+        (
+            "deny=5 fail_interval=never",
+            vec!["low PAM-ATTEMPTS-VALUE 0:1"],
+        ),
+        (
+            "deny=5 unlock_time=604801",
+            vec!["low PAM-ATTEMPTS-VALUE 0:1"],
+        ),
+        ("deny=5 unlock_time=604800", vec![]),
         // The last value counts.
         ("deny=0 deny=5", vec![]),
         ("", vec!["info PAM-ATTEMPTS-FILE 0:1"]),
@@ -108,6 +121,15 @@ fn tally_of_old_versions() {
         ("deny=5 unlock_time=600", vec![]),
         ("unlock_time=600", vec!["medium PAM-ATTEMPTS-OFF 0:1"]),
         ("deny=5", vec!["low PAM-ATTEMPTS-LOCKOUT 0:1"]),
+        (
+            "deny=5 unlock_time=600 root_unlock_time=60",
+            vec!["low PAM-ATTEMPTS-LOCKOUT 0:1"],
+        ),
+        // Only `pam_faillock` knows the word.
+        (
+            "deny=5 unlock_time=never",
+            vec!["low PAM-ATTEMPTS-LOCKOUT 0:1", "low PAM-ATTEMPTS-VALUE 0:1"],
+        ),
         (
             "deny=5 unlock_time=600 onerr=succeed",
             vec!["low PAM-LIST-ERROR 0:1"],

@@ -52,6 +52,9 @@ pub(crate) struct Rule<'a> {
     /// First line, from 1.
     pub(crate) line: u32,
     text: &'a [u8],
+    /// Bytes from the start of the first line to the end of the last one, with the
+    /// comment.
+    pub(crate) size: usize,
     /// A blank line or a comment ended the rule although it was continued.
     pub(crate) is_joined: bool,
     /// The text ended although the rule was continued.
@@ -61,10 +64,6 @@ pub(crate) struct Rule<'a> {
 impl<'a> Rule<'a> {
     pub(crate) const fn words(&self) -> Words<'a> {
         Words { rest: self.text }
-    }
-
-    pub(crate) const fn len(&self) -> usize {
-        self.text.len()
     }
 
     pub(crate) fn has_carriage_return(&self) -> bool {
@@ -118,6 +117,7 @@ impl<'a> Iterator for Rules<'a> {
                 return is_continued.then_some(Rule {
                     line: first,
                     text: &[],
+                    size: 0,
                     is_joined: false,
                     is_open: true,
                 });
@@ -133,6 +133,7 @@ impl<'a> Iterator for Rules<'a> {
             let rule = Rule {
                 line: first,
                 text: self.text.get(start..end).unwrap_or_default(),
+                size: line_start.saturating_sub(start).saturating_add(line.len()),
                 is_joined: is_continued && blanks(content) == content.len(),
                 is_open: false,
             };
@@ -322,6 +323,15 @@ impl Iterator for Bytes<'_> {
     }
 }
 
+/// The same as [`number`], but with a sign. A negative number becomes `u32::MAX`.
+pub(crate) fn signed_number(text: &[u8]) -> Option<u32> {
+    match text.split_first() {
+        Some((b'+', rest)) => number(rest),
+        Some((b'-', rest)) => number(rest).map(|value| if value == 0 { 0 } else { u32::MAX }),
+        _ => number(text),
+    }
+}
+
 /// The number at the start of `text`, as `scanf` reads it, without a sign. Too large
 /// ones become `u32::MAX`.
 pub(crate) fn number(text: &[u8]) -> Option<u32> {
@@ -452,6 +462,29 @@ mod tests {
         for text in [b"".as_slice(), b"-1", b"x", b" 1"] {
             assert_eq!(number(text), None);
         }
+        for (text, value) in [
+            ("5", Some(5)),
+            ("+5", Some(5)),
+            ("-0", Some(0)),
+            ("-5", Some(u32::MAX)),
+            // The number ends at the `x`.
+            ("0x5", Some(0)),
+            ("+", None),
+            ("+-5", None),
+            ("", None),
+        ] {
+            assert_eq!(signed_number(text.as_bytes()), value, "{text}");
+        }
+    }
+
+    #[test]
+    fn size_of_a_rule() {
+        let sizes = |text: &str| -> Vec<usize> {
+            Rules::new(text.as_bytes()).map(|rule| rule.size).collect()
+        };
+        assert_eq!(sizes("a b\n  c # d\ne"), [3, 7, 1]);
+        // Both lines and the end of the first one.
+        assert_eq!(sizes("# x\na \\\nb"), [5]);
     }
 
     #[test]

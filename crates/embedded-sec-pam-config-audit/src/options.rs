@@ -3,12 +3,14 @@
 use crate::finding::{Finding, FindingKind, Place, Report, Severity, Stack};
 use crate::modules::{self, Found, Origin};
 use crate::policy::{Policy, Version};
-use crate::text::{is_writable, number, Word, Words};
+use crate::text::{is_writable, number, signed_number, Word, Words};
 
 /// More failures in a row are too many, by NIST SP 800-63B-4, section 3.2.2.
 const MANY_ATTEMPTS: u32 = 100;
 /// `pam_faillock` keeps the number in 16 bits.
 const LARGEST_DENY: u32 = 0xFFFF;
+/// Seconds, seven days. `pam_faillock` does not accept a longer time.
+const LONGEST: u32 = 604_800;
 
 /// One line with a module.
 pub(crate) struct ModuleLine<'a, 'r> {
@@ -127,14 +129,17 @@ impl ModuleLine<'_, '_> {
         self.args.has(|word| word.after(option).is_some_and(is_writable))
     }
 
-    /// The last number after `option`. `never` stands for 0 in times.
-    fn value(&mut self, module: Option<&'static str>, option: &str) -> Option<u32> {
+    /// The last number after `option` that is not above `largest`.
+    fn value(&mut self, module: Option<&'static str>, option: &str, largest: u32) -> Option<u32> {
         let mut value = None;
         let mut is_malformed = false;
         for text in self.args.filter_map(|word| word.after(option)) {
-            match number(text) {
+            match signed_number(text).filter(|number| *number <= largest) {
                 Some(number) => value = Some(number),
-                None if text == b"never" && option != "deny=" => value = Some(0),
+                // Only `pam_faillock` knows the word, and only here.
+                None if text == b"never" && option == "unlock_time=" && largest == LONGEST => {
+                    value = Some(0);
+                }
                 None => is_malformed = true,
             }
         }
@@ -214,25 +219,32 @@ impl ModuleLine<'_, '_> {
     }
 
     fn faillock(&mut self, name: Option<&'static str>) {
-        let deny = self.value(name, "deny=");
-        let interval = self.value(name, "fail_interval=");
-        let unlock = self.value(name, "unlock_time=");
+        let deny = self.value(name, "deny=", u32::MAX);
+        let interval = self.value(name, "fail_interval=", LONGEST);
+        let unlock = self.value(name, "unlock_time=", LONGEST);
+        let locks_root = self.args.has(|word| word.starts_with("even_deny_root"));
         if deny.is_none() {
             self.add(name, Severity::Info, FindingKind::AttemptsFile);
         }
         // The module takes the lower 16 bits, so a large number can become a 0.
         let is_off = deny.is_some_and(|deny| deny == 0 || deny > LARGEST_DENY);
-        self.limit(name, is_off || interval == Some(0), deny, unlock == Some(0));
+        let is_off = is_off || interval == Some(0);
+        self.limit(name, is_off, deny, unlock == Some(0) || locks_root);
         if self.has_writable("dir=") || self.has_writable("conf=") {
             self.add(name, Severity::Medium, FindingKind::AttemptsDirectory);
         }
     }
 
     fn tally(&mut self, name: Option<&'static str>) {
-        let deny = self.value(name, "deny=");
-        let unlock = self.value(name, "unlock_time=");
-        let is_off = deny.unwrap_or(0) == 0;
-        self.limit(name, is_off, deny, unlock.unwrap_or(0) == 0);
+        let deny = self.value(name, "deny=", u32::MAX);
+        let unlock = self.value(name, "unlock_time=", u32::MAX);
+        // `root_unlock_time` implies `even_deny_root`.
+        let locks_root = self.args.has(|word| {
+            word.starts_with("even_deny_root") || word.starts_with("root_unlock_time=")
+        });
+        // The number is kept in 16 bits here, too.
+        let is_off = deny.map_or(true, |deny| deny == 0 || deny > LARGEST_DENY);
+        self.limit(name, is_off, deny, unlock.unwrap_or(0) == 0 || locks_root);
         if self.has_writable("file=") {
             self.add(name, Severity::Medium, FindingKind::AttemptsDirectory);
         }
@@ -246,7 +258,7 @@ impl ModuleLine<'_, '_> {
         name: Option<&'static str>,
         is_off: bool,
         deny: Option<u32>,
-        is_forever: bool,
+        locks_out: bool,
     ) {
         if is_off {
             self.add(name, Severity::Medium, FindingKind::AttemptsOff);
@@ -255,7 +267,7 @@ impl ModuleLine<'_, '_> {
         if deny.is_some_and(|deny| deny > MANY_ATTEMPTS) {
             self.add(name, Severity::Low, FindingKind::AttemptsMany);
         }
-        if is_forever || self.has("even_deny_root") {
+        if locks_out {
             self.add(name, Severity::Low, FindingKind::LockOut);
         }
     }
@@ -267,7 +279,7 @@ impl ModuleLine<'_, '_> {
             .last();
         let is_on = match value {
             // What is no number counts as 0.
-            Some(text) => number(text).unwrap_or(0) != 0,
+            Some(text) => signed_number(text).unwrap_or(0) != 0,
             None => self.policy.may_be_before(Version::new(1, 4, 0)),
         };
         if is_on {

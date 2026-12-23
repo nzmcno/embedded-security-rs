@@ -128,6 +128,31 @@ auth required pam_faillock.so authsucc",
 }
 
 #[test]
+fn small_systems() {
+    for lines in [
+        // Yocto, `login` with its `common-auth`.
+        "auth requisite pam_securetty.so
+auth requisite pam_nologin.so
+auth [success=1 default=ignore] pam_unix.so nullok_secure
+auth requisite pam_deny.so
+auth required pam_permit.so",
+        // Alpine, `base-auth`.
+        "auth required pam_env.so
+auth required pam_nologin.so successok
+auth required pam_unix.so nullok",
+    ] {
+        expect(
+            &auth(lines),
+            &[
+                "medium PAM-ATTEMPTS-UNLIMITED 0:3",
+                "medium PAM-EMPTY-PASSWORD 0:3",
+            ],
+            lines,
+        );
+    }
+}
+
+#[test]
 fn manual_of_faillock() {
     for lines in [
         "auth required pam_securetty.so

@@ -74,6 +74,44 @@ fn conditions_depend_on_who_starts_the_program() {
             path,
         );
     }
+    let text = complete("auth sufficient pam_wheel.so trust use_uid\nauth required pam_unix.so");
+    for (path, severity) in [("/etc/pam.d/su", "medium"), ("/etc/pam.d/sshd", "high")] {
+        let condition = format!("{severity} PAM-STACK-CONDITION 0:1");
+        expect(
+            &check(&[(path, text.as_str()), OTHER], &current()),
+            &[condition.as_str(), unlimited!(2)],
+            path,
+        );
+    }
+}
+
+#[test]
+fn login_screens_let_somebody_in_on_purpose() {
+    for (path, lines, expected) in [
+        (
+            "/etc/pam.d/gdm-launch-environment",
+            "auth required pam_permit.so",
+            "medium PAM-STACK-OPEN 0:1",
+        ),
+        (
+            "/etc/pam.d/sddm-autologin",
+            "auth required pam_succeed_if.so uid >= 1000\nauth required pam_permit.so",
+            "medium PAM-STACK-CONDITION 0:1",
+        ),
+        // The one that asks for a password.
+        (
+            "/etc/pam.d/gdm-password",
+            "auth required pam_permit.so",
+            "high PAM-STACK-OPEN 0:1",
+        ),
+    ] {
+        let text = complete(lines);
+        expect(
+            &check(&[(path, text.as_str()), OTHER], &current()),
+            &[expected],
+            path,
+        );
+    }
 }
 
 #[test]
@@ -218,6 +256,11 @@ fn accounts() {
         ("account required pam_unix.so", vec![unlimited!(1)]),
         (
             "account required pam_permit.so",
+            vec!["medium PAM-STACK-OPEN 0:2", unlimited!(1)],
+        ),
+        // It offers this type, too, and does not look at the dates of the account.
+        (
+            "account required pam_securetty.so",
             vec!["medium PAM-STACK-OPEN 0:2", unlimited!(1)],
         ),
         (

@@ -125,6 +125,7 @@ kinds! {
     StackUnknown "PAM-STACK-UNKNOWN" "only a module that this crate cannot judge stands before a yes";
     StackUndecided "PAM-STACK-UNDECIDED" "after a failed check the stack ends without a decision, Linux-PAM refuses then";
     StackClosed "PAM-STACK-CLOSED" "the stack never says yes, nobody gets in";
+    IncludedOpen "PAM-INCLUDED-OPEN" "included text lets somebody in without a check if a program uses its name as a service";
     StackMissing "PAM-STACK-MISSING" "the service has no line of this type, the service other decides";
     CheckNotReached "PAM-CHECK-UNREACHED" "no way through the stack leads to this check";
     JumpBeyond "PAM-JUMP" "jump leads beyond the end of the stack or substack, which counts as a failure";
@@ -146,7 +147,7 @@ kinds! {
 
     LineOpen "PAM-LINE-OPEN" "text ends after a backslash, Linux-PAM refuses the whole service";
     LineJoined "PAM-LINE-JOINED" "blank line or comment after a backslash, before 1.6.0 the next line belongs to this rule";
-    LineLong "PAM-LINE-LONG" "rule has 1024 bytes or more, before 1.6.0 Linux-PAM refuses the whole service";
+    LineLong "PAM-LINE-LONG" "rule or comment has 1024 bytes or more, before 1.6.0 Linux-PAM reads its end as a rule of its own";
     BracketOpen "PAM-BRACKET" "bracket is never closed, the rest of the rule belongs to it";
     TypeUnknown "PAM-TYPE" "type is missing or unknown, the line only ever fails";
     ControlUnknown "PAM-CONTROL" "control is missing or cannot be read, every result counts as a failure";
@@ -175,7 +176,7 @@ kinds! {
     AttemptsUncounted "PAM-ATTEMPTS-UNCOUNTED" "a wrong password is not counted, so the account is never locked";
     AttemptsOff "PAM-ATTEMPTS-OFF" "values switch the limit of attempts off";
     AttemptsMany "PAM-ATTEMPTS-MANY" "more than 100 failed attempts are allowed";
-    AttemptsValue "PAM-ATTEMPTS-VALUE" "value is not a number, Linux-PAM keeps the earlier one";
+    AttemptsValue "PAM-ATTEMPTS-VALUE" "value is no number or too large and does not count, pam_tally refuses everybody then";
     AttemptsFile "PAM-ATTEMPTS-FILE" "limit may come from faillock.conf, which this crate does not see";
     AttemptsDirectory "PAM-ATTEMPTS-DIR" "counters lie in a place where every user can write";
     LockOut "PAM-ATTEMPTS-LOCKOUT" "failed attempts by strangers lock the account until somebody unlocks it, or lock root";

@@ -72,7 +72,7 @@ A wrong line can refuse everybody, also root, or let everybody in. A change work
 2. **Keep a way in that does not need PAM**, such as a serial console with a root shell, a recovery system or access to the flash. A login on the serial console uses PAM, too. Try this way before you need it.
 3. Copy the whole directory to another place, not into `/etc/pam.d`.
 4. **Change one file at a time.** Begin with a service that you do not need for access. Files such as `common-auth`, `system-auth` and `other` change many services at once, so take them last. On many systems a tool writes them (`pam-auth-update`, `authselect`) and replaces your changes.
-5. Write the new text elsewhere and move it into place, so that no login meets half a file.
+5. Write the new text elsewhere on the same file system and move it into place, so that no login meets half a file. Give it the owner, the rights and the SELinux label of the old one first.
 6. **Test from a second session**, for each service: the right password, a **wrong** password, a user that does not exist, an account that has expired. A test with the right password alone does not show an open stack.
 7. Only then close the root shell.
 
@@ -111,16 +111,19 @@ Only `auth` and `account` are judged as a whole. In `account`, a check is one of
 
 | Code | Severity | When |
 |---|---|---|
-| `PAM-STACK-OPEN` | High; Medium in `account` | the stack says yes although every check and every condition fails. The line is the one that decides. Also a module such as `pam_securetty` that usually says yes without a check |
+| `PAM-STACK-OPEN` | High; Medium in `account` and for login screens | the stack says yes although every check and every condition fails. The line is the one that decides. Also a module such as `pam_securetty` that usually says yes without a check |
 | `PAM-STACK-CONDITION` | see below | a condition alone leads to a yes |
 | `PAM-STACK-ERROR` | High; Low in `account` | an error, or a check that stays silent (`ignore_unknown_user`), leads to a yes |
 | `PAM-STACK-UNKNOWN` | Medium; Low in `account` | only a module that the crate cannot judge (also `pam_exec`, `pam_script`) stands before a yes |
 | `PAM-STACK-UNDECIDED` | Low | no module says yes or no after a failed check. Linux-PAM refuses then; a line with `pam_deny` makes that clear |
 | `PAM-STACK-CLOSED` | High; Info if the stack only refuses | no way to a yes. Nothing for `other` if it only refuses |
+| `PAM-INCLUDED-OPEN` | Low | a text in `pam.d` that others include would let somebody in alone. Linux-PAM takes it as a service if a program asks for its name. Do not add a `pam_deny` there before you have looked at every text that includes it; it can lock everybody out |
 | `PAM-STACK-MISSING` | Low for `account`; Info for `auth` and `session` | no line of this type, so `other` decides |
 | `PAM-CHECK-UNREACHED` | Medium | no way leads to this check or limit |
 | `PAM-JUMP` | Medium | a jump goes beyond the end |
 | `PAM-FIRST-PASS` | Low | `use_first_pass`, and no module before it asks for a password |
+
+Login screens have services without a check on purpose, for the screen itself and for automatic logins: `gdm-launch-environment`, `gdm-autologin`, `lightdm-greeter`, `lightdm-autologin`, `sddm-greeter`, `sddm-autologin`. `PAM-STACK-OPEN` and `PAM-STACK-CONDITION` are at most Medium there. Look whether the automatic login is switched on.
 
 Severity of `PAM-STACK-CONDITION` in `auth`. In `account` it is at most Low.
 
@@ -128,7 +131,7 @@ Severity of `PAM-STACK-CONDITION` in `auth`. In `account` it is at most Low.
 |---|---|
 | the claimed name or address: `pam_succeed_if`, `pam_localuser`, `pam_listfile`, `pam_access`, `pam_rhosts`, `pam_ftp`, `pam_usertype`, `pam_sepermit` | High |
 | the user who starts the program: `pam_rootok`, `use_uid` | Info for programs that users start, such as `su`; High for services that run as root for everybody, such as `sshd` and `login`; Medium if the service is not known |
-| `pam_wheel trust` | Medium; High with `deny`, which means everybody outside of the group |
+| `pam_wheel trust` | Medium. High for services that run as root for everybody, because root itself can count as a member, and with `deny`, which means everybody outside of the group |
 | no key set up: `nouserok` or `nullok` of `pam_u2f` and `pam_yubico` | High |
 | an earlier login: `pam_timestamp` | Low |
 
@@ -142,7 +145,7 @@ Severity of `PAM-STACK-CONDITION` in `auth`. In `account` it is at most Low.
 | `PAM-FILE-EMPTY` | Medium | no rules |
 | `PAM-LINE-END` | High | carriage return. `pam_unix.so` with one is no module |
 | `PAM-MISLEADING-CHAR` | Medium | control, invisible or text direction characters |
-| `PAM-FILE-OVERRIDDEN` | Info | another text of this name counts |
+| `PAM-FILE-OVERRIDDEN` | Info; Medium if both lie in the same kind of directory | another text of this name counts. With Medium, the crate took the one that was given first and cannot know whether the device does |
 | `PAM-FILE-NAME` | Medium | capital letters. Not judged as a service |
 | `PAM-FILE-PLACE` | Medium | not in a directory `pam.d`. Judged all the same |
 | `PAM-FILE-VENDOR` | Low | `/usr/lib/pam.d` before 1.2.0; another directory that the build chooses |
@@ -154,7 +157,7 @@ Severity of `PAM-STACK-CONDITION` in `auth`. In `account` it is at most Low.
 | Code | Severity | When |
 |---|---|---|
 | `PAM-LINE-OPEN` | High | the text ends after a backslash |
-| `PAM-LINE-JOINED`, `PAM-LINE-LONG` | Medium | blank line or comment after a backslash; 1024 bytes or more. Both only before 1.6.0 |
+| `PAM-LINE-JOINED`, `PAM-LINE-LONG` | High | blank line or comment after a backslash; a rule with its comment, or a line with a comment alone, of 1024 bytes or more. Both only before 1.6.0. These versions join the next line, or read the end of a long line as a rule of its own, even if it is a comment. The crate does not judge what they read |
 | `PAM-BRACKET` | High | a bracket has no end |
 | `PAM-TYPE`, `PAM-CONTROL`, `PAM-MODULE-MISSING` | High | word missing or unknown. The line can only fail |
 | `PAM-INCLUDE` | High | the included text was not given or could not be judged |
@@ -191,12 +194,12 @@ Severity of `PAM-STACK-CONDITION` in `auth`. In `account` it is at most Low.
 | `PAM-ATTEMPTS-UNLIMITED` | Medium; Info if only a server checks the password | no `pam_faillock` or `pam_tally` |
 | `PAM-ATTEMPTS-SKIPPED` | Medium | a locked account gets in with the right password |
 | `PAM-ATTEMPTS-UNCOUNTED` | Medium | the stack can end after a wrong password without counting it |
-| `PAM-ATTEMPTS-OFF` | Medium | `deny=0`, `fail_interval=0`, `deny` above 65535 for `pam_faillock` (kept in 16 bits), `pam_tally` without `deny` |
+| `PAM-ATTEMPTS-OFF` | Medium | `deny=0`, `fail_interval=0`, `deny` above 65535 (kept in 16 bits), `pam_tally` without `deny` |
 | `PAM-ATTEMPTS-MANY` | Low | `deny` above 100, the limit of NIST SP 800-63B-4, section 3.2.2 |
-| `PAM-ATTEMPTS-VALUE` | Low | no number |
+| `PAM-ATTEMPTS-VALUE` | Low | no number, or a time above 604800 seconds for `pam_faillock`, which keeps the earlier value then. `pam_tally` refuses everybody |
 | `PAM-ATTEMPTS-FILE` | Info | no `deny` in the line. `faillock.conf` or the default 3 counts |
 | `PAM-ATTEMPTS-DIR` | Medium | counters or settings in a place where every user can write |
-| `PAM-ATTEMPTS-LOCKOUT` | Low | locked without an end, or `even_deny_root` |
+| `PAM-ATTEMPTS-LOCKOUT` | Low | locked without an end, or `even_deny_root`; for `pam_tally`, also `root_unlock_time` |
 
 ### Hash schemes of `pam_unix`
 
@@ -212,7 +215,7 @@ As in `embedded-sec-account-file-audit`, except for `yescrypt`.
 
 ## Resource use
 
-Estimates by hand for a 32-bit target, not measured: about 14 KiB of stack, plus 40 bytes for each finding that you make room for. Most of it is the list of 64 entries of one stack (96 bytes each), which can exist twice for a moment. No heap, no recursion. The input is not copied.
+Estimates by hand for a 32-bit target, not measured: about 14 KiB of stack, with `pam.conf` about 16 KiB, plus 40 bytes for each finding that you make room for. Most of it is the list of 64 entries of one stack (96 bytes each), which can exist twice for a moment. No heap, no recursion. The input is not copied.
 
 ## Limitations
 

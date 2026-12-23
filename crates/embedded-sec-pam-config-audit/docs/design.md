@@ -27,6 +27,9 @@ Nothing described here has been compiled or executed.
 - **A cycle** becomes a line that fails, at the first repetition. Linux-PAM goes round until 16 files are open and fails then. The lines on the way are repeated there, which this crate does not follow; the finding is High.
 - **`account` counts less than `auth`**, because it stands behind it. `pam_access` and `pam_time` do not check the dates of the account, so a stack with nothing else is reported as open (Medium).
 
+- **An included text is judged a second time, alone**, unless its name is a known service. Only whether it is open is kept (`PAM-INCLUDED-OPEN`). Its lines have their findings already, and an open part of a stack is normal if a check stands around it.
+- **Old readers are not copied.** Before 1.6.0, long lines are split and lines after a blank one are joined. What these versions read then is not judged, so the finding is High.
+
 ## The judgement of a stack
 
 A state is one of four: undecided, yes, doubtful (a result that is no success was marked `ok`), no. Only "yes" at the end lets somebody in.
@@ -49,7 +52,7 @@ For `reset`, the state goes back to the one before the substack, of which `flow`
 
 ### Where a way can be missed
 
-- **A wrong role in the table.** If a module that is classed as a check says yes without one, nothing is reported. The same holds for options that the crate does not know. For most checks silence (`ignore`) is only assumed with one of these options: `ignore_unknown_user`, `ignore_authinfo_unavail`, `localifdown`, `minimum_uid=`, `nullok`; for `pam_userdb` without `db=`.
+- **A wrong role in the table.** If a module that is classed as a check says yes without one, nothing is reported. The same holds for options that the crate does not know. For most checks silence (`ignore`) is only assumed with one of these options: `ignore_unknown_user`, `ignore_authinfo_unavail`, `ignore_root`, `localifdown`, `minimum_uid=`, `nullok`; for `pam_krb5` in `account` and for `pam_pkcs11` always. Settings of the same kind in `krb5.conf` are not seen.
 - **`incomplete`** is left out of the possible results. A program that uses it asks again.
 - **The second pass.** Linux-PAM runs the `auth` stack again to set credentials, with the results of the first pass, and a jump counts as `ok` then. This pass does not decide who gets in and is not followed.
 - **Entries that were not given.** They are reported as such, not judged. In `run` they count as a failure, and a jump over them as a jump over one line.
@@ -69,7 +72,18 @@ Conditions can have both results in these passes. Errors of modules are left out
 
 By documentation: `pam_sss`, `pam_krb5`, `pam_ldap`, `pam_winbind`, `pam_cap`, `pam_fprintd`, `pam_pwquality`, `pam_systemd`, `pam_systemd_home`, `pam_lastlog2`, `pam_google_authenticator`, `pam_u2f`, `pam_yubico`.
 
-**From general knowledge, not checked**: `pam_apparmor`, `pam_ck_connector`, `pam_elogind`, `pam_gnome_keyring`, `pam_kwallet5`, `pam_mysql`, `pam_oath`, `pam_p11`, `pam_passwdqc`, `pam_pkcs11`, `pam_pwdfile`, `pam_radius_auth`, `pam_script`, `pam_ssh_agent_auth`, `pam_wtmpdb`.
+By summaries of public documentation that a web search gave (reviewer-88, 2026-12-23), so less sure:
+
+- `pam_apparmor`, `pam_elogind`, `pam_wtmpdb`: only `session`.
+- `pam_gnome_keyring`: says yes in `auth` without a check. It has no `account`; the table does not say so, which gives no `PAM-MODULE-STACK`.
+- `pam_kwallet5`: often silent, never a check. The table takes the more careful "usually yes".
+- `pam_mysql`: a check in `auth` and `account`.
+- `pam_oath`, `pam_p11`, `pam_pwdfile`, `pam_ssh_agent_auth`: a check in `auth`. Nothing was found about `account`; it is unknown there, for `pam_pwdfile` "usually yes".
+- `pam_pkcs11`: a check that can be silent without a card.
+- `pam_radius_auth`: a check in `auth`, silent with `localifdown`. Nothing was found about the result in `account`, so "usually yes".
+- `pam_script`: unknown, because its script decides.
+
+**From general knowledge only**: `pam_ck_connector` (only `session`), `pam_passwdqc` (only `password`).
 
 ## Severities
 
@@ -80,3 +94,4 @@ They follow the siblings where the situation is the same:
 - Programs in places where every user can write, missing includes and misleading characters as in `embedded-sec-lighttpd-config-audit`. No limit of attempts is Medium here and Info there: lighttpd has none to switch on.
 - More than 100 failures, as in `embedded-sec-auth-throttle`.
 - `PAM-STACK-UNKNOWN` is Medium, not High: the module may be a good check.
+- Services of login screens are Medium at most. Distributions install them with `pam_permit`, also if nobody uses the automatic login.

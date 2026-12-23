@@ -74,7 +74,8 @@ and no text was copied.
 - Manual pages or readmes of modules that are not part of Linux-PAM: `pam_sss`,
   `pam_krb5`, `pam_ldap`, `pam_winbind`, `pam_cap`, `pam_fprintd`, `pam_pwquality`,
   `pam_systemd_home`, `pam_google_authenticator`, `pam_u2f`, `pam_yubico`. **All other
-  modules of this kind in the table are classed from general knowledge.**
+  modules of this kind in the table are less sure**: `docs/design.md` of the package says
+  which are classed by summaries of documentation and which from general knowledge.
 
 ## How Linux-PAM reads the text
 
@@ -89,7 +90,7 @@ and no text was copied.
 | Continuation | a backslash as last character other than a blank, if the line has no `#` | [SRC] | the same |
 | Blank line or comment after a continuation | since 1.6.0 the rule ends there; before, the next line is joined | [SRC] 1.7.4, 1.5.3 | as since 1.6.0, and a finding unless the version is newer |
 | End of the file after a continuation | the whole service is refused | [SRC] | finding, not judged |
-| Long lines | up to 1.5.3 a rule of 1024 bytes or more is an error | [SRC] | finding unless the version is newer |
+| Long lines | up to 1.5.3 a line of 1024 bytes or more is split, and the rest is read as a rule of its own, also the rest of a comment. A continued rule has the same limit in total | [SRC] 1.5.3, 1.3.1 | finding unless the version is newer |
 | `[…]` | one word, up to the first `]`; `\]` stands for `]`. Works for every field. Without an end, it runs to the end of the rule | [SRC], [MAN] | the same, and a finding |
 | Type | letter case does not matter. A leading `-` only stops a message in the log if the module is missing | [SRC], [MAN] | the same |
 | Unknown or missing type | the line goes to `auth` (or to the type that is being included) and always fails. `optional` or `sufficient` ignore that failure | [SRC] | the same, and a finding |
@@ -128,10 +129,11 @@ success although it was marked `ok`), or no.
 | Topic | Fact | Source |
 |---|---|---|
 | `pam_faillock preauth` | returns **success** if the account is not locked. With `required` before a `sufficient` check and nothing after it, everybody gets in | [SRC], [MAN] |
-| `pam_securetty`, `pam_shells`, `pam_echo` | return success although they check no proof | [SRC], [MAN] |
-| `pam_env`, `pam_faildelay`, `pam_warn`, `pam_group`, `pam_issue`, `pam_nologin` | return `ignore` in `auth` | [SRC], [MAN] |
+| `pam_securetty`, `pam_shells`, `pam_echo` | return success although they check no proof. `pam_securetty` and `pam_shells` also offer `account` | [SRC], [MAN] |
+| `pam_issue` | can return success | [MAN] |
+| `pam_env`, `pam_faildelay`, `pam_warn`, `pam_group`, `pam_nologin` | return `ignore` in `auth` | [SRC], [MAN] |
 | `pam_faillock authfail` | counts the failure and returns `ignore`, or a refusal if the account is locked already. It usually stands behind the check, so a lock acts through `preauth` or `authsucc`; the account phase only resets | [SRC], [MAN] |
-| `pam_faillock` values | `deny=0` switches it off; the number is read as 16 bits; a value that is no number is dropped | [SRC], [MAN] |
+| `pam_faillock` values | `deny=0` switches it off; the number is read as 16 bits, with a sign if there is one; a value that is no number, or a time above 604800 seconds, is dropped; `never` works for `unlock_time` and `root_unlock_time` only | [SRC], [MAN] |
 | `pam_rootok` | success if the program runs for real user 0, which daemons always do | [MAN] |
 | `pam_wheel` | without `trust` never success, only `ignore` or a refusal; `trust` gives members access without a password; `deny trust` everybody else | [SRC] |
 | `pam_unix nullok_secure` | the same as `nullok` upstream and, since 1.4.0, in Debian. Before, Debian limited it to safe terminals | [SRC], [DEB] |
@@ -221,7 +223,8 @@ None at run time. `proptest` for tests, `libfuzzer-sys` in the fuzz package. Fea
 ## Licensing rationale
 
 MIT OR Apache-2.0. Module names, options, return values and rules are facts of an
-interface. The implementation is new. No file that is under the GPL only was opened.
+interface. The implementation is new. The author opened no file that is under the GPL only;
+for the review see `THIRD_PARTY_NOTICES.md` of the package.
 
 ## Threat model
 

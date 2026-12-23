@@ -68,6 +68,17 @@ const STARTED_BY_THE_SYSTEM: [&str; 23] = [
     "vsftpd",
 ];
 
+/// Services of login screens for the screen itself and for an automatic login. The
+/// packages bring them along with `pam_permit`.
+const LOGIN_SCREENS: [&str; 6] = [
+    "gdm-autologin",
+    "gdm-launch-environment",
+    "lightdm-autologin",
+    "lightdm-greeter",
+    "sddm-autologin",
+    "sddm-greeter",
+];
+
 fn caller(name: &[u8]) -> Caller {
     let is_in = |names: &[&str]| {
         names
@@ -78,6 +89,8 @@ fn caller(name: &[u8]) -> Caller {
         Caller::User
     } else if is_in(&STARTED_BY_THE_SYSTEM) {
         Caller::System
+    } else if is_in(&LOGIN_SCREENS) {
+        Caller::Screen
     } else {
         Caller::Unknown
     }
@@ -95,6 +108,7 @@ pub(crate) fn audit(
     report: &mut dyn Report,
 ) {
     let mut has_service = false;
+    let mut has_directory = false;
     let mut conf = None;
     for file in 0..files.len() {
         if files.text(file).is_none() || files.is_overridden(file) {
@@ -104,16 +118,24 @@ pub(crate) fn audit(
             conf = Some(file);
         } else {
             has_service = true;
+            has_directory |= files.directory(file) != Directory::Elsewhere;
         }
     }
+    // Texts that were read as a part of a service, for each type.
+    let mut opened = [Set::default(); 4];
     let has_other = match conf {
-        Some(file) if has_service => {
+        Some(file) if has_directory => {
             let place = Place { file, line: 1 };
             report.add(Finding::new(Severity::Medium, FindingKind::ConfIgnored).at(place));
-            directory(files, included, policy, report)
+            directory(files, included, &mut opened, policy, report)
         }
-        Some(file) => single_file(files, file, policy, report),
-        None if has_service => directory(files, included, policy, report),
+        Some(file) => {
+            let has_other = single_file(files, file, &mut opened, policy, report);
+            // Texts in other places, which `pam.conf` can include by their full path.
+            directory(files, included, &mut opened, policy, report);
+            has_other
+        }
+        None if has_service => directory(files, included, &mut opened, policy, report),
         // Nothing could be judged. There are findings that say so.
         None => return,
     };
@@ -132,10 +154,10 @@ pub(crate) fn audit(
 fn directory(
     files: &mut Files<'_>,
     included: &[Set; 4],
+    opened: &mut [Set; 4],
     policy: &Policy,
     report: &mut dyn Report,
 ) -> bool {
-    let mut opened = [Set::default(); 4];
     let mut candidates = Set::default();
     for file in 0..files.len() {
         if files.text(file).is_none() || files.is_conf(file) || files.is_overridden(file) {
@@ -149,11 +171,11 @@ fn directory(
         let service = service(files, file);
         // A text that others include is judged as a part of them, unless it is known to
         // be a service, too.
-        let is_known = is_other(service.name) || caller(service.name) != Caller::Unknown;
+        let is_known = is_known(service.name);
         let mut lines = [0; 4];
         for ((stack, opened), (included, lines)) in Stack::ALL
             .into_iter()
-            .zip(&mut opened)
+            .zip(opened.iter_mut())
             .zip(included.iter().zip(&mut lines))
         {
             if is_known || !included.contains(file) {
@@ -170,13 +192,73 @@ fn directory(
             continue;
         }
         let service = service(files, file);
-        for (stack, opened) in Stack::ALL.into_iter().zip(&mut opened) {
+        for ((stack, opened), included) in
+            Stack::ALL.into_iter().zip(opened.iter_mut()).zip(included)
+        {
             if !opened.contains(file) {
                 judge(files, &service, stack, policy, opened, report);
+            } else if included.contains(file) && !is_known(service.name) {
+                alone(files, &service, stack, policy, report);
             }
         }
     }
     files.service(OTHER.as_bytes()).is_some()
+}
+
+/// Whether the crate knows that programs use this name.
+fn is_known(name: &[u8]) -> bool {
+    is_other(name) || caller(name) != Caller::Unknown
+}
+
+/// Keeps only whether a stack lets somebody in, and whether it was judged.
+#[derive(Default)]
+struct Verdict {
+    is_open: bool,
+    is_cut: bool,
+}
+
+impl Report for Verdict {
+    fn add(&mut self, finding: Finding) {
+        match finding.kind {
+            FindingKind::StackOpen => self.is_open = true,
+            FindingKind::StackCondition | FindingKind::StackError => {
+                self.is_open |= finding.severity == Severity::High;
+            }
+            FindingKind::LimitReached => self.is_cut = true,
+            _ => {}
+        }
+    }
+}
+
+/// Judges an included text as if it were a service. Linux-PAM would take it as one, if a
+/// program asked for its name. All problems of its lines have been reported already.
+fn alone<'a>(
+    files: &mut Files<'a>,
+    service: &Service<'a>,
+    stack: Stack,
+    policy: &Policy,
+    report: &mut dyn Report,
+) {
+    let is_service = matches!(stack, Stack::Auth | Stack::Account)
+        && files.directory(service.file) != Directory::Elsewhere
+        && !has_capitals(service.name);
+    if !is_service {
+        return;
+    }
+    let mut verdict = Verdict::default();
+    judge(files, service, stack, policy, &mut Set::default(), &mut verdict);
+    for (is_found, severity, kind) in [
+        (verdict.is_open, Severity::Low, FindingKind::IncludedOpen),
+        (verdict.is_cut, Severity::High, FindingKind::LimitReached),
+    ] {
+        if is_found {
+            report.add(Finding::new(severity, kind).at(service.place()).stack(stack));
+        }
+    }
+}
+
+fn has_capitals(name: &[u8]) -> bool {
+    name.iter().any(u8::is_ascii_uppercase)
 }
 
 fn service<'a>(files: &Files<'a>, file: usize) -> Service<'a> {
@@ -213,7 +295,7 @@ fn place_and_name(
     if directory == Directory::Elsewhere {
         report.add(Finding::new(Severity::Medium, FindingKind::FilePlace).at(place));
     }
-    let has_capitals = files.name(file).iter().any(u8::is_ascii_uppercase);
+    let has_capitals = has_capitals(files.name(file));
     if has_capitals {
         report.add(Finding::new(Severity::Medium, FindingKind::FileName).at(place));
     }
@@ -224,6 +306,7 @@ fn place_and_name(
 fn single_file(
     files: &mut Files<'_>,
     file: usize,
+    opened: &mut [Set; 4],
     policy: &Policy,
     report: &mut dyn Report,
 ) -> bool {
@@ -262,8 +345,12 @@ fn single_file(
     for service in services.iter().flatten() {
         has_other |= is_other(service.name);
         let mut lines = [0; 4];
-        for (stack, lines) in Stack::ALL.into_iter().zip(&mut lines) {
-            *lines = judge(files, service, stack, policy, &mut Set::default(), report);
+        for ((stack, opened), lines) in Stack::ALL
+            .into_iter()
+            .zip(opened.iter_mut())
+            .zip(&mut lines)
+        {
+            *lines = judge(files, service, stack, policy, opened, report);
         }
         missing(service, lines, report);
     }
@@ -341,17 +428,25 @@ mod tests {
     fn callers() {
         assert!(caller(b"su") == Caller::User && caller(b"SU") == Caller::User);
         assert!(caller(b"sshd") == Caller::System);
+        assert!(caller(b"gdm-autologin") == Caller::Screen);
         assert!(caller(b"vendor") == Caller::Unknown && caller(b"") == Caller::Unknown);
         assert!(is_other(b"Other") && !is_other(b"others"));
     }
 
     #[test]
     fn names_are_sorted_and_in_one_list() {
-        for names in [&STARTED_BY_USERS[..], &STARTED_BY_THE_SYSTEM[..]] {
+        for names in [
+            &STARTED_BY_USERS[..],
+            &STARTED_BY_THE_SYSTEM[..],
+            &LOGIN_SCREENS[..],
+        ] {
             assert!(names.windows(2).all(|pair| pair[0] < pair[1]));
         }
         assert!(!STARTED_BY_USERS
             .iter()
             .any(|name| STARTED_BY_THE_SYSTEM.contains(name)));
+        assert!(!LOGIN_SCREENS
+            .iter()
+            .any(|name| STARTED_BY_THE_SYSTEM.contains(name) || STARTED_BY_USERS.contains(name)));
     }
 }

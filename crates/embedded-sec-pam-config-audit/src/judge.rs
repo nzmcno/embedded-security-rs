@@ -132,6 +132,9 @@ pub(crate) enum Caller {
     User,
     /// The system. The program runs as root for everybody.
     System,
+    /// The login screen, for itself or for an automatic login. It lets a fixed user in
+    /// without a check on purpose.
+    Screen,
     Unknown,
 }
 
@@ -153,7 +156,7 @@ impl Judge<'_> {
         }
         let (state, decider) = self.run();
         if let (State::Yes, Some(entry)) = (state, decider) {
-            self.add(report, self.medium_in_account(), FindingKind::StackOpen, entry);
+            self.add(report, self.severity_of_open(), FindingKind::StackOpen, entry);
         } else {
             self.ways(state, report);
         }
@@ -164,9 +167,9 @@ impl Judge<'_> {
         }
     }
 
-    fn medium_in_account(&self) -> Severity {
-        match self.stack {
-            Stack::Account => Severity::Medium,
+    fn severity_of_open(&self) -> Severity {
+        match (self.stack, self.caller) {
+            (Stack::Account, _) | (_, Caller::Screen) => Severity::Medium,
             _ => Severity::High,
         }
     }
@@ -390,7 +393,7 @@ impl Judge<'_> {
             }
             let is_auth = self.stack == Stack::Auth;
             if opens {
-                self.add(report, self.medium_in_account(), FindingKind::StackOpen, entry);
+                self.add(report, self.severity_of_open(), FindingKind::StackOpen, entry);
             }
             if has_condition {
                 let severity = self.severity_of(entry.behaviour.condition);
@@ -458,9 +461,12 @@ impl Judge<'_> {
             Condition::Claimed | Condition::Others | Condition::NoKey => Severity::High,
             Condition::Caller => match self.caller {
                 Caller::User => Severity::Info,
-                Caller::System => Severity::High,
+                Caller::System | Caller::Screen => Severity::High,
                 Caller::Unknown => Severity::Medium,
             },
+            // The module looks at the user who runs the program. That is root here, and
+            // root is in the group 0, which counts if there is no group `wheel`.
+            Condition::Members if self.caller == Caller::System => Severity::High,
             Condition::Members => Severity::Medium,
             Condition::Recent => Severity::Low,
         };
@@ -468,7 +474,7 @@ impl Judge<'_> {
             // `auth` has asked for a proof before.
             in_auth.min(Severity::Low)
         } else {
-            in_auth
+            in_auth.min(self.severity_of_open())
         }
     }
 

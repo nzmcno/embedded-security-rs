@@ -1812,10 +1812,16 @@
       "validation": "NOT_RUN",
       "commit": "905f92ddc6096c2b2e54a2d52e09e63123c6aeb30dcd9be7e7540777ac4dd136",
       "files": 36,
-      "tests": "42 unit, 59 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "43 unit, 63 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 42,
-        "tests": 59
+        "src": 43,
+        "tests": 63
+      },
+      "independent_review": {
+        "reviewer": "reviewer-88",
+        "definite_errors_fixed": "0 compile; dangers without a finding: pam_securetty in account called closed, pam.conf not judged next to a text outside pam.d, included text open alone, ends of long lines read as rules before 1.6.0, two texts with one name; pam_wheel trust and lockout of root too mild; wrong High for login screens; silent results of four modules; signs and limits of numbers",
+        "compile_confidence_estimate": "about 85 % (estimate)",
+        "report": "reports/reviewer-88.md"
       }
     },
     {

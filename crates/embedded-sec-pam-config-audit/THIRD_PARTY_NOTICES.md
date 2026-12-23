@@ -23,4 +23,6 @@ Source and documentation read, not copied:
 
 Names of modules, options and results, defaults and the effect of options are taken from there as facts. The implementation is new and written in its own words. No code, no table and no text was copied, so no licence text of these projects is included. The PAM files in tests and examples were written for this package after the structure of such files in distributions.
 
-**Not read:** files that are under the GPL only.
+For the review (reviewer-88, 2026-12-23), more of Linux-PAM 1.7.4, 1.5.3 and 1.3.1 was read for comparison: `pam_dispatch.c`, `pam_handlers.c`, `pam_misc.c`, `pam_line.c`, the code of most modules, their manual pages and `NEWS`. For modules of other projects, only summaries of public documentation that a web search gave.
+
+**Files under other licences:** the author read no file that is under the GPL only. In the review, one short function each of `pam_keyinit.c` (GPL version 2 or later only) and `pam_issue.c` (LGPL version 2 or later) was shown by mistake, before the licence check was finished. Nothing was taken from them. What this package says about these two modules comes from their manual pages. `pam_mkhomedir`, `pam_loginuid.c` and the files for NIS in `pam_unix` were not opened.

@@ -164,6 +164,16 @@ impl<'a> Files<'a> {
                 .is_some_and(|first| first != index)
     }
 
+    /// Whether the text that counts instead lies in the same kind of directory. Then
+    /// only the order in which the texts were given decides.
+    pub(crate) fn is_overridden_in_doubt(&self, index: usize) -> bool {
+        self.is_overridden(index)
+            && (self.is_conf(index)
+                || self
+                    .service(self.name(index))
+                    .is_some_and(|first| self.directory(first) == self.directory(index)))
+    }
+
     /// Pays for one walk over a text and starts it. `None` if there is no text or the
     /// budget is used up.
     pub(crate) fn open(&mut self, index: usize) -> Option<Rules<'a>> {
@@ -213,6 +223,7 @@ mod tests {
         assert_eq!(files.service(b"cron"), None);
         for (index, is_overridden) in [(0, true), (1, false), (2, true), (3, false), (4, false)] {
             assert_eq!(files.is_overridden(index), is_overridden, "{index}");
+            assert_eq!(files.is_overridden_in_doubt(index), index == 2, "{index}");
         }
         assert!(files.is_conf(3) && !files.is_conf(1));
         assert!(files.has_unread());

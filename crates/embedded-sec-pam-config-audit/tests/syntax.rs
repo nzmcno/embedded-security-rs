@@ -82,12 +82,31 @@ fn rules_of_old_versions() {
             "a".repeat(len - 26)
         ))
     };
+    // A second line with nothing but a comment. Old versions read its end as a rule.
+    let comment = |len: usize| {
+        complete(&format!(
+            "auth required pam_unix.so\n#{}",
+            "a".repeat(len - 1)
+        ))
+    };
+    // 28 bytes before the letters of the comment.
+    let behind = |len: usize| {
+        complete(&format!(
+            "auth required pam_unix.so # {}",
+            "a".repeat(len - 28)
+        ))
+    };
     for (text, policy, extra) in [
-        (joined.clone(), old(1, 5, 3), Some("medium PAM-LINE-JOINED 0:1")),
+        (joined.clone(), old(1, 5, 3), Some("high PAM-LINE-JOINED 0:1")),
         (joined, old(1, 6, 0), None),
-        (long(1024), old(1, 5, 3), Some("medium PAM-LINE-LONG 0:1")),
+        (long(1024), old(1, 5, 3), Some("high PAM-LINE-LONG 0:1")),
         (long(1024), old(1, 6, 0), None),
         (long(1023), old(1, 5, 3), None),
+        (comment(1024), old(1, 5, 3), Some("high PAM-LINE-LONG 0:2")),
+        (comment(1024), old(1, 6, 0), None),
+        (comment(1023), old(1, 5, 3), None),
+        (behind(1024), old(1, 5, 3), Some("high PAM-LINE-LONG 0:1")),
+        (behind(1023), old(1, 5, 3), None),
     ] {
         let mut expected = vec![UNLIMITED_1];
         expected.extend(extra);

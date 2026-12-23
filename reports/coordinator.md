@@ -755,3 +755,9 @@ a name, priorities, library paths. The coordinator ran its text scans, compared 
 settings, read all changed source files and the diff of the tests, and traced part of the expected values. No error was found.
 Nothing was compiled or run. The results of `audit_hostapd` are meant to be unchanged; `tests/hostapd.rs` was not touched.
 reviewer-90 reviews the extension only.
+
+reviewer-88 reviewed pam-config-audit as a whole: no compile error found, five dangers that gave no finding, three severities, one
+new code (68 in all). The coordinator ran its text scans, compared the codes with tests and README, and read the full diff of
+source, tests and documents. No further error was found. Nothing was compiled or run. The reviewer printed one short function
+each of a file under the GPL and one under the LGPL before its licence check was finished; it reports that nothing was taken from
+them, and the package's THIRD_PARTY_NOTICES.md says so.

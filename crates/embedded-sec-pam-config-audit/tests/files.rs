@@ -79,8 +79,44 @@ fn include_of_debian() {
             &current(),
         ),
         // `sufficient` in the included file ends the stack.
-        &["high PAM-STACK-OPEN 2:1", "low PAM-INCLUDE-DEBIAN 0:1"],
+        &[
+            "high PAM-STACK-OPEN 2:1",
+            "low PAM-INCLUDE-DEBIAN 0:1",
+            "low PAM-INCLUDED-OPEN 2:1",
+        ],
         "all types",
+    );
+}
+
+#[test]
+fn included_texts_that_are_open_alone() {
+    let inner = "auth required pam_permit.so\n";
+    // As a part of `app` it is sound, since a check stands before it.
+    for (path, expected) in [
+        ("/etc/pam.d/inner", vec!["low PAM-INCLUDED-OPEN 2:1"]),
+        // No program can ask for a service there.
+        ("/etc/a/inner", vec![]),
+    ] {
+        let text = complete(&format!("{KEY}\nauth include {path}"));
+        expect(
+            &check(&[(APP, text.as_str()), OTHER, (path, inner)], &current()),
+            &expected,
+            path,
+        );
+    }
+}
+
+#[test]
+fn two_texts_with_one_name() {
+    let sound = complete(KEY);
+    let open = complete("auth required pam_permit.so");
+    expect(
+        &check(
+            &[(APP, sound.as_str()), OTHER, (APP, open.as_str())],
+            &current(),
+        ),
+        &["medium PAM-FILE-OVERRIDDEN 2:1"],
+        "in the same directory",
     );
 }
 
@@ -205,5 +241,24 @@ OTHER account required pam_deny.so
         ),
         &["medium PAM-CONF-IGNORED 0:1"],
         "next to a directory",
+    );
+    // A text in another place is no directory `pam.d`, so `pam.conf` is still read.
+    let conf = "\
+login auth include /etc/a/inner
+login account required pam_unix.so
+login session required pam_unix.so
+other auth required pam_deny.so
+other account required pam_deny.so
+";
+    expect(
+        &check(
+            &[
+                ("/etc/pam.conf", conf),
+                ("/etc/a/inner", "auth sufficient pam_permit.so\n"),
+            ],
+            &current(),
+        ),
+        &["high PAM-STACK-OPEN 1:1"],
+        "with an included text",
     );
 }

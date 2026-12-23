@@ -126,6 +126,7 @@ fn environment_of_the_user() {
     for (options, policy, expected) in [
         ("", current(), vec![]),
         ("user_readenv=1", current(), vec![ON]),
+        ("user_readenv=-1", current(), vec![ON]),
         ("user_readenv=0", old(1, 3, 1), vec![]),
         ("", old(1, 3, 1), vec![ON]),
         ("", old(1, 4, 0), vec![]),

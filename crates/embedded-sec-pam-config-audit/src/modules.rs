@@ -183,7 +183,7 @@ pub(crate) const MODULES: &[Module] = &[
     Module::new("pam_gnome_keyring", ALL, Pass, Pass),
     Module::new("pam_google_authenticator", ALL, Check, Unknown).guess(Guess::Server),
     Module::other("pam_group", AUTH),
-    Module::other("pam_issue", AUTH),
+    Module::new("pam_issue", AUTH, Pass, Quiet),
     Module::other("pam_keyinit", AUTH | SESSION),
     Module::new("pam_krb5", ALL, Check, Check).guess(Guess::Server),
     Module::new("pam_kwallet5", ALL, Pass, Pass),
@@ -218,7 +218,7 @@ pub(crate) const MODULES: &[Module] = &[
         Conditional,
     ),
     Module::new("pam_script", ALL, Unknown, Unknown),
-    Module::new("pam_securetty", AUTH, Pass, Quiet),
+    Module::new("pam_securetty", AUTH | ACCOUNT, Pass, Pass),
     Module::other("pam_selinux", SESSION),
     Module::new(
         "pam_sepermit",
@@ -473,7 +473,7 @@ pub(crate) fn behaviour(
     }
     if behaviour.role == Role::Check {
         behaviour.needs_password = args.has(|word| word.starts_with("use_first_pass"));
-        if can_be_quiet(module, args) {
+        if can_be_quiet(module, stack, args) {
             behaviour.others |= bit(IGNORE);
         }
     }
@@ -482,16 +482,19 @@ pub(crate) fn behaviour(
 
 /// Whether a check stays silent for some users or errors, so that a stack goes on as if
 /// it did not exist.
-fn can_be_quiet(module: &Module, args: Words<'_>) -> bool {
+fn can_be_quiet(module: &Module, stack: Stack, args: Words<'_>) -> bool {
     match module.name {
-        // It never returns `ignore`.
-        "pam_unix" => false,
-        // Without a database it does.
-        "pam_userdb" => !args.has(|word| word.starts_with("db=")),
+        // They never return `ignore`.
+        "pam_unix" | "pam_userdb" => false,
+        // For everybody who did not log in with Kerberos.
+        "pam_krb5" if stack == Stack::Account => true,
+        // Without a card, unless its own file asks for one.
+        "pam_pkcs11" => true,
         _ => args.has(|word| {
             [
                 "ignore_unknown_user",
                 "ignore_authinfo_unavail",
+                "ignore_root",
                 "localifdown",
                 "minimum_uid=",
                 "nullok",
@@ -572,6 +575,8 @@ mod tests {
             ("pam_unix.so", Stack::Account, ACCT_EXPIRED),
             ("pam_env.so", Stack::Auth, IGNORE),
             ("pam_env.so", Stack::Account, MODULE_UNKNOWN),
+            ("pam_securetty.so", Stack::Account, SUCCESS),
+            ("pam_issue.so", Stack::Auth, SUCCESS),
             ("pam_nologin.so", Stack::Auth, IGNORE),
             ("pam_nologin.so successok", Stack::Auth, SUCCESS),
             ("pam_faillock.so", Stack::Auth, SUCCESS),
@@ -587,8 +592,12 @@ mod tests {
         assert!(!returns("pam_unix.so nullok", Stack::Auth, IGNORE));
         assert!(!returns("pam_sss.so", Stack::Auth, IGNORE));
         assert!(returns("pam_sss.so ignore_unknown_user", Stack::Auth, IGNORE));
-        assert!(returns("pam_userdb.so", Stack::Auth, IGNORE));
-        assert!(!returns("pam_userdb.so db=/etc/a", Stack::Auth, IGNORE));
+        // Without a database it is an error, not silence.
+        assert!(!returns("pam_userdb.so", Stack::Auth, IGNORE));
+        assert!(returns("pam_krb5.so", Stack::Account, IGNORE));
+        assert!(!returns("pam_krb5.so", Stack::Auth, IGNORE));
+        assert!(returns("pam_krb5.so ignore_root", Stack::Auth, IGNORE));
+        assert!(returns("pam_pkcs11.so", Stack::Auth, IGNORE));
         assert!(!returns("pam_wheel.so", Stack::Auth, SUCCESS));
         assert!(returns("pam_wheel.so trust", Stack::Auth, SUCCESS));
         assert!(!returns("pam_deny.so", Stack::Auth, SUCCESS));
