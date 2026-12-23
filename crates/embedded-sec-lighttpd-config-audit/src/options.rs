@@ -240,6 +240,7 @@ judged! {
     SslV3 "ssl.use-sslv3" Tls Request Flag;
     SslVerify "ssl.verifyclient.activate" Tls Request Flag;
     SslEnforce "ssl.verifyclient.enforce" Tls Request Flag;
+    SslAcme "ssl.acme-tls-1" Tls Request Path;
 
     AccessAllow "url.access-allow" Access Request List;
     AccessDeny "url.access-deny" Access Request List;
@@ -335,11 +336,12 @@ const REMOVED_OPTIONS: [(u8, &str, bool); 13] = [
 ];
 
 /// First release of 1.4 that knows an option. Older ones ignore it.
-pub(crate) const NEW: [(&str, u8); 9] = [
+pub(crate) const NEW: [(&str, u8); 10] = [
     ("auth.extern-authn", 46),
     ("server.compat-module-load", 52),
     ("server.http-parseopts", 50),
     ("setenv.set-response-header", 46),
+    ("ssl.acme-tls-1", 53),
     ("ssl.openssl.ssl-conf-cmd", 48),
     ("ssl.privkey", 53),
     ("ssl.verifyclient.ca-crl-file", 60),
@@ -428,7 +430,6 @@ const KNOWN: &[Group] = &[
         Scope::Request,
         &[
             "debug.log-ssl-noise",
-            "ssl.acme-tls-1",
             "ssl.ca-crl-file",
             "ssl.ca-dn-file",
             "ssl.ca-file",

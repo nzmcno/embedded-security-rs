@@ -240,3 +240,59 @@ fn forwarded_addresses() {
         &["high LTD-FORWARD-ALL 1:2"],
     );
 }
+
+/// `mod_extforward` takes the scheme from the client, too.
+#[test]
+fn forwarded_schemes() {
+    // Two lines.
+    let trust = |entry: &str| {
+        format!(
+            "server.modules += (\"mod_extforward\")\n\
+             extforward.forwarder = (\"{entry}\" => \"trust\")\n"
+        )
+    };
+    let forward = "medium LTD-FORWARD-ALL 1:2";
+
+    let redirect = "$HTTP[\"scheme\"] == \"http\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n";
+    let outside = "low LTD-LISTEN-OUTSIDE 1:3";
+    check(
+        &format!("{}{PLAIN}{redirect}", trust("192.168.1.5")),
+        &[outside, "info LTD-HTTP-REDIRECT 1:3"],
+    );
+    check(
+        &format!("{}{PLAIN}{redirect}", trust("all")),
+        &[outside, "medium LTD-HTTP-PLAIN 1:3", forward],
+    );
+
+    // Whoever says that the scheme is `http` is not asked for a password.
+    let rules = format!(
+        "{BACKEND}$HTTP[\"scheme\"] == \"https\" {{\nauth.require = ({})\n}}\n",
+        rule("")
+    );
+    let conditional = "low LTD-AUTH-CONDITIONAL 1:6";
+    let attempts = "info LTD-AUTH-ATTEMPTS 1:6";
+    check(
+        &format!("{}{rules}", trust("192.168.1.5")),
+        &[conditional, attempts],
+    );
+    check(
+        &format!("{}{rules}", trust("all")),
+        &[forward, conditional, attempts, "medium LTD-CLIENT-CHOSEN 1:6"],
+    );
+
+    let headers = "setenv.add-response-header := ()\n$HTTP[\"scheme\"] == \"https\" {\n\
+                   setenv.set-response-header = \
+                   (\"Strict-Transport-Security\" => \"max-age=31536000\")\n}\n";
+    check(&format!("{}{headers}", trust("192.168.1.5")), &[]);
+    check(
+        &format!("{}{headers}", trust("all")),
+        &["high LTD-HSTS-MISSING 0:8", forward],
+    );
+    let lost = "$HTTP[\"scheme\"] == \"http\" {\n\
+                setenv.add-response-header = (\"X-A\" => \"1\")\n}\n";
+    check(&format!("{}{lost}", trust("192.168.1.5")), &[]);
+    check(
+        &format!("{}{lost}", trust("all")),
+        &["medium LTD-HSTS-LOST 1:4", forward],
+    );
+}

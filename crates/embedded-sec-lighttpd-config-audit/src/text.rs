@@ -152,8 +152,10 @@ pub(crate) enum Operator {
     NotMatches,
     StartsWith,
     EndsWith,
-    /// Only as the opposite of `=^` or `=$` in an `else`.
-    OppositeOfPart,
+    /// Only as the opposite of `=^` in an `else`.
+    NotStartsWith,
+    /// Only as the opposite of `=$` in an `else`.
+    NotEndsWith,
 }
 
 #[derive(Clone, Copy)]

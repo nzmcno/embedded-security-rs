@@ -27,8 +27,6 @@ pub(crate) struct Service<'a> {
 pub(crate) struct Guard<'c, 'a> {
     config: &'c Config<'a>,
     sockets: &'c Sockets,
-    /// Clients can choose the address that conditions compare.
-    trusts_everyone: bool,
 }
 
 /// How far a service is open.
@@ -55,15 +53,8 @@ impl Exposure {
 }
 
 impl<'c, 'a> Guard<'c, 'a> {
-    pub(crate) fn new(config: &'c Config<'a>, sockets: &'c Sockets) -> Self {
-        Self {
-            config,
-            sockets,
-            trusts_everyone: config.may_be_loaded(Module::Extforward)
-                && config
-                    .settings_of(Opt::Forwarder)
-                    .any(|setting| setting.value.entries().any(trusts_everyone)),
-        }
+    pub(crate) const fn new(config: &'c Config<'a>, sockets: &'c Sockets) -> Self {
+        Self { config, sockets }
     }
 
     pub(crate) fn exposure(&self, service: &Service<'_>) -> Exposure {
@@ -83,13 +74,16 @@ impl<'c, 'a> Guard<'c, 'a> {
     }
 
     /// Whether every request for the service meets the condition.
-    fn covers(&self, context: u8, service: &Service<'_>) -> bool {
+    pub(crate) fn covers(&self, context: u8, service: &Service<'_>) -> bool {
         self.config.chain(context).all(|(id, outer)| {
             outer.covers(service.start, service.is_exact)
-                || self
-                    .config
-                    .chain(service.context)
-                    .any(|(own, _)| own == id)
+                || self.config.chain(service.context).any(|(own, inner)| {
+                    // The conditions of two blocks for one address are met together.
+                    let is_same_socket = outer.is_socket()
+                        && inner.is_socket()
+                        && self.sockets.opener(own) == self.sockets.opener(id);
+                    own == id || is_same_socket
+                })
         })
     }
 
@@ -99,11 +93,24 @@ impl<'c, 'a> Guard<'c, 'a> {
         !start.starts_with(service.start) && !service.start.starts_with(start)
     }
 
+    /// Whether the condition is for another path, host name or socket than the service.
+    /// `false` if in doubt.
+    pub(crate) fn is_elsewhere(&self, context: u8, service: &Service<'_>) -> bool {
+        let config = self.config;
+        self.is_apart(context, service)
+            || self.sockets.are_apart(config, context, service.context)
+            || config.chain(context).any(|(_, outer)| {
+                config
+                    .chain(service.context)
+                    .any(|(_, own)| outer.is_apart_from(own))
+            })
+    }
+
     fn limits_address(&self, service: &Service<'_>) -> bool {
-        if self.trusts_everyone {
+        let config = self.config;
+        if config.trusts_everyone {
             return false;
         }
-        let config = self.config;
         if config
             .chain(service.context)
             .any(|(_, outer)| outer.limits_address())
@@ -117,24 +124,31 @@ impl<'c, 'a> Guard<'c, 'a> {
         }
         // `$HTTP["remoteip"] != "…" { url.access-deny = ("") }`, and nothing after it
         // that could replace the list.
-        let mut is_refused = false;
+        let mut refusing = None;
         for (id, context) in config.conditions() {
             let is_holder = config.own(Opt::AccessDeny, id).is_some()
                 || config.own(Opt::AccessAllow, id).is_some();
             if !is_holder || self.is_apart(id, service) {
                 continue;
             }
-            is_refused = context.is_everybody_else()
+            let is_refused = context.is_everybody_else()
                 && self.covers(context.parent, service)
                 && refuses_all(config, id);
+            refusing = is_refused.then_some(id);
         }
+        let Some(refusing) = refusing else {
+            return false;
+        };
         // The two lists are replaced one by one. With `url.access-allow` from another
-        // condition, lighttpd does not look at `url.access-deny`.
-        let may_be_allowed = config.holders(Opt::AccessAllow).any(|holder| {
-            !self.is_apart(holder, service)
-                && config.entries(Opt::AccessAllow, holder).next().is_some()
-        });
-        is_refused && !may_be_allowed
+        // condition, lighttpd does not look at `url.access-deny`. An empty list in the
+        // refusing condition takes the place of all before it.
+        let empties = config.own(Opt::AccessAllow, refusing).is_some();
+        !config
+            .holders(Opt::AccessAllow)
+            .filter(|holder| !empties || *holder > refusing)
+            .any(|holder| {
+                !self.is_apart(holder, service) && !config.is_empty(Opt::AccessAllow, holder)
+            })
     }
 
     fn needs_password(&self, service: &Service<'_>) -> bool {
@@ -186,17 +200,30 @@ fn is_rule_for(entry: Entry<'_>, start: &[u8]) -> bool {
         })
 }
 
-/// Whether every path is refused in a context.
+/// Whether every path is refused in a context for certain.
 fn refuses_all(config: &Config<'_>, context: u8) -> bool {
-    let is_allowed = config.entries(Opt::AccessAllow, context).next().is_some();
-    !is_allowed
+    config.is_empty(Opt::AccessAllow, context) && denies_all(config, context)
+}
+
+/// Whether `url.access-deny` names every path in a context.
+fn denies_all(config: &Config<'_>, context: u8) -> bool {
+    config
+        .entries(Opt::AccessDeny, context)
+        .any(|(entry, _)| entry.value.text().is_some_and(Str::is_blank))
+}
+
+/// Whether every client may be trusted as a proxy. Each way in which `mod_extforward`
+/// learns the address can change the scheme, too: `X-Forwarded-Proto` next to any
+/// header with addresses, `proto` in `Forwarded`, and version 2 of the PROXY protocol.
+pub(crate) fn trusts_everyone(config: &Config<'_>) -> bool {
+    config.may_be_loaded(Module::Extforward)
         && config
-            .entries(Opt::AccessDeny, context)
-            .any(|(entry, _)| entry.value.text().is_some_and(Str::is_blank))
+            .settings_of(Opt::Forwarder)
+            .any(|setting| setting.value.entries().any(is_everyone))
 }
 
 /// Whether an entry of `extforward.forwarder` means every client.
-fn trusts_everyone(entry: Entry<'_>) -> bool {
+fn is_everyone(entry: Entry<'_>) -> bool {
     let is_trusted = entry
         .value
         .text()
@@ -244,7 +271,7 @@ fn forwarded(config: &Config<'_>, report: &mut dyn Report) {
         Severity::Medium
     };
     for setting in config.settings_of(Opt::Forwarder) {
-        if let Some(entry) = setting.value.entries().find(|entry| trusts_everyone(*entry)) {
+        if let Some(entry) = setting.value.entries().find(|entry| is_everyone(*entry)) {
             let place = Place {
                 line: entry.line(),
                 ..setting.place
@@ -584,7 +611,8 @@ fn refused(config: &Config<'_>, widest: Reach, report: &mut dyn Report) {
         let Some(own) = config.own(option, holder) else {
             continue;
         };
-        if refuses_all(config, holder) {
+        let is_allowed = config.entries(Opt::AccessAllow, holder).next().is_some();
+        if denies_all(config, holder) && !is_allowed {
             continue;
         }
         let parent = config.context(holder).parent;
@@ -625,9 +653,10 @@ fn client_chosen(config: &Config<'_>, report: &mut dyn Report) {
     let mut tally = Tally::NONE;
     for option in [Opt::AuthRequire, Opt::AccessDeny] {
         for holder in config.holders(option) {
-            let is_chosen = config
-                .chain(holder)
-                .any(|(_, outer)| outer.is_client_chosen() && !outer.is_always_met());
+            let is_chosen = config.chain(holder).any(|(_, outer)| {
+                let is_scheme = config.trusts_everyone && outer.field == Field::Scheme;
+                (outer.is_client_chosen() || is_scheme) && !outer.is_always_met()
+            });
             let has_entries = config.entries(option, holder).next().is_some();
             if let (true, true, Some(own)) = (is_chosen, has_entries, config.own(option, holder)) {
                 tally.add(own.place);

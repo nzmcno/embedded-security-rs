@@ -93,7 +93,8 @@ fn webdav(config: &Config<'_>, guard: &Guard<'_, '_>, report: &mut dyn Report) {
         if config.is_on(option, context, false) == Some(false) {
             continue;
         }
-        let exposure = guard.exposure(&service(config, Module::Webdav, context));
+        let share = service(config, Module::Webdav, context);
+        let exposure = guard.exposure(&share);
         if config.is_on(Opt::WebdavReadonly, context, false) == Some(true) {
             if let (Some(severity), true) =
                 (exposure.severity(Severity::Low), exposure != Exposure::Guarded)
@@ -117,22 +118,71 @@ fn webdav(config: &Config<'_>, guard: &Guard<'_, '_>, report: &mut dyn Report) {
         ]
         .into_iter()
         .filter(|(module, _)| config.may_be_loaded(*module))
-        .find_map(|(_, option)| {
-            config
-                .entries(option, context)
-                // A path does not depend on the name of the file.
-                .find(|(entry, _)| !entry.key().is_some_and(|key| key.raw().starts_with(b"/")))
-        });
-        if let Some((_, runner)) = runner {
-            let severity = match exposure {
-                Exposure::None => continue,
-                Exposure::Guarded | Exposure::Inside => Severity::Medium,
-                Exposure::Open => Severity::High,
+        .filter_map(|(_, option)| runner(config, guard, option, &share))
+        // The first one that is certain, or else the first one.
+        .reduce(|best, next| if next.is_certain && !best.is_certain { next } else { best });
+        if let Some(runner) = runner {
+            let severity = match (exposure, runner.is_certain) {
+                (Exposure::None, _) => continue,
+                (Exposure::Open, true) => Severity::High,
+                (Exposure::Open, false) | (Exposure::Guarded | Exposure::Inside, true) => {
+                    Severity::Medium
+                }
+                (Exposure::Guarded | Exposure::Inside, false) => Severity::Low,
             };
             let kind = FindingKind::UploadRuns;
-            report.add(finding(severity, kind, own.option, own.place).related(Some(runner)));
+            let place = Some(runner.place);
+            report.add(finding(severity, kind, own.option, own.place).related(place));
         }
     }
+}
+
+/// A list that has files run by their names.
+#[derive(Clone, Copy)]
+struct Runner {
+    /// It surely counts for the whole share.
+    is_certain: bool,
+    place: Place,
+}
+
+/// Searches a list of programs that counts for files in a WebDAV share.
+///
+/// Writing a file and running it are two requests. They have the path, the host and the
+/// socket in common, but the method, the scheme or the client can differ.
+fn runner(
+    config: &Config<'_>,
+    guard: &Guard<'_, '_>,
+    option: Opt,
+    share: &Service<'_>,
+) -> Option<Runner> {
+    let mut result: Option<Runner> = None;
+    // The last condition that is met decides.
+    for holder in config.holders(option) {
+        if guard.is_elsewhere(holder, share) {
+            continue;
+        }
+        let is_certain = guard.covers(holder, share);
+        let program = config
+            .entries(option, holder)
+            // A path does not depend on the name of the file.
+            .find(|(entry, _)| !entry.key().is_some_and(|key| key.raw().starts_with(b"/")));
+        if let Some((_, place)) = program {
+            if is_certain || result.is_none() {
+                result = Some(Runner { is_certain, place });
+            }
+        } else if is_certain {
+            // Programs from before are switched off, if this holds for both requests.
+            let is_off = config.is_readable(option, holder)
+                && config.chain(holder).all(|(_, outer)| {
+                    outer.is_about_address() || outer.is_always_met()
+                });
+            result = result.filter(|_| !is_off).map(|runner| Runner {
+                is_certain: false,
+                ..runner
+            });
+        }
+    }
+    result
 }
 
 fn listings(config: &Config<'_>, guard: &Guard<'_, '_>, report: &mut dyn Report) {
@@ -144,7 +194,11 @@ fn listings(config: &Config<'_>, guard: &Guard<'_, '_>, report: &mut dyn Report)
             if setting.value.flag() != Some(true) {
                 continue;
             }
-            let base = if setting.context == GLOBAL {
+            // Always, or for everything on a socket or with a scheme.
+            let is_everywhere = config
+                .chain(setting.context)
+                .all(|(_, outer)| outer.is_for_everything());
+            let base = if is_everywhere {
                 Severity::Medium
             } else {
                 Severity::Low

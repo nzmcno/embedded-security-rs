@@ -26,6 +26,7 @@ pub(crate) fn audit(
             finding.place = place;
             report.add(finding.option(Opt::SslPemfile.name()));
         }
+        own_certificate(config, socket, report);
         lowest_version(config, policy, socket, place, report);
         replaced(config, socket, report);
     }
@@ -55,6 +56,44 @@ pub(crate) fn audit(
         .any(|socket| socket.may_have_tls() && socket.reach > Reach::Local)
     {
         strict_transport(config, sockets, report);
+    }
+}
+
+/// Finds a block with TLS settings of its own that has only the certificate from outside.
+/// lighttpd takes that over if `ssl.engine` stands alone, and does not start otherwise.
+fn own_certificate(config: &Config<'_>, socket: &Socket, report: &mut dyn Report) {
+    let own = |option| config.own(option, socket.context);
+    let Some(outer) = config.first_part(Opt::SslPemfile, socket.context) else {
+        return;
+    };
+    // With only the options for certificates of clients, lighttpd does not look.
+    let sets_up_tls = [Opt::SslEngine, Opt::SslConfCmd, Opt::SslCipherList]
+        .into_iter()
+        .any(|option| own(option).is_some());
+    let is_affected = socket.context != GLOBAL
+        && socket.tls == Some(true)
+        && sets_up_tls
+        && own(Opt::SslPemfile).is_none();
+    if !is_affected {
+        return;
+    }
+    let further = [
+        Opt::SslPrivkey,
+        Opt::SslConfCmd,
+        Opt::SslCipherList,
+        Opt::SslV2,
+        Opt::SslV3,
+        Opt::SslVerify,
+        Opt::SslEnforce,
+        Opt::SslAcme,
+    ]
+    .into_iter()
+    .find_map(own);
+    if let Some(further) = further {
+        let kind = FindingKind::CertificateMissing;
+        report.add(
+            finding(Severity::Medium, kind, Opt::SslPemfile, further.place).related(Some(outer)),
+        );
     }
 }
 
@@ -316,7 +355,7 @@ fn strict_transport(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Rep
             } else if let (Some(own), Some(earlier)) = (own, earlier) {
                 let is_plain = config
                     .chain(holder)
-                    .any(|(_, outer)| outer.is_every_http());
+                    .any(|(_, outer)| config.is_every_http(outer));
                 if !is_plain {
                     let kind = FindingKind::HstsLost;
                     let lost = finding(Severity::Medium, kind, option, own.place);
@@ -368,7 +407,7 @@ fn strict_transport(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Rep
     let missing = sockets
         .iter()
         .filter(|socket| socket.may_have_tls() && socket.reach > Reach::Local)
-        .find(|socket| !is_loaded || !has_strict_header(config, socket.context));
+        .find(|socket| !is_loaded || !has_strict_header(config, sockets, socket.context));
     if let Some(socket) = missing {
         let severity = at_most_low_inside(severity, socket.reach);
         let mut finding = Finding::new(severity, FindingKind::HstsMissing);
@@ -381,14 +420,15 @@ fn strict_transport(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Rep
 
 /// Whether all responses over TLS on a socket get the header, apart from those of
 /// conditions that replace the list.
-fn has_strict_header(config: &Config<'_>, socket: u8) -> bool {
+fn has_strict_header(config: &Config<'_>, sockets: &Sockets, socket: u8) -> bool {
     HEADERS.into_iter().any(|option| {
         strict_header(config, option, socket).is_some()
             || config.holders(option).any(|holder| {
                 let is_for_all = config.chain(holder).all(|(id, outer)| {
-                    id == socket
+                    let is_https = outer.is_https_only() && !outer.is_chained;
+                    (outer.is_socket() && sockets.opener(id) == socket)
                         || outer.is_always_met()
-                        || (outer.is_https_only() && !outer.is_chained)
+                        || (is_https && !config.trusts_everyone)
                 });
                 is_for_all && strict_header(config, option, holder).is_some()
             })

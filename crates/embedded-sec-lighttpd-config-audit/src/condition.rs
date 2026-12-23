@@ -92,7 +92,10 @@ impl<'a> Context<'a> {
             && self.parent == other.parent
             && self.field == other.field
             && self.operator == other.operator
-            && self.operator != Operator::OppositeOfPart
+            && !matches!(
+                self.operator,
+                Operator::NotStartsWith | Operator::NotEndsWith
+            )
             && self.name.same_ignoring_case(other.name)
     }
 
@@ -103,9 +106,10 @@ impl<'a> Context<'a> {
             Operator::NotEqual => Operator::Equal,
             Operator::Matches => Operator::NotMatches,
             Operator::NotMatches => Operator::Matches,
-            Operator::StartsWith | Operator::EndsWith | Operator::OppositeOfPart => {
-                Operator::OppositeOfPart
-            }
+            Operator::StartsWith => Operator::NotStartsWith,
+            Operator::NotStartsWith => Operator::StartsWith,
+            Operator::EndsWith => Operator::NotEndsWith,
+            Operator::NotEndsWith => Operator::EndsWith,
         };
         Self { operator, ..*self }
     }
@@ -113,6 +117,43 @@ impl<'a> Context<'a> {
     /// Whether this block opens a socket.
     pub(crate) fn is_socket(&self) -> bool {
         self.field == Field::Socket && self.operator == Operator::Equal
+    }
+
+    /// Whether the condition looks at the address of a file. Two requests for the same
+    /// file can differ in everything else, such as the method or the scheme.
+    pub(crate) const fn is_about_address(&self) -> bool {
+        matches!(self.field, Field::Url | Field::Host | Field::Socket)
+    }
+
+    /// Whether the two conditions are for different paths or host names for certain:
+    /// one is the opposite of the other, or both name a host.
+    pub(crate) fn is_apart_from(&self, other: &Context<'_>) -> bool {
+        let (Some(value), Some(other_value)) = (self.value, other.value) else {
+            return false;
+        };
+        if self.field != other.field || !matches!(self.field, Field::Url | Field::Host) {
+            return false;
+        }
+        if self.opposite().operator == other.operator {
+            return value.raw() == other_value.raw();
+        }
+        self.field == Field::Host
+            && self.operator == Operator::Equal
+            && other.operator == Operator::Equal
+            && !host_name(value.raw()).eq_ignore_ascii_case(host_name(other_value.raw()))
+    }
+
+    /// Whether the condition leaves out no path and no host: it is always met, or met by
+    /// everything on one socket or with one scheme.
+    pub(crate) fn is_for_everything(&self) -> bool {
+        let is_every_path = self.field == Field::Url
+            && self.operator == Operator::Matches
+            && !self.is_chained
+            && self
+                .value
+                .is_some_and(|value| ALL_PATHS.contains(&value.raw()));
+        let is_every_scheme = !self.is_chained && (self.is_https_only() || self.is_every_http());
+        self.is_socket() || is_every_path || is_every_scheme || self.covers(b"/", false)
     }
 
     /// Whether the client decides by itself if the condition is met.
@@ -210,6 +251,37 @@ impl<'a> Context<'a> {
                 .is_some_and(|rest| rest.starts_with(b"/") || (is_exact && rest.is_empty())),
             _ => false,
         }
+    }
+}
+
+/// Regular expressions that every path fits.
+pub(crate) const ALL_PATHS: [&[u8]; 18] = [
+    b"",
+    b"^",
+    b"/",
+    b"^/",
+    b".*",
+    b"^.*",
+    b"^.*$",
+    b"(.*)",
+    b"^(.*)",
+    b"^(.*)$",
+    b"/.*",
+    b"^/.*",
+    b"^/.*$",
+    b"/(.*)",
+    b"^/(.*)",
+    b"^/(.*)$",
+    b"^(/.*)",
+    b"^(/.*)$",
+];
+
+/// A host without its port, which lighttpd does not insist on.
+fn host_name(raw: &[u8]) -> &[u8] {
+    match raw.iter().rposition(|byte| *byte == b':') {
+        // The colons in `[::1]` belong to the address.
+        Some(colon) if !raw.ends_with(b"]") => raw.get(..colon).unwrap_or_default(),
+        _ => raw,
     }
 }
 
@@ -403,6 +475,65 @@ mod tests {
             let context = context(Field::Url, Operator::Matches, pattern);
             assert_eq!(context.covers(start.as_bytes(), is_exact), covers, "{pattern} {start}");
         }
+    }
+
+    #[test]
+    fn conditions_that_exclude_each_other() {
+        let host = |value| context(Field::Host, Operator::Equal, value);
+        for (first, second, is_apart) in [
+            ("a", "b", true),
+            ("a", "A", false),
+            // The port is not compared.
+            ("a", "a:8080", false),
+            ("a:80", "a:8080", false),
+            ("a:80", "b:80", true),
+            ("[::1]:80", "[::1]", false),
+            ("[::1]", "[::2]", true),
+        ] {
+            assert_eq!(host(first).is_apart_from(&host(second)), is_apart, "{first} {second}");
+        }
+        assert!(host("a").is_apart_from(&host("a").opposite()));
+        assert!(!host("a").is_apart_from(&host("b").opposite()));
+
+        // `^/a/` is a plain start, `^/a($|/)` is not.
+        for pattern in ["^/a/", "\\.pl$", "^/a($|/)"] {
+            let url = context(Field::Url, Operator::Matches, pattern);
+            assert!(url.is_apart_from(&url.opposite()), "{pattern}");
+            assert!(url.opposite().is_apart_from(&url), "{pattern}");
+            assert!(!url.opposite().is_apart_from(&url.opposite()), "{pattern}");
+        }
+        let start = context(Field::Url, Operator::StartsWith, "/a");
+        let end = context(Field::Url, Operator::EndsWith, "/a");
+        assert!(!start.is_apart_from(&end.opposite()));
+        // The same file can be asked for with another method.
+        let put = context(Field::Method, Operator::Equal, "PUT");
+        assert!(!put.is_apart_from(&put.opposite()));
+    }
+
+    #[test]
+    fn conditions_for_everything() {
+        for (field, operator, value, is_for_everything) in [
+            (Field::Url, Operator::Matches, "^/", true),
+            (Field::Url, Operator::Matches, "/", true),
+            (Field::Url, Operator::Matches, "^/(.*)$", true),
+            (Field::Url, Operator::Matches, "^/a", false),
+            (Field::Url, Operator::Equal, "/", false),
+            (Field::Host, Operator::Matches, ".*", true),
+            (Field::Host, Operator::Matches, "/", false),
+            (Field::Host, Operator::Equal, "a", false),
+            (Field::Scheme, Operator::Equal, "https", true),
+            (Field::Scheme, Operator::NotEqual, "https", true),
+            (Field::Socket, Operator::Equal, ":80", true),
+            (Field::Socket, Operator::NotEqual, ":80", false),
+        ] {
+            let context = context(field, operator, value);
+            assert_eq!(context.is_for_everything(), is_for_everything, "{value}");
+        }
+        let chained = Context {
+            is_chained: true,
+            ..context(Field::Url, Operator::Matches, "^/")
+        };
+        assert!(!chained.is_for_everything());
     }
 
     #[test]

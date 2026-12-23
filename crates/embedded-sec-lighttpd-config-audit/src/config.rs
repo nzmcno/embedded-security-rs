@@ -71,6 +71,9 @@ pub(crate) struct Config<'a> {
     /// Whether a part of the configuration is unknown, so that more modules can be
     /// loaded than the text says.
     pub(crate) is_incomplete: bool,
+    /// Whether every client is trusted as a proxy, so that it can choose the address
+    /// and the scheme that conditions compare.
+    pub(crate) trusts_everyone: bool,
 }
 
 impl<'a> Config<'a> {
@@ -84,6 +87,7 @@ impl<'a> Config<'a> {
             positions: [None; Module::COUNT],
             adds_modules: true,
             is_incomplete: false,
+            trusts_everyone: false,
         }
     }
 
@@ -292,6 +296,18 @@ impl<'a> Config<'a> {
         })
     }
 
+    /// Whether a list can be read completely, without variables. `true` if it is not
+    /// set at all.
+    pub(crate) fn is_readable(&self, option: Opt, context: u8) -> bool {
+        self.parts(option, context)
+            .all(|setting| setting.value.is_list() && !setting.value.needs_evaluation())
+    }
+
+    /// Whether a list has no entries for certain.
+    pub(crate) fn is_empty(&self, option: Opt, context: u8) -> bool {
+        self.is_readable(option, context) && self.entries(option, context).next().is_none()
+    }
+
     /// The first statement of the value, if there is one.
     pub(crate) fn first_part(&self, option: Opt, context: u8) -> Option<Place> {
         self.parts(option, context)
@@ -341,7 +357,13 @@ impl<'a> Config<'a> {
     /// Whether requests in this context come over TLS only, by a condition on the
     /// scheme.
     pub(crate) fn is_https_only(&self, context: u8) -> bool {
-        self.chain(context).any(|(_, outer)| outer.is_https_only())
+        !self.trusts_everyone && self.chain(context).any(|(_, outer)| outer.is_https_only())
+    }
+
+    /// Whether all requests without TLS meet the condition, unless an outer one
+    /// excludes some.
+    pub(crate) fn is_every_http(&self, context: &Context<'_>) -> bool {
+        !self.trusts_everyone && context.is_every_http()
     }
 
     /// All URLs in this context begin like this. Empty if nothing is known.

@@ -113,7 +113,7 @@ kinds! {
     PlainRedirect "LTD-HTTP-REDIRECT" "HTTP without TLS only leads to HTTPS";
     TlsUnclear "LTD-TLS-UNCLEAR" "whether this socket uses TLS depends on the version or on a value that was not judged";
 
-    CertificateMissing "LTD-TLS-CERT" "TLS is on, but no ssl.pemfile is in the given text";
+    CertificateMissing "LTD-TLS-CERT" "TLS is on, but ssl.pemfile is missing in the given text, or in a block with TLS settings of its own";
     TlsOld "LTD-TLS-OLD" "SSL 3, TLS 1.0 or TLS 1.1 is allowed";
     TlsMinimumUnset "LTD-TLS-MINIMUM" "lowest TLS version is not set, before 1.4.56 the TLS library decides";
     TlsProtocolList "LTD-TLS-PROTOCOL-LIST" "old form of the protocol list, only OpenSSL reads it";

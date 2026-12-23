@@ -125,7 +125,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `LTD-HTTP-PLAIN` | Medium; Low inside | socket without TLS |
 | `LTD-HTTP-REDIRECT` | Info | the same, but every request leads to `https://`, and no module before `mod_redirect` answers. See Limitations |
 | `LTD-TLS-UNCLEAR` | Medium | block without its own `ssl.engine` before 1.4.65, or a value that was not judged |
-| `LTD-TLS-CERT` | Medium | TLS socket without `ssl.pemfile` |
+| `LTD-TLS-CERT` | Medium | TLS socket without `ssl.pemfile`, or a socket block with other `ssl.*` options than `ssl.engine` that has only the outer `ssl.pemfile`: lighttpd does not start |
 | `LTD-TLS-OLD` | High | SSL 3, TLS 1.0 or 1.1 by `MinProtocol`, `MaxProtocol`, `Protocol` or `ssl.use-sslv2`, `-sslv3` |
 | `LTD-TLS-MINIMUM` | Medium | not set before 1.4.56, or not readable |
 | `LTD-TLS-PROTOCOL-LIST` | Low | `Protocol` without `MinProtocol` |
@@ -145,7 +145,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `LTD-AUTH-REMOVED` | High; Low inside | empty list in a condition |
 | `LTD-AUTH-REPLACED` | Medium | list in a condition lacks a path of the outer one |
 | `LTD-AUTH-CONDITIONAL` | Low | rules in a condition, once with the number |
-| `LTD-CLIENT-CHOSEN` | Medium | rules or refused paths in a condition on host, header, query or method |
+| `LTD-CLIENT-CHOSEN` | Medium | rules or refused paths in a condition on host, header, query or method; also on the scheme if every client is trusted as a proxy |
 | `LTD-AUTH-ORDER` | Medium | a shorter path stands before |
 | `LTD-AUTH-INCOMPLETE` | Medium | `method`, `realm` or `require` missing, unknown field or method. Letter case counts |
 | `LTD-AUTH-BACKEND` | Medium | no `auth.backend` anywhere |
@@ -168,8 +168,8 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `LTD-STATUS-OPEN` | Medium; Low inside; none if guarded | `status.*-url` |
 | `LTD-WEBDAV-WRITE` | High; Low inside or guarded | WebDAV without `webdav.is-readonly` |
 | `LTD-WEBDAV-READ` | Low; none if guarded | read-only WebDAV |
-| `LTD-UPLOAD-RUNS` | High; Medium inside or guarded | writable WebDAV where CGI, FastCGI, SCGI or SSI goes by the name of a file |
-| `LTD-DIR-LISTING` | Medium; Low in a condition, inside or guarded | `dir-listing.activate` or `server.dir-listing` is on |
+| `LTD-UPLOAD-RUNS` | High; Medium inside or guarded. One step lower if it is not certain that the programs count for the whole share | writable WebDAV where CGI, FastCGI, SCGI or SSI goes by the name of a file, also in another condition that can apply to the same file |
+| `LTD-DIR-LISTING` | Medium; Low inside, guarded, or in a condition for a part of the requests | `dir-listing.activate` or `server.dir-listing` is on. A socket block, a condition on the scheme and one that fits every path or host count as everything |
 | `LTD-CGI-ALL` | High; Low for a limited URL, inside or guarded | `cgi.assign` with `""` |
 | `LTD-CGI`, `LTD-SSI-EXEC` | Info, Low | programs by file ending; `ssi.extension` without `ssi.exec = "disable"` |
 | `LTD-PROGRAM-REPLACEABLE` | High | program below `/tmp`, `/var/tmp`, `/dev/shm`, or a path with `..` |
@@ -202,6 +202,9 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 - Every list and switch is judged where it stands, with what it takes over from outside. One protected condition never makes another one count as protected.
 - A service counts as guarded only if the guard surely holds for its whole path: its own condition, `==`, `=^`, `^/path`, `^/path($|/)`, or a rule outside of all conditions, and if no later condition that could apply replaces it.
 - `$HTTP["remoteip"]` counts as a limit for networks from /8 on (IPv6: /32, private ones /7), and not if every client may name its address.
+- If `extforward.forwarder` trusts every client, the client can choose the scheme, too. No condition on `$HTTP["scheme"]` counts then: not for a redirect, not for Strict-Transport-Security, not for passwords.
+- Two socket blocks for one address are one socket. The first one decides whether it uses TLS. The other options of both count.
+- Programs matter for a WebDAV share unless their condition is surely for another path, another host name or another socket. A condition on the scheme, the method, a header or the client does not separate them, since a file can be written with one request and run with another.
 - Variables, joined strings and all other regular expressions are not evaluated.
 
 ## Limitations
@@ -214,7 +217,10 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 - Whether two different conditions mean the same is not recognised. Letter case of paths is compared as written; on a file system that ignores it, use `server.force-lowercase-filenames`.
 - Only the last value of a repeated option is judged together with others.
 - `include` patterns with `[` or `{` are not followed. A name that begins with `./` or `../` depends on the directory lighttpd was started in and gives `LTD-INCLUDE`.
-- A directory list in a condition is Low, also if the condition holds for all or most requests. `LTD-UPLOAD-RUNS` looks for programs in the condition of the WebDAV share and around it, not in other conditions.
+- `LTD-UPLOAD-RUNS` compares paths, host names and sockets, not directories. If the share and the programs reach one directory by different paths or hosts, for example with `alias.url`, nothing is reported. If the condition of the programs is in doubt, the finding can be one too many.
+- `LTD-DIR-LISTING` is Low in a condition that fits most requests but is not surely met by all, such as `!=` with one path.
+- `extforward.headers = ()` in a condition can switch the forwarded scheme off there. This is not followed, so conditions on the scheme are trusted less than they could be.
+- `LTD-TLS-CERT` in a socket block sees the judged options only, not for example `ssl.ca-file`, and not the second of two blocks for one address.
 - `ssl.disable-client-renegotiation`, `Curves`, `DHParameters` and `Ciphersuites` are not judged. `HIGH` and `ALL:!RC4` can still include 3DES with OpenSSL before 1.1 and, in `ssl.cipher-list`, ciphers without a certificate. Add `!aNULL` there.
 - LDAP certificates, `mod_magnet` scripts, rewrites, `simple-vhost.*`, `evhost.*`, `vhostdb.*`, `ajp13.*`, `wstunnel.*` and `sockproxy.*` are not judged. A rewrite can lead around a condition on the path.
 - Releases before 1.4.45 were not studied. lighttpd 1.5 and 2 have another configuration.
@@ -231,8 +237,8 @@ Estimates from the source for a 32-bit target, not measured.
 |---|---|
 | Heap | none |
 | `Findings<48>` | about 1.9 KB (40 bytes each) |
-| Other stack | about 13 KB: 7 KB for 192 settings, 2 KB for 64 conditions, 1.3 KB for sockets, 1.2 KB for modules, 1 KB for open texts. Too much for the default main task of many ESP32 projects; give it a task of its own |
-| Flash | about 13 KB for names and messages, plus code |
+| Other stack | about 13 KB: 7 KB for 192 settings, 1.8 KB for 64 conditions, 1.4 KB for sockets, 1 KB for modules, 1 KB for open texts, the rest for blocks and calls. Too much for the default main task of many ESP32 projects; give it a task of its own |
+| Flash | about 13 KB for names and messages and 4 KB for their tables, plus code |
 | Time | linear in the length of the texts for the first pass; an included text is read again for each `include`. Lists of rules are compared entry by entry, up to 64 with 64 for each condition |
 
 The texts have to be in memory as a whole.

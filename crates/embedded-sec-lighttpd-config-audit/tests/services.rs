@@ -71,6 +71,18 @@ fn limits_to_addresses() {
         &format!("{STATUS}{allowed}{refused}"),
         &["medium LTD-ACCESS-ALLOW 1:4", open[0]],
     );
+    // An empty list in the refusing condition replaces the one from before.
+    let empties = refused.replace("{\n", "{\nurl.access-allow = ()\n");
+    check(
+        &format!("{STATUS}{allowed}{empties}"),
+        &["medium LTD-ACCESS-ALLOW 1:4"],
+    );
+    // It cannot be read, so it may have entries.
+    let unknown = refused.replace("{\n", "{\nurl.access-allow = x\n");
+    check(
+        &format!("{STATUS}{unknown}"),
+        &["medium LTD-VALUE-VARIABLE 1:4", open[0]],
+    );
     // Clients can choose their address.
     let forwarder = "server.modules += (\"mod_extforward\")\n\
                      extforward.forwarder = (\"all\" => \"trust\")\n";
@@ -150,6 +162,175 @@ fn webdav() {
         &format!("{}{}", share(""), RULE.replace("\"/s\"", "\"/dav\"")),
         &["info LTD-AUTH-ATTEMPTS 1:6", "low LTD-WEBDAV-WRITE 1:3"],
     );
+}
+
+/// Audits a WebDAV share, which stands in the lines 2 to 4 with this condition, and a
+/// condition for programs in line 5. `severity` is the one of `LTD-UPLOAD-RUNS`.
+#[track_caller]
+fn check_programs(share: &str, programs: &str, severity: Option<&str>) {
+    let text = format!(
+        "server.modules += (\"mod_webdav\", \"mod_cgi\")\n\
+         {share} {{\nwebdav.activate = \"enable\"\n}}\n\
+         {programs} {{\ncgi.assign = (\".pl\" => \"/usr/bin/perl\")\n}}\n"
+    );
+    let upload = severity.map(|severity| format!("{severity} LTD-UPLOAD-RUNS 1:3"));
+    let mut expected = vec!["high LTD-WEBDAV-WRITE 1:3"];
+    expected.extend(upload.as_deref());
+    expected.push("info LTD-CGI 1:6");
+    check(&text, &expected);
+}
+
+#[test]
+fn programs_in_other_conditions() {
+    let dav = "$HTTP[\"url\"] =~ \"^/dav($|/)\"";
+    // Surely for the whole share.
+    check_programs(dav, "$HTTP[\"url\"] =~ \"^/\"", Some("high"));
+    check_programs(dav, "$HTTP[\"host\"] =~ \".*\"", Some("high"));
+    // Perhaps.
+    for programs in [
+        "$HTTP[\"url\"] =~ \"\\.pl$\"",
+        "$HTTP[\"url\"] =~ \"^/dav/bin/\"",
+        "$HTTP[\"host\"] == \"a\"",
+        "$HTTP[\"scheme\"] == \"https\"",
+        "$HTTP[\"remoteip\"] == \"192.168.1.0/24\"",
+    ] {
+        check_programs(dav, programs, Some("medium"));
+    }
+    // Another path.
+    check_programs(dav, "$HTTP[\"url\"] =~ \"^/cgi-bin/\"", None);
+    check_programs(dav, "else", None);
+    check_programs("$HTTP[\"url\"] =~ \"^/dav/\"", "else", None);
+    // Another host name, but the port makes no difference.
+    let host = "$HTTP[\"host\"] == \"a\"";
+    check_programs(host, "$HTTP[\"host\"] == \"b\"", None);
+    check_programs(host, "else", None);
+    check_programs(host, "$HTTP[\"host\"] == \"a:8080\"", Some("medium"));
+    // The file can be run with another method than the one that wrote it.
+    let put = "$HTTP[\"request-method\"] == \"PUT\"";
+    check_programs(put, "else", Some("medium"));
+}
+
+#[test]
+fn programs_on_other_sockets() {
+    let text = |socket: &str| {
+        format!(
+            "server.modules += (\"mod_webdav\", \"mod_cgi\")\n\
+             $SERVER[\"socket\"] == \"[::]:443\" {{\nwebdav.activate = \"enable\"\n}}\n\
+             $SERVER[\"socket\"] == \"{socket}\" {{\n\
+             cgi.assign = (\".pl\" => \"/usr/bin/perl\")\n}}\n"
+        )
+    };
+    check(
+        &text("198.51.100.1:443"),
+        &[
+            "low LTD-LISTEN-OUTSIDE 1:2",
+            "low LTD-LISTEN-OUTSIDE 1:5",
+            "high LTD-WEBDAV-WRITE 1:3",
+            "info LTD-CGI 1:6",
+        ],
+    );
+    // The same address, written in another way.
+    check(
+        &text("[]:443"),
+        &[
+            "low LTD-LISTEN-OUTSIDE 1:2",
+            "high LTD-WEBDAV-WRITE 1:3",
+            "high LTD-UPLOAD-RUNS 1:3",
+            "info LTD-CGI 1:6",
+        ],
+    );
+    // Nobody knows which address a name stands for.
+    check(
+        &text("device.example:443"),
+        &[
+            "low LTD-LISTEN-OUTSIDE 1:2",
+            "medium LTD-ADDRESS-UNKNOWN 1:5",
+            "high LTD-WEBDAV-WRITE 1:3",
+            "medium LTD-UPLOAD-RUNS 1:3",
+            "info LTD-CGI 1:6",
+        ],
+    );
+}
+
+/// The conditions of two blocks for one address are met together.
+#[test]
+fn a_rule_in_a_second_block_for_the_address() {
+    let text = |socket: &str| {
+        format!(
+            "server.modules += (\"mod_status\")\n\
+             $SERVER[\"socket\"] == \"[::]:443\" {{\nstatus.status-url = \"/s\"\n}}\n\
+             $SERVER[\"socket\"] == \"{socket}\" {{\n{RULE}}}\n"
+        )
+    };
+    let first = "low LTD-LISTEN-OUTSIDE 1:2";
+    let conditional = "low LTD-AUTH-CONDITIONAL 1:7";
+    let attempts = "info LTD-AUTH-ATTEMPTS 1:7";
+    check(&text("[]:443"), &[first, conditional, attempts]);
+    check(
+        &text("[::]:8443"),
+        &[
+            first,
+            "low LTD-LISTEN-OUTSIDE 1:5",
+            conditional,
+            attempts,
+            "medium LTD-STATUS-OPEN 1:3",
+        ],
+    );
+}
+
+#[test]
+fn programs_that_are_switched_off() {
+    let text = |condition: &str, list: &str| {
+        format!(
+            "server.modules += (\"mod_webdav\", \"mod_cgi\")\n\
+             $HTTP[\"url\"] =~ \"^/dav/\" {{\nwebdav.activate = \"enable\"\n}}\n\
+             cgi.assign = (\".pl\" => \"/usr/bin/perl\")\n\
+             {condition} {{\ncgi.assign = {list}\n}}\n"
+        )
+    };
+    let write = "high LTD-WEBDAV-WRITE 1:3";
+    let cgi = "info LTD-CGI 1:5";
+    let dav = "$HTTP[\"url\"] =~ \"^/dav\"";
+    check(&text(dav, "()"), &[write, cgi]);
+    // Only for a part of the share.
+    check(
+        &text("$HTTP[\"url\"] =~ \"^/dav/a/\"", "()"),
+        &[write, "high LTD-UPLOAD-RUNS 1:3", cgi],
+    );
+    // The list is not known.
+    check(
+        &text(dav, "x"),
+        &[
+            "medium LTD-VALUE-VARIABLE 1:7",
+            write,
+            "medium LTD-UPLOAD-RUNS 1:3",
+            cgi,
+        ],
+    );
+}
+
+#[test]
+fn directory_lists_in_conditions() {
+    for (condition, severity) in [
+        ("$HTTP[\"url\"] =~ \"^/\"", "medium"),
+        ("$HTTP[\"url\"] =~ \"^/(.*)$\"", "medium"),
+        ("$HTTP[\"host\"] =~ \".*\"", "medium"),
+        ("$HTTP[\"scheme\"] == \"https\"", "medium"),
+        ("$HTTP[\"host\"] == \"a\"", "low"),
+        ("$HTTP[\"url\"] == \"/\"", "low"),
+    ] {
+        let expected = format!("{severity} LTD-DIR-LISTING 1:2");
+        check(
+            &format!("{condition} {{\ndir-listing.activate = \"enable\"\n}}\n"),
+            &[expected.as_str()],
+        );
+    }
+    let socket = "$SERVER[\"socket\"] == \"[::]:443\" {\ndir-listing.activate = \"enable\"\n}\n";
+    check(
+        socket,
+        &["low LTD-LISTEN-OUTSIDE 1:1", "medium LTD-DIR-LISTING 1:2"],
+    );
+    check_with(&POLICY.with_firewall(), socket, &["low LTD-DIR-LISTING 1:2"]);
 }
 
 #[test]

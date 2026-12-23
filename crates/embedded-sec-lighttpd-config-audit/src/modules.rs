@@ -1,5 +1,6 @@
 //! Which modules are loaded, and in which order.
 
+use crate::access;
 use crate::config::{Config, GLOBAL};
 use crate::finding::{Finding, FindingKind, Report, Severity};
 use crate::handlers;
@@ -54,6 +55,7 @@ pub(crate) fn read(config: &mut Config<'_>, policy: &Policy<'_>, report: &mut dy
         }
     }
     config.set_positions(positions);
+    config.trusts_everyone = access::trusts_everyone(config);
 }
 
 pub(crate) fn audit(config: &Config<'_>, report: &mut dyn Report) {

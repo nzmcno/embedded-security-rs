@@ -6,7 +6,7 @@
 |---|---|
 | `text` | tokens, strings, numbers, addresses, without a copy |
 | `value` | expressions: single values, lists, keys; whether a variable is in them |
-| `condition` | what a condition looks at, when two are the same, which URLs one surely covers |
+| `condition` | what a condition looks at, when two are the same or exclude each other, which URLs one surely covers |
 | `options` | table of modules and options: module, scope, form, first and last known version |
 | `include` | which text an `include` means |
 | `reader` | goes through the texts, reports syntax and names, fills `config` |
@@ -28,6 +28,10 @@
 - **`+=` is followed as a chain of ranges of statements**: those of the own context, then those of the outer one up to that point of the text.
 - **Loaded, or perhaps loaded.** If an include is missing or a line cannot be read, more modules can be loaded than the text shows. Protections then still need their module in the text. Dangers are judged as if the module were there.
 - **A guard has to be certain.** A rule counts for a service only if every request for it surely meets the condition. A later condition that perhaps applies takes the guard away unless it has a rule of its own.
+- **For a danger, doubt counts the other way.** Programs in another condition matter for a WebDAV share unless the condition is surely for another path, host name or socket. If it is not certain that they count, the severity is one step lower. Silence would hide a danger, and the full severity would claim too much.
+- **Writing and running a file are two requests.** They share the path, the host and the socket. The scheme, the method, headers and the address of the client can differ, so these never separate a share from the programs.
+- **What a client can choose does not protect.** If every client is trusted as a proxy, this holds for the address and for the scheme. The whole configuration is judged that way, also if the trust stands in a condition.
+- **One address is one socket.** The first block opens it and sets TLS. For the other options, the conditions of all its blocks are met. Two blocks count as different sockets only if both addresses can be read.
 - **Regular expressions are not evaluated.** Only those that lighttpd itself turns into a plain comparison, a plain start after `^`, and the endings `($|/)` and `(/|$)` are followed.
 - **The sockets are judged one by one**, since a socket for HTTPS does not close the one for HTTP.
 - **Defaults are judged**, so an empty text gives findings.

@@ -51,6 +51,45 @@ fn a_block_with_the_same_address_is_one_socket() {
             "info LTD-AUTH-NONE -"
         ]
     );
+    // The first block with an address opens the socket, with its own TLS setting.
+    let second = |address: &str| {
+        format!(
+            "{PLAIN}$SERVER[\"socket\"] == \"{address}\" {{\nssl.engine = \"enable\"\n\
+             auth.require = (\"\" => (\"method\" => \"basic\", \"realm\" => \"r\", \
+             \"require\" => \"valid-user\"))\n}}\nauth.backend = \"htdigest\"\n"
+        )
+    };
+    let conditional = "low LTD-AUTH-CONDITIONAL 1:6";
+    let attempts = "info LTD-AUTH-ATTEMPTS 1:6";
+    for address in ["0.0.0.0:80", "*:80"] {
+        check(
+            &second(address),
+            &[
+                "low LTD-LISTEN-OUTSIDE 1:1",
+                "medium LTD-HTTP-PLAIN 1:1",
+                conditional,
+                "high LTD-BASIC-PLAIN 1:6",
+                attempts,
+            ],
+        );
+    }
+    check(
+        &second("0.0.0.0:8443"),
+        &[
+            "low LTD-LISTEN-OUTSIDE 1:1",
+            "medium LTD-HTTP-PLAIN 1:1",
+            "low LTD-LISTEN-OUTSIDE 1:4",
+            conditional,
+            attempts,
+        ],
+    );
+    // Other options of the second block count.
+    check(
+        &format!(
+            "{PLAIN}$SERVER[\"socket\"] == \"*:80\" {{\nurl.redirect = (\"\" => \"https://a\")\n}}\n"
+        ),
+        &["low LTD-LISTEN-OUTSIDE 1:1", "info LTD-HTTP-REDIRECT 1:1"],
+    );
     // Port 0 means the default.
     let text = "server.port = 0\n$SERVER[\"socket\"] == \"0.0.0.0:443\" {\n}\n";
     assert_eq!(
@@ -216,11 +255,31 @@ fn commands_of_a_block_replace_the_outer_ones() {
              ssl.openssl.ssl-conf-cmd {operator} (\"Curves\" => \"X25519\")\n}}\n"
         )
     };
+    let outside = "low LTD-LISTEN-OUTSIDE 1:2";
+    let certificate = "medium LTD-TLS-CERT 1:3";
     check(
         &block("="),
-        &["low LTD-LISTEN-OUTSIDE 1:2", "medium LTD-TLS-REPLACED 1:3"],
+        &[outside, certificate, "medium LTD-TLS-REPLACED 1:3"],
     );
-    check(&block("+="), &["low LTD-LISTEN-OUTSIDE 1:2"]);
+    check(&block("+="), &[outside, certificate]);
+}
+
+/// A block with TLS settings of its own does not take over the certificate.
+#[test]
+fn certificate_of_a_block() {
+    let block = |statements: &str| {
+        format!("$SERVER[\"socket\"] == \"[::]:443\" {{\nssl.engine = \"enable\"\n{statements}}}\n")
+    };
+    let outside = "low LTD-LISTEN-OUTSIDE 1:1";
+    check(&block(""), &[outside]);
+    check(
+        &block("ssl.verifyclient.activate = 1\n"),
+        &[outside, "medium LTD-TLS-CERT 1:3"],
+    );
+    check(
+        &block("ssl.verifyclient.activate = 1\nssl.pemfile = \"/etc/ssl/b.pem\"\n"),
+        &[outside],
+    );
 }
 
 #[test]

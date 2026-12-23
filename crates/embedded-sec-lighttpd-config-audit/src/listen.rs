@@ -2,7 +2,7 @@
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use crate::condition::Context;
+use crate::condition::{Context, ALL_PATHS};
 use crate::config::{Answer, Config, GLOBAL, MAX_CONTEXTS};
 use crate::finding::{Finding, FindingKind, Place, Report, Severity};
 use crate::handlers;
@@ -23,6 +23,8 @@ pub(crate) struct Socket {
     pub(crate) redirects: bool,
     /// A module before `mod_redirect` can answer requests without TLS.
     answers_first: bool,
+    /// The address is known, so that another known one is another socket.
+    is_known: bool,
 }
 
 impl Socket {
@@ -39,6 +41,17 @@ impl Socket {
 /// All sockets, at most one for each condition.
 pub(crate) struct Sockets {
     list: [Option<Socket>; MAX_CONTEXTS],
+    openers: Openers,
+}
+
+/// For each block with a socket, the first block with the same address. lighttpd opens
+/// the socket there, with the TLS settings of that block. The conditions of both are met.
+struct Openers([u8; MAX_CONTEXTS]);
+
+impl Openers {
+    fn of(&self, block: u8) -> u8 {
+        self.0.get(usize::from(block)).copied().unwrap_or(block)
+    }
 }
 
 /// What stands before the port.
@@ -128,18 +141,38 @@ impl Sockets {
             Answer::Is(value, _) => Host::new(value.raw(), any(GLOBAL)),
             Answer::Unclear(_) => Host::Unclear,
         };
-        let mut is_replaced = false;
-
-        for (id, context) in config.conditions() {
-            if !context.is_socket() {
-                continue;
-            }
-            let (host, own_port) = match context.value {
+        // A block without a port has the main one.
+        let address = |id, context: &Context<'_>| {
+            let (host, port) = match context.value {
                 Some(value) => split(value.raw(), any(id)),
                 None => (Host::Unclear, None),
             };
-            let is_same_port = own_port.or(main_port) == main_port && main_port.is_some();
-            if is_same_port && host == main_host && matches!(host, Host::Address(_)) {
+            (host, port.or(main_port))
+        };
+        let is_known = |(host, port): (Host, Option<u64>)| {
+            matches!(host, Host::Address(_)) && port.is_some()
+        };
+
+        let blocks = || config.conditions().filter(|(_, context)| context.is_socket());
+        let mut openers = Openers([GLOBAL; MAX_CONTEXTS]);
+        for (id, context) in blocks() {
+            let own = address(id, context);
+            let first = blocks()
+                .take_while(|(other, _)| *other < id)
+                .find(|(other, context)| is_known(own) && address(*other, *context) == own);
+            if let Some(slot) = openers.0.get_mut(usize::from(id)) {
+                *slot = first.map_or(id, |(first, _)| first);
+            }
+        }
+
+        let mut is_replaced = false;
+        for (id, context) in blocks() {
+            if openers.of(id) != id {
+                continue;
+            }
+            let own = address(id, context);
+            let (host, _) = own;
+            if is_known(own) && own == (main_host, main_port) {
                 is_replaced = true;
             }
             let tls = match config.own(Opt::SslEngine, id) {
@@ -158,8 +191,10 @@ impl Sockets {
                     reach: host.reach(policy),
                     tls,
                     place: Some(context.place),
-                    redirects: redirects(config, id),
-                    answers_first: answers_before_redirect(config, id),
+                    redirects: redirects(config, &openers, id),
+                    answers_first: answers_before_redirect(config, &openers, id),
+                    is_known: is_known(own)
+                        || context.value.is_some_and(|value| is_unix(value.raw())),
                 });
             }
         }
@@ -169,11 +204,12 @@ impl Sockets {
                 reach: main_host.reach(policy),
                 tls: main_tls,
                 place: bind.place().or(port.place()),
-                redirects: redirects(config, GLOBAL),
-                answers_first: answers_before_redirect(config, GLOBAL),
+                redirects: redirects(config, &openers, GLOBAL),
+                answers_first: answers_before_redirect(config, &openers, GLOBAL),
+                is_known: is_known((main_host, main_port)),
             });
         }
-        Self { list }
+        Self { list, openers }
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &Socket> + '_ {
@@ -186,12 +222,35 @@ impl Sockets {
         config: &'s Config<'_>,
         context: u8,
     ) -> impl Iterator<Item = &'s Socket> + 's {
-        let own = config
-            .chain(context)
-            .find(|(_, outer)| outer.is_socket())
-            .map(|(id, _)| id);
+        let own = self.block(config, context);
         self.iter()
             .filter(move |socket| own.map_or(true, |own| socket.context == own))
+    }
+
+    /// The block that opens the socket of a condition. `None` if the condition is not in
+    /// such a block.
+    fn block(&self, config: &Config<'_>, context: u8) -> Option<u8> {
+        config
+            .chain(context)
+            .find(|(_, outer)| outer.is_socket())
+            .map(|(id, _)| self.opener(id))
+    }
+
+    /// The block that opens the socket for which `block` stands.
+    pub(crate) fn opener(&self, block: u8) -> u8 {
+        self.openers.of(block)
+    }
+
+    /// Whether two conditions are for different sockets for certain.
+    pub(crate) fn are_apart(&self, config: &Config<'_>, first: u8, second: u8) -> bool {
+        let is_known = |block: u8| {
+            self.iter()
+                .any(|socket| socket.context == block && socket.is_known)
+        };
+        match (self.block(config, first), self.block(config, second)) {
+            (Some(first), Some(second)) => first != second && is_known(first) && is_known(second),
+            _ => false,
+        }
     }
 
     /// Who can reach what stands in a condition, apart from other conditions.
@@ -210,30 +269,8 @@ impl Sockets {
     }
 }
 
-/// Regular expressions that every path fits.
-const ALL_PATHS: [&[u8]; 18] = [
-    b"",
-    b"^",
-    b"/",
-    b"^/",
-    b".*",
-    b"^.*",
-    b"^.*$",
-    b"(.*)",
-    b"^(.*)",
-    b"^(.*)$",
-    b"/.*",
-    b"^/.*",
-    b"^/.*$",
-    b"/(.*)",
-    b"^/(.*)",
-    b"^/(.*)$",
-    b"^(/.*)",
-    b"^(/.*)$",
-];
-
 /// Whether every request without TLS on a socket gets a redirect to HTTPS.
-fn redirects(config: &Config<'_>, socket: u8) -> bool {
+fn redirects(config: &Config<'_>, openers: &Openers, socket: u8) -> bool {
     if !config.is_loaded(Module::Redirect) {
         return false;
     }
@@ -242,9 +279,11 @@ fn redirects(config: &Config<'_>, socket: u8) -> bool {
     let mut result = false;
     for holder in config.holders(Opt::RedirectUrl) {
         let is_met = |(id, outer): (u8, &Context<'_>)| {
-            outer.is_every_http() || outer.is_always_met() || (outer.is_socket() && id == socket)
+            config.is_every_http(outer)
+                || outer.is_always_met()
+                || (outer.is_socket() && openers.of(id) == socket)
         };
-        if is_elsewhere(config, holder, socket) {
+        if is_elsewhere(config, openers, holder, socket) {
             continue;
         }
         result = config.chain(holder).all(is_met) && leads_to_https(config, holder);
@@ -253,16 +292,16 @@ fn redirects(config: &Config<'_>, socket: u8) -> bool {
 }
 
 /// Whether a condition is never met by a request without TLS on the socket.
-fn is_elsewhere(config: &Config<'_>, context: u8, socket: u8) -> bool {
+fn is_elsewhere(config: &Config<'_>, openers: &Openers, context: u8, socket: u8) -> bool {
     config.is_https_only(context)
         || config
             .chain(context)
-            .any(|(id, outer)| outer.is_socket() && id != socket)
+            .any(|(id, outer)| outer.is_socket() && openers.of(id) != socket)
 }
 
 /// Whether a module that comes before `mod_redirect` in the list can answer requests
 /// without TLS on a socket, so that the redirect never sees them.
-fn answers_before_redirect(config: &Config<'_>, socket: u8) -> bool {
+fn answers_before_redirect(config: &Config<'_>, openers: &Openers, socket: u8) -> bool {
     let is_before = |module| config.answers_before(module, Module::Redirect);
     // By default, these two look for a file, which comes later.
     let has_fastcgi = is_before(Module::Fastcgi)
@@ -287,7 +326,7 @@ fn answers_before_redirect(config: &Config<'_>, socket: u8) -> bool {
         is_service
             && !is_empty
             && is_before(setting.option.module())
-            && !is_elsewhere(config, setting.context, socket)
+            && !is_elsewhere(config, openers, setting.context, socket)
     });
     // The conditions of the options of these modules are not kept.
     has_service
