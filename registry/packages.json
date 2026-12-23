@@ -2088,6 +2088,24 @@
       }
     },
     {
+      "name": "embedded-sec-smb-config-audit",
+      "capability": "smb-config-audit",
+      "path": "crates/embedded-sec-smb-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-smb-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d0b5565fa1899242b6c0910b3755c2332957a0a598b2051087aa233535e59f64",
+      "files": 39,
+      "tests": "44 unit, 47 integration (5 property), 1 fuzz target",
+      "test_functions": {
+        "src": 44,
+        "tests": 47
+      }
+    },
+    {
       "name": "embedded-sec-snmp-metadata",
       "capability": "snmp-metadata",
       "path": "crates/embedded-sec-snmp-metadata",

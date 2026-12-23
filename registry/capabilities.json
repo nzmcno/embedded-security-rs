@@ -3670,17 +3670,36 @@
       "priority": "P2",
       "scope": "Audit of a Samba smb.conf or ksmbd.conf text from the owner's device: protocol versions, signing and encryption, guest access, writable shares, shares of system directories, interfaces that are served, password storage, commands that shares start",
       "source": "wave-13 gap: crates found are SMB clients and bindings, none reads or judges smb.conf",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/pavao",
+        "https://crates.io/crates/smb",
+        "https://crates.io/crates/rocketsmbd",
+        "https://www.samba.org/samba/docs/current/man-html/smb.conf.5.html",
+        "https://github.com/cifsd-team/ksmbd-tools/blob/master/ksmbd.conf.5.in"
+      ],
+      "gap": "crates.io has SMB clients, bindings and servers; none judges smb.conf or ksmbd.conf by its description",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-78",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-smb-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d0b5565fa1899242b6c0910b3755c2332957a0a598b2051087aa233535e59f64"
     },
     {
       "id": "swupdate-config-audit",
