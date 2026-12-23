@@ -1,0 +1,25 @@
+[package]
+name = "embedded-sec-suit-manifest-inspect-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-suit-manifest-inspect]
+path = ".."
+features = ["sha2"]
+
+# Keep this crate out of the repository's convenience workspace.
+[workspace]
+
+[[bin]]
+name = "parse_and_assess"
+path = "fuzz_targets/parse_and_assess.rs"
+test = false
+doc = false
+bench = false

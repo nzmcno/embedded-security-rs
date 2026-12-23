@@ -1,0 +1,30 @@
+[package]
+name = "embedded-sec-suit-manifest-inspect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded, allocation-free inspection of IETF SUIT manifest envelopes with typed findings (no_std); does not verify signatures. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "suit", "firmware"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no allocating API today.
+alloc = []
+std = ["alloc"]
+# Compute SHA-2 digests of the manifest and of severed members with RustCrypto sha2.
+# Without it: "not checked".
+sha2 = ["dep:sha2"]
+
+[dependencies]
+# 0.10 line: 0.11 requires Rust 1.85+/edition 2024 (above MSRV 1.81).
+sha2 = { version = "0.10.9", default-features = false, optional = true }
+
+[dev-dependencies]
+# Used by tests to build synthetic envelopes with matching digests, also without the feature.
+sha2 = { version = "0.10.9", default-features = false }
+proptest = { version = "1", default-features = false, features = ["std"] }
