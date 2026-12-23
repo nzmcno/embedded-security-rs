@@ -2487,6 +2487,24 @@
       }
     },
     {
+      "name": "embedded-sec-time-sync-config-audit",
+      "capability": "time-sync-config-audit",
+      "path": "crates/embedded-sec-time-sync-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-time-sync-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e951cefc7b350a97fe304dc7ae9f0480ff5247ae45f815e8aefe208bf87390ba",
+      "files": 36,
+      "tests": "26 unit, 45 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 26,
+        "tests": 45
+      }
+    },
+    {
       "name": "embedded-sec-tls-policy",
       "capability": "tls-policy",
       "path": "crates/embedded-sec-tls-policy",

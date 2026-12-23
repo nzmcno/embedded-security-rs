@@ -25,7 +25,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6l | Wave 12 gap (agent 75): lighttpd-config-audit | PUSHED_UNVERIFIED, review 79 done |
 | 6m | Wave 13 gaps (agents 78–79): smb-config-audit, swupdate-config-audit | PUSHED_UNVERIFIED, reviews 78 and 80 done |
 | 6n | Wave 14 gap (agent 80): bluez-config-audit | PUSHED_UNVERIFIED, review 81 done |
-| 6o | Wave 15 gap (agent 81): time-sync-config-audit | IN PROGRESS |
+| 6o | Wave 15 gap (agent 81): time-sync-config-audit | PUSHED_UNVERIFIED, review 82 running |
 | 6p | Wave 16 gaps (agents 82–83): dbus-policy-audit, udev-rules-audit | IN PROGRESS |
 | 6q | More kernel arguments in uboot-env-audit, device-tree-audit and kernel-config-audit (agent 84) | IN PROGRESS |
 | 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | IN PROGRESS |

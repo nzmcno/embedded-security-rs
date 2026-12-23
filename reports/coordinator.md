@@ -652,3 +652,9 @@ read the report and looked up its header claim: the example configuration is und
 the earlier reports and the coordinator had said. The report shows 51 missing entries and several wrong ones in the
 crate; the worst is `userid` in `globals`, which no release reads, but which the crate took as protection. agent-89
 corrects the crate from this report without opening the source. Until then, the version on main has these errors.
+
+agent-81 delivered time-sync-config-audit (77 findings, settings of chrony, ntpd, NTPsec, systemd-timesyncd and
+BusyBox ntpd). The coordinator read the source apart from finding.rs, the README and the report, and ran its own text
+scans (codes unique, in the README and in tests; licence files equal). Nothing was compiled or run. The author wrote
+most files with shell scripts instead of the edit tools, against the task, and said so; only its own paths were
+written. reviewer-82 reviews the package.
