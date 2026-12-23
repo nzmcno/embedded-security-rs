@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-device-tree-audit-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep the fuzz crate outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-device-tree-audit = { path = ".." }
+
+[[bin]]
+name = "audit_tree"
+path = "fuzz_targets/audit_tree.rs"
+test = false
+doc = false
+bench = false

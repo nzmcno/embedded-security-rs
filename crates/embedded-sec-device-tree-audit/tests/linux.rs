@@ -1,0 +1,279 @@
+//! The tree for Linux: kernel arguments, seeds, devices, reserved memory.
+
+mod common;
+
+use common::{cells, codes, detail, found, good_linux, N};
+use embedded_sec_device_tree_audit::{
+    audit, Context, DeviceStage, FindingKind, Purpose, Severity,
+};
+
+const LINUX: Purpose = Purpose::LinuxTree;
+
+fn linux_codes(tree: &N) -> Vec<&'static str> {
+    codes(tree, LINUX)
+}
+
+/// The good tree with other kernel arguments. `console=null` keeps the console out of the way.
+fn with_arguments(arguments: &str) -> N {
+    let mut tree = good_linux();
+    tree.at("chosen").set_text("bootargs", arguments);
+    tree
+}
+
+fn argument_codes(arguments: &str) -> Vec<&'static str> {
+    linux_codes(&with_arguments(arguments))
+}
+
+/// The good tree with one more device.
+fn with_device(device: N) -> N {
+    let mut tree = good_linux();
+    tree.at("soc").children.push(device);
+    tree
+}
+
+#[test]
+fn a_good_tree_gives_no_finding() {
+    assert!(linux_codes(&good_linux()).is_empty());
+    let dtb = good_linux().dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert!(report.is_complete());
+    assert_eq!(report.highest_severity(), None);
+}
+
+#[test]
+fn shells_and_rescue_modes() {
+    assert_eq!(argument_codes("root=/dev/mmcblk0p2 init=/bin/sh"), ["DTA-035", "DTA-039"]);
+    assert_eq!(argument_codes("rdinit=/bin/busybox"), ["DTA-035"]);
+    assert_eq!(argument_codes("init=/sbin/vendor-init"), ["DTA-036"]);
+    assert_eq!(argument_codes("quiet single"), ["DTA-037"]);
+    assert_eq!(argument_codes("quiet -- single nokaslr"), ["DTA-037"]);
+    assert_eq!(argument_codes("quiet -- init=/bin/sh"), Vec::<&str>::new());
+    // Quotes do not hide a parameter.
+    assert_eq!(argument_codes("\"init=/bin/sh\""), ["DTA-035"]);
+}
+
+#[test]
+fn root_file_system() {
+    assert_eq!(argument_codes("root=/dev/mmcblk0p2 rw"), ["DTA-038"]);
+    assert_eq!(argument_codes("root=/dev/mmcblk0p2 rw ro"), ["DTA-039"]);
+    assert_eq!(argument_codes("root=/dev/dm-0 rw roothash=00ff"), Vec::<&str>::new());
+    assert_eq!(argument_codes("root=/dev/nfs rw"), ["DTA-040"]);
+    let verity = "root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/a /dev/b\"";
+    assert_eq!(argument_codes(verity), Vec::<&str>::new());
+}
+
+#[test]
+fn protections_and_debugging() {
+    let dtb = with_arguments("nokaslr selinux=0 selinux=0 kgdboc=ttyS0 debug lsm=x").dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(
+        found(&report),
+        [
+            ("DTA-041", Severity::Medium),
+            ("DTA-041", Severity::High),
+            ("DTA-042", Severity::High),
+            ("DTA-044", Severity::Info),
+            ("DTA-045", Severity::Info),
+        ]
+    );
+    let selinux = report
+        .findings()
+        .find(|finding| finding.subject == Some("selinux"))
+        .unwrap();
+    assert_eq!((selinux.count, selinux.first.property()), (2, Some("bootargs")));
+    assert_eq!(
+        selinux.to_string(),
+        "DTA-041 [high] kernel protection switched off, selinux: /chosen (bootargs) and 1 more"
+    );
+}
+
+#[test]
+fn secrets_are_reported_and_not_shown() {
+    let dtb = with_arguments("wifi_psk=SYNTHETIC").dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(found(&report), [("DTA-034", Severity::High)]);
+    let text = format!("{report:?} {}", report.findings().next().unwrap());
+    assert!(!text.contains("SYNTHETIC") && !text.contains("wifi"));
+    assert_eq!(argument_codes("wifi_psk="), Vec::<&str>::new());
+}
+
+#[test]
+fn consoles_depend_on_the_stage() {
+    let severity = |stage| {
+        let dtb = with_arguments("console=ttyS0,115200").dtb();
+        let report = audit(&dtb, LINUX, &Context::new().with_stage(stage)).unwrap();
+        found(&report)
+    };
+    assert_eq!(severity(DeviceStage::Unknown), [("DTA-043", Severity::Low)]);
+    assert_eq!(severity(DeviceStage::Production), [("DTA-043", Severity::Medium)]);
+    assert_eq!(severity(DeviceStage::Development), [("DTA-043", Severity::Info)]);
+}
+
+#[test]
+fn stdout_path_counts_without_a_console_parameter() {
+    let mut tree = with_arguments("quiet");
+    tree.at("chosen").set_text("stdout-path", "serial0:115200n8");
+    assert_eq!(linux_codes(&tree), ["DTA-046"]);
+    // `earlycon` alone does not replace it.
+    tree.at("chosen").set_text("bootargs", "earlycon");
+    assert_eq!(linux_codes(&tree), ["DTA-043", "DTA-046"]);
+    tree.at("chosen").set_text("bootargs", "console=null");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+
+    let mut tree = with_arguments("quiet");
+    tree.at("chosen").set_text("linux,stdout-path", "/soc/serial@1");
+    assert_eq!(linux_codes(&tree), ["DTA-046"]);
+    // An empty `stdout-path` comes first and names nothing.
+    tree.at("chosen").set_text("stdout-path", "");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+}
+
+#[test]
+fn missing_and_unusual_arguments() {
+    let mut tree = good_linux();
+    tree.at("chosen").remove("bootargs");
+    assert_eq!(linux_codes(&tree), ["DTA-032"]);
+    assert_eq!(argument_codes("  "), ["DTA-032"]);
+    tree.children.retain(|child| child.name != "chosen");
+    assert_eq!(linux_codes(&tree), ["DTA-032"]);
+
+    // Linux ends at the first NUL.
+    let mut tree = good_linux();
+    tree.at("chosen").set("bootargs", b"quiet\0init=/bin/sh\0");
+    assert_eq!(linux_codes(&tree), ["DTA-008"]);
+    tree.at("chosen").set("bootargs", b"quiet init=/bin/sh");
+    assert_eq!(linux_codes(&tree), ["DTA-008", "DTA-035"]);
+    // Zeros at the end are a common reserve for the loader.
+    tree.at("chosen").set("bootargs", b"quiet\0\0\0\0\0");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+
+    assert_eq!(argument_codes(&"x".repeat(1023)), Vec::<&str>::new());
+    assert_eq!(argument_codes(&"x".repeat(1024)), ["DTA-033"]);
+}
+
+#[test]
+fn seeds_are_reported_without_their_bytes() {
+    let mut tree = good_linux();
+    tree.at("chosen").set("rng-seed", &[0xa5; 32]);
+    tree.at("chosen").set("kaslr-seed", &[0; 8]);
+    let dtb = tree.dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(found(&report), [("DTA-031", Severity::Info), ("DTA-031", Severity::Medium)]);
+    let subjects: Vec<_> = report.findings().map(|finding| finding.subject).collect();
+    assert_eq!(subjects, [Some("kaslr-seed"), Some("rng-seed")]);
+    let chosen = report.tree().root().child("chosen").unwrap();
+    let shown = format!("{:?}", chosen.properties().collect::<Vec<_>>());
+    assert!(shown.contains("rng-seed") && !shown.contains("165"));
+
+    tree.at("chosen").set("rng-seed", &[]);
+    tree.at("chosen").remove("kaslr-seed");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+}
+
+#[test]
+fn seeds_in_a_control_tree_belong_to_the_other_purpose() {
+    let tree = N::new("").child(N::new("chosen").prop("rng-seed", &[1; 8]));
+    let found = codes(&tree, Purpose::ControlTree);
+    assert!(found.contains(&"DTA-010") && !found.contains(&"DTA-031"));
+}
+
+#[test]
+fn debug_nodes_and_serial_ports() {
+    let etm = || N::new("etm@0").text("compatible", "arm,coresight-etm4x");
+    let dtb = with_device(etm()).dtb();
+    let context = Context::new().with_stage(DeviceStage::Production);
+    let report = audit(&dtb, LINUX, &context).unwrap();
+    assert_eq!(
+        detail(&report, FindingKind::DebugNodeEnabled),
+        (Severity::Medium, 1, Some("CoreSight"), "/soc/etm@0".into())
+    );
+    assert_eq!(linux_codes(&with_device(etm().text("status", "okay"))), ["DTA-047"]);
+    assert_eq!(linux_codes(&with_device(etm().text("status", "ok"))), ["DTA-047"]);
+    for off in ["disabled", "reserved", "fail", "fail-sss"] {
+        assert!(linux_codes(&with_device(etm().text("status", off))).is_empty());
+    }
+    assert_eq!(linux_codes(&with_device(etm().text("status", "enabled"))), ["DTA-049"]);
+    // Without a NUL, kernels differ. The node counts as enabled.
+    let open = with_device(etm().prop("status", b"okay"));
+    assert_eq!(linux_codes(&open), ["DTA-008", "DTA-047"]);
+
+    let mut tree = good_linux();
+    tree.at("soc/serial@1").remove("status");
+    assert_eq!(linux_codes(&tree), ["DTA-048"]);
+}
+
+#[test]
+fn nodes_below_a_disabled_one_are_off() {
+    let inner = N::new("bus").child(N::new("uart@0").text("compatible", "vendor,x"));
+    let mut tree = good_linux();
+    tree.children.push(N::new("bridge").text("status", "disabled").child(inner.clone()));
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+    // The state ends with the disabled node.
+    tree.children.push(inner);
+    assert_eq!(linux_codes(&tree), ["DTA-048"]);
+}
+
+#[test]
+fn firmware_nodes_are_facts() {
+    let mut tree = good_linux();
+    tree.children.push(
+        N::new("firmware")
+            .child(N::new("optee").text("compatible", "linaro,optee-tz").text("method", "smc")),
+    );
+    tree.children.push(N::new("psci").prop("compatible", b"arm,psci-1.0\0arm,psci-0.2\0"));
+    let dtb = tree.dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    let shown: Vec<_> = report
+        .findings()
+        .map(|finding| (finding.kind.code(), finding.subject, finding.first.to_string()))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("DTA-052", Some("OP-TEE"), String::from("/firmware/optee")),
+            ("DTA-052", Some("PSCI"), String::from("/psci")),
+        ]
+    );
+}
+
+#[test]
+fn overlapping_regions() {
+    let mut tree = good_linux();
+    tree.at("reserved-memory/shared@2000").set("reg", &cells(&[0x1fff, 0x10]));
+    let dtb = tree.dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(
+        detail(&report, FindingKind::ReservedMemoryOverlap),
+        (Severity::Medium, 1, None, "/reserved-memory/secure@1000".into())
+    );
+    // A region that is not in use does not count.
+    tree.at("reserved-memory/secure@1000").set_text("status", "disabled");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+}
+
+#[test]
+fn regions_that_linux_does_not_reserve() {
+    for reg in [&[0x5000][..], &[0x5000, 0], &[0x5000, 1, 0x6000, 1], &[]] {
+        let mut tree = good_linux();
+        tree.at("reserved-memory/shared@2000").set("reg", &cells(reg));
+        assert_eq!(linux_codes(&tree), ["DTA-051"]);
+    }
+    let changes: [fn(&mut N); 4] = [
+        |tree| tree.at("reserved-memory").remove("ranges"),
+        |tree| tree.at("reserved-memory").set_cell("#size-cells", 2),
+        |tree| tree.remove("#address-cells"),
+        |tree| {
+            tree.set_cell("#address-cells", 3);
+            tree.at("reserved-memory").set_cell("#address-cells", 3);
+        },
+    ];
+    for change in changes {
+        let mut tree = good_linux();
+        change(&mut tree);
+        assert_eq!(linux_codes(&tree), ["DTA-051"]);
+    }
+    // Without `reg`, Linux chooses the place.
+    let mut tree = good_linux();
+    tree.at("reserved-memory/shared@2000").remove("reg");
+    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+}

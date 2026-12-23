@@ -1,0 +1,47 @@
+# Validation
+
+Validation: **NOT_RUN**. Nothing in this package has been compiled or executed.
+
+## Commands for a later validation phase
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo doc --no-deps
+cargo +1.81 check
+cargo build --target thumbv7em-none-eabihf
+cargo build --target riscv32imc-unknown-none-elf
+cargo +esp build --target xtensa-esp32s3-none-elf -Zbuild-std=core
+cargo run --example audit_tree -- control path/to/u-boot.dtb production
+cargo run --example audit_tree -- linux path/to/board.dtb production
+cd fuzz && cargo +nightly fuzz run audit_tree -- -max_total_time=600
+```
+
+## Cross-checks (host, own images only)
+
+1. Build U-Boot for sandbox, sign a FIT with a throw-away key (`mkimage -k`, `-K u-boot.dtb`, `-r`). Expect `DTA-020`
+   and no `DTA-011` to `DTA-014`. Leave out `-r`; expect `DTA-012`, and see U-Boot boot an unsigned image.
+2. Put `signature@0` in front of `/signature`. Compare `DTA-006` and `DTA-011` with what U-Boot does.
+3. Set `/config/bootdelay` to -2, -1, 0 and 3, and `/config/bootsecure`, and watch the console.
+4. Compare the look-ups with `fdtget` for duplicate nodes, unit addresses and properties after subnodes.
+5. Run the example on the trees that the kernel builds for a few boards, and read the findings for false alarms.
+   `DTA-047` to `DTA-051` need this most.
+6. Boot Linux in QEMU with quoted arguments, and compare with `/proc/cmdline` and the values in effect.
+
+## Hardware validation plan
+
+Optional. The crate has no hardware dependency. On an ESP32-S3, audit a small tree embedded with `include_bytes!` and
+measure stack use, which is the main risk (two copies of about 3.4 KiB).
+
+## Authored tests
+
+- Unit tests (`src/`): header limits, versions, truncation, tokens, every kind of structure defect, first match, hidden
+  properties, overlapping blocks; texts; key rules; context; findings and places; splitting of arguments and table of
+  parameters; `status`; names of devices; regions; trees in a larger file.
+- `tests/control.rs`: one change to a good control tree and the exact list of findings.
+- `tests/linux.rs`: the same for a good Linux tree.
+- `tests/robustness.rs`: every truncation, every shorter structure block, container findings, version 16, budgets, a flood
+  of findings, 50,000 nested nodes, hostile names, trees in an image; five properties with random input.
+- `fuzz/fuzz_targets/audit_tree.rs`.
+
+Every finding code occurs in the integration tests.
