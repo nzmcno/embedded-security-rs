@@ -332,3 +332,8 @@ now refused with a High finding, since sshd joins the line after it. The coordin
 the whole diff and checked that the unchanged tests with exact results do not depend on
 what changed. The statements about 7.0, 8.6 and NUL bytes come from reading the source of
 OpenSSH, not from running it. The reviewer made small edits with `sed`.
+
+Wave 10 starts with dnsmasq-config-audit (agent-70). Searches on crates.io for `dnsmasq`
+and `dnsmasq config` found a parser at version 0.0.0 (`dnsmasq-conf`) and programs that
+write such files, none that judges them. Not claimed yet: sysctl settings; `hardhat-core`
+and `toride-harden` come close and have to be looked at first.

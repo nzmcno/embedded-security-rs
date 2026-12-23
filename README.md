@@ -122,6 +122,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
 | device-tree-audit | P2 | RESEARCH | CLAIMED |  |
+| dnsmasq-config-audit | P2 | RESEARCH | CLAIMED |  |
 | kernel-config-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |

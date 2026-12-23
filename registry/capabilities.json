@@ -3393,6 +3393,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "dnsmasq-config-audit",
+      "package": "embedded-sec-dnsmasq-config-audit",
+      "priority": "P2",
+      "scope": "Audit of dnsmasq.conf text from the owner's gateway or firmware image: DNS answered or DHCP offered on outside interfaces, protection against DNS rebinding, DNSSEC settings without effect, TFTP, scripts run on leases, logging; unknown options and included files are reported, not assumed harmless",
+      "source": "wave-10 gap: dnsmasq-conf is a parser at version 0.0.0, adnix writes configurations; none found that judges them",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-70",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
