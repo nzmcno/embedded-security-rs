@@ -8,8 +8,8 @@ or configurations without a signature, images that a signature leaves out, and p
 insist on. For your own images before a release, or for flash dumps you are entitled to read.
 
 **"Signature present" does not mean "signature valid".** This crate verifies no signature and calculates no hash.
-Anybody can write a FIT that gives no serious finding here. Check signatures with `fit_check_sign` from U-Boot,
-and test on the device that a changed image is refused.
+Anybody can write a FIT that gives no serious finding here. Check signatures with `fit_check_sign` from U-Boot
+(step 4 below), and test on the device that a changed image is refused.
 
 | Property | Value |
 |---|---|
@@ -50,10 +50,18 @@ if report.highest_severity() >= Some(Severity::High)
    the control tree nobody can say whether U-Boot insists on a signature (`FITI-047`).
 2. Treat every High finding, and `is_complete() == false`, as a stop.
 3. Read the Medium findings. Some depend on the U-Boot version, see below.
-4. Verify the signatures with `fit_check_sign`.
+4. Verify the signatures of **every** configuration: `fit_check_sign -f image.itb -k u-boot.dtb -c <configuration>`.
+   Without `-c` only the default configuration is checked. Without `-k`, or if no key in that tree is required
+   (`FITI-051`, `FITI-052`), the tool says "OK" without checking a signature.
 
-`Enforcement::Configurations` holds only for a U-Boot built with `CONFIG_FIT_SIGNATURE`, and only for boot paths that
-load a FIT. Legacy images, other boot commands and an open console are outside of what the bytes show.
+`Enforcement::Configurations` holds only for a U-Boot built with `CONFIG_FIT_SIGNATURE` (for SPL:
+`CONFIG_SPL_FIT_SIGNATURE`), and only for boot paths that load a FIT by its configuration. The bytes do not show the
+other ways, so close them on the device:
+
+- `bootm <address>:<image>` takes an image by its name. The configuration signature is then not checked.
+- The environment variable `verify` set to `no`, or to any text that does not start with 1, `y` or `t`, switches the
+  check of the configuration off in `bootm`. An environment that an attacker can write, or an open console, is enough.
+- Legacy images and other boot commands.
 
 ## Findings
 
@@ -89,7 +97,7 @@ count and the first place, so a hostile file cannot flood the output.
 | FITI-025 | Default configuration does not exist | Medium |
 | FITI-026 | Configuration without an existing image | Medium |
 | FITI-027 | Reference to an image that does not exist | Medium |
-| FITI-028 | Image reference is not a list of names | Medium |
+| FITI-028 | Image reference is not a list of names | High |
 | FITI-029 | Configuration property of unknown meaning | Low |
 | FITI-030 | Nothing is signed | High |
 | FITI-031 | Images are signed, but no configuration | High |
@@ -153,7 +161,8 @@ Read in the U-Boot sources at the tags v2025.10 to v2027.01-rc5 (not every tag i
 ## Which of two is used
 
 Lookups follow libfdt: the first node and the first property of a name. A name without `@` also finds a node with
-a unit address, whichever comes first. `Fit::images` and `Node::children` show all of them.
+a unit address, whichever comes first. `Fit::images` and `Node::children` show all of them. `kernel@1` next to
+`kernel@2` gives only FITI-007, not FITI-006, although `kernel` finds the first of them.
 Data: `data-position` before `data-offset` before `data`, as in U-Boot.
 
 ## Differences from U-Boot
@@ -164,16 +173,22 @@ Data: `data-position` before `data-offset` before `data`, as in U-Boot.
 - A root node after a leading NOP token is found.
 - Reading stops at the first defect of the structure block, for all nodes. libfdt stops only where it walks into
   the defect.
+- A reference list with a damaged end (FITI-028) is not read at all. U-Boot can still use the names in front of the
+  damage, and neither the signer nor U-Boot since 2026.04 then covers the images.
+- Cipher nodes are found by the name `cipher`, as in U-Boot. The FIT specification also shows `cipher-1`.
+- A key without `rsa,exponent` counts as incomplete (FITI-058). U-Boot then uses 65537.
+- RSA lengths other than 2048, 3072 and 4096 bits give no finding of their own. U-Boot does not know them and refuses
+  such a signature.
 - References that lead nowhere are a finding. The FIT specification asks a verifier to reject them; U-Boot skips them.
 - `default`: only the part before `#` is looked up. Overlay configurations after it are not checked.
 - `data-position` counts from the start of the FIT, as U-Boot does it. The FIT specification describes a machine
   address.
 - The comparison of `algo` between key and signature (FITI-060) is that of U-Boot's RSA code, applied to every
-  algorithm.
+  algorithm. U-Boot's ECDSA code does not compare the two, so for ECDSA the finding can be a false alarm.
 
 ## Limitations
 
-- No signature verification, no hash calculation, no check of the key numbers.
+- No signature verification, no hash calculation, no check of the key numbers, of their length or of the ECDSA curve.
 - The length of ECDSA signature values is not judged.
 - Keys with `required = "image"` are not compared with the image signatures.
 - Whether a signature was made with a certain key is unknown. `key-name-hint` is only a hint.

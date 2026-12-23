@@ -215,7 +215,8 @@ compared the package with `boot/image-fit-sig.c` and `boot/image-fit.c` (v2026.0
 and v2027.01-rc5) with a separate Python script: no shared function names, shared
 strings only for format names and usual sample names, longest shared wording one
 phrase of eight words. This is a sign, not proof, that nothing was copied.
-reviewer-54 judges the question independently. The U-Boot files were kept outside
+reviewer-54 judged the question independently and came to the same result; both
+are technical opinions, not legal advice. The U-Boot files were kept outside
 the repository.
 
 Agents 51, 53, 54 and 55 and reviewers 52 and 53 used small Python, perl or sed

@@ -22,8 +22,9 @@ Names of nodes, properties, algorithms and configuration options are interface f
 | NIST SP 800-131A Rev. 2, sections 3 and 9 | public | RSA key length, SHA-1 in signatures |
 | RFC 6151, section 2 | IETF Trust | MD5 |
 
-Because the author read GPL sources, a reviewer should compare `src/` with `boot/image-fit-sig.c` and
-`boot/image-fit.c` for similar structure.
+Because the author read GPL sources, reviewer-54 compared `src/` with `boot/image-fit-sig.c` and `boot/image-fit.c`
+on 2026-12-23 and found no translated code; see the report in `../../reports/reviewer-54.md`. For the review these U-Boot
+files were read as well, for facts only: `boot/bootm.c`, `tools/fit_check_sign.c`, `lib/rsa/rsa-mod-exp.c`.
 
 Source code of other crates was read only to decide about reuse; nothing was taken: `dtoolkit` 0.6.0 (Apache-2.0
 OR MIT), `fdt-rs` 0.4.5 (MIT), `dtb-walker` 0.2.0-alpha.3 (MIT), `hermit-dtb` 0.1.1 and `fdt-raw` 0.3.0 (MIT OR

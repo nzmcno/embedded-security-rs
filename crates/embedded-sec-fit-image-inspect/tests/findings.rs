@@ -4,7 +4,9 @@ mod common;
 
 use common::{good_control, good_fit, image, set_header_word, signature, strings, N, SIGNED_NODES};
 use embedded_sec_fit_image_inspect::FindingKind::{self, *};
-use embedded_sec_fit_image_inspect::{inspect, Enforcement, Error, Policy, SigningScheme};
+use embedded_sec_fit_image_inspect::{
+    inspect, Enforcement, Error, Policy, Severity, SigningScheme,
+};
 
 const CONFIGURATION: &str = "configurations/conf-1";
 const SIGNATURE: &str = "configurations/conf-1/signature-1";
@@ -134,6 +136,24 @@ fn thousands_of_siblings_exhaust_the_default_budget() {
     }
     let fit = fit.dtb();
     let report = inspect(&fit, None, &Policy::DEFAULT).unwrap();
+    assert!(report.finding(AnalysisIncomplete).is_some());
+}
+
+#[test]
+fn every_look_at_a_long_signature_node_is_paid_for() {
+    // Each of 2000 references looks at `hashed-nodes` twice (image and hash) and pays for five looks.
+    let mut fit = good_fit();
+    fit.at(CONFIGURATION).set("kernel", &strings(&["kernel"; 2000]));
+    let short = fit.dtb();
+    let report = inspect(&short, None, &Policy::DEFAULT).unwrap();
+    assert!(report.finding(AnalysisIncomplete).is_none());
+    // 1000 properties in front of it: 2000 * 5 * 1000 units, more than 4,000,000. The search for duplicates
+    // in the node takes only about 1,000,000.
+    for index in 0..1000 {
+        fit.at(SIGNATURE).props.insert(0, (format!("p{index}"), Vec::new()));
+    }
+    let long = fit.dtb();
+    let report = inspect(&long, None, &Policy::DEFAULT).unwrap();
     assert!(report.finding(AnalysisIncomplete).is_some());
 }
 
@@ -309,6 +329,20 @@ fn references() {
         |fit, _| fit.at(CONFIGURATION).set("fdt", &[]),
         &[ImageNotReferenced, ReferenceMalformed, SignaturesNotVerified],
     );
+}
+
+#[test]
+fn a_reference_list_with_a_damaged_end_is_serious() {
+    // U-Boot finds `kernel` in it by index, but neither the signer nor U-Boot 2026.04 can count the list.
+    let mut fit = good_fit();
+    fit.at(CONFIGURATION).set("kernel", b"kernel\0x");
+    let (fit, control) = (fit.dtb(), good_control().dtb());
+    assert_eq!(
+        kinds(&fit, Some(&control)),
+        [ImageNotReferenced, ReferenceMalformed, SignaturesNotVerified]
+    );
+    let report = inspect(&fit, Some(&control), &Policy::DEFAULT).unwrap();
+    assert_eq!(report.highest_severity(), Some(Severity::High));
 }
 
 #[test]

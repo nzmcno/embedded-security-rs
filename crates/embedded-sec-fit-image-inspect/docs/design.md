@@ -47,7 +47,8 @@ absence. The full tables are in `../../specifications/fit-image-inspect.md`.
 - No panic, `unsafe`, recursion or allocation on any input.
 - `Tree::parse` walks the structure block once. At the first defect the block is cut, so later walks end there too.
 - Every token moves the offset forward, so each walk ends.
-- A walk per image, per reference or per pair of nodes is paid for before it starts.
+- A walk per image, per reference, per signature or per pair of nodes is paid for before it starts. That includes
+  finding `hashed-nodes` among the properties of a signature node.
 - `None` and `Unknown` mean "cannot tell": `List::contains`, `Signature::lists_node`, `Key::is_complete`,
   `ImageData::inside_input`, `Enforcement::Unknown`.
 - `Summary::enforcement` is `Unknown` for a damaged control tree, even if a required key was read.
@@ -65,8 +66,8 @@ absence. The full tables are in `../../specifications/fit-image-inspect.md`.
 The layout was estimated by hand; the compiler may choose another one.
 
 Example for the budget: 2000 empty sibling nodes cost about 2000 x 4000 = 8,000,000 units, more than the default.
-For n images and n signed configurations with two references each, the estimate is 155 x n x n units: about 390,000 for
-n = 50, and the default is used up near n = 160. An image was counted as 11 units, a configuration as 35 without and 65
+For n images and n signed configurations with two references each, the estimate is 155 x n x n units and some hundred
+for each configuration: about 400,000 for n = 50, and the default is used up near n = 160. An image was counted as 11 units, a configuration as 35 without and 65
 with its values.
 
 ## Error model

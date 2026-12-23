@@ -99,7 +99,8 @@ impl<'a> Text<'a> {
 pub enum List<'a> {
     /// The property does not exist.
     Missing,
-    /// The property is empty or does not end with a NUL. libfdt refuses the whole list.
+    /// The property is empty or does not end with a NUL. libfdt does not count or search such a list, but its
+    /// lookup by index still returns the entries in front of the damage.
     Malformed,
     /// The entries.
     Strings(Strings<'a>),

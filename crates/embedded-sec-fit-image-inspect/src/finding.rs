@@ -134,8 +134,10 @@ finding_kinds! {
     ConfigurationWithoutImages, "FITI-026", Medium, "configuration without an existing image";
     /// `FITI-027`: a configuration names an image that does not exist.
     ReferenceUnresolved, "FITI-027", Medium, "reference to an image that does not exist";
-    /// `FITI-028`: a property that names images is empty or not terminated.
-    ReferenceMalformed, "FITI-028", Medium, "image reference is not a list of names";
+    /// `FITI-028`: a property that names images is empty or not terminated. U-Boot can still use the names in
+    /// front of the damage, while the signer and U-Boot since 2026.04 leave the whole list out of the
+    /// signature. This crate does not look at the images of such a list.
+    ReferenceMalformed, "FITI-028", High, "image reference is not a list of names";
     /// `FITI-029`: a configuration property that this crate does not know leads to no image. By the FIT
     /// specification a verifier has to reject it; U-Boot ignores it.
     UnknownProperty, "FITI-029", Low, "configuration property of unknown meaning";
@@ -204,13 +206,13 @@ finding_kinds! {
     AnyKeyAccepted, "FITI-056", Low, "one of several required keys is enough";
     /// `FITI-057`: `required-mode` is neither `any` nor `all`. U-Boot asks for all.
     RequiredModeUnrecognised, "FITI-057", Low, "required-mode not known to U-Boot";
-    /// `FITI-058`: the algorithm of a key is missing or unknown, a part of the key is missing, or the
-    /// lengths contradict each other.
+    /// `FITI-058`: the algorithm of a key is missing or unknown, a part of the key is missing, or
+    /// `rsa,num-bits` is not the length that `algo` names.
     KeyUnusable, "FITI-058", Medium, "key incomplete or contradictory";
     /// `FITI-059`: a key is used with a weak hash, or is shorter than the policy asks for.
     WeakKey, "FITI-059", Medium, "key with a weak hash or a short modulus";
-    /// `FITI-060`: a signed configuration has no signature with the algorithm of a required key. U-Boot will
-    /// refuse it.
+    /// `FITI-060`: a signed configuration has no signature with the algorithm of a required key. U-Boot
+    /// refuses it for RSA. For ECDSA it does not compare the two texts.
     NoSignatureForKey, "FITI-060", Medium, "no signature with the algorithm of a required key";
 
     /// `FITI-061`: there are signature values. This crate did not verify them.

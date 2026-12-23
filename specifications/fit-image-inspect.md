@@ -92,6 +92,9 @@ BSD-2-Clause) and the U-Boot sources and documentation (GPL-2.0+, facts only, no
 | The value of `default` is cut at `#` | `boot/image-fit.c` |
 | Keys are children of `/signature`; `required` is compared with `conf` and `image`, anything else counts as not required; without a required key the boot goes on | `boot/image-fit-sig.c`; U-Boot documentation |
 | `CONFIG_FIT_REQUIRE_CONFIG_SIGS` (2027.01-rc5, off by default) changes that | `boot/Kconfig` |
+| In a string list without a final NUL, `fdt_stringlist_count` fails but `fdt_stringlist_get` returns the entries before the damage | libfdt `fdt_ro.c` |
+| `bootm` checks no configuration signature if an image is named, or if the environment variable `verify` is `no` | `boot/image-fit.c`, function `fit_image_load`; `boot/bootm.c` |
+| `fit_check_sign` checks one configuration (`-c`, else the default), and succeeds without a key tree or a required key | `tools/fit_check_sign.c`, `tools/image-host.c`, `boot/image-fit-sig.c` |
 | `required-mode` other than `any` means all | `boot/image-fit-sig.c` |
 | The `algo` of the key must equal the `algo` of the signature for RSA; for a required key the name hint is not used | `lib/rsa/rsa-verify.c` |
 
@@ -159,7 +162,7 @@ Severities are the judgement of this project, not of a standard.
 | FITI-025 | `default` leads nowhere | Medium |
 | FITI-026 | Configuration without any existing image | Medium |
 | FITI-027 | Reference that leads nowhere | Medium |
-| FITI-028 | Reference property that is not a list of strings | Medium |
+| FITI-028 | Reference property that is not a list of strings | High |
 | FITI-029 | Configuration property of unknown meaning | Low |
 | FITI-030 | Nothing is signed | High |
 | FITI-031 | Only images are signed, no configuration | High |

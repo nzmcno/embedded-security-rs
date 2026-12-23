@@ -314,7 +314,7 @@ impl<'a> Inspector<'a> {
 
     /// Whether a property occurs twice. `false` with a finding if the budget is too small to tell.
     fn has_duplicate_property(&mut self, node: &Node<'a>, place: Place<'a>) -> bool {
-        let count = u64::try_from(node.properties().count()).unwrap_or(u64::MAX);
+        let count = property_count(node);
         if count < 2 || !self.pay(count.saturating_mul(count), place) {
             return false;
         }
@@ -472,14 +472,23 @@ impl<'a> Inspector<'a> {
         if let Some(node) = fit.configurations_node() {
             let parent = root.node(node.name());
             self.names(&node, parent);
+            let root_walk = property_count(&fit.tree().root());
             for configuration in fit.configurations() {
                 let place = parent.node(configuration.name());
                 tally.count(has_value(configuration.signatures()));
                 self.names(&configuration.node(), place);
                 self.references(&configuration, place);
+                // The two checks at the end of the loop walk the properties of the root node once and those of
+                // the configuration three times, for every signature.
+                let walk = property_count(&configuration.node())
+                    .saturating_mul(3)
+                    .saturating_add(root_walk);
                 for signature in configuration.signatures() {
                     let place = place.node(signature.name());
                     self.signature(&signature, place);
+                    if !self.pay(walk, place) {
+                        continue;
+                    }
                     self.sign_images(&configuration, &signature, place);
                     if signature.value().is_some() {
                         self.coverage(node.name(), &configuration, &signature, place);
@@ -598,16 +607,20 @@ impl<'a> Inspector<'a> {
         signature: &Signature<'a>,
         place: Place<'a>,
     ) {
+        // Every look at the list walks the properties of the signature node to find it.
+        let walk = property_count(&signature.node());
         let list_cost = match signature.hashed_nodes() {
-            List::Strings(entries) => 1 + units(entries.byte_len()),
+            List::Strings(entries) => {
+                walk.saturating_add(1).saturating_add(units(entries.byte_len()))
+            }
             List::Missing | List::Malformed => {
                 self.add(FindingKind::CoverageNotRecorded, place);
-                0
+                walk
             }
         };
         let root = self.fit.tree().root();
         let own_path = [parent, configuration.name()];
-        if !self.pay(2 * list_cost, place) {
+        if !self.pay(list_cost.saturating_mul(2), place) {
             return;
         }
         if signature.lists_node(&[]) == Some(false)
@@ -878,6 +891,11 @@ impl<'a> Inspector<'a> {
 /// Name of the node, or `name` if there is no node.
 fn name_or<'a>(node: Option<Node<'a>>, name: &'static str) -> Name<'a> {
     node.map_or(Name::new(name.as_bytes()), |node| node.name())
+}
+
+/// Work for one walk over the properties of `node`.
+fn property_count(node: &Node<'_>) -> u64 {
+    u64::try_from(node.properties().count()).unwrap_or(u64::MAX)
 }
 
 fn input_is_short(tree: &Tree<'_>) -> bool {
