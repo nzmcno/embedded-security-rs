@@ -1,0 +1,8 @@
+# The gateway reads all measurements and sends commands.
+user gateway
+topic read site/#
+topic write site/+/command
+
+# Every device writes below its own user name and reads its commands.
+pattern write site/%u/state
+pattern read site/%u/command
