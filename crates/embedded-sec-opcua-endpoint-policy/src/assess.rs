@@ -95,6 +95,7 @@ impl Standing {
 }
 
 /// Transports with a secure channel, whose security levels can be compared.
+/// A WebSocket without TLS counts as `Tcp`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Lane {
     Tcp,
@@ -120,7 +121,8 @@ struct Overview {
     endpoints: usize,
     unprotected: usize,
     unknown: usize,
-    /// Every endpoint hints at discovery only.
+    /// Every endpoint belongs to a discovery server and hints at discovery
+    /// only. Any other server needs an endpoint for sessions.
     only_discovery: bool,
     /// Best signed endpoint with a policy that is not deprecated.
     best: Option<(Standing, usize)>,
@@ -149,7 +151,8 @@ impl Overview {
     }
 
     fn add(&mut self, index: usize, endpoint: &EndpointDescription<'_>) {
-        self.only_discovery &= endpoint.hints_at_discovery_only();
+        self.only_discovery &= endpoint.application_type() == ApplicationType::DiscoveryServer
+            && endpoint.hints_at_discovery_only();
         match endpoint.message_protection() {
             MessageProtection::Unprotected => self.unprotected += 1,
             MessageProtection::Unknown => self.unknown += 1,
@@ -358,6 +361,7 @@ impl<const N: usize> Run<'_, N> {
             self.at(index, FindingKind::NoTokens, Severity::Low);
             return;
         }
+        let discovery = endpoint.hints_at_discovery_only();
         let mut password_seen = false;
         for (number, token) in tokens.enumerate() {
             token_findings(endpoint, &token, |kind, severity| {
@@ -365,7 +369,8 @@ impl<const N: usize> Run<'_, N> {
             });
             match token.token_type() {
                 TokenType::Anonymous => {
-                    let severity = anonymous_severity(endpoint, self.policy.anonymous_accepted);
+                    let accepted = self.policy.anonymous_accepted;
+                    let severity = anonymous_severity(endpoint, discovery, accepted);
                     self.at_token(index, number, FindingKind::Anonymous, severity);
                 }
                 TokenType::UserName => {
@@ -387,10 +392,10 @@ impl<const N: usize> Run<'_, N> {
         let Some(standing) = Standing::of(endpoint) else {
             return;
         };
-        if standing == Standing::Open && endpoint.hints_at_discovery_only() {
-            return;
-        }
-        if standing <= Standing::Weak {
+        // Discovery without protection is normal next to a strong endpoint. A
+        // high security level is not, so the levels are compared in any case.
+        let discovery = standing == Standing::Open && endpoint.hints_at_discovery_only();
+        if standing <= Standing::Weak && !discovery {
             if let Some(other) = self.overview.alternative() {
                 self.at_with_other(
                     index,
@@ -417,9 +422,13 @@ impl<const N: usize> Run<'_, N> {
 }
 
 /// Without a user, only the client application can be identified.
-fn anonymous_severity(endpoint: &EndpointDescription<'_>, accepted: bool) -> Severity {
+fn anonymous_severity(
+    endpoint: &EndpointDescription<'_>,
+    discovery: bool,
+    accepted: bool,
+) -> Severity {
     if endpoint.message_protection() == MessageProtection::Unprotected {
-        return if endpoint.application_type() == ApplicationType::DiscoveryServer {
+        return if discovery {
             Severity::Low
         } else {
             Severity::High

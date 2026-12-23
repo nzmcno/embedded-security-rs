@@ -180,7 +180,7 @@ impl FindingKind {
                 "a user certificate is accepted, and no proof of possession is asked for"
             }
             Self::TokenNotAllowed => {
-                "ECC and RSA-DH policies must not protect a user token with mode None"
+                "ECC and RSA-DH policies must not protect a user token without a secure channel"
             }
             Self::TokenPolicyDeprecated(_) => "deprecated security policy for the user token",
             Self::TokenProtectionUnknown => "cannot tell what protects the user token",

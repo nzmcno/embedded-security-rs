@@ -143,7 +143,8 @@ The token's own policy counts; null or empty means the one of the endpoint (Part
 | | inherited on HTTPS | counted as None: Part 6, 7.4.1 wants it stated explicitly |
 | certificate | a real one | signed |
 | | None | no proof of possession asked for |
-| any but anonymous | ECC or RSA-DH with mode None | not allowed (Part 4, 7.41) |
+| user name, issued token | inherited, and not known whether there is a secure channel | unknown |
+| any but anonymous | ECC or RSA-DH with mode None (Part 4, 7.41) or policy None (this crate) | not allowed |
 | any but anonymous | unknown, or inherited from a contradictory endpoint | unknown |
 
 ### Across the list
@@ -157,8 +158,11 @@ The token's own policy counts; null or empty means the one of the endpoint (Part
 
 GetEndpoints itself must work without message security (Part 4, 5.5.1). The endpoint that offers it may, or may not,
 also accept sessions, and a description does not say which. Two hints are used: an empty list of user token policies,
-and the application type DiscoveryServer. They lower the finding to `OPCUA-DISCOVERY-LIKELY` (Low); they do not remove
-it, because at least one client library (async-opcua 0.20.1) reads a null list as "anonymous".
+and the application type DiscoveryServer together with nothing but anonymous policies. The second is what the OPC
+Foundation's own discovery server (UA-LDS, `getendpoints.c`) returns. They lower the finding to `OPCUA-DISCOVERY-LIKELY`
+(Low); they do not remove it, because at least one client library (async-opcua 0.20.1) reads a null list as "anonymous".
+`OPCUA-NO-STRONG-ENDPOINT` is lowered only if every endpoint belongs to a discovery server. Security levels are compared
+for these endpoints too.
 
 ### Reverse connect
 

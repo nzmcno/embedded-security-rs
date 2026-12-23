@@ -38,7 +38,8 @@ pub enum TokenProtection {
     Signed,
     /// A certificate is accepted, and no signature is asked for.
     NoProof,
-    /// The policy needs a secure channel and the endpoint has mode None.
+    /// The policy needs a secure channel, and mode None or policy None means
+    /// that there is none.
     NotAllowed,
     /// The description does not allow a statement.
     Unknown,
@@ -122,44 +123,63 @@ impl EndpointDescription<'_> {
     }
 
     /// Whether something suggests that the endpoint only serves discovery: it
-    /// lists no user token policy, or it belongs to a discovery server.
+    /// lists no user token policy, or it belongs to a discovery server and
+    /// lists nothing but anonymous ones.
     ///
     /// This is a hint, not proof: a description cannot show that sessions are
     /// refused. `false` means that there is no such hint, also if the caller
     /// supplied neither tokens nor application type.
     #[must_use]
     pub fn hints_at_discovery_only(&self) -> bool {
-        matches!(self.application_type, ApplicationType::DiscoveryServer)
-            || self.tokens().is_some_and(|tokens| tokens.len() == 0)
+        let discovery_server = matches!(self.application_type, ApplicationType::DiscoveryServer);
+        match self.tokens() {
+            None => discovery_server,
+            // A policy for a password or certificate only makes sense where
+            // sessions are accepted.
+            Some(mut tokens) => {
+                tokens.len() == 0
+                    || (discovery_server
+                        && tokens.all(|token| token.token_type() == TokenType::Anonymous))
+            }
+        }
     }
 
     /// Algorithms in effect for a token of this endpoint.
     ///
-    /// `explicit_only` is set for secrets on transports without a secure
-    /// channel, where an inherited policy does not encrypt (OPC 10000-6,
-    /// 7.4.1).
-    const fn token_algorithm(&self, token: &UserToken, explicit_only: bool) -> TokenAlgorithm {
+    /// `is_secret` is set for passwords and issued tokens. On transports
+    /// without a secure channel, an inherited policy does not encrypt them
+    /// (OPC 10000-6, 7.4.1).
+    const fn token_algorithm(&self, token: &UserToken, is_secret: bool) -> TokenAlgorithm {
         let own = token.security_policy();
         match own.status() {
             PolicyStatus::NoSecurity => TokenAlgorithm::Nothing,
             PolicyStatus::Current | PolicyStatus::Superseded | PolicyStatus::Deprecated => {
-                if matches!(self.mode, SecurityMode::None) && own.needs_secure_channel() {
-                    TokenAlgorithm::NotAllowed
-                } else {
-                    TokenAlgorithm::Real
+                if !own.needs_secure_channel() {
+                    return TokenAlgorithm::Real;
+                }
+                match self.own_security() {
+                    OwnSecurity::Signed | OwnSecurity::Encrypted => TokenAlgorithm::Real,
+                    OwnSecurity::Nothing => TokenAlgorithm::NotAllowed,
+                    OwnSecurity::Unknown => TokenAlgorithm::Unknown,
                 }
             }
             PolicyStatus::NotForEndpoints | PolicyStatus::Unknown => TokenAlgorithm::Unknown,
             // Null or empty: the policy of the endpoint applies.
             PolicyStatus::NotGiven => {
-                if matches!(self.security_policy, SecurityPolicy::None) || explicit_only {
-                    TokenAlgorithm::Nothing
-                } else {
-                    match self.own_security() {
-                        OwnSecurity::Signed | OwnSecurity::Encrypted => TokenAlgorithm::Real,
-                        // Mode None with a real policy contradicts itself.
-                        OwnSecurity::Nothing | OwnSecurity::Unknown => TokenAlgorithm::Unknown,
+                if matches!(self.security_policy, SecurityPolicy::None) {
+                    return TokenAlgorithm::Nothing;
+                }
+                if is_secret {
+                    match self.carrier().secure_channel {
+                        Some(true) => {}
+                        Some(false) => return TokenAlgorithm::Nothing,
+                        None => return TokenAlgorithm::Unknown,
                     }
+                }
+                match self.own_security() {
+                    OwnSecurity::Signed | OwnSecurity::Encrypted => TokenAlgorithm::Real,
+                    // Mode None with a real policy contradicts itself.
+                    OwnSecurity::Nothing | OwnSecurity::Unknown => TokenAlgorithm::Unknown,
                 }
             }
         }
@@ -179,8 +199,7 @@ impl EndpointDescription<'_> {
                 TokenAlgorithm::Unknown => TokenProtection::Unknown,
             },
             TokenType::UserName | TokenType::IssuedToken => {
-                let explicit_only = matches!(self.carrier().secure_channel, Some(false));
-                match self.token_algorithm(token, explicit_only) {
+                match self.token_algorithm(token, true) {
                     TokenAlgorithm::Real => TokenProtection::Encrypted,
                     TokenAlgorithm::NotAllowed => TokenProtection::NotAllowed,
                     TokenAlgorithm::Unknown => TokenProtection::Unknown,
@@ -316,6 +335,10 @@ mod tests {
             (SecurityMode::None, NONE, "x", TokenProtection::Unknown),
             (SecurityMode::None, NONE, ECC, TokenProtection::NotAllowed),
             (SecurityMode::Sign, ECC, ECC, TokenProtection::Encrypted),
+            // Policy None leaves no secure channel, whatever the mode says.
+            (SecurityMode::Sign, NONE, ECC, TokenProtection::NotAllowed),
+            (SecurityMode::Invalid, NONE, ECC, TokenProtection::Unknown),
+            (SecurityMode::Sign, "x", ECC, TokenProtection::Unknown),
         ] {
             let token = password.with_security_policy_uri(own);
             assert_eq!(
@@ -343,6 +366,35 @@ mod tests {
             plain.token_protection(&password),
             TokenProtection::ClearText
         );
+    }
+
+    #[test]
+    fn inherited_policy_on_an_unclear_transport_is_unknown() {
+        let password = UserToken::new(TokenType::UserName);
+        let certificate = UserToken::new(TokenType::Certificate);
+        let clear = endpoint(SecurityMode::Sign, STRONG, TCP);
+        for unclear in [
+            // JSON without a secure channel, or UA-SC inside: not stated.
+            endpoint(SecurityMode::Sign, STRONG, "opc.wss://server.test"),
+            clear.with_transport_profile_uri("urn:example:transport"),
+            clear.with_transport_profile_uri(HTTPS_BINARY),
+            endpoint(SecurityMode::Sign, STRONG, ""),
+        ] {
+            assert_eq!(
+                unclear.token_protection(&password),
+                TokenProtection::Unknown
+            );
+            // A policy of its own encrypts on every transport.
+            assert_eq!(
+                unclear.token_protection(&password.with_security_policy_uri(STRONG)),
+                TokenProtection::Encrypted
+            );
+            // The user signs on every transport.
+            assert_eq!(
+                unclear.token_protection(&certificate),
+                TokenProtection::Signed
+            );
+        }
     }
 
     #[test]
@@ -380,6 +432,15 @@ mod tests {
         let listed = open.with_tokens(&tokens);
         assert!(!listed.hints_at_discovery_only());
         assert!(listed
+            .with_application_type(ApplicationType::DiscoveryServer)
+            .hints_at_discovery_only());
+        // A password policy speaks for sessions, also on a discovery server.
+        let tokens = [
+            UserToken::new(TokenType::Anonymous),
+            UserToken::new(TokenType::UserName),
+        ];
+        assert!(!open
+            .with_tokens(&tokens)
             .with_application_type(ApplicationType::DiscoveryServer)
             .hints_at_discovery_only());
     }

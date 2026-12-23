@@ -22,3 +22,4 @@ Source code read to compare behaviour, not copied:
 - open62541 v1.5.11, MPL-2.0
 - async-opcua 0.20.1, MPL-2.0
 - UA-.NETStandard 2.0.4, MIT header in the files read
+- UA-LDS, branch `master` on 2026-12-23, `getendpoints.c`, MIT header (read by reviewer-60)

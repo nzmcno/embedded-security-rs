@@ -6,7 +6,8 @@ Tells the operator of an OPC UA server which of its endpoints are weak. Input is
 the operator's own server returns, typed or in OPC UA Binary. Output is typed findings with stable codes and a severity.
 
 The crate opens no connection and sends nothing. URLs, names, URIs, policy IDs and certificates never reach a result, a
-debug output or an error; findings refer to endpoints and tokens by index.
+debug output or an error; findings refer to endpoints and tokens by index. The one exception, four octets of a damaged
+input, is described under Limitations.
 
 | Property | Value |
 |---|---|
@@ -77,7 +78,8 @@ between transport profile and URL give `Unknown`. `EndpointDescription::message_
 these values for one endpoint.
 
 A token uses its own security policy; if that is null or empty, the one of the endpoint. So a password on an endpoint
-with mode None and policy None, without a policy of its own, is sent in clear text.
+with mode None and policy None, without a policy of its own, is sent in clear text. If it is not known whether the
+transport has a secure channel, an inherited policy for a password or issued token gives `Unknown`.
 
 ## Security policies
 
@@ -99,9 +101,9 @@ The severities are this crate's own judgement, not the OPC Foundation's or the B
 | Code | Severity | When |
 |---|---|---|
 | `OPCUA-NO-ENDPOINTS` | Medium | empty list |
-| `OPCUA-NO-STRONG-ENDPOINT` | Medium; Low if all hint at discovery only | no endpoint is protected by OPC UA or TLS without a `Deprecated` policy |
+| `OPCUA-NO-STRONG-ENDPOINT` | Medium; Low if all belong to a discovery server and hint at discovery only | no endpoint is protected by OPC UA or TLS without a `Deprecated` policy |
 | `OPCUA-NO-PROTECTION` | High | messages neither signed nor encrypted |
-| `OPCUA-DISCOVERY-LIKELY` | Low | the same, but no token policy is listed, or it is a discovery server |
+| `OPCUA-DISCOVERY-LIKELY` | Low | the same, but no token policy is listed, or it is a discovery server that lists only anonymous ones |
 | `OPCUA-SIGN-ONLY` | Medium; Info if accepted | messages signed, but readable |
 | `OPCUA-TLS-ONLY` | Low; Info if OPC UA signs | encryption rests on TLS |
 | `OPCUA-PROTECTION-UNKNOWN` | Medium | cannot tell |
@@ -117,11 +119,11 @@ The severities are this crate's own judgement, not the OPC Foundation's or the B
 | `OPCUA-CERTIFICATE-NOT-SUPPLIED` | Info | the same, but the caller did not say whether it is there |
 | `OPCUA-TOKENS-NOT-SUPPLIED` | Low | the caller did not supply the token policies |
 | `OPCUA-NO-TOKENS` | Low | the server lists none |
-| `OPCUA-ANONYMOUS` | High on an unprotected endpoint (Low on a discovery server); Low if the client application has to authenticate* (Info if accepted); else Medium | sessions without a user |
+| `OPCUA-ANONYMOUS` | High on an unprotected endpoint (Low with `OPCUA-DISCOVERY-LIKELY`); Low if the client application has to authenticate* (Info if accepted); else Medium | sessions without a user |
 | `OPCUA-TOKEN-CLEAR-TEXT` | High | password or issued token readable |
 | `OPCUA-TOKEN-CHANNEL-ONLY` | Low | password or issued token protected by the channel only |
 | `OPCUA-TOKEN-NO-PROOF` | High; Medium if the client application has to authenticate* | user certificate without signature |
-| `OPCUA-TOKEN-NOT-ALLOWED` | Medium | ECC or RSA-DH policy for a token with mode None |
+| `OPCUA-TOKEN-NOT-ALLOWED` | Medium | ECC or RSA-DH policy for a token, with mode None or policy None |
 | `OPCUA-TOKEN-POLICY-DEPRECATED` | as for the endpoint | the token's own policy |
 | `OPCUA-TOKEN-PROTECTION-UNKNOWN` | Medium | cannot tell |
 | `OPCUA-TOKEN-TYPE-UNKNOWN` | Medium | undefined type |
@@ -150,28 +152,35 @@ saved configuration to go back to.
    not show who uses which endpoint. Look at the server's sessions or log for long enough to see rare clients too, such
    as monthly reports.
 2. **Add the strong endpoint first**, next to the old one. Check that the server's clock is right; certificates depend
-   on it.
+   on it. Clients that choose by security level can switch to the new endpoint by themselves at the next connect, and
+   fail if the certificates are not trusted yet. Set such clients to a fixed endpoint first, or exchange the
+   certificates before the new endpoint is switched on. Find out before whether the server has to restart for this.
 3. **Change one client at a time.** Exchange and trust the certificates in both directions, by comparing fingerprints
    and not by "accept all". Move the client, check that reading, writing and alarms work, and that it reconnects after
    a restart. Only then take the next one.
 4. **Remove the weak endpoint last**, when no session has used it for long enough. Keep the way back for a while.
 5. **Then change the passwords** that went over the network in clear text. Before step 4 the new ones would leak too.
+   Change one account at a time, on the server and in every client that uses it; otherwise those clients are locked out.
 
 More specific:
 
 - `OPCUA-TOKEN-CLEAR-TEXT`: giving the token policy a real security policy protects the password even on a mode None
-  endpoint, if the client checks the server certificate. The values stay unprotected.
+  endpoint, if the client checks the server certificate. The values stay unprotected. The change affects all clients of
+  that endpoint at once: test first that each of them can encrypt the password with this policy.
 - `OPCUA-ANONYMOUS`: before you turn it off, find the clients that rely on it. Until then, restrict what the anonymous
   user may write.
 - `OPCUA-DISCOVERY-LIKELY`: do not switch it off blindly. Many clients need GetEndpoints without security before they
-  can connect. Check that the server refuses CreateSession on this endpoint. open62541 has an option for that,
-  `securityPolicyNoneDiscoveryOnly`.
+  can connect. Check that the server refuses CreateSession on this endpoint. open62541 has the option
+  `securityPolicyNoneDiscoveryOnly`. Its documentation allows it only if no endpoint with policy None is in the list, so
+  this finding has to be gone first: remove the endpoint, keep the policy None, and check that no client used it for
+  sessions.
 - `Basic128Rsa15`: plan this one first. For UA-.NETStandard before 1.5.374.158, the OPC Foundation bulletin on
   CVE-2024-42512 says that application authentication could be bypassed while this policy was enabled. The updated
   server closes all channels with this policy if it detects an attack, so clients that still use it can lose their
   connection. The lasting remedy is to move them, one at a time, and then to disable the policy.
 - HTTPS endpoints: read the bulletin on CVE-2024-42513 if the server uses UA-.NETStandard before 1.5.374.158.
-- `OPCUA-LEVEL-ORDER`: correct the levels before you add clients that choose by themselves.
+- `OPCUA-LEVEL-ORDER`: correct the levels before you add clients that choose by themselves. Clients that already do so
+  can move to another endpoint when the levels change; prepare them as in step 2.
 - If the device cannot do better: ask for a firmware update, or put it into a network segment of its own behind a
   gateway that speaks a strong policy. The part behind the gateway stays unprotected.
 
@@ -186,7 +195,7 @@ By reading, not by testing.
 | Undefined bits in a localized text | error | ignored | not compared | not compared |
 | No transport profile | URL is used, Info | taken as TCP | not compared | not compared |
 | Choice of the endpoint | judges all | highest security level, the later one if equal | made by the application | own ranking of policies; HTTPS also with mode None |
-| Null token list | `OPCUA-NO-TOKENS` | not compared | anonymous accepted | not compared |
+| Null token list | `OPCUA-NO-TOKENS` | endpoint not used for a session | anonymous accepted | not compared |
 | Several policies for one token type | judges all | not compared | the first one | not compared |
 
 So a list that this crate rejects may still be read by a client. A rejected list is a reason to look at the server, not a
@@ -199,7 +208,8 @@ For 32-bit targets:
 - `Finding`: about 28 octets; `Findings<32>`: about 900 octets.
 - At most 1 finding for the list, 8 per endpoint and 4 per token policy. Typical lists need far fewer. If `dropped()`
   is not 0, use a larger `N`; counts and `highest` are right anyway.
-- An encoded list is borrowed and decoded three times in all. No heap, no recursion.
+- An encoded list is borrowed and decoded three times in all; token policies are read up to six times more. No heap, no
+  recursion.
 - Default limits: 64 endpoints, 16 token policies per endpoint, 1024 array elements in total. This crate's own numbers.
 
 ## Limitations and unsupported cases

@@ -358,10 +358,10 @@ fn discovery_is_a_hint_and_keeps_a_finding() {
             ("OPCUA-NO-TOKENS", Severity::Low, Some(0), None, None),
         ]
     );
-    // Only discovery endpoints: the list-level finding is lowered as well.
+    // An ordinary server needs an endpoint for sessions, so this must be one.
     assert_eq!(
         severity(&endpoints[..1], "OPCUA-NO-STRONG-ENDPOINT"),
-        Some(Severity::Low)
+        Some(Severity::Medium)
     );
 
     let anonymous = [ANONYMOUS];
@@ -370,6 +370,49 @@ fn discovery_is_a_hint_and_keeps_a_finding() {
     assert_eq!(
         severity(&[discovery_server], "OPCUA-ANONYMOUS"),
         Some(Severity::Low)
+    );
+    assert_eq!(
+        severity(&[discovery_server], "OPCUA-NO-STRONG-ENDPOINT"),
+        Some(Severity::Low)
+    );
+}
+
+#[test]
+fn discovery_server_with_logins_is_not_only_for_discovery() {
+    let tokens = [ANONYMOUS, PASSWORD.with_security_policy_uri(BASIC256SHA256)];
+    let endpoints = [tcp(SecurityMode::None, NONE, 0, &tokens)
+        .with_application_type(ApplicationType::DiscoveryServer)];
+    assert_eq!(severity(&endpoints, "OPCUA-DISCOVERY-LIKELY"), None);
+    for (code, expected) in [
+        ("OPCUA-NO-PROTECTION", Severity::High),
+        ("OPCUA-ANONYMOUS", Severity::High),
+        ("OPCUA-NO-STRONG-ENDPOINT", Severity::Medium),
+    ] {
+        assert_eq!(severity(&endpoints, code), Some(expected), "{code}");
+    }
+}
+
+#[test]
+fn level_of_a_discovery_endpoint_is_compared() {
+    let tokens = [CERTIFICATE];
+    let endpoints = [tcp(SecurityMode::None, NONE, 5, &[]), strong(1, &tokens)];
+    assert!(rows(&endpoints).contains(&(
+        "OPCUA-LEVEL-ORDER",
+        Severity::Medium,
+        Some(0),
+        None,
+        Some(1)
+    )));
+    assert_eq!(severity(&endpoints, "OPCUA-WEAK-BESIDE-STRONG"), None);
+}
+
+#[test]
+fn inherited_password_policy_on_an_unknown_transport() {
+    let tokens = [PASSWORD];
+    let endpoints = [strong(1, &tokens).with_transport_profile_uri("urn:example:transport")];
+    assert_eq!(
+        severity(&endpoints, "OPCUA-TOKEN-PROTECTION-UNKNOWN"),
+        Some(Severity::Medium)
     );
 }
 

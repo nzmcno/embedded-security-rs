@@ -20,14 +20,17 @@ crates. This file explains the choices.
   form holds no text at all. An encoded list borrows the input, and its `Debug` prints the decoded enum values.
 - **One decoder function.** `EndpointList::decode` runs `decode_endpoint` over the whole input; iteration runs it again
   over the same octets. So iteration cannot fail where the check passed. The price is decoding three times: check,
-  overview, findings.
+  overview, findings. Rules that look at tokens read those again.
 - **An error is an error.** No partial list: missing endpoints could be the weak ones.
 - **Exact URIs.** Letter case and spaces matter, as in the clients that were read. A misspelled strong policy is unknown.
 - **The transport decides whether mode and policy count.** On HTTPS and WebSocket with JSON, OPC UA does not protect
   the messages (Part 6, 7.4.1 and 7.5.1), so SignAndEncrypt there still rests on TLS.
 - **An inherited token policy on HTTPS does not count as encryption.** Part 4, 7.41 lets a token inherit the policy of
   the endpoint; Part 6, 7.4.1 wants encryption on HTTPS stated explicitly. The less favourable reading was taken.
+  Where it is not known whether there is a secure channel, the result is unknown.
 - **Discovery is a hint.** Nothing in a description says that sessions are refused. The finding is lowered, not removed.
+  A discovery server that lists passwords or certificates gives no hint. The list-level finding is lowered only for
+  discovery servers: any other server needs an endpoint for sessions. Security levels are compared in any case.
 - **TLS is "not judged", not "good".** It gives a Low finding, because version, certificate and end point are invisible.
 - **`Standing`.** Order for comparisons: open, deprecated for a reason, signed, encrypted. TLS-only endpoints have no
   place in the order, but count as an alternative to a weak endpoint.
