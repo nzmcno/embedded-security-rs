@@ -640,6 +640,24 @@
       }
     },
     {
+      "name": "embedded-sec-eap-policy",
+      "capability": "eap-policy",
+      "path": "crates/embedded-sec-eap-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-eap-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "c305e716b964dfdcb96289451da79d17f1c2c42e6960ac0b907eacac0fbad136",
+      "files": 30,
+      "tests": "26 unit, 49 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 26,
+        "tests": 49
+      }
+    },
+    {
       "name": "embedded-sec-efuse-posture",
       "capability": "efuse-posture",
       "path": "crates/embedded-sec-efuse-posture",

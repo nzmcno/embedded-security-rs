@@ -2668,17 +2668,40 @@
       "priority": "P2",
       "scope": "EAP and EAPOL metadata from supplied frames: offered, refused and selected methods, outer identity exposure, TLS version of the tunnel start; findings against a method policy",
       "source": "wave-5 gap: enterprise authentication methods are not evaluated by any package",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/packet-dissector-eap",
+        "https://crates.io/crates/jflib-eapm",
+        "https://crates.io/crates/jflib-netpkt",
+        "https://crates.io/crates/supplicant-rs",
+        "https://crates.io/crates/radius-tokio-eap",
+        "https://crates.io/crates/shuli-wired",
+        "https://www.iana.org/assignments/eap-numbers/",
+        "https://www.rfc-editor.org/rfc/rfc3748",
+        "https://www.rfc-editor.org/rfc/rfc9930"
+      ],
+      "gap": "No no_std crate found that observes an EAP exchange, rates the methods and withholds authentication values.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-49",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-eap-policy",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "c305e716b964dfdcb96289451da79d17f1c2c42e6960ac0b907eacac0fbad136"
     },
     {
       "id": "wireguard-config-audit",
