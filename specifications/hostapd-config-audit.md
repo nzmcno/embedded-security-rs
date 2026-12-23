@@ -24,7 +24,8 @@ stable codes, severity, line number and number of the network.
 
 - Radio, file access, control of hostapd, writing or repairing configurations.
 - Files that the configuration names: PSK and password files, EAP users, certificates.
-- The RADIUS server and the inner EAP method.
+- The RADIUS server. For a client, the inner EAP method is judged since the extension in
+  `specifications/wpa-supplicant-config-audit.md`.
 - Estimating how long a guess takes, or testing a passphrase against more than a short
   list of published examples.
 - Returning, printing, hashing or measuring a secret.
@@ -80,7 +81,8 @@ pub enum Severity { Info, Low, Medium, High }
 - No result contains text from the input, nor the length of a secret.
 - Every line gives a finding, is a known setting without influence on the judgement, or is a
   comment. An unknown setting gives a finding, unless its name begins like a listed group
-  of radio or service settings (`he_*`, `p2p_*` and others; see the README).
+  of radio or service settings (`he_*`, `tx_queue_*` and others; see the README). A login
+  setting that has no effect, such as `phase1` without 802.1X, gives none.
 - A value that cannot be read is never replaced by a default in silence.
 - Findings beyond the capacity are counted and still raise the highest severity.
 
@@ -130,6 +132,8 @@ wpa_passphrase=correct horse battery staple
 5. Repeated settings: the last value counts, with a finding.
 6. A login network without `ca_cert`, and one with `ca_cert=NULL`, are High.
 7. The output contains no part of any secret or SSID, also for damaged input.
+
+Further cases for `wpa_supplicant.conf` are in `specifications/wpa-supplicant-config-audit.md`.
 
 ## Validation status
 

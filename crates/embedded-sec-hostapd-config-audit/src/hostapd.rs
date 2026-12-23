@@ -1,6 +1,6 @@
 //! Audit of `hostapd.conf`.
 
-use crate::field::Field;
+use crate::field::{Field, FieldSet};
 use crate::finding::{Finding, FindingKind};
 use crate::names;
 use crate::secret;
@@ -77,8 +77,8 @@ enum ApPin {
 struct Bss {
     /// The line of `bss=`, or 0 for the first network.
     line: u32,
-    /// Settings seen so far, one bit for each [`Field`].
-    seen: u64,
+    /// Settings seen so far.
+    seen: FieldSet,
     wpa: Value<i32>,
     akms: Value<Akms>,
     // For ciphers: whether TKIP is allowed.
@@ -107,7 +107,7 @@ impl Bss {
     const fn new(line: u32) -> Self {
         Self {
             line,
-            seen: 0,
+            seen: FieldSet::EMPTY,
             wpa: Value::Unset,
             akms: Value::Unset,
             wpa_pairwise: Value::Unset,
@@ -270,9 +270,7 @@ impl Audit<'_> {
 
     /// Reports a setting that was there before, if the later one replaces it.
     fn check_repeated(&mut self, field: Field, line: u32) {
-        let bit = 1_u64 << (field as u32);
-        let mut replaced = self.bss.seen & bit != 0;
-        self.bss.seen |= bit;
+        let mut replaced = !self.bss.seen.insert(field);
         match field {
             // It is valid for the whole file.
             Field::OpClass => replaced = core::mem::replace(&mut self.op_class_seen, true),

@@ -26,19 +26,25 @@ On a test machine of your own, with secrets made for the test:
 
 ## Authored tests
 
-- `src/text.rs`: line numbers, line ends, comments and quotes, splitting.
+37 unit tests, 52 integration tests (6 of them property tests), 1 example in the documentation, 1 fuzz target.
+
+- `src/text.rs`: line numbers, line ends, comments and quotes, splitting, escapes and hexadecimal digits, search for words.
+- `src/eap.rs`: words of `phase1`, inner methods as PEAP and EAP-TTLS read them, words that are not judged, forms of `ca_cert`.
 - `src/value.rs`: numbers of both programs, key management methods, ciphers.
 - `src/secret.rs`: rules and their limits, all examples, keys, PIN.
-- `src/field.rs`, `src/names.rs`: exact names; each name is in one list only.
+- `src/field.rs`, `src/names.rs`: exact names; each name is in one list only and there once; every setting has its own bit.
 - `src/finding.rs`: messages, locations, full list, unique codes, order of severities.
-- `src/hostapd.rs`, `src/supplicant.rs`: end of an SAE password, quotes, starts of blocks, versions, forms of text.
+- `src/hostapd.rs`, `src/supplicant.rs`: end of an SAE password, quotes, starts of blocks, versions, forms of text, addresses, places of libraries.
 - `tests/hostapd.rs`: spellings of `wpa`, ciphers and defaults, secrets, SAE and OWE, management frames, 802.1X, several networks, WEP, WPS, 6 GHz, other drivers, encodings, long lines.
-- `tests/supplicant.rs`: defaults and `pmf`, old protocols, open networks, secrets and comments, server verification, login methods, blocks, global settings, encodings, long lines.
+- `tests/supplicant.rs`: defaults and `pmf`, old protocols, open networks, secrets and comments, server verification, login methods, networks without a name, priorities, `cred` blocks, blocks, global settings, encodings, long lines.
+- `tests/supplicant_login.rs`: words of `phase1` in three forms, inner methods, certificates, login names.
 - `tests/redaction.rs`: output for intact, truncated and damaged texts and for secrets in wrong places, searched for every run of eight characters of the sensitive values.
-- `tests/properties.rs`: no panic on arbitrary bytes and lines, consistent counts, output independent of the passphrase, no network without `wpa` is accepted.
+- `tests/properties.rs`: no panic on arbitrary bytes and lines, consistent counts, output independent of the passphrase, no network without `wpa` is accepted, same findings for another order of settings and blocks, words of `phase1` at any position.
 - `fuzz/fuzz_targets/audit_configs.rs`: the same counts and the last property on arbitrary bytes.
 
 ## Static review (independent)
+
+**This review does not cover the later extension of `audit_wpa_supplicant` by agent-92** (2026-12-23): `src/eap.rs`, `text::Decoded`, `FieldSet`, the 15 codes named in the changelog, and their tests. Its author read them again and traced the expected values by hand. Nobody else has reviewed them.
 
 Reviewer: reviewer-59. Date: 2026-12-23. Method: reading and tracing by hand. Nothing was compiled or run.
 

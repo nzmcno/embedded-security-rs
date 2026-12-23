@@ -52,7 +52,7 @@ pub const PSK_CLIENT: &str = "network={
 }
 ";
 
-/// Login with 802.1X, 13 lines, no findings.
+/// Login with 802.1X, 15 lines, no findings.
 pub const EAP_CLIENT: &str = "network={
 \tssid=\"example\"
 \tkey_mgmt=WPA-EAP
@@ -65,6 +65,8 @@ pub const EAP_CLIENT: &str = "network={
 \tpassword=\"synthetic password\"
 \tca_cert=\"/etc/ssl/example-ca.pem\"
 \tdomain_match=\"radius.example.org\"
+\tphase2=\"auth=MSCHAPV2\"
+\tanonymous_identity=\"anonymous\"
 }
 ";
 

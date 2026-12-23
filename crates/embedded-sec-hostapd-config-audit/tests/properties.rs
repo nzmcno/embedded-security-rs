@@ -1,7 +1,7 @@
 //! Properties over arbitrary input.
 
 use embedded_sec_hostapd_config_audit::{
-    audit_hostapd, audit_wpa_supplicant, FindingKind, Findings,
+    audit_hostapd, audit_wpa_supplicant, Field, FindingKind, Findings,
 };
 use proptest::prelude::*;
 
@@ -59,6 +59,20 @@ fn line() -> impl Strategy<Value = String> {
         "domain_match",
         "pmf",
         "ocv",
+        "ssid",
+        "bssid",
+        "priority",
+        "disabled",
+        "mode",
+        "identity",
+        "anonymous_identity",
+        "phase1",
+        "phase2",
+        "ca_cert2",
+        "private_key2",
+        "auto_interworking",
+        "interworking",
+        "load_dynamic_eap",
         "made_up",
     ]);
     let value = prop_oneof![
@@ -81,9 +95,17 @@ fn line() -> impl Strategy<Value = String> {
             "PEAP",
             "\"password\"",
             "\"synthetic example text\"",
+            "\"auth=PAP\"",
+            "\"auth=TLS auth=GTC\"",
+            "\"probe://\"",
+            "\"phase2_auth=0 fast_provisioning=1\"",
+            "P\"tls_disable_tlsv1_0\\x3d0\"",
+            "70726f62653a2f2f",
         ])
         .prop_map(String::from),
         any::<String>(),
+        // Escapes in every state.
+        "P\"[\\\\x0-9a-g\"= ]{0,20}\"",
     ];
     prop_oneof![
         2 => Just(String::from("network={")),
@@ -100,7 +122,71 @@ fn passphrase() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 ]{15}VWXYZ"
 }
 
+/// Different settings of one `network` block.
+const SETTINGS: [&str; 16] = [
+    "key_mgmt=NONE WPA-EAP IEEE8021X",
+    "bssid=any",
+    "priority=5",
+    "disabled=0",
+    "mode=0",
+    "eap=PEAP TTLS FAST",
+    "phase1=\"allow_canned_success=1 phase2_auth=0 fast_provisioning=1 made_up=1\"",
+    "phase2=\"auth=GTC auth=TLS tls_disable_tlsv1_0=0\"",
+    "ca_cert=\"probe://\"",
+    "ca_path=\"/etc/ssl/certs\"",
+    "ca_cert2=\"probe://\"",
+    "private_key2=\"/etc/ssl/example.key\"",
+    "identity=\"user\"",
+    "anonymous_identity=\"\"",
+    "domain_match=\"radius.example.org\"",
+    "ieee80211w=2",
+];
+
+/// Some of the settings, and the same ones in another order.
+fn settings() -> impl Strategy<Value = (Vec<&'static str>, Vec<&'static str>)> {
+    prop::sample::subsequence(SETTINGS.to_vec(), 0..=SETTINGS.len())
+        .prop_flat_map(|lines| (Just(lines.clone()), Just(lines).prop_shuffle()))
+}
+
+/// The kinds of findings without their places.
+fn kinds(text: &str) -> Vec<String> {
+    let findings = audit_wpa_supplicant::<64>(text.as_bytes());
+    assert_eq!(findings.dropped(), 0);
+    let mut kinds: Vec<_> = findings
+        .iter()
+        .map(|finding| format!("{:?}", finding.kind))
+        .collect();
+    kinds.sort();
+    kinds
+}
+
 proptest! {
+    /// Only the places in the findings change with the order of settings and blocks.
+    #[test]
+    fn order_does_not_matter((lines, shuffled) in settings()) {
+        let block = |lines: &[&str]| format!("network={{\n{}\n}}\n", lines.join("\n"));
+        let other = "network={\nssid=\"other\"\nkey_mgmt=SAE\npriority=1\n}\n";
+        let expected = kinds(&format!("{}{other}", block(&lines)));
+        let other_settings = kinds(&format!("{}{other}", block(&shuffled)));
+        prop_assert_eq!(other_settings, expected.clone());
+        let other_blocks = kinds(&format!("{other}{}", block(&lines)));
+        prop_assert_eq!(other_blocks, expected);
+    }
+
+    /// wpa_supplicant searches for words. So they count at any position and in each
+    /// form of a text.
+    #[test]
+    fn words_count_everywhere(before in "[a-z0-9_= ]{0,30}", after in "[a-z0-9_= ]{0,30}") {
+        let text = format!("{before}tls_disable_tlsv1_1=0{after}");
+        let digits: String = text.bytes().map(|byte| format!("{byte:02x}")).collect();
+        let escapes: String = text.bytes().map(|byte| format!("\\x{byte:02x}")).collect();
+        for value in [format!("\"{text}\""), digits, format!("P\"{escapes}\"")] {
+            let text = format!("network={{\nkey_mgmt=WPA-EAP\neap=PEAP\nphase1={value}\n}}\n");
+            let findings = audit_wpa_supplicant::<64>(text.as_bytes());
+            prop_assert_eq!(findings.contains(FindingKind::TlsOld(Field::Phase1)), Some(true));
+        }
+    }
+
     #[test]
     fn arbitrary_bytes_never_panic(text in prop::collection::vec(any::<u8>(), 0..600)) {
         check_text(&text);

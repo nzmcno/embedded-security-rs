@@ -1,12 +1,12 @@
 # Task wpa-supplicant-config-audit
 
 - Capability: wpa-supplicant-config-audit (P2)
-- Owner (agent id): agent-90
-- Decision: EXTEND `embedded-sec-hostapd-config-audit`, whose `audit_wpa_supplicant` already judges this file (see specifications/wpa-supplicant-config-audit.md)
-- Package path: none; no crate was created
-- Files authored: specifications/wpa-supplicant-config-audit.md, tasks/wpa-supplicant-config-audit.md, reports/agent-90.md
-- Tests authored: none; the specification lists 7 acceptance cases for the extension
-- Static review findings: see reports/agent-90.md
+- Owner (agent id): agent-90 (research), agent-92 (extension)
+- Decision: EXTEND `embedded-sec-hostapd-config-audit`, whose `audit_wpa_supplicant` already judged this file (see specifications/wpa-supplicant-config-audit.md)
+- Package path: crates/embedded-sec-hostapd-config-audit/; no crate was created
+- Files authored: src/eap.rs, tests/supplicant_login.rs. Changed: src/{lib,field,finding,hostapd,names,supplicant,text}.rs, tests/{supplicant,redaction,properties}.rs, tests/common/mod.rs, README.md, CHANGELOG.md, THIRD_PARTY_NOTICES.md, docs/{design,validation}.md; both specifications and both task files; reports/agent-92.md
+- Tests authored: the package now has 37 unit tests, 52 integration tests (6 of them property tests), 1 example in the documentation, 1 fuzz target
+- Static review findings: self-review in reports/agent-92.md; no independent review yet
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)
-- Next action: agent-92 extends crates/embedded-sec-hostapd-config-audit/ (EXTEND confirmed by the coordinator; the text of this capability in registry/capabilities.json is corrected)
+- Next action: independent static review of the extension, then the commands in the package's docs/validation.md

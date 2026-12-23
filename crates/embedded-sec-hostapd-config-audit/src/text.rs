@@ -120,10 +120,178 @@ pub(crate) fn trim(mut line: &[u8]) -> &[u8] {
     line
 }
 
+/// The bytes that a text value of `wpa_supplicant.conf` stands for, up to the first
+/// NUL, where a C program stops reading. They are decoded one by one and never
+/// stored.
+#[derive(Clone)]
+pub(crate) struct Decoded<'a> {
+    rest: &'a [u8],
+    form: Form,
+}
+
+/// How the bytes of a value are written.
+#[derive(Clone, Copy)]
+enum Form {
+    Plain,
+    /// With escapes such as `\n` and `\x0a`.
+    Escapes,
+    /// Two hexadecimal digits for each byte.
+    Digits,
+}
+
+impl<'a> Decoded<'a> {
+    pub(crate) const fn plain(rest: &'a [u8]) -> Self {
+        let form = Form::Plain;
+        Self { rest, form }
+    }
+
+    pub(crate) const fn escapes(rest: &'a [u8]) -> Self {
+        let form = Form::Escapes;
+        Self { rest, form }
+    }
+
+    pub(crate) const fn digits(rest: &'a [u8]) -> Self {
+        let form = Form::Digits;
+        Self { rest, form }
+    }
+
+    /// What follows `prefix`, if the text starts with it.
+    pub(crate) fn strip_prefix(&self, prefix: &[u8]) -> Option<Self> {
+        let mut rest = self.clone();
+        for byte in prefix {
+            if rest.next()? != *byte {
+                return None;
+            }
+        }
+        Some(rest)
+    }
+
+    /// What follows the first occurrence of `part`, at any position.
+    pub(crate) fn after(&self, part: &[u8]) -> Option<Self> {
+        let mut rest = self.clone();
+        loop {
+            if let Some(after) = rest.strip_prefix(part) {
+                return Some(after);
+            }
+            rest.next()?;
+        }
+    }
+
+    pub(crate) fn contains(&self, part: &[u8]) -> bool {
+        self.after(part).is_some()
+    }
+
+    fn read_byte(&mut self) -> Option<u8> {
+        let (first, rest) = self.rest.split_first()?;
+        self.rest = rest;
+        Some(*first)
+    }
+
+    fn read_digit(&mut self, radix: u8) -> Option<u8> {
+        let digit = char::from(*self.rest.first()?).to_digit(u32::from(radix))?;
+        self.read_byte()?;
+        u8::try_from(digit).ok()
+    }
+
+    /// Reads one byte from up to `most` digits. Like in the program, only the lower
+    /// eight bits of an octal number count.
+    fn read_digits(&mut self, radix: u8, most: usize) -> Option<u8> {
+        let mut number = self.read_digit(radix)?;
+        for _ in 1..most {
+            let Some(digit) = self.read_digit(radix) else {
+                break;
+            };
+            number = number.wrapping_mul(radix).wrapping_add(digit);
+        }
+        Some(number)
+    }
+
+    fn read_escaped(&mut self) -> Option<u8> {
+        loop {
+            let byte = self.read_byte()?;
+            if byte != b'\\' {
+                return Some(byte);
+            }
+            let escape = *self.rest.first()?;
+            let meant = match escape {
+                b'\\' | b'"' => escape,
+                b'n' => b'\n',
+                b'r' => b'\r',
+                b't' => b'\t',
+                b'e' => 0x1B,
+                b'0'..=b'7' => return self.read_digits(8, 3),
+                b'x' => {
+                    self.read_byte()?;
+                    match self.read_digits(16, 2) {
+                        Some(byte) => return Some(byte),
+                        // Without a digit, `\x` stands for nothing.
+                        None => continue,
+                    }
+                }
+                // Only the backslash is dropped.
+                _ => continue,
+            };
+            self.read_byte()?;
+            return Some(meant);
+        }
+    }
+}
+
+impl Iterator for Decoded<'_> {
+    type Item = u8;
+
+    fn next(&mut self) -> Option<u8> {
+        let byte = match self.form {
+            Form::Plain => self.read_byte(),
+            Form::Escapes => self.read_escaped(),
+            Form::Digits => self.read_digits(16, 2),
+        }?;
+        if byte == 0 {
+            self.rest = &[];
+            return None;
+        }
+        Some(byte)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::vec::Vec;
+
+    #[test]
+    fn forms_of_a_text() {
+        for (text, expected) in [
+            (Decoded::plain(b"a\\n\""), &b"a\\n\""[..]),
+            (Decoded::plain(b"ab\0c"), b"ab"),
+            (Decoded::digits(b"61620A"), b"ab\n"),
+            (Decoded::digits(b"610062"), b"a"),
+            (Decoded::escapes(b"a\\\\\\\"\\n\\r\\t\\e"), b"a\\\"\n\r\t\x1B"),
+            (Decoded::escapes(b"\\x61\\x7g\\xg"), b"a\x07gg"),
+            (Decoded::escapes(b"\\141\\7\\1012\\541"), b"a\x07A2a"),
+            (Decoded::escapes(b"a\\q\\"), b"aq"),
+            (Decoded::escapes(b"a\\0b"), b"a"),
+            (Decoded::escapes(b""), b""),
+        ] {
+            assert_eq!(text.collect::<Vec<_>>(), expected);
+        }
+    }
+
+    #[test]
+    fn words_at_any_position() {
+        // All stand for `xab=1`.
+        for text in [
+            Decoded::plain(b"xab=1"),
+            Decoded::digits(b"7861623d31"),
+            Decoded::escapes(b"\\x78a\\142=1"),
+        ] {
+            assert!(text.contains(b"ab=1") && !text.contains(b"ab=12") && !text.contains(b"AB="));
+            assert!(text.strip_prefix(b"xa").is_some() && text.strip_prefix(b"ab").is_none());
+            assert_eq!(text.after(b"ab=").and_then(|mut rest| rest.next()), Some(b'1'));
+        }
+        assert!(Decoded::plain(b"aab").contains(b"ab"));
+        assert!(!Decoded::plain(b"a\0ab").contains(b"ab"));
+    }
 
     #[test]
     fn line_numbers_and_endings() {

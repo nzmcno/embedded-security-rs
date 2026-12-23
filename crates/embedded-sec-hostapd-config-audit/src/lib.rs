@@ -28,6 +28,7 @@ extern crate alloc;
 #[cfg(any(test, feature = "std"))]
 extern crate std;
 
+mod eap;
 mod field;
 mod finding;
 mod hostapd;
@@ -54,7 +55,8 @@ pub fn audit_hostapd<const N: usize>(text: &[u8]) -> Findings<N> {
 /// Judges the text of a `wpa_supplicant.conf`.
 ///
 /// `N` is the largest number of findings that are stored. Every `network` block is
-/// judged by itself, also a disabled one.
+/// judged by itself, also a disabled one. Only its `priority` is compared with that of
+/// the other blocks, among those that are not disabled.
 #[must_use]
 pub fn audit_wpa_supplicant<const N: usize>(text: &[u8]) -> Findings<N> {
     let mut findings = Findings::new();

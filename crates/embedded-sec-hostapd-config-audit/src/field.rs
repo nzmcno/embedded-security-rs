@@ -110,6 +110,36 @@ pub enum Field {
     OweOnly,
     /// `mode` (wpa_supplicant)
     Mode,
+    /// `ssid` (wpa_supplicant)
+    Ssid,
+    /// `bssid` (wpa_supplicant)
+    Bssid,
+    /// `priority` (wpa_supplicant)
+    Priority,
+    /// `disabled` (wpa_supplicant)
+    Disabled,
+    /// `phase1` (wpa_supplicant)
+    Phase1,
+    /// `phase2` (wpa_supplicant)
+    Phase2,
+    /// `ca_cert2` (wpa_supplicant)
+    CaCert2,
+    /// `ca_path2` (wpa_supplicant)
+    CaPath2,
+    /// `private_key2` (wpa_supplicant)
+    PrivateKey2,
+    /// `auto_interworking` (wpa_supplicant)
+    AutoInterworking,
+    /// `interworking` (wpa_supplicant)
+    Interworking,
+    /// `load_dynamic_eap` (wpa_supplicant)
+    LoadDynamicEap,
+    /// `opensc_engine_path` (wpa_supplicant)
+    OpenscEnginePath,
+    /// `pkcs11_engine_path` (wpa_supplicant)
+    Pkcs11EnginePath,
+    /// `pkcs11_module_path` (wpa_supplicant)
+    Pkcs11ModulePath,
 }
 
 const HOSTAPD: &[Field] = &[
@@ -152,6 +182,12 @@ const GLOBAL: &[Field] = &[
     Field::CtrlInterfaceGroup,
     Field::UpdateConfig,
     Field::Pmf,
+    Field::AutoInterworking,
+    Field::Interworking,
+    Field::LoadDynamicEap,
+    Field::OpenscEnginePath,
+    Field::Pkcs11EnginePath,
+    Field::Pkcs11ModulePath,
 ];
 
 const NETWORK: &[Field] = &[
@@ -180,7 +216,62 @@ const NETWORK: &[Field] = &[
     Field::CheckCertSubject,
     Field::OweOnly,
     Field::Mode,
+    Field::Ssid,
+    Field::Bssid,
+    Field::Priority,
+    Field::Disabled,
+    Field::Phase1,
+    Field::Phase2,
+    Field::CaCert2,
+    Field::CaPath2,
+    Field::PrivateKey2,
 ];
+
+/// A set of settings, one bit for each [`Field`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct FieldSet(u128);
+
+// Every setting needs a bit, or the shift in `FieldSet::bit` would overflow. This
+// stops the compiler if there are ever more than 128 of them.
+const _: () = assert!(all_have_a_bit(HOSTAPD) && all_have_a_bit(GLOBAL) && all_have_a_bit(NETWORK));
+
+const fn all_have_a_bit(fields: &[Field]) -> bool {
+    let mut rest = fields;
+    while let [field, tail @ ..] = rest {
+        if *field as u32 >= u128::BITS {
+            return false;
+        }
+        rest = tail;
+    }
+    true
+}
+
+impl FieldSet {
+    pub(crate) const EMPTY: Self = Self(0);
+
+    const fn bit(field: Field) -> u128 {
+        1 << (field as u32)
+    }
+
+    /// Adds a setting. `false` if it was there before.
+    pub(crate) fn insert(&mut self, field: Field) -> bool {
+        let is_new = !self.contains(field);
+        self.0 |= Self::bit(field);
+        is_new
+    }
+
+    pub(crate) fn remove(&mut self, field: Field) {
+        self.0 &= !Self::bit(field);
+    }
+
+    pub(crate) const fn contains(self, field: Field) -> bool {
+        self.0 & Self::bit(field) != 0
+    }
+
+    pub(crate) const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
 
 fn find(fields: &[Field], name: &[u8]) -> Option<Field> {
     fields
@@ -261,6 +352,21 @@ impl Field {
             Self::CheckCertSubject => "check_cert_subject",
             Self::OweOnly => "owe_only",
             Self::Mode => "mode",
+            Self::Ssid => "ssid",
+            Self::Bssid => "bssid",
+            Self::Priority => "priority",
+            Self::Disabled => "disabled",
+            Self::Phase1 => "phase1",
+            Self::Phase2 => "phase2",
+            Self::CaCert2 => "ca_cert2",
+            Self::CaPath2 => "ca_path2",
+            Self::PrivateKey2 => "private_key2",
+            Self::AutoInterworking => "auto_interworking",
+            Self::Interworking => "interworking",
+            Self::LoadDynamicEap => "load_dynamic_eap",
+            Self::OpenscEnginePath => "opensc_engine_path",
+            Self::Pkcs11EnginePath => "pkcs11_engine_path",
+            Self::Pkcs11ModulePath => "pkcs11_module_path",
         }
     }
 }
@@ -301,6 +407,38 @@ mod tests {
                     assert!(!names::contains(list, field.name().as_bytes()), "{field}");
                 }
             }
+            // The other way round: no name of the lists is a setting that is judged.
+            for name in lists.iter().flat_map(|list| list.split_ascii_whitespace()) {
+                assert_eq!(find(fields, name.as_bytes()), None, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_judged_name_is_there_once() {
+        for fields in [HOSTAPD, GLOBAL, NETWORK] {
+            for field in fields {
+                let same = fields.iter().filter(|other| other.name() == field.name());
+                assert_eq!(same.count(), 1, "{field}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_setting_has_its_own_bit() {
+        for fields in [HOSTAPD, GLOBAL, NETWORK] {
+            let mut set = FieldSet::EMPTY;
+            assert!(set.is_empty());
+            for field in fields {
+                assert!(!set.contains(*field), "{field}");
+                assert!(set.insert(*field), "{field}");
+                assert!(!set.insert(*field), "{field}");
+            }
+            for field in fields {
+                set.remove(*field);
+                assert!(!set.contains(*field), "{field}");
+            }
+            assert!(set.is_empty());
         }
     }
 }

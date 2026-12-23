@@ -45,14 +45,114 @@ fn old_protocols() {
 #[test]
 fn open_and_wep() {
     let network = |more: &str| format!("network={{\nkey_mgmt=NONE\n{more}\n}}\n");
-    assert_eq!(supplicant(network("")), ["OPEN 2:1"]);
+    assert_eq!(supplicant(network("")), ["OPEN 2:1", "SSID-ANY 1:1"]);
     assert_eq!(supplicant(network("wep_key0=\"abcde\"")), ["WEP 3:1"]);
     assert_eq!(
         supplicant(network("psk=\"correct horse battery staple\"")),
-        ["OPEN-DESPITE-SETTINGS 2:1"]
+        ["OPEN-DESPITE-SETTINGS 2:1", "SSID-ANY 1:1"]
     );
     let text = with(SAE_CLIENT, "\tssid", "\twep_key0=6162636465\n\tssid");
     assert_eq!(supplicant(text), ["WEP-WITH-WPA 2:1"]);
+}
+
+#[test]
+fn networks_without_a_name() {
+    let any = ["OPEN 2:1", "SSID-ANY 1:1"];
+    for (line, expected) in [
+        ("ssid=\"\"", &any[..]),
+        ("ssid=NULL", &any),
+        ("ssid=\"example\"", &["OPEN 2:1"]),
+        ("ssid=6578616d706c65", &["OPEN 2:1"]),
+        ("ssid=P\"example\\x21\"", &["OPEN 2:1"]),
+        // One zero byte is a name.
+        ("ssid=00", &["OPEN 2:1"]),
+        ("ssid=example", &["VALUE-MALFORMED(ssid) 3:1", "OPEN 2:1"]),
+        (
+            "ssid=\"123456789012345678901234567890123\"",
+            &["VALUE-MALFORMED(ssid) 3:1", "OPEN 2:1"],
+        ),
+        ("bssid=02:00:00:00:00:01", &["OPEN 2:1"]),
+        ("bssid=any", &any),
+        ("bssid=\"\"", &any),
+        ("bssid=", &any),
+        ("bssid=02", &["VALUE-MALFORMED(bssid) 3:1", "OPEN 2:1"]),
+        // One command switches the network on.
+        ("disabled=1", &any),
+        ("mode=2", &["NOT-STATION 3:1", "OPEN 2:1"]),
+    ] {
+        let text = format!("network={{\nkey_mgmt=NONE\n{line}\n}}\n");
+        assert_eq!(supplicant(text), expected, "{line}");
+    }
+    for (lines, expected) in [
+        ("key_mgmt=OWE\nowe_only=1", &["OWE-UNAUTHENTICATED 2:1"][..]),
+        (
+            "key_mgmt=OWE\nowe_only=0",
+            &["OWE-UNAUTHENTICATED 2:1", "OWE-FALLBACK 3:1", "SSID-ANY 1:1"],
+        ),
+        (
+            "key_mgmt=IEEE8021X\neap=PWD",
+            &["DOT1X-WITHOUT-WPA 2:1", "SSID-ANY 1:1"],
+        ),
+        ("key_mgmt=SAE\nsae_password=\"correct horse battery staple\"", &[]),
+    ] {
+        let text = format!("network={{\n{lines}\nieee80211w=2\n}}\n");
+        assert_eq!(supplicant(text), expected, "{lines}");
+    }
+}
+
+#[test]
+fn priorities() {
+    let open = "network={\nssid=\"open\"\nkey_mgmt=NONE\npriority=5\n}\n";
+    let protected = |more: &str| with(SAE_CLIENT, "\tssid", &format!("\t{more}\n\tssid"));
+    // The order of the blocks does not matter.
+    let low = protected("priority=1");
+    assert_eq!(supplicant(format!("{open}{low}")), ["OPEN 3:1", "WEAK-PREFERRED 4:1"]);
+    assert_eq!(supplicant(format!("{low}{open}")), ["OPEN 10:2", "WEAK-PREFERRED 11:2"]);
+    // The lowest priority of a protected network counts.
+    let high = protected("priority=9");
+    assert_eq!(supplicant(format!("{open}{high}")), ["OPEN 3:1"]);
+    assert_eq!(
+        supplicant(format!("{open}{low}{high}")),
+        ["OPEN 3:1", "WEAK-PREFERRED 4:1"]
+    );
+    assert_eq!(supplicant(format!("{open}{}", protected("priority=5"))), ["OPEN 3:1"]);
+
+    // The default is 0.
+    assert_eq!(
+        supplicant(format!("{open}{SAE_CLIENT}")),
+        ["OPEN 3:1", "WEAK-PREFERRED 4:1"]
+    );
+    let without = with(open, "priority=5\n", "");
+    assert_eq!(supplicant(format!("{without}{SAE_CLIENT}")), ["OPEN 3:1"]);
+    assert_eq!(
+        supplicant(format!("{without}{}", protected("priority=-1"))),
+        ["OPEN 3:1", "WEAK-PREFERRED 1:1"]
+    );
+
+    // These networks do not take part.
+    assert_eq!(supplicant(format!("{open}{}", protected("disabled=1"))), ["OPEN 3:1"]);
+    assert_eq!(
+        supplicant(format!("{open}{}", protected("mode=2"))),
+        ["OPEN 3:1", "NOT-STATION 7:2"]
+    );
+    let disabled = with(open, "key_mgmt", "disabled=2\nkey_mgmt");
+    assert_eq!(supplicant(format!("{disabled}{SAE_CLIENT}")), ["OPEN 4:1"]);
+    let refused = with(open, "=5", "=high");
+    assert_eq!(
+        supplicant(format!("{refused}{SAE_CLIENT}")),
+        ["VALUE-MALFORMED(priority) 4:1", "OPEN 3:1"]
+    );
+    let owe = "network={\nssid=\"owe\"\nkey_mgmt=OWE\nieee80211w=2\n}\n";
+    assert_eq!(
+        supplicant(format!("{open}{owe}")),
+        ["OPEN 3:1", "OWE-UNAUTHENTICATED 8:2", "OWE-FALLBACK 8:2"]
+    );
+
+    let wep = with(open, "priority", "wep_key0=6162636465\npriority");
+    assert_eq!(
+        supplicant(format!("{wep}{SAE_CLIENT}")),
+        ["WEP 4:1", "WEAK-PREFERRED 5:1"]
+    );
 }
 
 #[test]
@@ -136,9 +236,11 @@ fn verification_of_the_server() {
         assert_eq!(supplicant(with(EAP_CLIENT, from, to)), expected, "{to}");
     }
     let both = format!("{ca}\n\t{name}");
+    let hash = format!("ca_cert=\"hash://server/sha256/{}\"", "0f".repeat(32));
+    assert_eq!(supplicant(with(EAP_CLIENT, &both, &hash)), NOTHING);
     assert_eq!(
         supplicant(with(EAP_CLIENT, &both, "ca_cert=\"hash://server/sha256/00\"")),
-        NOTHING
+        ["CA-UNUSABLE(ca_cert) 11:1"]
     );
     let without_method = with(EAP_CLIENT, "\teap=PEAP\n", "");
     assert_eq!(
@@ -177,11 +279,11 @@ fn blocks() {
     }
     assert_eq!(
         supplicant(format!("network={{\nkey_mgmt=NONE\n{SAE_CLIENT}")),
-        ["BLOCK-NOT-CLOSED 1:1", "OPEN 2:1"]
+        ["BLOCK-NOT-CLOSED 1:1", "OPEN 2:1", "SSID-ANY 1:1"]
     );
     assert_eq!(
         supplicant("network={\nkey_mgmt=NONE\n"),
-        ["BLOCK-NOT-CLOSED 1:1", "OPEN 2:1"]
+        ["BLOCK-NOT-CLOSED 1:1", "OPEN 2:1", "SSID-ANY 1:1"]
     );
     assert_eq!(
         supplicant(format!("cred={{\nusername=\"user\"\n}}\n{SAE_CLIENT}")),
@@ -199,7 +301,43 @@ fn blocks() {
 fn every_network_is_judged_by_itself() {
     assert_eq!(
         supplicant(format!("{SAE_CLIENT}network={{\nkey_mgmt=NONE\n}}\n{SAE_CLIENT}")),
-        ["OPEN 8:2"]
+        ["OPEN 8:2", "SSID-ANY 7:2"]
+    );
+}
+
+#[test]
+fn networks_from_credentials() {
+    let cred = "cred={\nusername=\"user\"\n}\n";
+    for (settings, expected) in [
+        ("interworking=1\nauto_interworking=1", &["JOINS-BY-CREDENTIAL 5:0"][..]),
+        ("auto_interworking=1\ninterworking=1", &["JOINS-BY-CREDENTIAL 4:0"]),
+        ("auto_interworking=1", &[]),
+        ("interworking=1", &[]),
+        ("auto_interworking=1\ninterworking=0", &[]),
+        (
+            "interworking=1\nauto_interworking=1\nauto_interworking=0",
+            &["SETTING-REPEATED(auto_interworking) 6:0"],
+        ),
+        (
+            "interworking=1\nauto_interworking=2",
+            &["VALUE-MALFORMED(auto_interworking) 5:0"],
+        ),
+    ] {
+        let mut expected = expected.to_vec();
+        expected.insert(0, "BLOCK-NOT-JUDGED 1:0");
+        let text = format!("{cred}{settings}\n{SAE_CLIENT}");
+        assert_eq!(supplicant(text), expected, "{settings}");
+    }
+    let settings = "interworking=1\nauto_interworking=1\n";
+    assert_eq!(
+        supplicant(format!("{settings}{cred}{SAE_CLIENT}")),
+        ["BLOCK-NOT-JUDGED 3:0", "JOINS-BY-CREDENTIAL 2:0"]
+    );
+    assert_eq!(supplicant(format!("{settings}{SAE_CLIENT}")), NOTHING);
+    // Another kind of block.
+    assert_eq!(
+        supplicant(format!("{settings}identity={{\n}}\n{SAE_CLIENT}")),
+        ["BLOCK-NOT-JUDGED 3:0"]
     );
 }
 
@@ -214,7 +352,30 @@ fn global_settings() {
         ("ctrl_interface_group=netdev", &["CONTROL-GROUP 1:0"]),
         ("country=XX", &[]),
         ("country =XX", &["KEY-SPACES 1:0"]),
-        ("load_dynamic_eap=/lib/example.so", &["SETTING-NOT-JUDGED 1:0"]),
+        ("load_dynamic_eap=/lib/example.so", &["LIBRARY-PATH(load_dynamic_eap) 1:0"]),
+        // Every line loads another file.
+        (
+            "load_dynamic_eap=/lib/a.so\nload_dynamic_eap=/tmp/b.so",
+            &[
+                "LIBRARY-PATH(load_dynamic_eap) 1:0",
+                "LIBRARY-PATH-WRITABLE(load_dynamic_eap) 2:0",
+            ],
+        ),
+        (
+            "opensc_engine_path=/home/user/example.so",
+            &["LIBRARY-PATH-WRITABLE(opensc_engine_path) 1:0"],
+        ),
+        (
+            "pkcs11_engine_path=/usr/lib/a.so\npkcs11_engine_path=/usr/lib/b.so",
+            &[
+                "LIBRARY-PATH(pkcs11_engine_path) 1:0",
+                "SETTING-REPEATED(pkcs11_engine_path) 2:0",
+                "LIBRARY-PATH(pkcs11_engine_path) 2:0",
+            ],
+        ),
+        ("pkcs11_module_path=example.so", &["LIBRARY-PATH(pkcs11_module_path) 1:0"]),
+        ("p2p_go_intent=7", &["SETTING-NOT-JUDGED 1:0"]),
+        ("p2p_go_intend=7", &["KEY-UNKNOWN 1:0"]),
         ("psk=\"password\"", &["KEY-UNKNOWN 1:0"]),
         ("pmf=1\npmf=2", &["SETTING-REPEATED(pmf) 2:0"]),
     ] {
@@ -226,7 +387,11 @@ fn global_settings() {
 fn settings_of_a_network() {
     for (line, expected) in [
         ("scan_ssid=1", &[][..]),
-        ("phase2=\"auth=MSCHAPV2\"", &["SETTING-NOT-JUDGED 2:1"]),
+        // Without 802.1X, these have no effect.
+        ("phase2=\"auth=MSCHAPV2\"", &[]),
+        ("phase1=\"allow_canned_success=1 made_up=1\"", &[]),
+        ("phase1=allow_canned_success=1", &["VALUE-MALFORMED(phase1) 2:1"]),
+        ("p2p_client_list=02:00:00:00:00:01", &["SETTING-NOT-JUDGED 2:1"]),
         ("made_up=1", &["KEY-UNKNOWN 2:1"]),
         ("wpa_passphrase=x", &["KEY-UNKNOWN 2:1"]),
         ("scan_ssid = 1", &["KEY-SPACES 2:1"]),

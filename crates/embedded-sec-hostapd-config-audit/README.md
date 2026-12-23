@@ -77,6 +77,13 @@ The text that you pass in still contains the secrets. The crate does not erase i
 | `HCA-WPS`, `HCA-AP-PIN-…` | `wps_state=0`, remove `ap_pin` | devices without a keyboard can no longer be added by WPS |
 | `HCA-CLIENTS-NOT-ISOLATED` | `ap_isolate=1` for guests | clients no longer reach each other, for example a printer, or this device if it is a client |
 | `HCA-CA-MISSING` | `ca_cert` with the authority of the login server, then `domain_match` | a wrong certificate or name stops the login. Get both from the operator of the network, not from the network itself |
+| `HCA-CA-UNUSABLE` | the right hash, or `ca_cert` with a file and `domain_match` | **do not remove the line.** The login would then work, and nobody would check the server |
+| `HCA-INNER-PLAINTEXT-UNVERIFIED` | first `ca_cert` and `domain_match`, then `phase2` with the method that the operator names | a method that the server does not offer stops the login |
+| `HCA-INNER-CA-MISSING` | `ca_cert2` with the authority of the inner server | a wrong certificate stops the login |
+| `HCA-TLS-OLD`, `HCA-TLS-CHECK-WEAK` | remove the word from `phase1` or `phase2` | a server that knows only old TLS, or with an expired certificate, no longer works. A device without a battery-backed clock may need the time first, because at start all certificates look invalid to it |
+| `HCA-INNER-AUTH-OFF`, `HCA-CANNED-SUCCESS`, `HCA-PAC-UNAUTHENTICATED` | remove the word; for EAP-FAST `fast_provisioning=2` or a PAC file from the operator | a server that depends on it no longer works |
+| `HCA-SSID-ANY` | `ssid` with the name of the network | other open networks are no longer joined |
+| `HCA-WEAK-PREFERRED` | a higher `priority` for the protected network | the client changes the network |
 
 ## Findings
 
@@ -94,7 +101,7 @@ The severities are this crate's own. High: strangers can read the traffic, join,
 | `HCA-KEY-SPACES` | Medium | white space around the name, as in `wpa = 2`; the setting has no effect |
 | `HCA-KEY-UNKNOWN` | Low | the crate does not know the setting |
 | `HCA-SETTING-NOT-JUDGED` | Info | the setting concerns security, but the crate does not judge it |
-| `HCA-SETTING-REPEATED` | Medium | replaces an earlier value. The last one counts |
+| `HCA-SETTING-REPEATED` | Medium | replaces an earlier value. The last one counts. Not for `load_dynamic_eap`, of which each line loads another file |
 | `HCA-VALUE-MALFORMED` | Medium | the program refuses the value |
 | `HCA-VALUE-RANGE` | Medium | number without a documented meaning |
 | `HCA-VALUE-NOT-JUDGED` | Low | valid, but not judged, such as `DPP` |
@@ -151,8 +158,28 @@ The severities are this crate's own. High: strangers can read the traffic, join,
 | `HCA-CA-MISSING` | High | a method with certificates, but neither `ca_cert` nor `ca_path` |
 | `HCA-SERVER-NAME-MISSING` | Medium | none of `domain_match`, `domain_suffix_match`, `subject_match`, `altsubject_match`, `check_cert_subject`. Not needed with `ca_cert="hash://server/…"` |
 | `HCA-EAP-METHOD-WEAK` | High | MD5, MSCHAPV2, LEAP, OTP or GTC as the outer method: no certificate protects the login |
+| `HCA-SSID-ANY` | High | neither `ssid` nor `bssid`, and the block accepts a network without WPA: `key_mgmt` with `NONE` and no WEP key, with `IEEE8021X`, or with `OWE` and no `owe_only=1`. In addition to the finding about the missing encryption. A block without a name but with WPA only never matches such a network |
+| `HCA-WEAK-PREFERRED` | Medium | a network with `NONE` or `IEEE8021X` has a higher `priority` than some protected network. The order of the blocks does not matter |
+| `HCA-JOINS-BY-CREDENTIAL` | Low | `auto_interworking=1`, `interworking=1` and a `cred` block: networks that no block names can be joined |
+| `HCA-LIBRARY-PATH` | Info | `load_dynamic_eap`, `opensc_engine_path`, `pkcs11_engine_path` or `pkcs11_module_path` loads program code. Check who can write the file |
+| `HCA-LIBRARY-PATH-WRITABLE` | Medium | the same with a path in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/user` or `/home`, with `..`, or relative to the working directory. A name without `/` is Info, because the system looks for it in its own directories |
 
-A WPA3-only access point with `rsn_pairwise=CCMP`, `ieee80211w=2`, `ap_isolate=1` and a long password gives no finding, nor does a client block with SAE and `ieee80211w=2`. **No finding does not mean secure.**
+The next ones concern a login with 802.1X. `phase1` and `phase2` are searched for words at any position, as the program does it, also if the text is written with escapes or as hexadecimal digits.
+
+| Code | Severity | When |
+|---|---|---|
+| `HCA-CA-UNUSABLE` | Medium | `ca_cert` or `ca_cert2` begins with `probe://`, or with `hash://` but not `hash://server/sha256/` and 64 hexadecimal digits. Every login fails. Correct it; do not remove the check |
+| `HCA-INNER-PLAINTEXT-UNVERIFIED` | High | the login inside the tunnel can use PAP, GTC or OTP, which send the password as it is, and nobody checks the server |
+| `HCA-INNER-PLAINTEXT` | Info | the same with `ca_cert` or `ca_path`. The login server sees the password. Also if `phase2` names no method for this tunnel, because the server then chooses, and always for TEAP |
+| `HCA-INNER-CA-MISSING` | Medium | an inner method with TLS, but neither `ca_cert2` nor `ca_path2` |
+| `HCA-TLS-OLD` | Medium | `tls_disable_tlsv1_0=0` or `tls_disable_tlsv1_1=0`, also next to `=1`; or `tls_disable_tlsv1_2=1` without `tls_disable_tlsv1_3=0`. In `phase2` only with an inner method with TLS |
+| `HCA-TLS-CHECK-WEAK` | Medium | `tls_disable_time_checks=1`, `tls_allow_md5=1` or `allow_unsafe_renegotiation=1` |
+| `HCA-CANNED-SUCCESS` | Medium | `allow_canned_success=1`: a success message counts without a login |
+| `HCA-INNER-AUTH-OFF` | Medium | `phase2_auth=0` with PEAP |
+| `HCA-PAC-UNAUTHENTICATED` | Medium | `fast_provisioning` or `teap_provisioning` is odd, such as 1 or 3, and the method is allowed |
+| `HCA-IDENTITY-CLEAR` | Info | a method with a tunnel and `identity`, but no `anonymous_identity`. An empty one is enough |
+
+A WPA3-only access point with `rsn_pairwise=CCMP`, `ieee80211w=2`, `ap_isolate=1` and a long password gives no finding. Nor does a client block with SAE and `ieee80211w=2`, or one with PEAP, `ca_cert`, `domain_match`, `phase2="auth=MSCHAPV2"`, `anonymous_identity`, `ieee80211w=2` and only RSN and CCMP. **No finding does not mean secure.**
 
 ## Limitations
 
@@ -160,6 +187,8 @@ The rules follow the source of hostap at commit `6eb51e8f189b661bb0aeea3c9674ca4
 
 - **Build options decide which settings exist.** The crate knows the settings of all options except the testing ones. It does not report that your build refuses `SAE`, WEP, WPS or another optional setting.
 - **Defaults depend on the build.** With `CONFIG_NO_TKIP`, TKIP is neither a default nor accepted. `HCA-TKIP-DEFAULT` and `HCA-LEGACY-DEFAULT` then do not apply. An explicit CCMP is right in both cases.
+- **Defaults depend on the version, and the text does not name it.** PEAP requires the inner login by default since 2.11; before, `phase2_auth` does not exist. Without that word the crate says nothing about it. Whether TLS 1.0 and 1.1 are allowed without a word in `phase1` depends on the TLS library and the policy of the system. `teap_provisioning` exists in 2.9 to 2.11 and is gone in 2.12.
+- The words of `phase1` about TLS and the forms of `ca_cert` were read in the code for OpenSSL. `tls_allow_md5` has an effect only with other TLS libraries.
 - Newer or patched versions, such as those of router vendors, have settings that the crate reports as unknown.
 - OpenWrt writes `hostapd.conf` itself from `/etc/config/wireless`. Audit the generated file, and make changes in the original.
 
@@ -175,7 +204,10 @@ Where the crate reads a text differently:
 | `network={` inside a block that is not closed | error inside this block | starts a new block |
 | `network = {` | unknown setting; the lines after it are read as global settings | contents skipped until `}` |
 | NUL byte at the start of a line in `wpa_supplicant.conf` | also skips the next line | skips this line only |
-| `ca_cert=""` and other empty texts | an empty name | like a missing setting |
+| `ca_cert=""` and other empty texts, except `anonymous_identity` | an empty name | like a missing setting |
+| `phase2` that the method refuses, such as `auth=PAP` with PEAP | accepts the file; the login fails | `HCA-VALUE-MALFORMED` |
+| `ieee80211w=2` in an open block | does not join a network without WPA | judged as an open network |
+| `bssid_accept` without `ssid` | joins only these access points | `HCA-SSID-ANY` as without it |
 | Empty `sae_password=` | documented to clear the list; the code read adds an empty password | reported as weak |
 | `\|pk=` in `sae_password` | an option only in builds with SAE-PK | always the end of the password |
 | Options of `sae_password` in an unusual order, such as `\|id=` before `\|mac=` | some of them become a part of the password | the password ends at the first option |
@@ -188,23 +220,29 @@ Not judged:
 - MAC address filters (`macaddr_acl`) and hidden SSIDs. They do not protect a network: addresses and names can be recorded and copied.
 - `auth_algs`, `sae_pwe`, `sae_require_mfp`, `beacon_prot`, `transition_disable`, `owe_transition_*` and the group settings of SAE and OWE. They are accepted without a finding, except `sae_groups`.
 - Files that the text names, included certificates, and who may read the configuration file. It contains secrets and should be readable for root only.
-- The inner login method (`phase2`), TLS options (`phase1`), the integrated EAP and RADIUS server, FILS, FT keys, DPP, MACsec, `security_profiles` and `rsn_override_*`: `HCA-SETTING-NOT-JUDGED`. EAP passwords in `password` are not rated and give no finding.
-- Misspelled names that begin like a group of radio or service settings: `acs_`, `afc_`, `airtime_`, `eht_`, `he_`, `hs20`, `reg_`, `tx_queue_`, `vht_`, `wme_ac_` and `wmm_ac_` in `hostapd.conf`; `p2p_`, `tx_queue_` and `wmm_ac_` in `wpa_supplicant.conf`. The crate knows only the beginning and gives no finding.
+- The integrated EAP and RADIUS server, FILS, FT keys, DPP, MACsec, Wi-Fi Direct (`p2p_*`), `security_profiles` and `rsn_override_*`: `HCA-SETTING-NOT-JUDGED`. The same for words of `phase1` and `phase2` that are not in the tables above and not known as harmless, such as `crypto_binding`, and for the names of the inner server (`domain_match2` and others).
+- EAP passwords in `password` are not rated and give no finding, nor does the fact that the file contains secrets.
+- **A login block without `eap`** allows every method of the build, also outer ones without a certificate. The crate then judges PEAP, EAP-TTLS and EAP-FAST, but gives no finding about the missing `eap`. Always set it.
+- `phase1`, `phase2` and the inner certificates of a block without 802.1X. They have no effect there.
+- `ocsp`, `openssl_ciphers`, `eap_workaround` and the machine credentials of TEAP (`machine_*`).
+- Who can write the files behind the library paths. The crate knows only the path.
+- Misspelled names that begin like a group of radio or service settings: `acs_`, `afc_`, `airtime_`, `eht_`, `he_`, `hs20`, `reg_`, `tx_queue_`, `vht_`, `wme_ac_` and `wmm_ac_` in `hostapd.conf`; `tx_queue_` and `wmm_ac_` in `wpa_supplicant.conf`. The crate knows only the beginning and gives no finding.
 - `bridge_hairpin`, `per_sta_vif` and the rules of the bridge. With them clients may reach each other in spite of `ap_isolate=1`.
 - Refused values of settings without influence on the judgement, such as `channel`.
 - A missing passphrase or SAE password if a PSK file or RADIUS is configured; for a client, a passphrase that is entered at run time or a `psk_list` (`HCA-SECRET-MISSING` is reported).
 - EAP-FAST with a PAC and without `ca_cert` gives `HCA-CA-MISSING`, although the PAC can authenticate the server.
-- `disabled=1`: the network is judged like the others.
+- `disabled=1`: the network is judged like the others, because one command switches it on. Only for `HCA-WEAK-PREFERRED` it does not count, and neither does a block whose `mode` is not 0. `HCA-SSID-ANY` is not given for such a `mode`.
+- `HCA-WEAK-PREFERRED` compares `priority` only. A client with `ap_scan=2` tries the networks in another way, and inside a group of equal priority the program looks at security and signal. An OWE block without `owe_only=1` counts on neither side.
 - `blob-base64-…` blocks are skipped without a finding. They hold certificates and keys.
 - The band is known only from `op_class`, not from `channel` or `hw_mode`.
 
 ## Resource use (estimates, not measurements)
 
-About 12 bytes per finding, so `Findings<32>` needs about 400 bytes on a 32-bit target, and about 300 bytes of stack besides. The names of settings take 12 KB of flash. No heap, no recursion. Work is linear in the text; each unknown name is compared with a few hundred known ones. The text of `wpa_supplicant.conf` is read twice.
+About 12 bytes per finding, so `Findings<32>` needs about 400 bytes on a 32-bit target, and about 500 bytes of stack besides. The names of settings take 13 KB of flash. No heap, no recursion. Work is linear in the text; each unknown name is compared with a few hundred known ones, and each `phase1` and `phase2`, at most 1999 bytes, is searched for about 20 words. The text of `wpa_supplicant.conf` is read twice.
 
 ## Reused and new
 
-Reused: nothing at run time. The behaviour of the two parsers was read in hostap (BSD-3-Clause) and described anew; no code or text was copied. New: the rules, the ratings and the redaction. `wireguard-config-audit` in this repository was the model for the structure. `shuli-ap`, `wifi-ctrl`, `lanfold` and `wifi-station` were examined and do not judge a configuration; see `specifications/hostapd-config-audit.md`.
+Reused: nothing at run time. The behaviour of the two parsers was read in hostap (BSD-3-Clause) and described anew; no code or text was copied. New: the rules, the ratings and the redaction. `wireguard-config-audit` in this repository was the model for the structure. `shuli-ap`, `wifi-ctrl`, `lanfold` and `wifi-station` were examined and do not judge a configuration; see `specifications/hostapd-config-audit.md`, and `specifications/wpa-supplicant-config-audit.md` for the facts about logins.
 
 ## License
 

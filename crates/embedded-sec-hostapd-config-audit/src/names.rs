@@ -102,16 +102,25 @@ pub(crate) const HOSTAPD_NEUTRAL: &str = "
 
 /// Global settings of wpa_supplicant that concern security but are not judged.
 pub(crate) const GLOBAL_NOT_JUDGED: &str = "
-    ap_isolate auto_interworking cert_in_cb config_methods dik dpp_config_processing
-    ext_password_backend load_dynamic_eap opensc_engine_path openssl_ciphers
-    pbc_in_m1 pcsc_pin pkcs11_engine_path pkcs11_module_path
+    ap_isolate cert_in_cb config_methods dik dpp_config_processing
+    ext_password_backend openssl_ciphers
+    p2p_6ghz_disable p2p_add_cli_chan p2p_assisted_dfs_chan_enable p2p_bootstrap_methods
+    p2p_chan_switch_req_enable p2p_cli_probe p2p_comeback_after p2p_device_persistent_mac_addr
+    p2p_device_random_mac_addr p2p_disabled p2p_go_ctwindow p2p_go_edmg
+    p2p_go_freq_change_policy p2p_go_he p2p_go_ht40 p2p_go_intent p2p_go_max_inactivity
+    p2p_go_vht p2p_group_idle p2p_ignore_shared_freq p2p_interface_random_mac_addr
+    p2p_intra_bss p2p_listen_channel p2p_listen_reg_class p2p_no_go_freq p2p_no_group_iface
+    p2p_oper_channel p2p_oper_reg_class p2p_optimize_listen_chan p2p_pasn_type
+    p2p_passphrase_len p2p_pref_chan p2p_reg_info p2p_search_delay p2p_ssid_postfix
+    p2p_twt_power_mgmt
+    pbc_in_m1 pcsc_pin
     rsn_overriding sae_check_mfp sae_groups security_profiles wps_cred_add_sae
     wps_cred_processing wps_nfc_dev_pw wps_nfc_dev_pw_id wps_nfc_dh_privkey
     wps_nfc_dh_pubkey";
 
 /// Global settings of wpa_supplicant without influence on the judgement.
 pub(crate) const GLOBAL_NEUTRAL: &str = "
-    p2p_* tx_queue_* wmm_ac_*
+    tx_queue_* wmm_ac_*
     access_network_type ap_assocresp_elements ap_scan ap_vendor_elements auto_uuid autoscan
     beacon_int bgscan bss_expiration_age bss_expiration_scan_count bss_max_count
     coloc_intf_reporting country device_name device_type dik_cipher disable_btm
@@ -123,7 +132,7 @@ pub(crate) const GLOBAL_NEUTRAL: &str = "
     filter_ssids freq_list fst_group_id fst_llt fst_priority ft_prepend_pmkid ftm_initiator
     ftm_responder gas_address3 gas_rand_addr_lifetime gas_rand_mac_addr
     go_access_network_type go_internet go_interworking go_venue_group go_venue_type hessid
-    hs20 ignore_old_scan_res initial_freq_list interworking ip_addr_end ip_addr_go
+    hs20 ignore_old_scan_res initial_freq_list ip_addr_end ip_addr_go
     ip_addr_mask ip_addr_start key_mgmt_offload mac_addr manufacturer max_num_sta
     max_peer_links mbo_cell_capa mesh_fwding mesh_max_inactivity mld_force_single_link
     model_name model_number no_ctrl_interface non_pref_chan oce okc os_version pasn_groups
@@ -136,22 +145,22 @@ pub(crate) const GLOBAL_NEUTRAL: &str = "
 
 /// Settings of a network block that concern security but are not judged.
 pub(crate) const NETWORK_NOT_JUDGED: &str = "
-    altsubject_match2 ca_cert2 ca_cert_id ca_cert_id2 ca_path2 check_cert_subject2
+    altsubject_match2 ca_cert_id ca_cert_id2 check_cert_subject2
     domain_match2 domain_suffix_match2 dpp_connector dpp_csign dpp_netaccesskey dpp_pp_key
     eap_over_auth_frame machine_altsubject_match machine_ca_cert machine_ca_cert_id
     machine_ca_path machine_check_cert_subject machine_domain_match
     machine_domain_suffix_match machine_password machine_phase2 machine_subject_match
     macsec_integ_only macsec_policy macsec_replay_protect mixed_cell mka_cak mka_ckn
-    openssl_ciphers openssl_ecdh_curves openssl_sigalgs pac_file phase1 phase2 psk_list
-    rsn_overriding security_profiles subject_match2";
+    openssl_ciphers openssl_ecdh_curves openssl_sigalgs p2p2_client_list p2p_client_list
+    pac_file psk_list rsn_overriding security_profiles subject_match2";
 
 /// Settings of a network block without influence on the judgement.
 pub(crate) const NETWORK_NEUTRAL: &str = "
     acs alt_sae_password_ids always_use_proxy_arp ampdu_density ampdu_factor
-    ap_max_inactivity auth_alg beacon_int beacon_prot bg_scan_period bgscan bssid
+    ap_max_inactivity auth_alg beacon_int beacon_prot bg_scan_period bgscan
     bssid_accept bssid_blacklist bssid_hint bssid_ignore bssid_whitelist cert_id cert_id2
     client_cert client_cert2 disable_eht disable_he disable_ht disable_ht40 disable_ldpc
-    disable_max_amsdu disable_pmksa_caching disable_sgi disable_uhr disable_vht disabled
+    disable_max_amsdu disable_pmksa_caching disable_sgi disable_uhr disable_vht
     dot11MeshConfirmTimeout dot11MeshHoldingTimeout dot11MeshMaxRetries
     dot11MeshRetryTimeout dpp_connector_privacy dpp_netaccesskey_expiry dpp_pfs
     drop_unicast_ip_in_l2_multicast dtim_period eap_workaround eapol_flags edmg_channel
@@ -164,11 +173,11 @@ pub(crate) const NETWORK_NEUTRAL: &str = "
     machine_private_key_passwd macsec_csindex macsec_icv_indicator macsec_offload
     macsec_port macsec_replay_window max_idle max_oper_chwidth mem_only_psk
     mesh_basic_rates mesh_fwding mesh_rssi_threshold mka_priority multi_ap_backhaul_sta
-    multi_ap_profile no_auto_peer ocsp ocsp2 owe_group owe_ptk_workaround p2p2_client_list
-    p2p_client_list pasn_groups pbss pcsc peerkey pin pin2 pmksa_privacy priority
-    private_key private_key2 private_key2_passwd private_key_passwd proactive_key_caching
+    multi_ap_profile no_auto_peer ocsp ocsp2 owe_group owe_ptk_workaround
+    pasn_groups pbss pcsc peerkey pin pin2 pmksa_privacy
+    private_key private_key2_passwd private_key_passwd proactive_key_caching
     roaming_consortium_selection rx_stbc sae_password_id sae_password_id_change sae_pk
-    sae_pwe scan_freq scan_ssid sim_num ssid ssid_protection transition_disable tx_stbc
+    sae_pwe scan_freq scan_ssid sim_num ssid_protection transition_disable tx_stbc
     update_identifier vht vht_capa vht_capa_mask vht_center_freq1 vht_center_freq2
     vht_rx_mcs_nss_1 vht_rx_mcs_nss_2 vht_rx_mcs_nss_3 vht_rx_mcs_nss_4 vht_rx_mcs_nss_5
     vht_rx_mcs_nss_6 vht_rx_mcs_nss_7 vht_rx_mcs_nss_8 vht_tx_mcs_nss_1 vht_tx_mcs_nss_2
@@ -215,6 +224,35 @@ mod tests {
             for name in first.split_ascii_whitespace() {
                 assert!(!contains(second, name.as_bytes()), "{name}");
             }
+            for name in second.split_ascii_whitespace() {
+                assert!(!contains(first, name.as_bytes()), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_name_is_in_its_list_once() {
+        for list in [
+            HOSTAPD_NOT_JUDGED,
+            HOSTAPD_NEUTRAL,
+            GLOBAL_NOT_JUDGED,
+            GLOBAL_NEUTRAL,
+            NETWORK_NOT_JUDGED,
+            NETWORK_NEUTRAL,
+        ] {
+            for name in list.split_ascii_whitespace() {
+                let same = list.split_ascii_whitespace().filter(|other| *other == name);
+                assert_eq!(same.count(), 1, "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn settings_of_wifi_direct_are_known_one_by_one() {
+        assert!(contains(GLOBAL_NOT_JUDGED, b"p2p_go_intent"));
+        assert!(contains(NETWORK_NOT_JUDGED, b"p2p_client_list"));
+        for list in [GLOBAL_NOT_JUDGED, GLOBAL_NEUTRAL] {
+            assert!(!contains(list, b"p2p_go_intend"));
         }
     }
 }

@@ -226,6 +226,47 @@ pub enum FindingKind {
     ServerNameMissing,
     /// A login method that does not authenticate the server.
     EapMethodWeak,
+
+    /// The block names no network and accepts one without WPA, so the client joins any
+    /// network of that kind, whoever offers it.
+    SsidAny,
+    /// A network without WPA has a higher `priority` than a protected one. While both
+    /// are in reach, the client tries the unprotected one first.
+    WeakPreferred,
+    /// `auto_interworking` selects networks from `cred` blocks, also those that no
+    /// `network` block names.
+    JoinsByCredential,
+    /// The program loads code from this file. Only root should be able to replace it.
+    LibraryPath(Field),
+    /// The program loads code from a place where other users can usually write.
+    LibraryPathWritable(Field),
+    /// The value makes every login fail: `probe://`, or `hash://` in a wrong form. A
+    /// removed line would make the login work without a check of the server, so
+    /// correct the value.
+    CaUnusable(Field),
+    /// The login inside the tunnel uses certificates, but neither `ca_cert2` nor
+    /// `ca_path2` is set. The inner server is not verified.
+    InnerCaMissing,
+    /// TLS 1.0 or 1.1 is switched on for the login, or nothing newer is left.
+    TlsOld(Field),
+    /// A check of the TLS connection is relaxed: expired certificates, signatures with
+    /// MD5 or unsafe renegotiation are accepted.
+    TlsCheckRelaxed(Field),
+    /// A success message counts without a login. This is meant for cable.
+    CannedSuccess,
+    /// PEAP does not need a login inside the tunnel. A server that nobody checked can
+    /// leave it out.
+    InnerAuthOff,
+    /// The password may be sent as it is inside the tunnel, and nobody checks who is at
+    /// its other end.
+    InnerPlaintextUnverified,
+    /// The password may be sent as it is inside the tunnel. The verified server sees it.
+    InnerPlaintext,
+    /// The key for later logins (PAC) may come from a server that was not checked.
+    PacUnauthenticated,
+    /// The login name is sent before the tunnel exists, because there is no
+    /// `anonymous_identity`.
+    IdentityClear,
 }
 
 impl FindingKind {
@@ -428,6 +469,73 @@ impl FindingKind {
                 "HCA-EAP-METHOD-WEAK",
                 "login method does not authenticate the server",
             ),
+            Self::SsidAny => (
+                High,
+                "HCA-SSID-ANY",
+                "no ssid, any network without WPA is joined",
+            ),
+            Self::WeakPreferred => (
+                Medium,
+                "HCA-WEAK-PREFERRED",
+                "network without WPA is preferred to a protected one",
+            ),
+            Self::JoinsByCredential => (
+                Low,
+                "HCA-JOINS-BY-CREDENTIAL",
+                "networks are joined because of a cred block",
+            ),
+            Self::LibraryPath(_) => (
+                Info,
+                "HCA-LIBRARY-PATH",
+                "program code is loaded from this file",
+            ),
+            Self::LibraryPathWritable(_) => (
+                Medium,
+                "HCA-LIBRARY-PATH-WRITABLE",
+                "program code is loaded from a place where others can write",
+            ),
+            Self::CaUnusable(_) => (
+                Medium,
+                "HCA-CA-UNUSABLE",
+                "every login fails, correct the value but do not remove the check",
+            ),
+            Self::InnerCaMissing => (
+                Medium,
+                "HCA-INNER-CA-MISSING",
+                "server of the inner login is not verified",
+            ),
+            Self::TlsOld(_) => (Medium, "HCA-TLS-OLD", "TLS 1.0 or 1.1 is allowed"),
+            Self::TlsCheckRelaxed(_) => (
+                Medium,
+                "HCA-TLS-CHECK-WEAK",
+                "a check of the TLS connection is relaxed",
+            ),
+            Self::CannedSuccess => (
+                Medium,
+                "HCA-CANNED-SUCCESS",
+                "success without a login is accepted",
+            ),
+            Self::InnerAuthOff => (
+                Medium,
+                "HCA-INNER-AUTH-OFF",
+                "login inside the tunnel is not required",
+            ),
+            Self::InnerPlaintextUnverified => (
+                High,
+                "HCA-INNER-PLAINTEXT-UNVERIFIED",
+                "an unverified server can get the password itself",
+            ),
+            Self::InnerPlaintext => (
+                Info,
+                "HCA-INNER-PLAINTEXT",
+                "the login server can get the password itself",
+            ),
+            Self::PacUnauthenticated => (
+                Medium,
+                "HCA-PAC-UNAUTHENTICATED",
+                "key for later logins is accepted from an unverified server",
+            ),
+            Self::IdentityClear => (Info, "HCA-IDENTITY-CLEAR", "login name is sent in clear"),
         }
     }
 
@@ -455,7 +563,12 @@ impl FindingKind {
             | Self::SecretExample(field)
             | Self::SecretWeak(field)
             | Self::SecretNotJudged(field)
-            | Self::SecretMissing(field) => Some(field),
+            | Self::SecretMissing(field)
+            | Self::LibraryPath(field)
+            | Self::LibraryPathWritable(field)
+            | Self::CaUnusable(field)
+            | Self::TlsOld(field)
+            | Self::TlsCheckRelaxed(field) => Some(field),
             _ => None,
         }
     }
@@ -516,7 +629,7 @@ impl fmt::Display for Finding {
 /// Findings beyond `N` are counted in [`dropped`](Self::dropped) and still
 /// influence [`highest_severity`](Self::highest_severity). Findings about single
 /// lines come in reading order. Those that need a whole network follow where that
-/// network ends.
+/// network ends, and those that need the whole text come last.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Findings<const N: usize> {
     items: [Option<Finding>; N],
@@ -646,6 +759,18 @@ mod tests {
             (FindingKind::CaMissing, FindingKind::ServerNameMissing),
             (FindingKind::ApPinExample, FindingKind::ApPinStatic),
             (FindingKind::ApPinStatic, FindingKind::ApPinLocked),
+            (FindingKind::SsidAny, FindingKind::Open),
+            (FindingKind::Open, FindingKind::WeakPreferred),
+            (FindingKind::CaMissing, FindingKind::CaUnusable(Field::CaCert)),
+            (FindingKind::CaMissing, FindingKind::InnerCaMissing),
+            (
+                FindingKind::InnerPlaintextUnverified,
+                FindingKind::InnerPlaintext,
+            ),
+            (
+                FindingKind::LibraryPathWritable(Field::LoadDynamicEap),
+                FindingKind::LibraryPath(Field::LoadDynamicEap),
+            ),
         ] {
             assert!(less.severity() >= more.severity(), "{less:?} {more:?}");
         }
@@ -711,6 +836,21 @@ mod tests {
             FindingKind::CaMissing,
             FindingKind::ServerNameMissing,
             FindingKind::EapMethodWeak,
+            FindingKind::SsidAny,
+            FindingKind::WeakPreferred,
+            FindingKind::JoinsByCredential,
+            FindingKind::LibraryPath(Field::LoadDynamicEap),
+            FindingKind::LibraryPathWritable(Field::LoadDynamicEap),
+            FindingKind::CaUnusable(Field::CaCert),
+            FindingKind::InnerCaMissing,
+            FindingKind::TlsOld(Field::Phase1),
+            FindingKind::TlsCheckRelaxed(Field::Phase1),
+            FindingKind::CannedSuccess,
+            FindingKind::InnerAuthOff,
+            FindingKind::InnerPlaintextUnverified,
+            FindingKind::InnerPlaintext,
+            FindingKind::PacUnauthenticated,
+            FindingKind::IdentityClear,
         ];
         for (index, kind) in all.iter().enumerate() {
             assert!(kind.code().starts_with("HCA-"));
