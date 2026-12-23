@@ -18,7 +18,8 @@ pub enum ScanOutcome {
     /// Only `SHT_DYNSYM` tables were available. They list symbols used for dynamic linking,
     /// so a name that is defined and used inside the file may be missing from them.
     DynamicOnly,
-    /// A symbol table, its string table or the section header table is unreadable.
+    /// A symbol table, its string table, a symbol name or the section header table is
+    /// unreadable.
     Unreadable,
     /// The symbol budget or the section header limit stopped the search.
     BudgetExhausted,
@@ -48,7 +49,7 @@ pub struct SymbolSearch<const N: usize> {
     pub outcome: ScanOutcome,
 }
 
-/// Bytes and stride of one symbol table plus its string table.
+/// Bytes and entry size of one symbol table plus its string table.
 struct SymbolTable<'a> {
     symbols: Reader<'a>,
     strings: &'a [u8],
@@ -59,7 +60,13 @@ struct SymbolTable<'a> {
 impl<'a> SymbolTable<'a> {
     fn open(elf: &ElfFile<'a>, section: &SectionHeader) -> Option<Self> {
         let header = elf.header();
-        if section.flags.compressed() || section.entsize < u64::from(header.class.symbol_size()) {
+        // The gABI fixes the size of a symbol. Any other entry size, or bytes that do not fill
+        // an entry, could hide symbols, and the search would then claim they are absent.
+        let entry_size = u64::from(header.class.symbol_size());
+        if section.flags.compressed()
+            || section.entsize != entry_size
+            || section.size.checked_rem(entry_size) != Some(0)
+        {
             return None;
         }
         let symbols = elf.section_data(section)?;
@@ -70,14 +77,23 @@ impl<'a> SymbolTable<'a> {
         Some(Self {
             symbols: Reader::new(symbols, header.endian),
             strings: elf.section_data(&linked)?,
-            entry_size: section.entsize,
-            count: section.size.checked_div(section.entsize)?,
+            entry_size,
+            count: section.size.checked_div(entry_size)?,
         })
     }
 
     /// `st_name` of entry `index`; it is the first field in both classes.
     fn name_offset(&self, index: u64) -> Option<u32> {
         self.symbols.u32(index.checked_mul(self.entry_size)?)
+    }
+
+    /// `false` if the name at `offset` lies outside the string table or may be cut off by
+    /// its end. Offset 0 means "no name".
+    fn name_is_readable(&self, offset: u32) -> bool {
+        // A string table ends with a NUL, which terminates every string that starts in it.
+        offset == 0
+            || (self.strings.last() == Some(&0)
+                && usize::try_from(offset).is_ok_and(|start| start < self.strings.len()))
     }
 }
 
@@ -133,6 +149,7 @@ impl ElfFile<'_> {
                 };
                 index = index.saturating_add(1);
                 search.examined = search.examined.saturating_add(1);
+                unreadable |= !symbols.name_is_readable(name);
                 for (found, wanted) in search.found.iter_mut().zip(names.iter()) {
                     if !*found && cstr_eq(symbols.strings, name, wanted) {
                         *found = true;

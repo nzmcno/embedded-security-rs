@@ -13,7 +13,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 5 | Independent static review (reviewer-01..22), one reviewer per worker batch | RECORDED per package in `docs/validation.md`, `reports/reviewer-NN.md`, registry `independent_review` |
 | 6 | Follow-up fixes for reviewer open items (followup-01/02 + coordinator) | IN PROGRESS |
 | 6b | Wave 2 gaps from the tool-family map (agents 24–30): nvs-inspect, efuse-posture, secure-boot-verify, ble-pairing-audit, wifi-mgmt-anomaly, ndp-observation, ble-tracker-detect; followup-03 | PUSHED_UNVERIFIED; independent static reviews 23–29 recorded |
-| 6c | Wave 3 gaps (agents 31–38): otadata-inspect, advisory-match, elf-hardening, crl-inspect, matter-onboarding-audit, flow-acl, boot-log-posture, sbom-export | PUSHED_UNVERIFIED; reviews 30–34 recorded, 35–37 in progress |
+| 6c | Wave 3 gaps (agents 31–38): otadata-inspect, advisory-match, elf-hardening, crl-inspect, matter-onboarding-audit, flow-acl, boot-log-posture, sbom-export | PUSHED_UNVERIFIED; reviews 30–35 recorded, 36–37 in progress |
 | 6d | Wave 4 gaps (agents 39–44): rng-health, ssh-policy, mud-policy, thread-dataset-audit, coredump-inspect, auth-throttle | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 

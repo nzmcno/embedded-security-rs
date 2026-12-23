@@ -243,9 +243,20 @@ fn extended_numbering_without_usable_section_zero() {
 }
 
 #[test]
-fn zero_section_count_everywhere_means_no_table() {
+fn zero_section_count_everywhere_does_not_hide_the_table() {
+    // e_shoff still declares a table, so its sections must not be called absent.
     let mut image = Builder::hardened(ELF64_LE).build();
     image.set_header(E_SHNUM, 0); // section 0 sh_size stays 0
+    let analysis = image.analyze();
+    assert_eq!(
+        analysis.summary().section_headers.status,
+        TableStatus::CountUnavailable
+    );
+    assert_eq!(analysis.summary().debug_sections, None);
+    assert_eq!(codes(&analysis), ["ELFH-009", "ELFH-017", "ELFH-019"]);
+
+    // Without an offset there is no table.
+    image.set_header(E_SHOFF, 0);
     let analysis = image.analyze();
     assert_eq!(analysis.summary().section_headers.status, TableStatus::Absent);
     assert_eq!(analysis.summary().section_names, NameTableStatus::Absent);
@@ -295,11 +306,11 @@ fn unusable_name_tables() {
     assert_eq!(status(&image), NameTableStatus::BeyondFile);
     assert_eq!(image.codes(), ["ELFH-007", "ELFH-013", "ELFH-019"]);
 
-    // SHN_UNDEF is legitimate: no finding, but debug sections stay unknown.
+    // SHN_UNDEF is legitimate, but debug sections stay unknown.
     let mut image = base.clone();
     image.set_header(E_SHSTRNDX, 0);
     assert_eq!(status(&image), NameTableStatus::Absent);
-    assert_eq!(image.codes(), ["ELFH-007"]);
+    assert_eq!(image.codes(), ["ELFH-007", "ELFH-022"]);
     assert_eq!(image.analyze().summary().debug_sections, None);
 }
 

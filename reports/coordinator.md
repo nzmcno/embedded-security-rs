@@ -81,13 +81,15 @@ Static reading only; nothing was compiled or run.
 | matter-onboarding-audit | reviewer-32 | 0 (one redaction test gap) |
 | flow-acl | reviewer-33 | 1: a comment could hide a deny rule |
 | sbom-export | reviewer-34 | 1: output that the SPDX Java reader refuses |
+| elf-hardening | reviewer-35 | 5: hidden sections, symbols or entry points were passed over in silence |
 
-The coordinator had read the risk-critical code of all five before pushing and
+The coordinator had read the risk-critical code of all six before pushing and
 missed these errors, so that reading does not replace the independent review.
 
 Changes the coordinator made after a review, which no one has reviewed:
-advisory-match (`EcosystemSuffix`), flow-acl (`MisleadingCharacter`) and
-matter-onboarding-audit (`UnsupportedQrVersion`).
+advisory-match (`EcosystemSuffix`), flow-acl (`MisleadingCharacter`),
+matter-onboarding-audit (`UnsupportedQrVersion`) and elf-hardening (exact
+symbol entry size).
 
 Script use against the brief: agents 31, 33, 34 and 37 used small Python or
 Perl helpers to edit text or read crates.io JSON; reviewer-34 wrote two

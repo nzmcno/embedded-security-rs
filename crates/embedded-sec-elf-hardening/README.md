@@ -67,13 +67,14 @@ for segment in elf.segments() {
 | ELFH-019 | Section-name string table unusable | Medium | Medium |
 | ELFH-020 | ELF version is not 1 | Low | Low |
 | ELFH-021 | Overlap check stopped at its budget | Info | Info |
+| ELFH-022 | Section names unreadable, so debug sections may go unnoticed | Low | Low |
 
 `Environment::Auto` selects *bare metal* for `EM_XTENSA` and `EM_RISCV`, because firmware usually
 has no `PT_GNU_STACK` and no loader that enforces segment permissions. Set
 `Environment::Hosted` for RISC-V Linux binaries.
 
 Each check yields one finding with a count and the first index, so a hostile file cannot flood
-the output: an analysis has at most `MAX_FINDINGS` (19) findings.
+the output: an analysis has at most `MAX_FINDINGS` (20) findings.
 
 ## Resource use (estimates, not measurements)
 
@@ -96,6 +97,10 @@ the output: an analysis has at most `MAX_FINDINGS` (19) findings.
   relocations, DWARF contents, disassembly.
 - Overlap means shared virtual addresses. Shared file ranges are not reported, because linkers
   legitimately map one file page into two segments. Overlapping sections are not checked.
+- A segment that runs past the end of the address space has no finding of its own, and the overlap
+  check does not follow it around to address 0.
+- A table offset of zero means "no table", even if the header gives a non-zero entry count. There is
+  no finding for that contradiction.
 - Aliased ESP32 memory (the same SRAM at an instruction and a data address) is not recognised.
 - Compressed sections (`SHF_COMPRESSED`) are not decompressed.
 - ESP-IDF `.bin` images are a different format; see `embedded-sec-firmware-metadata`.

@@ -189,10 +189,19 @@ pub enum FindingKind {
     },
     /// `ELFH-021`: the segment overlap check stopped at its budget.
     OverlapCheckIncomplete,
+    /// `ELFH-022`: sections whose name cannot be read, because the file has no section-name
+    /// string table or the name lies outside it. Debug sections among them are not
+    /// recognised. Not raised together with `ELFH-019`, which covers every section.
+    SectionNamesUnreadable {
+        /// First section index.
+        first: u32,
+        /// Number of sections.
+        count: u32,
+    },
 }
 
 impl FindingKind {
-    /// Stable code, `ELFH-001` to `ELFH-021`. Codes are never reused.
+    /// Stable code, `ELFH-001` to `ELFH-022`. Codes are never reused.
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
@@ -217,6 +226,7 @@ impl FindingKind {
             Self::NameTableInvalid { .. } => "ELFH-019",
             Self::VersionNotCurrent { .. } => "ELFH-020",
             Self::OverlapCheckIncomplete => "ELFH-021",
+            Self::SectionNamesUnreadable { .. } => "ELFH-022",
         }
     }
 
@@ -265,7 +275,8 @@ impl FindingKind {
             | Self::SymbolTablePresent { .. }
             | Self::StackProtectorAbsent
             | Self::HeaderCountLimited { .. }
-            | Self::VersionNotCurrent { .. } => Severity::Low,
+            | Self::VersionNotCurrent { .. }
+            | Self::SectionNamesUnreadable { .. } => Severity::Low,
             Self::OverlappingSegments { .. }
             | Self::EntryOutsideExecutable { .. }
             | Self::FileSizeExceedsMemorySize { .. }
@@ -345,6 +356,9 @@ impl fmt::Display for FindingKind {
             Self::OverlapCheckIncomplete => {
                 f.write_str("segment overlap check stopped at its budget")
             }
+            Self::SectionNamesUnreadable { first, count } => {
+                write!(f, "{count} section(s) without a readable name, first is {first}")
+            }
         }
     }
 }
@@ -377,8 +391,8 @@ impl fmt::Display for Finding {
 ///
 /// [`crate::analyze`] raises each kind at most once, except that the header-table kinds
 /// can occur once per table. The sum is: version 1, table status 2, table limit 2, name
-/// table 1, segments 8, sections 4, stack protector 1.
-pub const MAX_FINDINGS: usize = 19;
+/// table 1, segments 8, sections 5, stack protector 1.
+pub const MAX_FINDINGS: usize = 20;
 
 /// Fixed-capacity store for the findings of one analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

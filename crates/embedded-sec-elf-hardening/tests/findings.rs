@@ -260,6 +260,9 @@ fn elfh_009_reasons() {
     let patches = [
         (1, SH_ENTSIZE, 0),
         (1, SH_ENTSIZE, 15), // Elf32_Sym has 16 bytes
+        (1, SH_ENTSIZE, 17),
+        (1, SH_ENTSIZE, 32), // would step over "main"
+        (1, SH_SIZE, 31),    // "main" is cut off
         (1, SH_FLAGS, SHF_COMPRESSED),
         (1, SH_LINK, 0),
         (1, SH_LINK, 1), // not a string table
@@ -267,6 +270,10 @@ fn elfh_009_reasons() {
         (1, SH_SIZE, 0xFFFF_FFFF),
         (2, SH_FLAGS, SHF_COMPRESSED),
         (2, SH_OFFSET, 0xFFFF_FFFF),
+        // The string table is "\0main\0"; "main" is outside it or cut off.
+        (2, SH_SIZE, 0),
+        (2, SH_SIZE, 1),
+        (2, SH_SIZE, 5),
     ];
     for (index, field, value) in patches {
         let mut image = base.clone();
@@ -402,6 +409,13 @@ fn elfh_011_entry_point() {
         let expected = outside.then_some(FindingKind::EntryOutsideExecutable { entry });
         assert_eq!(kind(&analysis, "ELFH-011"), expected, "{entry:#x}");
     }
+
+    // No program header table at all: nothing can contain the entry point.
+    let mut builder = Builder::new(ELF32_LE, EM_XTENSA, ET_EXEC);
+    builder.entry = 0x4008_0004;
+    assert_eq!(builder.build().codes(), ["ELFH-009", "ELFH-011"]);
+    builder.elf_type = ET_REL;
+    assert_eq!(builder.build().codes(), ["ELFH-009"]);
 }
 
 #[test]
@@ -567,6 +581,44 @@ fn elfh_020_version() {
         kind(&image.analyze(), "ELFH-020"),
         Some(FindingKind::VersionNotCurrent { ident: 0, file: 1 })
     );
+}
+
+#[test]
+fn elfh_022_unreadable_section_names() {
+    for format in ALL_FORMATS {
+        // Sections: 1 .dynsym, 2 .dynstr, 3 .debug_info, 4 .shstrtab.
+        let mut builder = Builder::hardened(format);
+        builder.sections.push(Sec::new(".debug_info", SHT_PROGBITS, 0, &[1]));
+        let base = builder.build();
+        assert_eq!(base.codes(), ["ELFH-005", "ELFH-007"]);
+
+        // Only the name of the debug section is out of range.
+        let mut image = base.clone();
+        image.set_section(3, SH_NAME, 0xFFFF_FFFF);
+        let analysis = image.analyze();
+        assert_eq!(codes(&analysis), ["ELFH-007", "ELFH-022"]);
+        assert_eq!(
+            kind(&analysis, "ELFH-022"),
+            Some(FindingKind::SectionNamesUnreadable { first: 3, count: 1 })
+        );
+        assert_eq!(severity(&analysis, "ELFH-022"), Some(Severity::Low));
+        assert_eq!(analysis.summary().debug_sections, None);
+
+        // An empty name table is valid, but every name is outside it.
+        let mut image = base.clone();
+        image.set_section(4, SH_SIZE, 0);
+        assert_eq!(
+            kind(&image.analyze(), "ELFH-022"),
+            Some(FindingKind::SectionNamesUnreadable { first: 1, count: 4 })
+        );
+
+        // Offset 0 means "no name", which is readable.
+        for index in 1..=4 {
+            image.set_section(index, SH_NAME, 0);
+        }
+        assert_eq!(image.codes(), ["ELFH-007"]);
+        assert_eq!(image.analyze().summary().debug_sections, Some(0));
+    }
 }
 
 #[test]

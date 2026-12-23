@@ -45,9 +45,12 @@ Extended numbering is supported through section header 0, which must be `SHT_NUL
 - No panics, `unsafe`, recursion or allocation. Offsets are `u64` with checked arithmetic and are
   converted with `usize::try_from` before `get`.
 - Iterators visit only entries that lie inside the file and at most `Limits` many.
-- Absence is only claimed when it was established. `ELFH-004` and `ELFH-011` need a fully visited
-  program header table; `ELFH-008` needs a full `SHT_SYMTAB` read to the end. Otherwise the check
-  stays silent or reports `ELFH-009`.
+- Absence is only claimed when it was established. `ELFH-004` needs a fully visited program header
+  table, `ELFH-011` the same or no table at all; `ELFH-008` needs a full `SHT_SYMTAB` read to the
+  end with every symbol name inside its string table. Otherwise `ELFH-009` or a finding about the
+  unreadable table says that the check was incomplete.
+- `Summary::debug_sections` is `None` when a section name cannot be read, and `ELFH-019` or
+  `ELFH-022` (or a finding about the section header table) says why.
 - Every check raises its finding at most once, with a count and the first index.
 - `Debug` never prints file contents.
 
@@ -73,8 +76,13 @@ None. Dev: `proptest` 1. Fuzz: `libfuzzer-sys` 0.4 in a separate crate.
   callback. A file with thousands of bad headers could then push important findings out of a
   fixed-capacity list. Aggregation bounds the output, and callers can iterate for details.
 - **The environment changes severities, not checks.** Results stay comparable between targets.
-- **Entry size larger than the structure is accepted** as a stride, smaller is `ELFH-016`.
+- **Entry size larger than the structure is accepted** as a stride for header tables, smaller is `ELFH-016`.
+  Symbol tables must have exactly the size the gABI defines and no partial entry; otherwise symbols could
+  be stepped over and then be reported as absent.
 - **A zero table offset means "no table"** even if a count is given, as the gABI defines it.
+- **A section count of zero does not** if `e_shoff` is set: the table then has at least section 0, so
+  a count missing from both `e_shnum` and `sh_size` is `ELFH-017`. Clearing `e_shnum` would otherwise
+  hide every section without a finding.
 - **`PT_NULL` entries are ignored**, because their other members are undefined.
 
 ## Threat model
@@ -88,4 +96,8 @@ or adding a decoy `__stack_chk_fail` symbol); findings are evidence, not proof.
 
 - Should `ELFH-008` weigh more for bare metal, where the stack protector is one of few mitigations?
 - Would overlapping sections, which the gABI forbids, be a useful additional finding?
+- Should a segment that runs past the end of the 32-bit or 64-bit address space, or a zero table
+  offset with a non-zero count, get a finding of its own?
+- `Environment::Auto` treats every RISC-V file as bare metal. `PT_INTERP` or `PT_DYNAMIC` could
+  select *hosted* instead, so that Linux binaries are not downgraded by default.
 - RELRO and `BIND_NOW` matter for hosted binaries only; they could be added with new codes.

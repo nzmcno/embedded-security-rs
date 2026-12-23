@@ -146,7 +146,7 @@ pub struct Summary {
     pub executable_segments: u32,
     /// Whether a `PT_GNU_STACK` segment has `PF_X`; `None` if no such segment was visited.
     pub executable_stack: Option<bool>,
-    /// `.debug_*`/`.zdebug_*` sections visited; `None` if section names cannot be read.
+    /// `.debug_*`/`.zdebug_*` sections visited; `None` if any section name cannot be read.
     pub debug_sections: Option<u32>,
     /// `SHT_SYMTAB` sections visited.
     pub symbol_tables: u32,
@@ -369,16 +369,16 @@ fn check_segments(elf: &ElfFile<'_>, out: &mut Collector) -> SegmentFacts {
     });
 
     // "Missing" and "outside every segment" are only true statements about a loadable file
-    // whose whole program header table was visited.
+    // whose whole program header table was visited, or which has none.
     let loadable = matches!(header.elf_type, ElfType::Executable | ElfType::SharedObject);
-    if loadable && elf.program_headers().is_fully_visited() {
-        if facts.executable_stack.is_none() {
-            out.push(FindingKind::MissingStackSegment);
-        }
-        // e_entry is 0 when the file has no entry point, as in most shared libraries.
-        if header.entry != 0 && !entry_covered {
-            out.push(FindingKind::EntryOutsideExecutable { entry: header.entry });
-        }
+    let table = elf.program_headers();
+    if loadable && table.is_fully_visited() && facts.executable_stack.is_none() {
+        out.push(FindingKind::MissingStackSegment);
+    }
+    // e_entry is 0 when the file has no entry point, as in most shared libraries.
+    let all_seen = table.is_fully_visited() || table.status == TableStatus::Absent;
+    if loadable && all_seen && header.entry != 0 && !entry_covered {
+        out.push(FindingKind::EntryOutsideExecutable { entry: header.entry });
     }
     facts
 }
@@ -436,6 +436,7 @@ fn check_sections(elf: &ElfFile<'_>, out: &mut Collector) -> SectionFacts {
     let mut writable_executable = Tally::default();
     let mut beyond_file = Tally::default();
     let mut debug = Tally::default();
+    let mut unreadable_names = Tally::default();
     let mut symbol_tables = Tally::default();
 
     for section in elf.sections() {
@@ -454,10 +455,13 @@ fn check_sections(elf: &ElfFile<'_>, out: &mut Collector) -> SectionFacts {
         if section.kind == SectionType::SymTab {
             symbol_tables.add(section.index);
         }
-        if elf.section_name_starts_with(&section, b".debug_")
-            || elf.section_name_starts_with(&section, b".zdebug_")
-        {
-            debug.add(section.index);
+        match (
+            elf.section_name_starts_with(&section, b".debug_"),
+            elf.section_name_starts_with(&section, b".zdebug_"),
+        ) {
+            (Some(true), _) | (_, Some(true)) => debug.add(section.index),
+            (Some(false), Some(false)) => {}
+            _ => unreadable_names.add(section.index),
         }
     }
 
@@ -471,8 +475,19 @@ fn check_sections(elf: &ElfFile<'_>, out: &mut Collector) -> SectionFacts {
         count,
     });
 
-    let names_known = elf.section_names() == NameTableStatus::Valid
-        || elf.section_headers().status == TableStatus::Absent;
+    // An invalid name table is ELFH-019; do not report its consequence as well.
+    if matches!(
+        elf.section_names(),
+        NameTableStatus::Absent | NameTableStatus::Valid
+    ) {
+        out.push_tally(unreadable_names, |first, count| {
+            FindingKind::SectionNamesUnreadable { first, count }
+        });
+    }
+
+    let names_known = unreadable_names.count == 0
+        && (elf.section_names() == NameTableStatus::Valid
+            || elf.section_headers().status == TableStatus::Absent);
     SectionFacts {
         debug: names_known.then_some(debug.count),
         symbol_tables: symbol_tables.count,

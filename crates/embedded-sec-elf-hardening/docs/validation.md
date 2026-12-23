@@ -42,9 +42,45 @@ embedded with `include_bytes!`, and measure stack use and run time of `parse` an
   every length; all four class/byte-order combinations agree; `e_shnum == 0`, `SHN_XINDEX` and
   `PN_XNUM`, including unusable section 0; `e_shstrndx` out of range, reserved, wrong type,
   compressed and beyond the file.
-- `tests/findings.rs`: every code `ELFH-001`..`ELFH-021` triggered and not triggered, with boundary
+- `tests/findings.rs`: every code `ELFH-001`..`ELFH-022` triggered and not triggered, with boundary
   values (`ELFH-017` and `ELFH-019` in `tests/parse.rs`); severities per environment; budgets,
   including many section headers sharing one symbol table.
 - `tests/robustness.rs`: property tests over arbitrary bytes, mutated and truncated files, extreme
   header fields and extreme segments.
 - `fuzz/fuzz_targets/analyze_elf.rs`.
+
+## Static review (independent)
+
+Reviewer: reviewer-35. Date: 2026-12-23. Reading only; nothing was compiled or executed.
+Validation remains **NOT_RUN**.
+
+Checked: every source, test, example, fuzz and documentation file. Field offsets and member order
+against the gABI and the `libc` 0.2.191 structures; `EI_OSABI`, section type, section flag and
+special index values against the gABI; `e_machine` values against the gABI or `libc`; `PN_XNUM`
+against `elf(5)`. Both hand-written fixtures were recounted (124 and 592 bytes) and the expected
+findings of the tests re-derived. Emission sites were counted against `MAX_FINDINGS`.
+
+Fixes (no compile error was found; all are wrong or missing results):
+
+- A section name outside the name table, or a file without a name table, left debug sections
+  unnoticed without any finding; in the first case `debug_sections` was `Some(0)`. New `ELFH-022`,
+  and `debug_sections` is `None`. `MAX_FINDINGS` is now 20.
+- `e_shnum` and section 0 `sh_size` both zero with a non-zero `e_shoff` was treated as "no section
+  header table", with `debug_sections` `Some(0)`. Now `ELFH-017`.
+- `ELFH-011` was skipped silently for an executable without a program header table.
+- `ELFH-008` ("every symbol examined") was reported although symbol names lay outside the string
+  table. Now `ELFH-009` with `Unreadable`.
+- `contains_vaddr` and `overlaps_vaddr` ignored the address `u64::MAX`.
+
+Open:
+
+- No finding for a segment that runs past the end of the address space, or for a zero table offset
+  with a non-zero entry count.
+- `Environment::Auto` downgrades RISC-V Linux binaries unless the caller selects `Hosted`.
+
+## Change after the review (coordinator, 2026-12-23)
+
+The reviewer listed as open that a symbol entry size above the structure size was used as the stride and that
+trailing bytes were ignored, so a crafted table could cause a false `ELFH-008`. Such a symbol table is now
+unreadable (`ELFH-009`). Three cases added to `elfh_009_reasons`. Not independently reviewed; nothing was
+compiled or executed.

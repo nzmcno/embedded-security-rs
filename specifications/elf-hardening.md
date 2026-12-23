@@ -92,14 +92,15 @@ Input: the bytes of a complete ELF file. ELF32 and ELF64, little- and big-endian
 are ELF32 little-endian with `e_machine` 94 (`EM_XTENSA`) or 243 (`EM_RISCV`).
 
 - Sizes (ELF32/ELF64): header 52/64, program header 32/56, section header 40/64, symbol 16/24
-  bytes. A larger `e_phentsize`/`e_shentsize`/`sh_entsize` is used as the stride; a smaller one
-  makes the table unusable.
+  bytes. A larger `e_phentsize`/`e_shentsize` is used as the stride; a smaller one makes the
+  table unusable. A symbol table needs exactly the symbol size and no partial entry.
 - Extended numbering through section header 0, which must be `SHT_NULL`: `e_shnum == 0` with
   `e_shoff != 0` takes the count from `sh_size`; `e_shstrndx == SHN_XINDEX` takes the index from
-  `sh_link` (both gABI); `e_phnum == PN_XNUM` takes the count from `sh_info` (`elf(5)` only).
+  `sh_link` (both gABI); `e_phnum == PN_XNUM` takes the count from `sh_info` (`elf(5)` only). A
+  value of zero there supplies nothing (`ELFH-017`, or `ELFH-019` for the index).
 - `PT_GNU_STACK` (0x6474E551) is a GNU extension described in `elf(5)`, not in the gABI.
 
-Output: `Summary`, lazy segment and section iterators, and up to `MAX_FINDINGS` (19) findings with
+Output: `Summary`, lazy segment and section iterators, and up to `MAX_FINDINGS` (20) findings with
 stable codes. A check raises one finding with a count and the first index.
 
 | Code | Finding | Hosted | Bare metal |
@@ -125,6 +126,7 @@ stable codes. A check raises one finding with a count and the first index.
 | ELFH-019 | Section-name string table unusable | Medium | Medium |
 | ELFH-020 | `EI_VERSION` or `e_version` is not 1 | Low | Low |
 | ELFH-021 | Overlap check stopped at its budget | Info | Info |
+| ELFH-022 | Section names unreadable: no name table, or name outside it (not with ELFH-019) | Low | Low |
 
 `Environment::Auto` resolves to bare metal for `EM_XTENSA` and `EM_RISCV` and to hosted otherwise.
 Callers analysing RISC-V Linux binaries set `Environment::Hosted`. The lower bare-metal severities
@@ -193,6 +195,7 @@ debug sections can be renamed, and stripped binaries can be protected.
 - Overflowing `e_phoff`, `e_shoff`, `p_offset`, `sh_offset` and `sh_size`.
 - Extended section count, name index and program header count; unusable section 0 → `ELFH-017`.
 - `e_shstrndx` out of range, reserved, wrong type, compressed, beyond the file → `ELFH-019`.
+- `e_shstrndx == SHN_UNDEF`, or `sh_name` outside the name table → `ELFH-022`.
 - Limits and budgets at, below and above their boundary.
 - All four class and byte-order combinations give the same findings.
 - Every finding triggered and not triggered.

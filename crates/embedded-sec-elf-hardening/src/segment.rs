@@ -147,19 +147,24 @@ pub struct ProgramHeader {
 }
 
 impl ProgramHeader {
-    /// `true` if `addr` lies in `[vaddr, vaddr + memsz)` (end saturates at `u64::MAX`).
+    /// `true` if `addr` lies in the `memsz` bytes starting at `vaddr`.
+    ///
+    /// Exact up to and including `u64::MAX`. A range that runs past the end of the address
+    /// space does not wrap around to address 0.
     #[must_use]
     pub fn contains_vaddr(&self, addr: u64) -> bool {
-        addr >= self.vaddr && addr < self.vaddr.saturating_add(self.memsz)
+        addr.checked_sub(self.vaddr)
+            .is_some_and(|distance| distance < self.memsz)
     }
 
-    /// `true` if both memory ranges `[vaddr, vaddr + memsz)` share an address (ends
-    /// saturate at `u64::MAX`). Empty ranges overlap nothing.
+    /// `true` if both memory ranges share an address. Empty ranges overlap nothing; ranges
+    /// do not wrap around, as in [`ProgramHeader::contains_vaddr`].
     #[must_use]
     pub fn overlaps_vaddr(&self, other: &Self) -> bool {
-        let end = self.vaddr.saturating_add(self.memsz);
-        let other_end = other.vaddr.saturating_add(other.memsz);
-        self.vaddr.max(other.vaddr) < end.min(other_end)
+        // Two non-empty ranges overlap exactly when one contains the start of the other.
+        self.memsz != 0
+            && other.memsz != 0
+            && (self.contains_vaddr(other.vaddr) || other.contains_vaddr(self.vaddr))
     }
 }
 
@@ -313,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn contains_vaddr_saturates() {
+    fn contains_vaddr_at_the_end_of_the_address_space() {
         let mut p32 = [0u8; 32];
         p32[0..4].copy_from_slice(&1u32.to_le_bytes());
         let mut ph = read_program_header(&Reader::new(&p32, Endian::Little), Class::Elf32, 0, 0)
@@ -321,7 +326,10 @@ mod tests {
         ph.vaddr = u64::MAX - 1;
         ph.memsz = 10;
         assert!(ph.contains_vaddr(u64::MAX - 1));
-        assert!(!ph.contains_vaddr(u64::MAX)); // end saturates to u64::MAX (exclusive)
+        assert!(ph.contains_vaddr(u64::MAX));
+        assert!(!ph.contains_vaddr(0) && !ph.contains_vaddr(u64::MAX - 2)); // no wrap-around
+        ph.memsz = 1;
+        assert!(!ph.contains_vaddr(u64::MAX));
         ph.memsz = 0;
         assert!(!ph.contains_vaddr(u64::MAX - 1));
     }
@@ -342,7 +350,11 @@ mod tests {
         b.memsz = 0;
         assert!(!a.overlaps_vaddr(&b) && !b.overlaps_vaddr(&a));
         b.vaddr = 0x10FF;
-        b.memsz = u64::MAX; // end saturates
-        assert!(a.overlaps_vaddr(&b));
+        b.memsz = u64::MAX; // runs past the end of the address space
+        assert!(a.overlaps_vaddr(&b) && b.overlaps_vaddr(&a));
+        a.vaddr = u64::MAX; // the last address belongs to both
+        a.memsz = 1;
+        assert!(a.overlaps_vaddr(&b) && b.overlaps_vaddr(&a));
+        assert!(a.overlaps_vaddr(&a));
     }
 }

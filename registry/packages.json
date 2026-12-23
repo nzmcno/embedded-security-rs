@@ -464,7 +464,13 @@
       "validation": "NOT_RUN",
       "commit": "a52cd8db347819cf85e5bcf445f81929a3bd3d299bbe11a716394e4589b313c6",
       "files": 30,
-      "tests": "34 unit, 42 integration, 5 proptest properties, 1 fuzz target; truncation at every length, extended numbering, every finding on and off"
+      "tests": "34 unit, 42 integration, 5 proptest properties, 1 fuzz target; truncation at every length, extended numbering, every finding on and off",
+      "independent_review": {
+        "reviewer": "reviewer-35",
+        "definite_errors_fixed": "0 compile; 5 definite (hidden sections, symbols and entry points were not reported)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-35.md"
+      }
     },
     {
       "name": "embedded-sec-entropy-estimate",

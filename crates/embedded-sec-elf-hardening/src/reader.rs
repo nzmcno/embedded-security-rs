@@ -121,15 +121,21 @@ pub(crate) fn cstr_eq(table: &[u8], off: u32, name: &[u8]) -> bool {
     table.get(start..end) == Some(name) && table.get(end) == Some(&0)
 }
 
-/// `true` if the string at `off` in `table` starts with `prefix`. O(`prefix.len()`).
-pub(crate) fn cstr_starts_with(table: &[u8], off: u32, prefix: &[u8]) -> bool {
-    let Ok(start) = usize::try_from(off) else {
-        return false;
-    };
-    let Some(end) = start.checked_add(prefix.len()) else {
-        return false;
-    };
-    table.get(start..end) == Some(prefix)
+/// Whether the string at `off` in `table` starts with `prefix`, which must not contain a
+/// NUL. O(`prefix.len()`).
+///
+/// `None` when the table ends before the answer is known: `off` is out of range, or the
+/// string is cut off after matching a part of `prefix`.
+pub(crate) fn cstr_starts_with(table: &[u8], off: u32, prefix: &[u8]) -> Option<bool> {
+    let start = usize::try_from(off).ok()?;
+    let mut bytes = table.get(start..)?.iter();
+    for wanted in prefix {
+        // A terminating NUL is a mismatch, so nothing behind it is read.
+        if bytes.next()? != wanted {
+            return Some(false);
+        }
+    }
+    Some(true)
 }
 
 #[cfg(test)]
@@ -189,9 +195,15 @@ mod tests {
         assert!(cstr_eq(t, 1, b".text"));
         assert!(!cstr_eq(t, 1, b".tex"));
         assert!(!cstr_eq(t, 19, b"noterm"));
-        assert!(cstr_starts_with(t, 7, b".debug_"));
-        assert!(!cstr_starts_with(t, 1, b".debug_"));
-        assert!(!cstr_starts_with(t, u32::MAX, b".debug_"));
+        assert_eq!(cstr_starts_with(t, 7, b".debug_"), Some(true));
+        assert_eq!(cstr_starts_with(t, 0, b".debug_"), Some(false));
+        assert_eq!(cstr_starts_with(t, 1, b".debug_"), Some(false));
+        // Undecidable: out of range, or cut off within the prefix.
+        assert_eq!(cstr_starts_with(t, u32::MAX, b".debug_"), None);
+        assert_eq!(cstr_starts_with(t, 25, b".debug_"), None);
+        assert_eq!(cstr_starts_with(b"\0.deb", 1, b".debug_"), None);
+        assert_eq!(cstr_starts_with(b"\0.dyn", 1, b".debug_"), Some(false));
+        assert_eq!(cstr_starts_with(b"", 0, b".debug_"), None);
     }
 
     #[test]

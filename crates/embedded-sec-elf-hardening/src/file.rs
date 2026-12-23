@@ -57,7 +57,7 @@ impl Default for Limits {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TableStatus {
-    /// The file has no such table (its offset or its entry count is zero).
+    /// The file has no such table: its offset is zero, or `e_phnum` is zero.
     Absent,
     /// Every declared entry lies inside the file.
     Complete,
@@ -226,8 +226,10 @@ pub fn parse(data: &[u8], limits: Limits) -> Result<ElfFile<'_>, Error> {
     } else {
         Some(u64::from(header.phnum))
     };
+    // A non-zero `e_shoff` declares a table, which has at least section 0. A count of zero
+    // in both places therefore hides the sections; it does not mean that there are none.
     let section_count = if header.shnum == 0 && header.shoff != 0 {
-        zero.map(|s| s.size)
+        zero.map(|s| s.size).filter(|&n| n != 0)
     } else {
         Some(u64::from(header.shnum))
     };
@@ -393,12 +395,19 @@ impl<'a> ElfFile<'a> {
         cstr_at(self.names?, section.name_offset)
     }
 
-    /// `true` if the name of `section` starts with `prefix`; costs O(`prefix.len()`).
-    pub(crate) fn section_name_starts_with(&self, section: &SectionHeader, prefix: &[u8]) -> bool {
-        match self.names {
-            Some(names) => cstr_starts_with(names, section.name_offset, prefix),
-            None => false,
-        }
+    /// Whether the name of `section` starts with `prefix`; costs O(`prefix.len()`).
+    ///
+    /// `None` when the name cannot be read: there is no usable name table, or the name lies
+    /// outside it.
+    pub(crate) fn section_name_starts_with(
+        &self,
+        section: &SectionHeader,
+        prefix: &[u8],
+    ) -> Option<bool> {
+        let names = self.names?;
+        // Offset 0 means "no name", also in an empty string table (gABI, "String Table").
+        cstr_starts_with(names, section.name_offset, prefix)
+            .or((section.name_offset == 0).then_some(false))
     }
 
     /// Bytes of `section` as stored in the file (still compressed if `SHF_COMPRESSED`).
