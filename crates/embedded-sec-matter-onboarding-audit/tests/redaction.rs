@@ -81,15 +81,19 @@ fn all_output(fields: &Fields) -> Vec<String> {
     output
 }
 
+/// Bytes as a derived `Debug` prints them inside a slice or array.
+fn byte_list(bytes: &[u8]) -> String {
+    format!("{bytes:?}").trim_matches(['[', ']']).to_owned()
+}
+
 /// The passcode in common notations, its two halves as they appear in manual
-/// codes, and the encoded texts.
+/// codes, the encoded texts, and the bytes of all of these.
 fn forbidden(fields: &Fields) -> Vec<String> {
     let passcode = fields.passcode;
     let content = fields.content(&[]);
     let short = fields.short_code();
     let long = fields.long_code();
-    let le_bytes = format!("{:?}", passcode.to_le_bytes());
-    let be_bytes = format!("{:?}", passcode.to_be_bytes());
+    let digits = short.bytes().map(|byte| byte - b'0').collect::<Vec<_>>();
     vec![
         format!("{passcode}"),
         format!("{passcode:08}"),
@@ -97,8 +101,16 @@ fn forbidden(fields: &Fields) -> Vec<String> {
         format!("{passcode:X}"),
         format!("{passcode:o}"),
         format!("{passcode:b}"),
-        le_bytes.trim_matches(['[', ']']).to_owned(),
-        be_bytes.trim_matches(['[', ']']).to_owned(),
+        byte_list(&passcode.to_le_bytes()),
+        byte_list(&passcode.to_be_bytes()),
+        // The input or decoded bytes, as a derived `Debug` on a type that
+        // borrows the text or buffers the payload would print them. Bytes 7 to
+        // 10 of the packed structure hold the passcode.
+        byte_list(content[10..15].as_bytes()),
+        byte_list(content[15..].as_bytes()),
+        byte_list(&fields.pack()[7..]),
+        byte_list(short[1..6].as_bytes()),
+        byte_list(&digits[1..6]),
         // Manual code: high 13 bits, low 14 bits, and digits 2-6.
         format!("{:04}", passcode >> 14),
         format!("{:05}", passcode & 0x3FFF),
@@ -173,6 +185,7 @@ fn no_message_contains_an_eight_digit_number() {
         Error::InvalidBase38Length { position: 1 },
         Error::Base38ChunkOverflow { position: 1 },
         Error::QrPayloadTooShort { decoded: 1 },
+        Error::UnsupportedQrVersion,
         Error::InvalidManualChar { position: 1 },
         Error::InvalidManualLength { digits: 1 },
         Error::CheckDigitMismatch,
@@ -182,7 +195,6 @@ fn no_message_contains_an_eight_digit_number() {
         Error::ManualVendorProductOutOfRange,
     ];
     let mut kinds = vec![
-        FindingKind::QrVersionUnsupported,
         FindingKind::QrPaddingNonZero,
         FindingKind::QrConcatenated,
         FindingKind::PasscodeDisallowed,

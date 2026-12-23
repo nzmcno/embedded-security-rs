@@ -1,6 +1,7 @@
 //! Verhoeff check digit, as required for the manual pairing code by Matter
-//! Core 1.0 §5.1.4.1 ("Check Digit"). The tables are the published ones; the
-//! tests derive them again from the group law.
+//! Core 1.0 §5.1.4.1 ("Check Digit"). The tables are the published ones. The
+//! tests derive the multiplication table from the group law, and the other
+//! permutation rows from row 1, which is a constant of the algorithm.
 //!
 //! Private on purpose: computing the check digit of a partial code would tell
 //! something about the missing digits.

@@ -44,6 +44,9 @@ pub enum Error {
         /// Number of bytes decoded.
         decoded: usize,
     },
+    /// The QR payload version is not 0 (§5.1.3.1). The layout of other versions
+    /// is unknown, so no field was decoded.
+    UnsupportedQrVersion,
     /// The manual code contains something other than digits, `-` and spaces.
     InvalidManualChar {
         /// Offset of the character.
@@ -80,6 +83,7 @@ impl Error {
             Self::InvalidBase38Length { .. } => "MOB-E-BASE38-LENGTH",
             Self::Base38ChunkOverflow { .. } => "MOB-E-BASE38-OVERFLOW",
             Self::QrPayloadTooShort { .. } => "MOB-E-QR-SHORT",
+            Self::UnsupportedQrVersion => "MOB-E-QR-VERSION",
             Self::InvalidManualChar { .. } => "MOB-E-MANUAL-CHAR",
             Self::InvalidManualLength { .. } => "MOB-E-MANUAL-LENGTH",
             Self::CheckDigitMismatch => "MOB-E-CHECK-DIGIT",
@@ -114,6 +118,7 @@ impl fmt::Display for Error {
             Self::QrPayloadTooShort { decoded } => {
                 write!(f, "QR payload has {decoded} bytes, at least 11 are required")
             }
+            Self::UnsupportedQrVersion => f.write_str("QR payload version is not supported"),
             Self::InvalidManualChar { position } => {
                 write!(f, "character at offset {position} is not a digit or separator")
             }

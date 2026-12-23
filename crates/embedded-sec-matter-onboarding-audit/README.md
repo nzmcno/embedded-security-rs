@@ -18,7 +18,7 @@ The passcode is the shared secret of Matter commissioning. The crate decodes it 
 Two things remain your responsibility:
 
 - The input text contains the passcode. Do not log it next to the findings.
-- `MOB-PASSCODE-TEST` tells a reader that the unit uses the publicly documented test passcode, and `MOB-PASSCODE-DISALLOWED` that it uses one of twelve. Treat such units as compromised.
+- `MOB-PASSCODE-TEST` tells a reader that the unit uses the publicly documented test passcode, and `MOB-PASSCODE-DISALLOWED` that it uses one of twelve. The getters narrow the latter further: a listed passcode that is also out of range is one of two. Treat such units as compromised.
 
 ## Features
 
@@ -47,7 +47,7 @@ for finding in findings.iter() {
 ## API
 
 - `audit_qr_text`, `audit_manual_text`: decode and audit in one step. Decoding errors become findings.
-- `parse_qr`, `parse_qr_payloads` (several payloads joined with `*`), `parse_manual_code`: decode to `QrPayload` or `ManualCode`, whose getters cover every field except the passcode.
+- `parse_qr`, `parse_qr_payloads` (several payloads joined with `*`), `parse_manual_code`: decode to `QrPayload` or `ManualCode`, whose getters cover every field except the passcode. A payload or code of an unknown format version is an error.
 - `audit_qr`, `audit_manual`: audit a decoded value.
 - `Policy::production()` and `Policy::development()`; `with_known_discovery` sets which discovery bits count as defined.
 - `Findings<N>`: at most `N` findings, plus a count of dropped ones. One payload yields at most 9.
@@ -56,7 +56,6 @@ for finding in findings.iter() {
 
 | Code | Severity | When |
 |---|---|---|
-| `MOB-QR-VERSION` | High | QR payload version is not 0; nothing else is checked |
 | `MOB-QR-PADDING` | Medium | padding bits are not zero |
 | `MOB-QR-CONCATENATED` | Info | the QR text holds several payloads |
 | `MOB-PASSCODE-DISALLOWED` | High | passcode is on the specification's invalid list |
@@ -72,7 +71,7 @@ for finding in findings.iter() {
 | `MOB-DISCOVERY-NONE` | Low | no discovery bit set (own plausibility check) |
 | `MOB-TLV-PRESENT` | Info | optional TLV data present; it may hold a serial number |
 | `MOB-TLV-FRAMING` | Low | TLV data is not framed as an anonymous structure |
-| `MOB-E-…` | High | the text could not be decoded, e.g. `MOB-E-CHECK-DIGIT`, `MOB-E-BASE38-CHAR`, `MOB-E-MANUAL-VERSION` |
+| `MOB-E-…` | High | the text could not be decoded, e.g. `MOB-E-CHECK-DIGIT`, `MOB-E-BASE38-CHAR`, `MOB-E-QR-VERSION` |
 
 A random discriminator is 3840 once in 4096 units, so a single `MOB-DISCRIMINATOR-TEST` proves nothing. Many of them in one batch do.
 

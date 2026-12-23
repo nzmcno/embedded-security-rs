@@ -5,15 +5,15 @@
 mod test_support;
 
 use embedded_sec_matter_onboarding_audit::{
-    audit_manual_text, audit_qr_text, parse_manual_code, parse_qr, Findings, Policy,
+    audit_manual_text, audit_qr_text, parse_manual_code, parse_qr, Error, Findings, Policy,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
 use test_support::{base38_encode, manual_code, Fields};
 
+/// Fields of a version 0 payload.
 fn any_fields() -> impl Strategy<Value = Fields> {
     (
-        0u8..8,
         any::<u16>(),
         any::<u16>(),
         0u8..4,
@@ -24,7 +24,6 @@ fn any_fields() -> impl Strategy<Value = Fields> {
     )
         .prop_map(
             |(
-                version,
                 vendor_id,
                 product_id,
                 flow,
@@ -33,7 +32,7 @@ fn any_fields() -> impl Strategy<Value = Fields> {
                 passcode,
                 padding,
             )| Fields {
-                version,
+                version: 0,
                 vendor_id,
                 product_id,
                 flow,
@@ -90,7 +89,6 @@ proptest! {
     #[test]
     fn qr_round_trip(fields in any_fields(), tlv in vec(any::<u8>(), 0..40)) {
         let payload = parse_qr(&fields.qr_text(&tlv)).unwrap();
-        prop_assert_eq!(payload.version(), fields.version);
         prop_assert_eq!(payload.vendor_id(), fields.vendor_id);
         prop_assert_eq!(payload.product_id(), fields.product_id);
         prop_assert_eq!(payload.discovery().bits(), fields.discovery);
@@ -99,6 +97,16 @@ proptest! {
         prop_assert_eq!(payload.tlv_len(), tlv.len());
         let in_range = (1..=99_999_998).contains(&fields.passcode);
         prop_assert_eq!(payload.passcode_is_out_of_range(), !in_range);
+    }
+
+    #[test]
+    fn other_versions_are_rejected(
+        base in any_fields(),
+        version in 1u8..8,
+        tlv in vec(any::<u8>(), 0..40),
+    ) {
+        let text = Fields { version, ..base }.qr_text(&tlv);
+        prop_assert_eq!(parse_qr(&text).unwrap_err(), Error::UnsupportedQrVersion);
     }
 
     #[test]
@@ -115,9 +123,10 @@ proptest! {
     }
 
     #[test]
-    fn any_eleven_or_more_bytes_decode(bytes in vec(any::<u8>(), 11..200)) {
+    fn any_eleven_or_more_bytes_of_version_0_decode(bytes in vec(any::<u8>(), 11..200)) {
+        let mut bytes = bytes;
+        bytes[0] &= !0b111;
         let payload = parse_qr(&format!("MT:{}", base38_encode(&bytes))).unwrap();
-        prop_assert_eq!(payload.version(), bytes[0] & 0b111);
         prop_assert_eq!(payload.padding(), bytes[10] >> 4);
         prop_assert_eq!(payload.tlv_len(), bytes.len() - 11);
     }

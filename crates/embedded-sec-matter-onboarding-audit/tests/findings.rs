@@ -202,7 +202,7 @@ fn tlv_presence_and_framing() {
 }
 
 #[test]
-fn unsupported_version_hides_all_other_findings() {
+fn unsupported_version_is_the_only_finding() {
     for version in 1..=7 {
         let fields = Fields {
             version,
@@ -211,7 +211,7 @@ fn unsupported_version_hides_all_other_findings() {
             padding: 0xF,
             ..Fields::CLEAN
         };
-        assert_eq!(production(fields), [(Severity::High, "MOB-QR-VERSION")]);
+        assert_eq!(production(fields), [(Severity::High, "MOB-E-QR-VERSION")]);
     }
 }
 

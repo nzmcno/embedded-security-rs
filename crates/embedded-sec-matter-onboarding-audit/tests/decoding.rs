@@ -18,7 +18,6 @@ const TLV: [u8; 15] = [
 #[test]
 fn qr_fields_are_exposed() {
     let payload = parse_qr(&Fields::CLEAN.qr_text(&[])).unwrap();
-    assert_eq!(payload.version(), 0);
     assert_eq!(payload.vendor_id(), 0x1234);
     assert_eq!(payload.product_id(), 0x5678);
     assert_eq!(payload.commissioning_flow(), CommissioningFlow::Standard);

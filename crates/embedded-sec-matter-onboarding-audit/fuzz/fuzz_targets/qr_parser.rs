@@ -33,7 +33,7 @@ fuzz_target!(|data: &[u8]| {
     audit(&text);
     match parse_qr(&text) {
         Ok(payload) => {
-            assert_eq!(payload.version(), data[0] & 0b111);
+            assert_eq!(data[0] & 0b111, 0);
             assert_eq!(payload.padding(), data[10] >> 4);
             assert_eq!(payload.tlv_len(), data.len() - 11);
         }
@@ -41,6 +41,10 @@ fuzz_target!(|data: &[u8]| {
         Err(Error::QrPayloadTooShort { decoded }) => {
             assert_eq!(decoded, data.len());
             assert!(decoded < 11);
+        }
+        Err(Error::UnsupportedQrVersion) => {
+            assert!(data.len() >= 11);
+            assert_ne!(data[0] & 0b111, 0);
         }
         Err(Error::TooLong) => assert!(text.len() > MAX_QR_TEXT_LEN),
         Err(error) => panic!("valid Base-38 was rejected: {error}"),

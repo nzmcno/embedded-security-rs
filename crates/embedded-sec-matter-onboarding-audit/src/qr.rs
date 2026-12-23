@@ -94,11 +94,11 @@ impl DiscoveryCapabilities {
 /// The passcode is held but cannot be read, compared or printed. The type has
 /// no `PartialEq` or `Hash`, because either would allow guessing it.
 ///
-/// If [`version`](Self::version) is not 0, the other values were read with the
-/// version 0 layout and mean nothing.
+/// The payload version is always 0, the only one defined. Other versions are
+/// rejected with [`Error::UnsupportedQrVersion`], because a different layout
+/// could place passcode bits where this one has a public field.
 #[derive(Debug)]
 pub struct QrPayload {
-    version: u8,
     vendor_id: u16,
     product_id: u16,
     flow: CommissioningFlow,
@@ -111,12 +111,6 @@ pub struct QrPayload {
 }
 
 impl QrPayload {
-    /// Payload version, 0–7. Only 0 is defined.
-    #[must_use]
-    pub const fn version(&self) -> u8 {
-        self.version
-    }
-
     /// Vendor ID.
     #[must_use]
     pub const fn vendor_id(&self) -> u16 {
@@ -198,7 +192,8 @@ impl QrPayload {
 /// # Errors
 ///
 /// Returns an [`Error`] if the text is not `MT:` followed by valid Base-38 for
-/// at least 11 bytes, or [`Error::Concatenated`] if it contains `*`.
+/// at least 11 bytes, [`Error::Concatenated`] if it contains `*`, or
+/// [`Error::UnsupportedQrVersion`] if the payload version is not 0.
 pub fn parse_qr(text: &str) -> Result<QrPayload, Error> {
     let content = strip_prefix(text)?;
     if content.contains(&SEPARATOR) {
@@ -309,7 +304,10 @@ fn parse_content(content: &[u8], offset: usize) -> Result<QrPayload, Error> {
         .iter()
         .rev()
         .fold(0u128, |number, &byte| (number << 8) | u128::from(byte));
-    let version = take_bits(&mut packed, 3) as u8;
+    // The layout of the remaining fields is only known for version 0.
+    if take_bits(&mut packed, 3) != 0 {
+        return Err(Error::UnsupportedQrVersion);
+    }
     let vendor_id = take_bits(&mut packed, 16) as u16;
     let product_id = take_bits(&mut packed, 16) as u16;
     let flow = CommissioningFlow::from_bits(take_bits(&mut packed, 2) as u8);
@@ -319,7 +317,6 @@ fn parse_content(content: &[u8], offset: usize) -> Result<QrPayload, Error> {
     let padding = take_bits(&mut packed, 4) as u8;
 
     Ok(QrPayload {
-        version,
         vendor_id,
         product_id,
         flow,
@@ -346,7 +343,6 @@ mod tests {
     use crate::test_support::Fields;
 
     fn assert_matches(payload: &QrPayload, fields: &Fields) {
-        assert_eq!(payload.version(), fields.version);
         assert_eq!(payload.vendor_id(), fields.vendor_id);
         assert_eq!(payload.product_id(), fields.product_id);
         assert_eq!(
@@ -371,7 +367,7 @@ mod tests {
     };
 
     const ALL_SET: Fields = Fields {
-        version: 7,
+        version: 0,
         vendor_id: 0xFFFF,
         product_id: 0xFFFF,
         flow: 3,
@@ -483,8 +479,9 @@ mod tests {
                 let payload = parse_qr(&fields.qr_text(&[])).unwrap();
                 assert_matches(&payload, &fields);
             };
-            for version in 0..=7 {
-                check(Fields { version, ..base });
+            for version in 1..=7 {
+                let text = Fields { version, ..base }.qr_text(&[]);
+                assert_eq!(parse_qr(&text).unwrap_err(), Error::UnsupportedQrVersion);
             }
             for id in [0, 1, 0x7FFF, 0x8000, 0xFFFE, 0xFFFF] {
                 check(Fields { vendor_id: id, ..base });

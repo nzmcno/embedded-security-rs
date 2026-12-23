@@ -115,7 +115,7 @@ pub fn audit_qr_text<const N: usize>(&str, &Policy) -> Findings<N>;
 pub fn audit_manual_text<const N: usize>(&str, &Policy) -> Findings<N>;
 ```
 
-`QrPayload` exposes version, VID, PID, flow, discovery capabilities, 12-bit
+`QrPayload` exposes VID, PID, flow, discovery capabilities, 12-bit
 discriminator, padding, TLV length and framing. `ManualCode` exposes the 4-bit
 short discriminator and the optional VID and PID. For the passcode both offer
 only `passcode_is_disallowed()`, `passcode_is_out_of_range()` and
@@ -148,14 +148,13 @@ the last two would be comparison oracles.
   counts, never an input character, digit, decoded byte or expected check digit.
 - QR decoding keeps the 11 fixed bytes plus the first and last TLV byte; the
   whole Base-38 text is still validated.
-- Version ≠ 0: only `MOB-QR-VERSION` is reported, because the layout of the
-  other fields is undefined.
+- QR version ≠ 0 is a decoding error (`UnsupportedQrVersion`), because the layout
+  of the other fields is undefined. No payload value is created.
 
 ## Finding codes
 
 | Code | Severity | Condition |
 |---|---|---|
-| `MOB-QR-VERSION` | High | QR version ≠ 0 (§5.1.3.1 Table 35) |
 | `MOB-QR-PADDING` | Medium | padding bits ≠ 0 (Table 35) |
 | `MOB-QR-CONCATENATED` | Info | more than one `*`-separated payload (§5.1.6) |
 | `MOB-PASSCODE-DISALLOWED` | High | passcode in the §5.1.7.1 list |
@@ -171,7 +170,7 @@ the last two would be comparison oracles.
 | `MOB-DISCOVERY-NONE` | Low | discovery bitmask 0 (own heuristic) |
 | `MOB-TLV-PRESENT` | Info | TLV data present (it may hold a serial number) |
 | `MOB-TLV-FRAMING` | Low | TLV not framed as an anonymous structure (§5.1.5) |
-| `MOB-E-*` | High | the text could not be decoded (`Error::code()`) |
+| `MOB-E-*` | High | the text could not be decoded (`Error::code()`); includes QR version ≠ 0 (§5.1.3.1 Table 35) |
 
 ## Resource limits
 
@@ -185,7 +184,7 @@ is O(input length).
 `Error` (`#[non_exhaustive]`, `Copy`, `Eq`, `Hash`, `Display`,
 `core::error::Error`, stable `code()`): `Empty`, `TooLong`, `MissingPrefix`,
 `EmptyPayload`, `Concatenated`, `InvalidBase38Char`, `InvalidBase38Length`,
-`Base38ChunkOverflow`, `QrPayloadTooShort`, `InvalidManualChar`,
+`Base38ChunkOverflow`, `QrPayloadTooShort`, `UnsupportedQrVersion`, `InvalidManualChar`,
 `InvalidManualLength`, `CheckDigitMismatch`, `UnsupportedManualVersion`,
 `VidPidFlagMismatch`, `ManualChunkOutOfRange`, `ManualVendorProductOutOfRange`.
 Positions are byte offsets into the input.
@@ -201,7 +200,8 @@ Independently authored from [MATTER-1.0]; the Apache-2.0 SDK was read to
 cross-check behaviour and to cite test vectors by file and line. No SDK or
 other crate code was copied or translated. The Verhoeff tables are the
 published dihedral-group D5 and permutation tables (mathematical facts); the
-tests re-derive both from the group law. MIT OR Apache-2.0.
+tests re-derive the first from the group law, and the rows of the second from
+its row 1. MIT OR Apache-2.0.
 
 ## Threat model
 
@@ -210,7 +210,9 @@ tests re-derive both from the group law. MIT OR Apache-2.0.
   findings: prevented by design and tested. Residual points:
   - `MOB-PASSCODE-TEST` necessarily says that the passcode equals one publicly
     documented value, and `MOB-PASSCODE-DISALLOWED` that it is one of twelve.
-    Neither message contains the digits.
+    Neither message contains the digits. `passcode_is_disallowed()` together
+    with `passcode_is_out_of_range()` splits the twelve into two (0 and
+    99999999) and ten.
   - The caller's input text contains the passcode and must be protected by the
     caller. Internal copies are not zeroized (no `unsafe`, no dependency).
 - Mis-audit: findings reflect the cited versions. Later specification revisions

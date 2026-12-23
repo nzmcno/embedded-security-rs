@@ -105,8 +105,6 @@ impl fmt::Display for Severity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FindingKind {
-    /// The QR payload version is not 0 (§5.1.3.1). Nothing else is checked.
-    QrVersionUnsupported,
     /// The padding bits are not all 0 (§5.1.3.1).
     QrPaddingNonZero,
     /// The QR text holds more than one payload (§5.1.6).
@@ -126,7 +124,9 @@ pub enum FindingKind {
     VendorIdTest,
     /// The Vendor ID is 0, which names no vendor (§2.5.2).
     VendorIdUnspecified,
-    /// The Vendor ID is in the unallocated range 0xFFF5–0xFFFF (§2.5.2).
+    /// The Vendor ID is 0xFFF5–0xFFFF. Table 1 in §2.5.2 allocates no such ID,
+    /// and the Matter SDK rejects payloads with one (connectedhomeip v1.6.1.0,
+    /// `src/setup_payload/SetupPayload.cpp:107`).
     VendorIdReserved,
     /// The Product ID is 0 although a vendor is named (§2.5.3).
     ProductIdZero,
@@ -151,7 +151,6 @@ impl FindingKind {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
-            Self::QrVersionUnsupported => "MOB-QR-VERSION",
             Self::QrPaddingNonZero => "MOB-QR-PADDING",
             Self::QrConcatenated => "MOB-QR-CONCATENATED",
             Self::PasscodeDisallowed => "MOB-PASSCODE-DISALLOWED",
@@ -175,7 +174,6 @@ impl FindingKind {
 impl fmt::Display for FindingKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::QrVersionUnsupported => "QR payload version is not supported",
             Self::QrPaddingNonZero => "padding bits are not zero",
             Self::QrConcatenated => "QR text holds several payloads",
             Self::PasscodeDisallowed => "passcode is on the specification's invalid list",
@@ -368,12 +366,6 @@ fn check_qr<const N: usize>(
     index: u16,
     findings: &mut Findings<N>,
 ) {
-    if payload.version() != 0 {
-        // The layout of other versions is unknown, so no other field is valid.
-        findings.push(index, Severity::High, FindingKind::QrVersionUnsupported);
-        return;
-    }
-
     check_passcode(&payload.passcode, policy, index, findings);
     if payload.discriminator() == SDK_TEST_DISCRIMINATOR {
         let severity = policy.test_credential(Severity::Low);

@@ -664,7 +664,13 @@
       "validation": "NOT_RUN",
       "commit": "c95e13881e2c19d7bc08247cfa0434d359bbb17433c9a51d4ebbffa61a49b4fb",
       "files": 28,
-      "tests": "Base38 and Verhoeff known answers with table walks, field boundaries, every finding code, Debug/Display leak scan, proptest no-panic and round trip, QR fuzz target"
+      "tests": "Base38 and Verhoeff known answers with table walks, field boundaries, every finding code, Debug/Display leak scan, proptest no-panic and round trip, QR fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-32",
+        "definite_errors_fixed": "0 compile, 0 logic; 1 redaction test gap, 3 documentation corrections",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-32.md"
+      }
     },
     {
       "name": "embedded-sec-mdns-inventory",

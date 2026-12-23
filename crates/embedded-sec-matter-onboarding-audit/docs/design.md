@@ -39,7 +39,7 @@ The test encoder uses its own algorithms (formula-based group multiplication, di
 - **Field values are data, not errors.** Reserved flows, reserved discovery bits and non-zero padding decode successfully, so the audit can report all of them at once.
 - **Test Vendor IDs are reported for production only.** They are the right choice for development units. The test passcode and discriminator stay visible at `Info` there.
 - **The test discriminator is Low, not High.** One in 4096 correctly randomised units has it.
-- **Unsupported version stops the audit of that payload.** Other fields cannot be interpreted.
+- **An unsupported version is an error, not a field value.** The other fields cannot be interpreted, and a different layout could place passcode bits where version 0 has a public field. No payload value exists for such a code, so nothing can be printed by accident.
 
 ## Invariants
 
