@@ -1,0 +1,224 @@
+//! Sockets, redirects, TLS and Strict-Transport-Security.
+
+mod common;
+
+use common::{check, check_with, list, version, BASE, POLICY};
+use embedded_sec_lighttpd_config_audit::Policy;
+
+const PLAIN: &str = "$SERVER[\"socket\"] == \":80\" {\nssl.engine = \"disable\"\n}\n";
+
+#[test]
+fn addresses() {
+    check("server.bind = \"192.168.1.1\"\n", &[]);
+    check("server.bind = \"127.0.0.1\"\n", &[]);
+    check(
+        "server.bind = \"198.51.100.1\"\n",
+        &["low LTD-LISTEN-OUTSIDE 1:1"],
+    );
+    check(
+        "server.bind = \"10.1.1.1\"\n",
+        &["medium LTD-ADDRESS-UNKNOWN 1:1"],
+    );
+    check(
+        "server.bind = \"device.example\"\n",
+        &["medium LTD-ADDRESS-UNKNOWN 1:1"],
+    );
+    check(
+        "server.systemd-socket-activation = 1\n",
+        &["low LTD-SOCKET-ACTIVATION 1:1"],
+    );
+}
+
+#[test]
+fn a_block_with_the_same_address_is_one_socket() {
+    let text = "$SERVER[\"socket\"] == \"0.0.0.0:443\" {\n}\n";
+    assert_eq!(
+        list(&[BASE, text], &POLICY),
+        ["low LTD-LISTEN-OUTSIDE 1:1", "info LTD-AUTH-NONE -"]
+    );
+    let text = "$SERVER[\"socket\"] == \"[::]:443\" {\n}\n";
+    assert_eq!(
+        list(&[BASE, text], &POLICY),
+        [
+            "low LTD-LISTEN-OUTSIDE -",
+            "low LTD-LISTEN-OUTSIDE 1:1",
+            "info LTD-AUTH-NONE -"
+        ]
+    );
+}
+
+#[test]
+fn plain_http() {
+    let open = ["low LTD-LISTEN-OUTSIDE 1:1", "medium LTD-HTTP-PLAIN 1:1"];
+    check(PLAIN, &open);
+    check_with(&POLICY.with_firewall(), PLAIN, &["low LTD-HTTP-PLAIN 1:1"]);
+    check(
+        "$SERVER[\"socket\"] == \"127.0.0.1:80\" {\nssl.engine = \"disable\"\n}\n",
+        &[],
+    );
+
+    let led = ["low LTD-LISTEN-OUTSIDE 1:1", "info LTD-HTTP-REDIRECT 1:1"];
+    for redirect in [
+        "$SERVER[\"socket\"] == \":80\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n",
+        "$HTTP[\"scheme\"] == \"http\" {\nurl.redirect = (\"^/(.*)\" => \"https://a/$1\")\n}\n",
+        "$HTTP[\"scheme\"] == \"https\" {\n} else {\nurl.redirect = (\"\" => \"https://a\")\n}\n",
+        "$HTTP[\"scheme\"] == \"http\" {\n$HTTP[\"host\"] =~ \".*\" {\n\
+         url.redirect = (\".*\" => \"https://%0$0\")\n}\n}\n",
+    ] {
+        check(&format!("{PLAIN}{redirect}"), &led);
+    }
+    for redirect in [
+        // Not for every path, not to HTTPS, not for every host.
+        "url.redirect = (\"^/a\" => \"https://a\")\n",
+        "url.redirect = (\"\" => \"http://a\")\n",
+        "$HTTP[\"host\"] == \"a\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n",
+        // The last list counts.
+        "url.redirect = (\"\" => \"https://a\")\n$HTTP[\"url\"] == \"/x\" {\nurl.redirect = ()\n}\n",
+        // For the other socket.
+        "$SERVER[\"socket\"] == \":443\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n",
+    ] {
+        let findings = list(&[BASE, &format!("{PLAIN}{redirect}")], &POLICY);
+        assert!(
+            findings.iter().any(|finding| finding == open[1]),
+            "{redirect}"
+        );
+    }
+}
+
+#[test]
+fn tls_of_a_block() {
+    let text = "$SERVER[\"socket\"] == \"[::]:443\" {\n}\n";
+    // Before 1.4.65, the value outside of the block did not hold inside.
+    check_with(
+        &version(60),
+        text,
+        &["low LTD-LISTEN-OUTSIDE 1:1", "medium LTD-TLS-UNCLEAR 1:1"],
+    );
+    check(text, &["low LTD-LISTEN-OUTSIDE 1:1"]);
+}
+
+/// Audits `ssl.openssl.ssl-conf-cmd` with one command.
+#[track_caller]
+fn check_command(command: &str, expected: &[&str]) {
+    check(
+        &format!("ssl.openssl.ssl-conf-cmd = ({command})\n"),
+        expected,
+    );
+}
+
+#[test]
+fn protocols() {
+    check_command("\"MinProtocol\" => \"TLSv1.2\"", &[]);
+    check_command("\"minprotocol\" => \"TLSv1.1\"", &["high LTD-TLS-OLD 1:1"]);
+    check_command("\"MinProtocol\" => \"None\"", &["high LTD-TLS-OLD 1:1"]);
+    check_command("\"MaxProtocol\" => \"TLSv1.1\"", &["high LTD-TLS-OLD 1:1"]);
+    check_command(
+        "\"MinProtocol\" => \"1.2\"",
+        &["medium LTD-TLS-MINIMUM 1:1"],
+    );
+    check_command(
+        "\"Protocol\" => \"-ALL, TLSv1.2\"",
+        &["low LTD-TLS-PROTOCOL-LIST 1:1"],
+    );
+    check_command(
+        "\"Protocol\" => \"ALL, -SSLv3\"",
+        &["low LTD-TLS-PROTOCOL-LIST 1:1", "high LTD-TLS-OLD 1:1"],
+    );
+    check_with(
+        &version(60),
+        "ssl.use-sslv3 = \"enable\"\n",
+        &["high LTD-TLS-OLD 1:1"],
+    );
+}
+
+#[test]
+fn ciphers_and_options() {
+    check(
+        "ssl.cipher-list = \"HIGH:RC4\"\n",
+        &["high LTD-TLS-CIPHERS 1:1"],
+    );
+    check_command(
+        "\"CipherString\" => \"HIGH:3DES\"",
+        &["medium LTD-TLS-CIPHERS 1:1"],
+    );
+    check_command("\"CipherString\" => \"EECDH+AESGCM:!RC4\"", &[]);
+    check_command(
+        "\"Options\" => \"-SessionTicket, +Compression\"",
+        &["medium LTD-TLS-OPTIONS 1:1"],
+    );
+    check_command(
+        "\"CipherString\" => \"DEFAULT@SECLEVEL=0\"",
+        &["medium LTD-TLS-OPTIONS 1:1"],
+    );
+}
+
+#[test]
+fn commands_of_a_block_replace_the_outer_ones() {
+    let outer = "ssl.openssl.ssl-conf-cmd = (\"MinProtocol\" => \"TLSv1.3\")\n";
+    let block = |operator: &str| {
+        format!(
+            "{outer}$SERVER[\"socket\"] == \"[::]:443\" {{\n\
+             ssl.openssl.ssl-conf-cmd {operator} (\"Curves\" => \"X25519\")\n}}\n"
+        )
+    };
+    check(
+        &block("="),
+        &["low LTD-LISTEN-OUTSIDE 1:2", "medium LTD-TLS-REPLACED 1:3"],
+    );
+    check(&block("+="), &["low LTD-LISTEN-OUTSIDE 1:2"]);
+}
+
+#[test]
+fn client_certificates() {
+    check(
+        "ssl.verifyclient.activate = 1\nssl.verifyclient.enforce = 0\n",
+        &["medium LTD-CLIENT-CERT-OPTIONAL 1:2"],
+    );
+    check("ssl.verifyclient.activate = 1\n", &[]);
+}
+
+#[test]
+fn strict_transport_security() {
+    check(
+        "setenv.add-response-header := ()\n",
+        &["high LTD-HSTS-MISSING 0:8"],
+    );
+    // A proxy could pass the header on.
+    check(
+        "setenv.add-response-header := ()\nserver.modules += (\"mod_proxy\")\n\
+         proxy.server = (\"/a\" => ((\"host\" => \"127.0.0.1\")))\n",
+        &["medium LTD-HSTS-MISSING 0:8"],
+    );
+    check(
+        "setenv.add-response-header := ()\n$HTTP[\"scheme\"] == \"https\" {\n\
+         setenv.set-response-header = (\"strict-transport-security\" => \"max-age=63072000\")\n}\n",
+        &[],
+    );
+    check(
+        "setenv.add-response-header := (\"Strict-Transport-Security\" => \"max-age=60\")\n",
+        &["medium LTD-HSTS-SHORT 1:1"],
+    );
+    check(
+        "setenv.add-response-header := (\"Strict-Transport-Security\" => \"preload\")\n",
+        &["high LTD-HSTS-SHORT 1:1"],
+    );
+    check(
+        "$HTTP[\"url\"] =~ \"^/a/\" {\nsetenv.add-response-header = (\"X-A\" => \"1\")\n}\n",
+        &["medium LTD-HSTS-LOST 1:2"],
+    );
+    check(
+        "$HTTP[\"url\"] =~ \"^/a/\" {\nsetenv.add-response-header += (\"X-A\" => \"1\")\n}\n",
+        &[],
+    );
+}
+
+#[test]
+fn everything_is_unknown_without_a_policy() {
+    check_with(
+        &Policy::new(&[], &[]).with_version(embedded_sec_lighttpd_config_audit::Version::new(
+            1, 4, 85,
+        )),
+        "server.bind = \"192.168.1.1\"\n",
+        &["medium LTD-ADDRESS-UNKNOWN 1:1"],
+    );
+}

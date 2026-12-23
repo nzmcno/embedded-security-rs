@@ -1,0 +1,335 @@
+//! Sockets: who reaches them, and whether they use TLS.
+
+use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+
+use crate::condition::Context;
+use crate::config::{Answer, Config, GLOBAL, MAX_CONTEXTS};
+use crate::finding::{Finding, FindingKind, Place, Report, Severity};
+use crate::options::{Module, Opt};
+use crate::policy::{Policy, Reach};
+use crate::text::{self, Str};
+
+/// A socket that lighttpd opens.
+#[derive(Clone, Copy)]
+pub(crate) struct Socket {
+    /// The block that opens it, or the part outside all conditions.
+    pub(crate) context: u8,
+    pub(crate) reach: Reach,
+    /// `None` if it cannot be told.
+    pub(crate) tls: Option<bool>,
+    pub(crate) place: Option<Place>,
+    /// All requests without TLS are led to HTTPS.
+    pub(crate) redirects: bool,
+}
+
+impl Socket {
+    /// Whether requests without TLS are possible.
+    pub(crate) fn may_be_plain(&self) -> bool {
+        self.tls != Some(true)
+    }
+
+    pub(crate) fn may_have_tls(&self) -> bool {
+        self.tls != Some(false)
+    }
+}
+
+/// All sockets, at most one for each condition.
+pub(crate) struct Sockets {
+    list: [Option<Socket>; MAX_CONTEXTS],
+}
+
+/// What stands before the port.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Host {
+    /// A Unix socket, or `localhost`.
+    Local,
+    Address(IpAddr),
+    /// A name, or something malformed.
+    Unclear,
+}
+
+impl Host {
+    fn new(raw: &[u8], any: IpAddr) -> Self {
+        match raw {
+            b"" | b"*" => Self::Address(any),
+            b"[]" => Self::Address(IpAddr::V6(Ipv6Addr::UNSPECIFIED)),
+            _ if raw.eq_ignore_ascii_case(b"localhost") => Self::Local,
+            _ => text::address(raw).map_or(Self::Unclear, Self::Address),
+        }
+    }
+
+    fn reach(self, policy: &Policy<'_>) -> Reach {
+        match self {
+            Self::Local => Reach::Local,
+            Self::Address(address) => policy.reach(address),
+            Self::Unclear => policy.behind_firewall(Reach::Unknown),
+        }
+    }
+}
+
+/// Whether a socket is a file, not an address.
+fn is_unix(raw: &[u8]) -> bool {
+    matches!(raw.first(), Some(b'/' | b'\\'))
+}
+
+/// Splits `host:port`. The port is `None` if it is missing or malformed.
+fn split(raw: &[u8], any: IpAddr) -> (Host, Option<u64>) {
+    if is_unix(raw) {
+        return (Host::Local, None);
+    }
+    // The colons in `[::1]` belong to the address.
+    let is_bare_v6 = raw.starts_with(b"[") && raw.ends_with(b"]");
+    match raw.iter().rposition(|byte| *byte == b':') {
+        Some(colon) if !is_bare_v6 => {
+            let (host, port) = raw.split_at(colon);
+            let port = port.get(1..).unwrap_or_default();
+            (Host::new(host, any), text::number(port))
+        }
+        _ => (Host::new(raw, any), None),
+    }
+}
+
+impl Sockets {
+    pub(crate) fn read(config: &Config<'_>, policy: &Policy<'_>) -> Self {
+        let mut list = [None; MAX_CONTEXTS];
+        // With `Unclear`, the same: all addresses.
+        let any = |context| match config.is_on(Opt::UseIpv6, context, false) {
+            Some(true) => IpAddr::V6(Ipv6Addr::UNSPECIFIED),
+            _ => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+        };
+        // Options of modules that are not there have no effect.
+        let has_tls = config.adds_modules || config.may_be_loaded(Module::Tls);
+        let main_tls = match config.is_on(Opt::SslEngine, GLOBAL, false) {
+            Some(true) if !has_tls => Some(false),
+            is_on => is_on,
+        };
+
+        let bind = config.text(Opt::Bind, GLOBAL);
+        let port = config.number(Opt::Port, GLOBAL);
+        let main_port = match port {
+            Answer::Unset => Some(if main_tls == Some(true) { 443 } else { 80 }),
+            Answer::Is(port, _) => Some(port),
+            Answer::Unclear(_) => None,
+        };
+        let main_host = match bind {
+            Answer::Unset => Host::new(b"", any(GLOBAL)),
+            Answer::Is(value, _) if is_unix(value.raw()) => Host::Local,
+            Answer::Is(value, _) => Host::new(value.raw(), any(GLOBAL)),
+            Answer::Unclear(_) => Host::Unclear,
+        };
+        let mut is_replaced = false;
+
+        for (id, context) in config.conditions() {
+            if !context.is_socket() {
+                continue;
+            }
+            let (host, own_port) = match context.value {
+                Some(value) => split(value.raw(), any(id)),
+                None => (Host::Unclear, None),
+            };
+            let is_same_port = own_port.or(main_port) == main_port && main_port.is_some();
+            if is_same_port && host == main_host && matches!(host, Host::Address(_)) {
+                is_replaced = true;
+            }
+            let tls = match config.own(Opt::SslEngine, id) {
+                Some(_) => match config.is_on(Opt::SslEngine, id, false) {
+                    Some(true) if !has_tls => Some(false),
+                    is_on => is_on,
+                },
+                // Since 1.4.65, the value outside holds here, too.
+                None if main_tls == Some(false) => Some(false),
+                None if policy.may_be_before(65) => None,
+                None => main_tls,
+            };
+            if let Some(slot) = list.get_mut(usize::from(id)) {
+                *slot = Some(Socket {
+                    context: id,
+                    reach: host.reach(policy),
+                    tls,
+                    place: Some(context.place),
+                    redirects: redirects(config, id),
+                });
+            }
+        }
+        if !is_replaced {
+            list[0] = Some(Socket {
+                context: GLOBAL,
+                reach: main_host.reach(policy),
+                tls: main_tls,
+                place: bind.place().or(port.place()),
+                redirects: redirects(config, GLOBAL),
+            });
+        }
+        Self { list }
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = &Socket> + '_ {
+        self.list.iter().flatten()
+    }
+
+    /// The sockets whose requests can meet the condition.
+    pub(crate) fn of<'s>(
+        &'s self,
+        config: &'s Config<'_>,
+        context: u8,
+    ) -> impl Iterator<Item = &'s Socket> + 's {
+        let own = config
+            .chain(context)
+            .find(|(_, outer)| outer.is_socket())
+            .map(|(id, _)| id);
+        self.iter()
+            .filter(move |socket| own.map_or(true, |own| socket.context == own))
+    }
+
+    /// Who can reach what stands in a condition, apart from other conditions.
+    pub(crate) fn reach(&self, config: &Config<'_>, context: u8) -> Reach {
+        self.of(config, context)
+            .map(|socket| socket.reach)
+            .max()
+            .unwrap_or(Reach::Local)
+    }
+
+    pub(crate) fn widest(&self) -> Reach {
+        self.iter()
+            .map(|socket| socket.reach)
+            .max()
+            .unwrap_or(Reach::Local)
+    }
+}
+
+/// Regular expressions that every path fits.
+const ALL_PATHS: [&[u8]; 18] = [
+    b"",
+    b"^",
+    b"/",
+    b"^/",
+    b".*",
+    b"^.*",
+    b"^.*$",
+    b"(.*)",
+    b"^(.*)",
+    b"^(.*)$",
+    b"/.*",
+    b"^/.*",
+    b"^/.*$",
+    b"/(.*)",
+    b"^/(.*)",
+    b"^/(.*)$",
+    b"^(/.*)",
+    b"^(/.*)$",
+];
+
+/// Whether every request without TLS on a socket gets a redirect to HTTPS.
+fn redirects(config: &Config<'_>, socket: u8) -> bool {
+    if !config.is_loaded(Module::Redirect) {
+        return false;
+    }
+    // The last condition that is met counts. Those that never meet a request without
+    // TLS on this socket do not matter.
+    let mut result = false;
+    for holder in config.holders(Opt::RedirectUrl) {
+        let is_met = |(id, outer): (u8, &Context<'_>)| {
+            outer.is_every_http() || outer.is_always_met() || (outer.is_socket() && id == socket)
+        };
+        let is_elsewhere = config.is_https_only(holder)
+            || config
+                .chain(holder)
+                .any(|(id, outer)| outer.is_socket() && id != socket);
+        if is_elsewhere {
+            continue;
+        }
+        result = config.chain(holder).all(is_met) && leads_to_https(config, holder);
+    }
+    result
+}
+
+/// Whether the first redirects of the list lead to HTTPS, up to one for all paths.
+fn leads_to_https(config: &Config<'_>, context: u8) -> bool {
+    for (entry, _) in config.entries(Opt::RedirectUrl, context) {
+        let is_https = entry
+            .value
+            .text()
+            .is_some_and(|target| target.starts_with(Str::new(b"https://")));
+        if !is_https {
+            return false;
+        }
+        if entry.key().is_some_and(|key| ALL_PATHS.contains(&key.raw())) {
+            return true;
+        }
+    }
+    false
+}
+
+pub(crate) fn audit(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Report) {
+    if let Answer::Is(true, place) | Answer::Unclear(place) =
+        config.flag(Opt::SocketActivation, GLOBAL)
+    {
+        let kind = FindingKind::SocketActivation;
+        let finding = Finding::new(Severity::Low, kind).at(place);
+        report.add(finding.option(Opt::SocketActivation.name()));
+    }
+
+    let mut add = |severity, kind, socket: &Socket| {
+        let mut finding = Finding::new(severity, kind);
+        finding.place = socket.place;
+        report.add(finding);
+    };
+    for socket in sockets.iter() {
+        match socket.reach {
+            Reach::Outside => add(Severity::Low, FindingKind::ListenOutside, socket),
+            Reach::Unknown => add(Severity::Medium, FindingKind::AddressUnknown, socket),
+            Reach::Local | Reach::Inside => {}
+        }
+        if socket.reach == Reach::Local {
+            continue;
+        }
+        match socket.tls {
+            Some(true) => {}
+            _ if socket.redirects => add(Severity::Info, FindingKind::PlainRedirect, socket),
+            Some(false) => add(
+                at_most_low_inside(Severity::Medium, socket.reach),
+                FindingKind::PlainHttp,
+                socket,
+            ),
+            None => add(Severity::Medium, FindingKind::TlsUnclear, socket),
+        }
+    }
+}
+
+/// The severity for something that can be reached from the inner network only.
+pub(crate) fn at_most_low_inside(severity: Severity, reach: Reach) -> Severity {
+    if reach <= Reach::Inside {
+        severity.min(Severity::Low)
+    } else {
+        severity
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses() {
+        let any = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+        let any6 = IpAddr::V6(Ipv6Addr::UNSPECIFIED);
+        let v4 = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+        for (raw, host, port) in [
+            (":443", Host::Address(any), Some(443)),
+            ("*:443", Host::Address(any), Some(443)),
+            ("", Host::Address(any), None),
+            ("0.0.0.0:80", Host::Address(any), Some(80)),
+            ("192.0.2.1:80", Host::Address(v4), Some(80)),
+            ("192.0.2.1", Host::Address(v4), None),
+            ("[::]:443", Host::Address(any6), Some(443)),
+            ("[]:443", Host::Address(any6), Some(443)),
+            ("[::]", Host::Address(any6), None),
+            ("localhost:80", Host::Local, Some(80)),
+            ("/run/web.sock", Host::Local, None),
+            ("printer:80", Host::Unclear, Some(80)),
+            ("192.0.2.1:x", Host::Address(v4), None),
+        ] {
+            assert!(split(raw.as_bytes(), any) == (host, port), "{raw}");
+        }
+    }
+}
