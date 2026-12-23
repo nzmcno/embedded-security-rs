@@ -2319,17 +2319,39 @@
       "priority": "P2",
       "scope": "SSH identification string and KEXINIT parsing from supplied bytes; audit of offered key exchange, host key, cipher, MAC and compression algorithms against a policy",
       "source": "wave-4 gap from the TLS/HTTP policy family: tls-policy covers TLS only",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/sunset",
+        "https://crates.io/crates/zssh",
+        "https://crates.io/crates/puressh",
+        "https://crates.io/crates/jflib-netpkt",
+        "https://crates.io/crates/russh",
+        "https://crates.io/crates/clarypt-net",
+        "https://www.iana.org/assignments/ssh-parameters/",
+        "https://www.rfc-editor.org/rfc/rfc9142"
+      ],
+      "gap": "no_std KEXINIT parsers exist (sunset; with alloc puressh and jflib-netpkt), but none was found that rates the offered algorithms or gives policy findings; the crates with findings are std network scanners.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-40",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ssh-policy",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "085a9e29b99a74b08a8bff957092eb41d2fd1e5294d811f8a8f05b54be095021"
     },
     {
       "id": "mud-policy",

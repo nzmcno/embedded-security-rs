@@ -1294,6 +1294,20 @@
       }
     },
     {
+      "name": "embedded-sec-ssh-policy",
+      "capability": "ssh-policy",
+      "path": "crates/embedded-sec-ssh-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ssh-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "085a9e29b99a74b08a8bff957092eb41d2fd1e5294d811f8a8f05b54be095021",
+      "files": 32,
+      "tests": "18 unit, 66 integration (6 of them proptest), 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-thread-dataset-audit",
       "capability": "thread-dataset-audit",
       "path": "crates/embedded-sec-thread-dataset-audit",
