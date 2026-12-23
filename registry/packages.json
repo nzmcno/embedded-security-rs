@@ -1138,9 +1138,9 @@
       "validation": "NOT_RUN",
       "commit": "a579eed7e764f5be813931c8ef434de2f2fcb897609d30f00c48d8977993daba",
       "files": 31,
-      "tests": "37 unit, 52 integration (6 property), 1 doc test, 1 fuzz target",
+      "tests": "38 unit, 52 integration (6 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 37,
+        "src": 38,
         "tests": 52
       },
       "independent_review": {
@@ -1148,7 +1148,16 @@
         "definite_errors_fixed": "0 compile; 4 behaviour errors (TKIP group cipher at 6 GHz, empty ap_pin, ctrl_interface=udp, eap_authenticator), 4 severities",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-59.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-90",
+          "scope": "extension of audit_wpa_supplicant by agent-92 only",
+          "definite_errors_fixed": "0 compile; severity of HCA-PAC-UNAUTHENTICATED, a second word behind a comma in phase1 was hidden, five names of older versions reported as unknown, README advice",
+          "compile_confidence_estimate": "high, about 90 % (estimate)",
+          "report": "reports/reviewer-90.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-http-policy",

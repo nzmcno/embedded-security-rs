@@ -78,10 +78,12 @@ The text that you pass in still contains the secrets. The crate does not erase i
 | `HCA-CLIENTS-NOT-ISOLATED` | `ap_isolate=1` for guests | clients no longer reach each other, for example a printer, or this device if it is a client |
 | `HCA-CA-MISSING` | `ca_cert` with the authority of the login server, then `domain_match` | a wrong certificate or name stops the login. Get both from the operator of the network, not from the network itself |
 | `HCA-CA-UNUSABLE` | the right hash, or `ca_cert` with a file and `domain_match` | **do not remove the line.** The login would then work, and nobody would check the server |
+| `HCA-SERVER-NAME-MISSING` | `domain_match` with the full name of the login server | a wrong name stops the login; ask the operator for it. Do not write only a top domain such as `org` into `domain_suffix_match`: with a public authority, strangers can get a certificate that fits |
 | `HCA-INNER-PLAINTEXT-UNVERIFIED` | first `ca_cert` and `domain_match`, then `phase2` with the method that the operator names | a method that the server does not offer stops the login |
 | `HCA-INNER-CA-MISSING` | `ca_cert2` with the authority of the inner server | a wrong certificate stops the login |
-| `HCA-TLS-OLD`, `HCA-TLS-CHECK-WEAK` | remove the word from `phase1` or `phase2` | a server that knows only old TLS, or with an expired certificate, no longer works. A device without a battery-backed clock may need the time first, because at start all certificates look invalid to it |
-| `HCA-INNER-AUTH-OFF`, `HCA-CANNED-SUCCESS`, `HCA-PAC-UNAUTHENTICATED` | remove the word; for EAP-FAST `fast_provisioning=2` or a PAC file from the operator | a server that depends on it no longer works |
+| `HCA-TLS-OLD`, `HCA-TLS-CHECK-WEAK` | remove the word from `phase1` or `phase2` | a server that knows only old TLS, or with an expired certificate, no longer works. A device without a battery-backed clock starts with a wrong time, and all certificates look invalid to it. Set the time before the login, for example to the last time that the device stored, or add such a clock. Keep `ca_cert` and the name check in any case: a removed `ca_cert` is worse than a time that is not checked |
+| `HCA-INNER-AUTH-OFF`, `HCA-CANNED-SUCCESS` | remove the word | a server that depends on it no longer works |
+| `HCA-PAC-UNAUTHENTICATED` | remove the word; for EAP-FAST a PAC file from the operator, or `fast_provisioning=2` together with `ca_cert` and `domain_match` | a device that has no PAC yet cannot log in without one of them |
 | `HCA-SSID-ANY` | `ssid` with the name of the network | other open networks are no longer joined |
 | `HCA-WEAK-PREFERRED` | a higher `priority` for the protected network | the client changes the network |
 
@@ -176,7 +178,7 @@ The next ones concern a login with 802.1X. `phase1` and `phase2` are searched fo
 | `HCA-TLS-CHECK-WEAK` | Medium | `tls_disable_time_checks=1`, `tls_allow_md5=1` or `allow_unsafe_renegotiation=1` |
 | `HCA-CANNED-SUCCESS` | Medium | `allow_canned_success=1`: a success message counts without a login |
 | `HCA-INNER-AUTH-OFF` | Medium | `phase2_auth=0` with PEAP |
-| `HCA-PAC-UNAUTHENTICATED` | Medium | `fast_provisioning` or `teap_provisioning` is odd, such as 1 or 3, and the method is allowed |
+| `HCA-PAC-UNAUTHENTICATED` | High | `fast_provisioning` or `teap_provisioning` is odd, such as 1 or 3, and the method is allowed. A stranger can then ask for a login in spite of `ca_cert`, as with `HCA-CA-MISSING` |
 | `HCA-IDENTITY-CLEAR` | Info | a method with a tunnel and `identity`, but no `anonymous_identity`. An empty one is enough |
 
 A WPA3-only access point with `rsn_pairwise=CCMP`, `ieee80211w=2`, `ap_isolate=1` and a long password gives no finding. Nor does a client block with SAE and `ieee80211w=2`, or one with PEAP, `ca_cert`, `domain_match`, `phase2="auth=MSCHAPV2"`, `anonymous_identity`, `ieee80211w=2` and only RSN and CCMP. **No finding does not mean secure.**
@@ -208,6 +210,7 @@ Where the crate reads a text differently:
 | `phase2` that the method refuses, such as `auth=PAP` with PEAP | accepts the file; the login fails | `HCA-VALUE-MALFORMED` |
 | `ieee80211w=2` in an open block | does not join a network without WPA | judged as an open network |
 | `bssid_accept` without `ssid` | joins only these access points | `HCA-SSID-ANY` as without it |
+| `key_mgmt` with `NONE` and `WPA-PSK`, `WPA-EAP` or `SAE` in one block | does not join a network without WPA | judged as an open network |
 | Empty `sae_password=` | documented to clear the list; the code read adds an empty password | reported as weak |
 | `\|pk=` in `sae_password` | an option only in builds with SAE-PK | always the end of the password |
 | Options of `sae_password` in an unusual order, such as `\|id=` before `\|mac=` | some of them become a part of the password | the password ends at the first option |
@@ -217,10 +220,11 @@ Where the crate reads a text differently:
 Not judged:
 
 - **Whether a passphrase is good.** Only three simple rules and a short list of examples apply. Two networks with the same passphrase, or one that contains the SSID, are not noticed.
+- **Whether the check of the login server is strict enough.** The crate sees that `ca_cert` and a name check are there, not what is in them. If `ca_cert` or `ca_path` holds a public authority or many of them, everything depends on the name. `domain_suffix_match` with a top domain fits many strangers, and `subject_match` only searches for a part of the subject. Best are an authority that signs only your login servers, and `domain_match`.
 - MAC address filters (`macaddr_acl`) and hidden SSIDs. They do not protect a network: addresses and names can be recorded and copied.
 - `auth_algs`, `sae_pwe`, `sae_require_mfp`, `beacon_prot`, `transition_disable`, `owe_transition_*` and the group settings of SAE and OWE. They are accepted without a finding, except `sae_groups`.
 - Files that the text names, included certificates, and who may read the configuration file. It contains secrets and should be readable for root only.
-- The integrated EAP and RADIUS server, FILS, FT keys, DPP, MACsec, Wi-Fi Direct (`p2p_*`), `security_profiles` and `rsn_override_*`: `HCA-SETTING-NOT-JUDGED`. The same for words of `phase1` and `phase2` that are not in the tables above and not known as harmless, such as `crypto_binding`, and for the names of the inner server (`domain_match2` and others).
+- The integrated EAP and RADIUS server, FILS, FT keys, DPP, MACsec, Wi-Fi Direct (`p2p_*`), `security_profiles` and `rsn_override_*`: `HCA-SETTING-NOT-JUDGED`. The same for words of `phase1` and `phase2` that are not in the tables above and not known as harmless, such as `crypto_binding`, and for the names of the inner server (`domain_match2` and others). If these names are missing, there is no finding, also not with `ca_cert2`.
 - EAP passwords in `password` are not rated and give no finding, nor does the fact that the file contains secrets.
 - **A login block without `eap`** allows every method of the build, also outer ones without a certificate. The crate then judges PEAP, EAP-TTLS and EAP-FAST, but gives no finding about the missing `eap`. Always set it.
 - `phase1`, `phase2` and the inner certificates of a block without 802.1X. They have no effect there.

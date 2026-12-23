@@ -289,10 +289,13 @@ fn is_odd(text: &Decoded<'_>, word: &[u8]) -> bool {
         .is_some_and(|digit| (digit - b'0') % 2 == 1)
 }
 
-/// Whether every word between spaces and tabs is one of `names` with `=` behind it.
+/// Whether every word between spaces and tabs is one of `names` with `=` behind it. A
+/// second `=` may belong to another word, as in `peapver=0,crypto_binding=0`, which
+/// wpa_supplicant finds as well. So the answer is `false` then.
 fn has_only(text: &Decoded<'_>, names: &str) -> bool {
     let mut rest = text.clone();
     let mut is_start = true;
+    let mut has_sign = false;
     loop {
         let word = rest.clone();
         match rest.next() {
@@ -300,6 +303,7 @@ fn has_only(text: &Decoded<'_>, names: &str) -> bool {
             Some(b' ' | b'\t') => is_start = true,
             Some(_) if is_start => {
                 is_start = false;
+                has_sign = false;
                 let is_known = names.split_ascii_whitespace().any(|name| {
                     word.strip_prefix(name.as_bytes())
                         .is_some_and(|mut rest| rest.next() == Some(b'='))
@@ -308,6 +312,8 @@ fn has_only(text: &Decoded<'_>, names: &str) -> bool {
                     return false;
                 }
             }
+            Some(b'=') if has_sign => return false,
+            Some(b'=') => has_sign = true,
             Some(_) => {}
         }
     }
@@ -442,6 +448,9 @@ mod tests {
             ("peapver", true),
             ("peapver2=0", true),
             ("made_up=1", true),
+            // The program finds the second word too.
+            ("peapver=0,crypto_binding=0", true),
+            ("peapver=0,1 peaplabel=1", false),
         ] {
             assert_eq!(phase1(text).has_more, has_more, "{text}");
         }

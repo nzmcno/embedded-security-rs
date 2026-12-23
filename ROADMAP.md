@@ -31,10 +31,10 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | PUSHED_UNVERIFIED, review 84 done |
 | 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | PUSHED_UNVERIFIED, review 87 done |
 | 6s | Wave 17 gaps (agents 87–88): sudoers-audit (pushed, review 89 running), pam-config-audit (pushed, review 88 done) | IN PROGRESS |
-| 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: extension of hostapd-config-audit pushed, review 90 running), ipsec-config-audit | IN PROGRESS |
+| 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: extension of hostapd-config-audit pushed, review 90 done), ipsec-config-audit | IN PROGRESS |
 | 6v | Wave 19 gaps (agents 93–94): mender-config-audit, package-source-audit | IN PROGRESS |
 | 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit, nfs-exports-audit | IN PROGRESS |
-| 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit, crontab-audit (claimed, not started) | PLANNED |
+| 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit, crontab-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

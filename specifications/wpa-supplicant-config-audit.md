@@ -8,7 +8,7 @@
 | Priority | P2 |
 | Decision | EXTEND `embedded-sec-hostapd-config-audit` |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (self-review only) |
+| Status | STATIC_REVIEWED (self-review; independent static review by reviewer-90) |
 | Validation | NOT_RUN |
 | Owner | agent-90 (research), agent-92 (facts checked and corrected, code) |
 | Date checked | 2026-12-23 |
@@ -82,7 +82,8 @@ something else, or less, before.
    SSID). The danger is therefore a block that accepts networks without WPA: `NONE`, but also `IEEE8021X`, and `OWE` without
    `owe_only=1`, which joins open networks too. With a WEP key the access point must announce encryption, so an open one does not
    match. `ieee80211w=2` in the block excludes networks without WPA; the global `pmf=2` does not, for blocks with `NONE` or
-   `IEEE8021X` only. `bssid=any`, `bssid=""` and an empty value mean "not set".
+   `IEEE8021X` only. `NONE` together with a PSK, SAE or 802.1X method for WPA in one block excludes them too; the crate still
+   judges such a block as open. `bssid=any`, `bssid=""` and an empty value mean "not set".
 2. **`probe://`** never leads to a login: the certificate is refused on purpose after it was reported
    (`src/crypto/tls_openssl.c`). It is a setting that cannot work, not a login without a check. The same in 2.9 to 2.12.
 3. **`hash://`** must be `hash://server/sha256/` and 64 hexadecimal digits. Anything else ends the TLS setup with an error (same
@@ -134,8 +135,9 @@ something else, or less, before.
 ## Findings
 
 Severities are the judgement of this repository, not taken from a standard. They follow the existing scale: High for "anybody can
-read, join or pose as the network", Medium for a weak protection. All proposed severities were kept. The severity depends on the
-code alone, so two proposals became two codes each.
+read, join or pose as the network", Medium for a weak protection. All proposed severities were kept, except that
+`HCA-PAC-UNAUTHENTICATED` was raised from Medium to High in the independent review. The severity depends on the code alone, so
+two proposals became two codes each.
 
 | Code | Severity | When |
 |---|---|---|
@@ -148,7 +150,7 @@ code alone, so two proposals became two codes each.
 | `HCA-INNER-PLAINTEXT-UNVERIFIED` | High | inner PAP, GTC or OTP possible (fact 9), neither `ca_cert` nor `ca_path` |
 | `HCA-INNER-PLAINTEXT` | Info | the same with one of them: the server sees the password |
 | `HCA-INNER-CA-MISSING` | Medium | inner TLS method without `ca_cert2` and `ca_path2` |
-| `HCA-PAC-UNAUTHENTICATED` | Medium | odd `fast_provisioning` with FAST, odd `teap_provisioning` with TEAP |
+| `HCA-PAC-UNAUTHENTICATED` | High | odd `fast_provisioning` with FAST, odd `teap_provisioning` with TEAP. A server that nobody checked can ask for the login in spite of `ca_cert`, as with `HCA-CA-MISSING` |
 | `HCA-IDENTITY-CLEAR` | Info | tunnel method with `identity` but no `anonymous_identity` |
 | `HCA-WEAK-PREFERRED` | Medium | a network with `NONE` or `IEEE8021X` has a higher `priority` than a protected one; disabled blocks and other modes do not count |
 | `HCA-JOINS-BY-CREDENTIAL` | Low | `auto_interworking=1`, `interworking=1` and a `cred` block |

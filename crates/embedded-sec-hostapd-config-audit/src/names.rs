@@ -135,7 +135,7 @@ pub(crate) const GLOBAL_NEUTRAL: &str = "
     hs20 ignore_old_scan_res initial_freq_list ip_addr_end ip_addr_go
     ip_addr_mask ip_addr_start key_mgmt_offload mac_addr manufacturer max_num_sta
     max_peer_links mbo_cell_capa mesh_fwding mesh_max_inactivity mld_force_single_link
-    model_name model_number no_ctrl_interface non_pref_chan oce okc os_version pasn_groups
+    model_name model_number no_ctrl_interface non_pref_chan oce okc os_version osu_dir pasn_groups
     passive_scan pcsc_reader persistent_reconnect pr_pasn_type pr_preferred_role
     preassoc_mac_addr rand_addr_lifetime reassoc_same_bss_optim sae_pmkid_in_assoc sae_pwe
     scan_cur_freq scan_res_valid_for_connect sched_scan_interval sched_scan_plans
@@ -145,7 +145,7 @@ pub(crate) const GLOBAL_NEUTRAL: &str = "
 
 /// Settings of a network block that concern security but are not judged.
 pub(crate) const NETWORK_NOT_JUDGED: &str = "
-    altsubject_match2 ca_cert_id ca_cert_id2 check_cert_subject2
+    altsubject_match2 ca_cert2_id ca_cert_id ca_cert_id2 check_cert_subject2
     domain_match2 domain_suffix_match2 dpp_connector dpp_csign dpp_netaccesskey dpp_pp_key
     eap_over_auth_frame machine_altsubject_match machine_ca_cert machine_ca_cert_id
     machine_ca_path machine_check_cert_subject machine_domain_match
@@ -158,16 +158,16 @@ pub(crate) const NETWORK_NOT_JUDGED: &str = "
 pub(crate) const NETWORK_NEUTRAL: &str = "
     acs alt_sae_password_ids always_use_proxy_arp ampdu_density ampdu_factor
     ap_max_inactivity auth_alg beacon_int beacon_prot bg_scan_period bgscan
-    bssid_accept bssid_blacklist bssid_hint bssid_ignore bssid_whitelist cert_id cert_id2
+    bssid_accept bssid_blacklist bssid_hint bssid_ignore bssid_whitelist cert2_id cert_id cert_id2
     client_cert client_cert2 disable_eht disable_he disable_ht disable_ht40 disable_ldpc
     disable_max_amsdu disable_pmksa_caching disable_sgi disable_uhr disable_vht
     dot11MeshConfirmTimeout dot11MeshHoldingTimeout dot11MeshMaxRetries
     dot11MeshRetryTimeout dpp_connector_privacy dpp_netaccesskey_expiry dpp_pfs
     drop_unicast_ip_in_l2_multicast dtim_period eap_workaround eapol_flags edmg_channel
-    enable_4addr_mode enable_edmg engine engine2 engine_id engine_id2 erp fils_dh_group
+    enable_4addr_mode enable_edmg engine engine2 engine2_id engine_id engine_id2 erp fils_dh_group
     fixed_freq fragment_size freq_list frequency ft_eap_pmksa_caching go_dik_id
     go_p2p_dev_addr group_mgmt group_rekey he ht ht40 ht40_intolerant ht_mcs id_str
-    ignore_broadcast_ssid imsi_identity imsi_privacy_attr imsi_privacy_cert key_id key_id2
+    ignore_broadcast_ssid imsi_identity imsi_privacy_attr imsi_privacy_cert key2_id key_id key_id2
     mac_addr mac_value machine_cert_id machine_client_cert machine_engine machine_engine_id
     machine_identity machine_key_id machine_ocsp machine_pin machine_private_key
     machine_private_key_passwd macsec_csindex macsec_icv_indicator macsec_offload
@@ -244,6 +244,16 @@ mod tests {
                 let same = list.split_ascii_whitespace().filter(|other| *other == name);
                 assert_eq!(same.count(), 1, "{name}");
             }
+        }
+    }
+
+    /// Version 2.9 spells four names in another way, and `osu_dir` is gone since 2.12.
+    #[test]
+    fn names_of_older_versions() {
+        assert!(contains(GLOBAL_NEUTRAL, b"osu_dir"));
+        assert!(contains(NETWORK_NOT_JUDGED, b"ca_cert2_id"));
+        for name in [&b"cert2_id"[..], b"engine2_id", b"key2_id"] {
+            assert!(contains(NETWORK_NEUTRAL, name), "{name:?}");
         }
     }
 

@@ -262,7 +262,8 @@ pub enum FindingKind {
     InnerPlaintextUnverified,
     /// The password may be sent as it is inside the tunnel. The verified server sees it.
     InnerPlaintext,
-    /// The key for later logins (PAC) may come from a server that was not checked.
+    /// The key for later logins (PAC) may come from a server that was not checked. So
+    /// anybody can ask for a login, in spite of `ca_cert`.
     PacUnauthenticated,
     /// The login name is sent before the tunnel exists, because there is no
     /// `anonymous_identity`.
@@ -531,7 +532,7 @@ impl FindingKind {
                 "the login server can get the password itself",
             ),
             Self::PacUnauthenticated => (
-                Medium,
+                High,
                 "HCA-PAC-UNAUTHENTICATED",
                 "key for later logins is accepted from an unverified server",
             ),
@@ -763,6 +764,8 @@ mod tests {
             (FindingKind::Open, FindingKind::WeakPreferred),
             (FindingKind::CaMissing, FindingKind::CaUnusable(Field::CaCert)),
             (FindingKind::CaMissing, FindingKind::InnerCaMissing),
+            // `ca_cert` does not help against a server that offers a new PAC.
+            (FindingKind::PacUnauthenticated, FindingKind::CaMissing),
             (
                 FindingKind::InnerPlaintextUnverified,
                 FindingKind::InnerPlaintext,

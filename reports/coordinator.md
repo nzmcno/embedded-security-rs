@@ -761,3 +761,7 @@ new code (68 in all). The coordinator ran its text scans, compared the codes wit
 source, tests and documents. No further error was found. Nothing was compiled or run. The reviewer printed one short function
 each of a file under the GPL and one under the LGPL before its licence check was finished; it reports that nothing was taken from
 them, and the package's THIRD_PARTY_NOTICES.md says so.
+
+reviewer-90 reviewed the extension of `audit_wpa_supplicant`: no compile error found, one severity raised (a login key from a server
+that nobody checked), one hidden word, five names of older versions, better advice in the README. The coordinator ran its text
+scans, compared the lists of names again and read the full diff. Nothing was compiled or run.

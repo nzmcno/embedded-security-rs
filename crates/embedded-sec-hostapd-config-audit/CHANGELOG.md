@@ -12,3 +12,4 @@
   - `p2p_*` settings are known by their whole names and give `HCA-SETTING-NOT-JUDGED`; a misspelled one gives `HCA-KEY-UNKNOWN`. Before, both were silent.
   - Refused or repeated values of `ssid`, `bssid`, `priority`, `disabled`, `identity`, `anonymous_identity`, `private_key2` and `interworking` are reported.
   - The results of `audit_hostapd` are the same.
+- After an independent static review of this extension: `HCA-PAC-UNAUTHENTICATED` Medium to High; `phase1` and `phase2` give `HCA-SETTING-NOT-JUDGED` also if an unknown word follows another one without a space, as in `peapver=0,crypto_binding=0`; five names of older versions (`osu_dir`, `ca_cert2_id`, `cert2_id`, `engine2_id`, `key2_id`) are no longer unknown. README: advice for a missing server name and for devices without a clock, limits of the name check.
