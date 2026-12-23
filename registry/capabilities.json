@@ -2060,17 +2060,38 @@
       "priority": "P2",
       "scope": "ELF32/ELF64 header, program/section header analysis of supplied firmware ELF files: RWX segments, executable stack, debug/symbol presence, stack-protector markers, machine/ABI identification",
       "source": "wave-3 gap from Binwalk/file/checksec-style families: file-signatures/firmware-metadata only identify ELF magic",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/rune-elf",
+        "https://docs.rs/elf/0.8.0/src/elf/elf_bytes.rs.html",
+        "https://crates.io/crates/object",
+        "https://crates.io/crates/goblin",
+        "https://crates.io/crates/elfmint",
+        "https://gabi.xinuos.com/elf/02-eheader.html",
+        "https://man7.org/linux/man-pages/man5/elf.5.html"
+      ],
+      "gap": "No crate found offers allocation-free, MSRV 1.81 ELF hardening findings that survive malformed header tables and cover static Xtensa/RISC-V firmware.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-33",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-elf-hardening",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "a52cd8db347819cf85e5bcf445f81929a3bd3d299bbe11a716394e4589b313c6"
     },
     {
       "id": "crl-inspect",

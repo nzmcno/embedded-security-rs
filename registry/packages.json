@@ -419,6 +419,20 @@
       }
     },
     {
+      "name": "embedded-sec-elf-hardening",
+      "capability": "elf-hardening",
+      "path": "crates/embedded-sec-elf-hardening",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-elf-hardening",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "a52cd8db347819cf85e5bcf445f81929a3bd3d299bbe11a716394e4589b313c6",
+      "files": 30,
+      "tests": "34 unit, 42 integration, 5 proptest properties, 1 fuzz target; truncation at every length, extended numbering, every finding on and off"
+    },
+    {
       "name": "embedded-sec-entropy-estimate",
       "capability": "entropy-estimate",
       "path": "crates/embedded-sec-entropy-estimate",

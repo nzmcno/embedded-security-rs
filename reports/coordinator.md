@@ -25,6 +25,12 @@ record is complete:
 | inline `python3 -I -c` arithmetic | Python | recomputed hand-derived integers for test comments (entropy MCV bound, FNV/SHA reference values by reviewer-12) | none |
 | inline `python3` edits | Python | exact string replacements in source/docs (same effect as an editor) | edits text only |
 
+Two authors deviated from the rule against running scripts and said so
+themselves: agent-31 edited its specification with a find-and-replace one-liner,
+and agent-33 used short Python helpers for text edits, for formatting web
+responses and for counting the bytes of two hand-written fixtures. No project
+code was executed. Later briefs name the edit tools explicitly.
+
 None of these compile or execute Rust, run tests, contact CI, or alter git
 history (no force push, no rebase). Reviewer-12 separately disclosed one
 arithmetic one-liner in `reports/reviewer-12.md`.
