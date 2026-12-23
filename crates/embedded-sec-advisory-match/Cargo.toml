@@ -1,0 +1,26 @@
+[package]
+name = "embedded-sec-advisory-match"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Offline, allocation-free matching of a package inventory against OSV-style advisory records with SemVer 2.0.0 precedence. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "osv", "semver"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[example]]
+name = "match_inventory"
+path = "examples/match_inventory.rs"

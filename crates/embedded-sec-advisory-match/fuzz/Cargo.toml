@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-advisory-match-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-advisory-match]
+path = ".."
+
+# Keep this package out of any enclosing workspace.
+[workspace]
+
+[[bin]]
+name = "version_parse"
+path = "fuzz_targets/version_parse.rs"
+test = false
+doc = false
+bench = false
