@@ -231,29 +231,99 @@ fn combine(extents: impl Iterator<Item = Extent>) -> Extent {
     result
 }
 
-/// Whether a list of addresses for IKE lets in peers from anywhere. An entry that is
-/// neither an address nor a network counts as the name of a host.
-pub(crate) fn is_any_address(text: &[u8]) -> bool {
-    list(text).any(|entry| {
-        entry.starts_with(b"%")
-            || matches!(entry, b"" | b"0.0.0.0" | b"::" | b"0::0")
-            || extent_of_network(entry) == Extent::Everything
-    })
+/// Who may connect, by a list of addresses for IKE.
+#[derive(Clone, Copy)]
+pub(crate) struct Peers {
+    /// Whether there is an address or a host name to which this device can connect.
+    pub(crate) have_host: bool,
+    /// Whether peers at more than the named addresses are let in: from a network, a
+    /// range, or anywhere.
+    pub(crate) are_many: bool,
 }
+
+impl Peers {
+    /// The meaning of a missing list.
+    pub(crate) const ANY: Self = Self {
+        have_host: false,
+        are_many: true,
+    };
+}
+
+/// Reads a list of addresses for IKE. An entry that is neither an address nor a
+/// network counts as the name of a host.
+pub(crate) fn peers(text: &[u8]) -> Peers {
+    let mut peers = Peers {
+        have_host: false,
+        are_many: false,
+    };
+    for entry in list(text) {
+        let is_network = entry.iter().any(|byte| matches!(byte, b'/' | b'-'))
+            && extent_of_network(entry) != Extent::Unclear;
+        match entry {
+            b"" | b"%any" | b"%any4" | b"%any6" | b"%defaultroute" | b"0.0.0.0" | b"::"
+            | b"0::0" => peers.are_many = true,
+            // A network with one address.
+            [.., b'/', b'3', b'2'] | [.., b'/', b'1', b'2', b'8'] if is_network => {
+                peers.are_many |= !entry.ends_with(b"/128") && entry.contains(&b':');
+            }
+            _ if is_network => peers.are_many = true,
+            // `%` in front of a host lets others in, too. A slash without a network
+            // cannot be read.
+            _ => {
+                peers.have_host = true;
+                peers.are_many |= entry.starts_with(b"%") || entry.contains(&b'/');
+            }
+        }
+    }
+    peers
+}
+
+/// Types that can stand in front of an identity, with a colon.
+const IDENTITY_TYPES: [&[u8]; 14] = [
+    b"asn1dn",
+    b"asn1gn",
+    b"dns",
+    b"email",
+    b"fqdn",
+    b"ipv4",
+    b"ipv4net",
+    b"ipv4range",
+    b"ipv6",
+    b"ipv6net",
+    b"ipv6range",
+    b"keyid",
+    b"rfc822",
+    b"userfqdn",
+];
 
 /// Whether an identity stands for every identity, or for every one of its type.
 pub(crate) fn is_any_identity(text: &[u8]) -> bool {
     let text = trim(text);
+    // Regular expressions with a type in front, since version 6.0.2.
+    if let Some(colon) = text.windows(2).position(|pair| pair == b":^") {
+        let pattern = text.get(colon + 2..).unwrap_or(&[]);
+        return matches!(pattern, b".*$" | b".+$" | b"(.*)$" | b"(.+)$");
+    }
+    let mut halves = text.splitn(2, |byte| *byte == b':');
+    let text = match (halves.next(), halves.next()) {
+        (Some(kind), Some(rest))
+            if IDENTITY_TYPES
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(kind)) =>
+        {
+            trim(rest)
+        }
+        _ => text,
+    };
     if matches!(
         text,
         b"" | b"%any" | b"%any4" | b"%any6" | b"0.0.0.0" | b"::" | b"0::0" | b"*" | b"@*" | b"*@*"
     ) {
         return true;
     }
-    // Regular expressions with a type in front, since version 6.0.2.
-    if let Some(colon) = text.windows(2).position(|pair| pair == b":^") {
-        let pattern = text.get(colon + 2..).unwrap_or(&[]);
-        return matches!(pattern, b".*$" | b".+$" | b"(.*)$" | b"(.+)$");
+    // Networks and ranges match the addresses in them, since version 5.4.0.
+    if extent_of_network(text) == Extent::Everything {
+        return true;
     }
     // Names of certificates in which every part is a wildcard.
     text.contains(&b'=')
@@ -425,11 +495,17 @@ mod tests {
 
     #[test]
     fn addresses() {
-        for text in ["", "%any", "%any6", "0.0.0.0", "192.0.2.1,%any", "0.0.0.0/0", "%host.example", "::"] {
-            assert!(is_any_address(text.as_bytes()), "{text}");
-        }
-        for text in ["192.0.2.1", "gw.example", "192.0.2.0/24", "2001:db8::1", "a-b.example"] {
-            assert!(!is_any_address(text.as_bytes()), "{text}");
+        for (texts, have_host, are_many) in [
+            (&["", "%any", "%any6", "0.0.0.0", "::", "0.0.0.0/0", "%any,0.0.0.0/0"][..], false, true),
+            (&["192.0.2.0/24", "10.0.0.0-10.0.0.9", "2001:db8::/32"][..], false, true),
+            (&["192.0.2.1", "gw.example", "2001:db8::1", "a-b.example", "a,b"][..], true, false),
+            (&["192.0.2.1,%any", "gw.example, 0.0.0.0/0", "%host.example", "a/b"][..], true, true),
+            (&["192.0.2.1/32", "2001:db8::1/128"][..], false, false),
+        ] {
+            for text in texts {
+                let peers = peers(text.as_bytes());
+                assert_eq!((peers.have_host, peers.are_many), (have_host, are_many), "{text}");
+            }
         }
     }
 
@@ -437,13 +513,15 @@ mod tests {
     fn identities() {
         for text in [
             "", "%any", "%any6", "0.0.0.0", "::", "*", "@*", "fqdn:^.*$", "asn1dn:^.+$", "CN=*",
-            "C=*, O = * ,CN=*", "/C=*/CN=*",
+            "C=*, O = * ,CN=*", "/C=*/CN=*", "0.0.0.0/0", "::/0", "0.0.0.0-255.255.255.255",
+            "fqdn:*", "EMAIL:*@*", "asn1dn:CN=*",
         ] {
             assert!(is_any_identity(text.as_bytes()), "{text}");
         }
         for text in [
             "gw.example", "*.example", "*@site.example", "C=CH, O=Site, CN=*", "192.0.2.1",
-            "fqdn:^gw[0-9]\\.example$", "2001:db8::1", "=", "a=",
+            "fqdn:^gw[0-9]\\.example$", "2001:db8::1", "=", "a=", "192.0.2.0/24", "other:*",
+            "fqdn:gw.example", "a-b.example",
         ] {
             assert!(!is_any_identity(text.as_bytes()), "{text}");
         }

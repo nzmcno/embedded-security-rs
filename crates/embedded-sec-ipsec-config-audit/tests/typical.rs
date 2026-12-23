@@ -33,7 +33,8 @@ fn a_shared_key_for_many_devices() {
 fn the_advice_of_the_readme() {
     let config = swanctl(
         20,
-        "      }\n      management {\n        mode = pass\n        remote_ts = 192.0.2.0/24\n      }",
+        "      }\n      management {\n        mode = pass\n        remote_ts = 192.0.2.0/24\n        \
+         start_action = trap\n      }",
     );
     let config = replace(&config, 17, "        remote_ts = 0.0.0.0/0");
     assert_eq!(

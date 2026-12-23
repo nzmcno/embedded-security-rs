@@ -1,7 +1,7 @@
 //! Judges how the two sides prove who they are.
 
 use crate::finding::{Finding, FindingKind, Place, Report, Severity};
-use crate::text;
+use crate::text::{self, Peers};
 
 /// Shortest RSA key, by RFC 8247.
 const RSA_BITS: u32 = 2048;
@@ -52,7 +52,8 @@ impl Auth {
     }
 }
 
-/// Reads a value such as `psk`, `eap-tls:ecdsa-384-sha384` or `ike:rsa-3072-sha256`.
+/// Reads a value such as `psk`, `eap-tls:ecdsa-384-sha384` or
+/// `rsa-3072-sha256-ike:rsa/pss-sha256`.
 pub(crate) fn parse(value: &[u8]) -> Auth {
     let mut parts = value.splitn(2, |byte| *byte == b':');
     let start = parts.next().unwrap_or(value);
@@ -69,12 +70,7 @@ pub(crate) fn parse(value: &[u8]) -> Auth {
             if let Some(name) = start.strip_prefix(b"eap-") {
                 return parse_eap(name, constraints);
             }
-            let words = match (start, constraints) {
-                (b"ike", Some(words)) => words,
-                (_, None) => start,
-                (_, Some(_)) => &[],
-            };
-            return parse_constraints(words, Method::Key);
+            return parse_constraints(value, Method::Key);
         }
     };
     let mut auth = Auth::new(method);
@@ -116,6 +112,9 @@ fn parse_constraints(words: &[u8], method: Method) -> Auth {
     let mut auth = Auth::new(method);
     let mut key = None;
     for word in words.split(|byte| *byte == b'-') {
+        // What follows is only about IKE and not about the certificates. It may stand in
+        // the middle.
+        let word = word.strip_prefix(b"ike:").unwrap_or(word);
         match word {
             b"rsa" | b"rsa/pss" => key = Some(KeyType::Rsa),
             b"ecdsa" => key = Some(KeyType::Curve),
@@ -225,8 +224,8 @@ pub(crate) struct Connection {
     pub(crate) ikev1: Option<(Place, &'static str)>,
     /// Where aggressive mode is switched on.
     pub(crate) aggressive: Option<Place>,
-    /// Whether peers may come from any address.
-    pub(crate) is_any_address: bool,
+    /// Where peers may come from.
+    pub(crate) peers: Peers,
     pub(crate) local: Rounds,
     pub(crate) remote: Rounds,
 }
@@ -244,10 +243,10 @@ impl Connection {
         self.judge_aggressive_mode(report);
         if self.remote.is_empty() {
             // Not better than a certificate with any name.
-            let severity = if self.is_any_address {
-                Severity::Medium
-            } else {
+            let severity = if self.peers.have_host {
                 Severity::High
+            } else {
+                Severity::Medium
             };
             report.add(Finding::new(severity, FindingKind::PeerUndefined).at(self.place));
         }
@@ -292,15 +291,16 @@ impl Connection {
         match round.method {
             Method::Key | Method::Any if round.is_any_name => {
                 // A gateway for many devices has to accept many names. A device that
-                // connects to one gateway must not take another device for it.
-                let severity = if self.is_any_address {
-                    Severity::Low
-                } else {
+                // connects to one gateway must not take another device for it, also if it
+                // lets in others next to that gateway.
+                let severity = if self.peers.have_host {
                     Severity::High
+                } else {
+                    Severity::Low
                 };
                 add(severity, FindingKind::PeerAnyName, round, report);
             }
-            Method::Shared if round.is_any_name && self.is_any_address => {
+            Method::Shared if round.is_any_name && self.peers.are_many => {
                 add(Severity::Medium, FindingKind::SharedByMany, round, report);
             }
             Method::EapPassword | Method::EapOpen => {
@@ -357,6 +357,9 @@ mod tests {
             ("pubkey", Method::Key, true),
             ("rsa/pss-sha256", Method::Key, true),
             ("ike:pubkey-sha384-sha256", Method::Key, true),
+            ("rsa-sha256-sha384-ike:rsa/pss-sha384", Method::Key, true),
+            ("pubkey-ike:other", Method::Key, false),
+            ("ike:", Method::Any, false),
             ("mldsa65-identity", Method::Key, true),
             ("MLDSA87_ED448-identity", Method::Key, true),
             ("psk", Method::Shared, true),
@@ -397,6 +400,8 @@ mod tests {
             ("ecdsa-brainpoolP384r1", false, false),
             ("ecdsa-1.3.36.3.3.2.8.1.1.11-sha384", false, false),
             ("ike:rsa-1024-md5", true, true),
+            ("rsa-3072-sha256-ike:rsa-sha1", true, false),
+            ("ecdsa-p384-sha384-ike:ecdsa-p192", false, true),
             ("eap-tls:rsa-1024", false, true),
         ] {
             let auth = parse(text.as_bytes());

@@ -11,13 +11,14 @@ No runtime dependencies.
 
 Documentation read on 2026-12-23, not copied:
 
-| Source | Version | License of the project | What was read |
+| Source | Version | License | What was read |
 |---|---|---|---|
-| https://docs.strongswan.org | current | GPL-2.0-or-later | settings, proposals, logging, security recommendations, plugins |
+| https://docs.strongswan.org | current | CC BY 4.0, by the footer of the pages | settings, proposals, identities, logging, security recommendations, plugins, route-based VPN |
+| file `NEWS` of strongSwan | 5.4.0 to 6.2.0 | GPL-2.0-or-later | changes of defaults, by the reviewer |
 | manual pages on https://manpages.debian.org | 5.5.1 to 6.2.0 | GPL-2.0-or-later | `swanctl.conf`, `strongswan.conf`, `ipsec.conf`, `ipsec.secrets` |
 | https://strongswan.org/blog/ | release announcements | not stated in what was read | changes of defaults |
 | RFC 7296, 8221, 8247, 8784, 9370, 9395 | | IETF Trust | requirements for algorithms and pre-shared keys |
 
-The license is the one named in the task for this package; the license file was not read. Names of settings and algorithms, defaults and their effects are taken from the documentation as facts. Secrets that it prints as examples are kept as 64-bit fingerprints only.
+The project states GPLv2 at https://www.strongswan.org/license.html; "or later" is from the task for this package. The license file was not read. Names of settings and algorithms, defaults and their effects are taken from the documentation as facts. Secrets that it prints as examples are kept as 64-bit fingerprints only.
 
 **Not read:** the source code, example configurations, tests and scripts of strongSwan, Libreswan and Openswan.

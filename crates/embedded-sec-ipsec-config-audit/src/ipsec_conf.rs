@@ -1,18 +1,19 @@
-//! Reads and judges `ipsec.conf`. `left` is taken as this device.
+//! Reads and judges `ipsec.conf`. `left` is taken as this device, unless the policy says
+//! that it is `right`.
 
 use crate::auth::{self, Connection, Method, Round, Rounds};
 use crate::finding::{Finding, FindingKind, Once, Place, Report, Severity};
-use crate::policy::{Format, Policy, Source};
+use crate::policy::{Format, Policy, Side, Source};
 use crate::proposal::{self, Protocol};
 use crate::reader;
 use crate::strongswan::LEVELS;
-use crate::table::{Section, Setting, Table, View, INHERITED, ROOT};
-use crate::text;
+use crate::table::{Section, Table, View, INHERITED, ROOT};
+use crate::text::{self, Peers};
 use crate::totals::{
-    add, check_files, has_format, has_mark, judge_replay_window, report_cut, unknown, worse_switch,
+    add, check_files, has_format, judge_replay_window, mark, report_cut, unknown, worse_switch,
     Totals,
 };
-use crate::traffic::{Mode, Traffic};
+use crate::traffic::{report_not_installed, Mode, Traffic};
 
 /// Types of sections.
 const TYPES: &[&str] = &["ca", "config", "conn"];
@@ -229,7 +230,8 @@ fn read<'a>(
     report: &mut dyn Report,
 ) {
     let mut section = None;
-    for (place, raw) in reader::lines(file, text) {
+    let mut lines = reader::lines(file, text);
+    while let Some((place, raw)) = lines.next() {
         let line = without_comment(raw);
         let (word, rest) = text::first_word(line);
         if word.is_empty() {
@@ -262,6 +264,9 @@ fn read<'a>(
         }
         if !is_indented {
             malformed();
+        }
+        if matches!(value, [b'"', quoted @ ..] if text::quote_end(quoted).is_none()) {
+            skip_continued(raw, &mut lines);
         }
         let value = unquote(value, place, report);
         // Without a section, the start of it was malformed or did not fit.
@@ -302,6 +307,18 @@ fn without_comment(line: &[u8]) -> &[u8] {
     line
 }
 
+/// Skips the lines that continue a quoted value, so that they are not taken for
+/// settings. By the manual, a backslash ends each line but the last. The parts cannot
+/// be joined without a copy, so that such a value is reported as not judged completely.
+fn skip_continued<'a>(mut raw: &'a [u8], lines: &mut impl Iterator<Item = (Place, &'a [u8])>) {
+    while raw.strip_suffix(b"\r").unwrap_or(raw).ends_with(b"\\") {
+        match lines.next() {
+            Some((_, next)) if text::quote_end(next).is_none() => raw = next,
+            _ => break,
+        }
+    }
+}
+
 /// Removes the quotes around a value.
 fn unquote<'a>(value: &'a [u8], place: Place, report: &mut dyn Report) -> &'a [u8] {
     let mut add = |severity, kind| report.add(Finding::new(severity, kind).at(place));
@@ -313,7 +330,7 @@ fn unquote<'a>(value: &'a [u8], place: Place, report: &mut dyn Report) -> &'a [u
     };
     let Some(end) = text::quote_end(quoted) else {
         add(Severity::High, FindingKind::QuoteOpen);
-        return quoted;
+        return text::trim(quoted.strip_suffix(b"\\").unwrap_or(quoted));
     };
     if end.saturating_add(1) != quoted.len() {
         add(Severity::Medium, FindingKind::LineMalformed);
@@ -456,11 +473,25 @@ fn judge_connection(
     totals: &mut Totals,
     report: &mut dyn Report,
 ) -> Option<Place> {
-    let is_any_address = table
-        .get(view, "right")
-        .map_or(true, |setting| text::is_any_address(setting.value))
-        || worse_switch(table, view, "rightallowany", true, report).is_some();
-    let is_routed = has_mark(table, view, &["mark", "mark_in", "mark_out"]);
+    let (own, peer) = match policy.own_side() {
+        Some(Side::Right) => (&RIGHT, &LEFT),
+        Some(Side::Left) => (&LEFT, &RIGHT),
+        None => {
+            if let Some(setting) = table.get(view, LEFT.address) {
+                if text::peers(setting.value).have_host {
+                    totals.assumed_side.add(setting.place, LEFT.address);
+                }
+            }
+            (&LEFT, &RIGHT)
+        }
+    };
+    let mut peers = table
+        .get(view, peer.address)
+        .map_or(Peers::ANY, |setting| text::peers(setting.value));
+    peers.are_many |= worse_switch(table, view, peer.allow_any, true, report).is_some();
+    let has_mark = |option: &str| {
+        mark(table, view, "mark") == Some(true) || mark(table, view, option) == Some(true)
+    };
 
     let kind = table.get(view, "type");
     let kind_place = kind.map_or(view.place, |setting| setting.place);
@@ -478,13 +509,21 @@ fn judge_connection(
         place: kind_place,
         mode,
         mode_option: "type",
-        local: (table.get(view, "leftsubnet"), "leftsubnet"),
-        remote: (table.get(view, "rightsubnet"), "rightsubnet"),
-        is_any_address,
-        is_routed,
+        local: (table.get(view, own.subnet), own.subnet),
+        remote: (table.get(view, peer.subnet), peer.subnet),
+        has_many_peers: peers.are_many,
+        is_marked_in: has_mark("mark_in"),
+        is_marked_out: has_mark("mark_out"),
     }
     .judge(report);
+    // A connection without `auto` is not judged.
+    let start = table
+        .get(view, "auto")
+        .filter(|setting| setting.value != b"route");
     if mode.is_shunt() {
+        if start.is_some() {
+            report_not_installed(mode, kind_place, "auto", report);
+        }
         return None;
     }
 
@@ -493,14 +532,14 @@ fn judge_connection(
         // No tunnel is ever negotiated.
         return None;
     }
-    let local = judge_side(table, view, &LEFT, &authby, is_any_address, report);
-    let remote = judge_side(table, view, &RIGHT, &authby, is_any_address, report);
+    let local = judge_side(table, view, own, None, &authby, report);
+    let remote = judge_side(table, view, peer, Some(peers), &authby, report);
     for round in local.iter().chain(remote.iter()) {
         if round.method == Method::Shared {
             totals.shared_key = totals.shared_key.or(Some(round.place));
         }
     }
-    let is_pinned = [RIGHT.cert, RIGHT.sigkey]
+    let is_pinned = [peer.cert, peer.sigkey]
         .iter()
         .any(|option| table.get(view, option).is_some());
     let certificate = remote
@@ -524,7 +563,7 @@ fn judge_connection(
         place: view.place,
         ikev1: has_ikev1.then_some((version_place, "keyexchange")),
         aggressive: worse_switch(table, view, "aggressive", true, report),
-        is_any_address,
+        peers,
         local,
         remote,
     }
@@ -539,17 +578,16 @@ fn judge_connection(
         judge_suites(table, view, "esp", Protocol::Esp, policy, report);
     }
     judge_rest(table, view, totals, report);
-    if !is_any_address && !is_routed {
-        judge_start(table.get(view, "auto"), report);
+    if let (Some(setting), true) = (start, peers.have_host) {
+        // A mark only holds traffic back together with a suitable interface or firewall.
+        let severity = if has_mark("mark_out") {
+            Severity::Info
+        } else {
+            Severity::Low
+        };
+        add(severity, FindingKind::NoTrap, setting.place, "auto", report);
     }
     certificate
-}
-
-/// Reports a tunnel to a known gateway that does not catch traffic while it is down.
-fn judge_start(auto: Option<Setting<'_>>, report: &mut dyn Report) {
-    if let Some(setting) = auto.filter(|setting| setting.value != b"route") {
-        add(Severity::Low, FindingKind::NoTrap, setting.place, "auto", report);
-    }
 }
 
 fn judge_rest(table: &Table<'_>, view: &View, totals: &mut Totals, report: &mut dyn Report) {
@@ -616,8 +654,10 @@ fn judge_suites(
 }
 
 /// Names of the settings of one side.
-struct Side {
-    is_remote: bool,
+struct Names {
+    address: &'static str,
+    allow_any: &'static str,
+    subnet: &'static str,
     auth: [&'static str; 2],
     id: [&'static str; 2],
     groups: [&'static str; 2],
@@ -627,8 +667,10 @@ struct Side {
     sigkey: &'static str,
 }
 
-const LEFT: Side = Side {
-    is_remote: false,
+const LEFT: Names = Names {
+    address: "left",
+    allow_any: "leftallowany",
+    subnet: "leftsubnet",
     auth: ["leftauth", "leftauth2"],
     id: ["leftid", "leftid2"],
     groups: ["leftgroups", "leftgroups2"],
@@ -638,8 +680,10 @@ const LEFT: Side = Side {
     sigkey: "leftsigkey",
 };
 
-const RIGHT: Side = Side {
-    is_remote: true,
+const RIGHT: Names = Names {
+    address: "right",
+    allow_any: "rightallowany",
+    subnet: "rightsubnet",
     auth: ["rightauth", "rightauth2"],
     id: ["rightid", "rightid2"],
     groups: ["rightgroups", "rightgroups2"],
@@ -700,13 +744,13 @@ fn judge_authby(table: &Table<'_>, view: &View, report: &mut dyn Report) -> Auth
     result
 }
 
-/// The rounds of authentication of one side.
+/// The rounds of authentication of one side. `peers` is `None` for this device.
 fn judge_side(
     table: &Table<'_>,
     view: &View,
-    side: &Side,
+    side: &Names,
+    peers: Option<Peers>,
     authby: &AuthBy,
-    is_any_address: bool,
     report: &mut dyn Report,
 ) -> Rounds {
     let mut rounds = Rounds::NONE;
@@ -727,7 +771,7 @@ fn judge_side(
                 text::is_any_identity(setting.value) || text::is_any_identity(rest)
             }
             // Otherwise the address or the subject of the certificate is the name.
-            None => is_any_address && !has_certificate,
+            None => peers.is_some_and(|peers| peers.are_many) && !has_certificate,
         };
         let is_any_name =
             is_any_name && !has_certificate && !is_set(groups) && !is_set(side.cert_policy);
@@ -742,7 +786,7 @@ fn judge_side(
             (auth.method, setting.place, option)
         } else if index == 0 {
             (authby.method, authby.place, "authby")
-        } else if authby.has_xauth && authby.is_xauth_server == side.is_remote {
+        } else if authby.has_xauth && authby.is_xauth_server == peers.is_some() {
             (Method::Xauth, authby.place, "authby")
         } else {
             continue;
@@ -800,6 +844,9 @@ mod tests {
             ("conn a\n left=\"1\" 2\n", 2, "IPS-LINE-MALFORMED"),
             ("conn a\n left=1 \"2\"\n", 2, "IPS-LINE-MALFORMED"),
             ("conn a\n left=\"1\n", 2, "IPS-QUOTE-OPEN"),
+            // Lines that belong to the value are not read as settings.
+            ("conn a\n ike=\"1,\\\n2,\\\r\n3\"\n left=1\n", 2, "IPS-QUOTE-OPEN"),
+            ("conn a\n ike=\"1,\\\n", 2, "IPS-QUOTE-OPEN"),
             ("conn a\n left=1\n left=2\n", 3, "IPS-SETTING-REPEATED"),
             ("conn a\nconn a\n", 2, "IPS-SECTION-REPEATED"),
             ("config other\n", 1, "IPS-SECTION-UNUSED"),
@@ -807,6 +854,18 @@ mod tests {
         ] {
             assert_eq!(codes(text), [(line, code)], "{text}");
         }
+    }
+
+    #[test]
+    fn reading_goes_on_after_a_continued_value() {
+        // The third line ends the value, with or without a backslash behind the quote.
+        for end in ["2\"", "2\" \\"] {
+            let text = std::format!("conn a\n ike=\"1,\\\n{end}\n left\n");
+            assert_eq!(codes(&text), [(2, "IPS-QUOTE-OPEN"), (4, "IPS-LINE-MALFORMED")]);
+        }
+        // Without a backslash, the value ends with its line.
+        let text = "conn a\n ike=\"1,\n left\n";
+        assert_eq!(codes(text), [(2, "IPS-QUOTE-OPEN"), (3, "IPS-LINE-MALFORMED")]);
     }
 
     #[test]

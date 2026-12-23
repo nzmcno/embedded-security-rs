@@ -84,6 +84,24 @@ fn proposals() {
     check_swanctl(newest(), &[(5, "", &[]), (18, "", &["low IPS-NO-PFS 16"])]);
 }
 
+/// Algorithms that nobody may choose any more, and proposals that lack a part.
+#[test]
+fn bad_proposals() {
+    check_swanctl(
+        newest(),
+        &[
+            (5, "proposals = des-sha256-ecp384", &["high IPS-CIPHER-BROKEN 5"]),
+            (5, "proposals = aes256-sha256-modp768", &["high IPS-GROUP-BROKEN 5"]),
+            (5, "proposals = aes256-sha256-modp1536", &["low IPS-GROUP-OLD 5"]),
+            (5, "proposals = aes256-md5-ecp384", &["low IPS-MD5 5"]),
+            (5, "proposals = aes256gcm16-ecp384", &["medium IPS-PROPOSAL-INCOMPLETE 5"]),
+            (18, "esp_proposals = null-sha256-ecp384", &["high IPS-NO-ENCRYPTION 18"]),
+            (18, "esp_proposals = aes256-ecp384", &["high IPS-NO-INTEGRITY 18"]),
+            (18, "esp_proposals = aes256gcm8-ecp384", &["info IPS-SHORT-TAG 18"]),
+        ],
+    );
+}
+
 #[test]
 fn peers() {
     check_swanctl(
@@ -95,6 +113,8 @@ fn peers() {
             (12, "", &["high IPS-PEER-ANY-NAME 11"]),
             (12, "id = %any", &["high IPS-PEER-ANY-NAME 11"]),
             (12, "id =", &["high IPS-PEER-ANY-NAME 11"]),
+            (12, "id = 0.0.0.0/0", &["high IPS-PEER-ANY-NAME 11"]),
+            (12, "id = fqdn:*", &["high IPS-PEER-ANY-NAME 11"]),
             (12, "certs = gw.pem", &[]),
             (12, "cacerts = ca.pem", &["high IPS-PEER-ANY-NAME 11"]),
             (12, "cacert1 {\n file = ca.pem\n}", &["high IPS-PEER-ANY-NAME 11"]),
@@ -108,6 +128,12 @@ fn peers() {
                 11,
                 "auth = rsa-1024-sha1",
                 &["medium IPS-WEAK-SIGNATURE 11", "medium IPS-WEAK-KEY 11"],
+            ),
+            (11, "auth = rsa-3072-sha256-ike:rsa/pss-sha256", &[]),
+            (
+                11,
+                "auth = rsa-3072-sha256-ike:rsa-sha1",
+                &["medium IPS-WEAK-SIGNATURE 11"],
             ),
             (
                 11,
@@ -200,6 +226,10 @@ fn traffic() {
             (17, "local_ts = 0.0.0.0/1,128.0.0.0/1", &["low IPS-LOCAL-OPEN 17"]),
             (17, "local_ts = ::/0\nif_id_in = 5", &["info IPS-LOCAL-OPEN 17"]),
             (17, "local_ts = ::/0\nif_id_in = 0", &["low IPS-LOCAL-OPEN 17"]),
+            (17, "local_ts = ::/0\nmark_in = 0/0xffffffff", &["low IPS-LOCAL-OPEN 17"]),
+            // These say nothing about traffic that comes in.
+            (17, "local_ts = ::/0\nif_id_out = 5", &["low IPS-LOCAL-OPEN 17"]),
+            (17, "local_ts = ::/0\ninterface = eth0", &["low IPS-LOCAL-OPEN 17"]),
             (17, "remote_ts = 10.0.0.0/33", &["medium IPS-VALUE-MALFORMED 17"]),
             (17, "mode = transport", &["info IPS-TRANSPORT-MODE 17"]),
             (17, "mode = tunel", &["medium IPS-VALUE-MALFORMED 17"]),
@@ -212,6 +242,8 @@ fn traffic() {
             (17, "replay_window = 64", &[]),
             (17, "rekey_time = 0", &["low IPS-NO-REKEY 16"]),
             (17, "rekey_time = 0\nlife_time = 1h", &[]),
+            (17, "life_time = 0", &["low IPS-NO-REKEY 16"]),
+            (17, "life_time = 0\nrekey_time = 1h", &[]),
             (17, "copy_dscp = yes", &["info IPS-RISKY-SWITCH 17"]),
             (17, "updown = /usr/lib/ipsec/updown", &["info IPS-PROGRAM 17"]),
             (
@@ -224,6 +256,13 @@ fn traffic() {
             (19, "", &["low IPS-NO-TRAP 16"]),
             (19, "start_action = start", &["low IPS-NO-TRAP 19"]),
             (19, "start_action = trap|start", &[]),
+            // Only an interface for outgoing traffic holds it back.
+            (19, "if_id_out = 5", &[]),
+            (19, "if_id_out = %unique", &[]),
+            (19, "if_id_in = 5", &["low IPS-NO-TRAP 16"]),
+            (19, "interface = eth0", &["low IPS-NO-TRAP 16"]),
+            (19, "mark_out = 42", &["info IPS-NO-TRAP 16"]),
+            (3, "version = 2\nif_id_out = 5\nif_id_in = 5", &[]),
             (19, "start_action = strat", &[
                 "medium IPS-VALUE-MALFORMED 19",
                 "low IPS-NO-TRAP 19",
@@ -235,6 +274,57 @@ fn traffic() {
         list(&[(Format::Swanctl, anywhere.as_str())], newest()),
         ["medium IPS-REMOTE-OPEN 17"]
     );
+    let network = anywhere.replace("version = 2", "version = 2\nremote_addrs = 192.0.2.0/24");
+    assert_eq!(
+        list(&[(Format::Swanctl, network.as_str())], newest()),
+        ["medium IPS-REMOTE-OPEN 18"]
+    );
+}
+
+#[test]
+fn an_interface_of_the_connection() {
+    let base = swanctl(3, "version = 2\nif_id_out = 5");
+    let without_trap = base.replace("start_action = trap", "");
+    assert!(list(&[(Format::Swanctl, without_trap.as_str())], newest()).is_empty());
+    // The child has its own value.
+    let config = base.replace("start_action = trap", "if_id_out = 0");
+    assert_eq!(
+        list(&[(Format::Swanctl, config.as_str())], newest()),
+        ["low IPS-NO-TRAP 17"]
+    );
+}
+
+/// The device connects to the gateway and lets in others, too.
+#[test]
+fn a_gateway_next_to_other_addresses() {
+    for others in ["%any", "0.0.0.0/0", "192.0.2.0/24"] {
+        let config = swanctl(4, &format!("remote_addrs = gw.example, {others}"));
+        let without_name = config.replace("id = gw.example", "");
+        assert_eq!(
+            list(&[(Format::Swanctl, without_name.as_str())], newest()),
+            ["high IPS-PEER-ANY-NAME 11"],
+            "{others}"
+        );
+        let without_trap = config.replace("start_action = trap", "");
+        assert_eq!(
+            list(&[(Format::Swanctl, without_trap.as_str())], newest()),
+            ["low IPS-NO-TRAP 16"],
+            "{others}"
+        );
+    }
+    // A device cannot connect to a network by itself.
+    let config = swanctl(4, "remote_addrs = 192.0.2.0/24")
+        .replace("id = gw.example", "")
+        .replace("start_action = trap", "");
+    assert_eq!(
+        list(&[(Format::Swanctl, config.as_str())], newest()),
+        ["low IPS-PEER-ANY-NAME 11"]
+    );
+    let config = config.replace("auth = pubkey", "auth = psk");
+    assert_eq!(
+        list(&[(Format::Swanctl, config.as_str())], newest()),
+        ["medium IPS-PSK-SHARED 11", "info IPS-PSK-NOT-SEEN 7"]
+    );
 }
 
 #[test]
@@ -243,13 +333,26 @@ fn shunts() {
         let config = format!("connections {{\n a {{\n children {{\n b {{\n{settings}\n}}\n}}\n}}\n}}\n");
         list(&[(Format::Swanctl, config.as_str())], Policy::new())
     };
+    let trap = "start_action = trap\n";
     assert_eq!(
-        shunt("mode = pass\nremote_ts = 0.0.0.0/0"),
+        shunt(&format!("mode = pass\n{trap}remote_ts = 0.0.0.0/0")),
         ["medium IPS-BYPASS 5"]
     );
-    assert_eq!(shunt("mode = pass\nremote_ts = 192.0.2.0/24"), ["low IPS-BYPASS 5"]);
-    assert!(shunt("mode = pass\nremote_ts = 127.0.0.1").is_empty());
-    assert!(shunt("mode = drop\nremote_ts = 0.0.0.0/0").is_empty());
+    assert_eq!(
+        shunt(&format!("mode = pass\n{trap}remote_ts = 192.0.2.0/24")),
+        ["low IPS-BYPASS 5"]
+    );
+    assert!(shunt(&format!("mode = pass\n{trap}remote_ts = 127.0.0.1")).is_empty());
+    assert!(shunt(&format!("mode = drop\n{trap}remote_ts = 0.0.0.0/0")).is_empty());
+    // Without a trap, loading the settings does not install the rule.
+    assert_eq!(
+        shunt("mode = drop\nremote_ts = 0.0.0.0/0"),
+        ["medium IPS-RULE-NOT-INSTALLED 5"]
+    );
+    assert_eq!(
+        shunt("mode = pass\nremote_ts = 192.0.2.0/24\nstart_action = start"),
+        ["low IPS-BYPASS 5", "low IPS-RULE-NOT-INSTALLED 5"]
+    );
 }
 
 #[test]

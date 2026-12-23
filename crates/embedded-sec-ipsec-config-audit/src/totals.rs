@@ -23,6 +23,9 @@ pub(crate) struct Totals {
     pub(crate) in_text: Tally,
     pub(crate) programs: Tally,
     pub(crate) not_loaded: Tally,
+    /// Connections in `ipsec.conf` that name an address on the side that was taken as
+    /// this device.
+    pub(crate) assumed_side: Tally,
     /// What is left of [`PAIRS`].
     pub(crate) budget: u32,
 }
@@ -37,6 +40,7 @@ impl Totals {
             in_text: Tally::NONE,
             programs: Tally::NONE,
             not_loaded: Tally::NONE,
+            assumed_side: Tally::NONE,
             budget: PAIRS,
         }
     }
@@ -58,6 +62,8 @@ impl Totals {
         self.if_uri.report(Severity::Info, kind, report);
         let kind = FindingKind::NotLoaded;
         self.not_loaded.report(Severity::Info, kind, report);
+        let kind = FindingKind::SidesAssumed;
+        self.assumed_side.report(Severity::Info, kind, report);
         let kind = FindingKind::ProgramRuns;
         self.programs.report(Severity::Info, kind, report);
         let kind = FindingKind::SecretInText;
@@ -109,13 +115,12 @@ pub(crate) fn check_files(
     }
 }
 
-/// Whether one of these marks or interfaces is set to something other than zero.
-pub(crate) fn has_mark(table: &Table<'_>, view: &View, options: &[&str]) -> bool {
-    options.iter().any(|option| {
-        table
-            .get(view, option)
-            .is_some_and(|setting| text::is_zero(setting.value) != Some(true))
-    })
+/// Whether a mark, with or without a mask, or an interface ID is something other than
+/// zero. `None` if it is missing.
+pub(crate) fn mark(table: &Table<'_>, view: &View, option: &str) -> Option<bool> {
+    let setting = table.get(view, option)?;
+    let number = setting.value.split(|byte| *byte == b'/').next();
+    Some(number.and_then(text::is_zero) != Some(true))
 }
 
 /// The place of a switch that is in its worse position, or that cannot be read.

@@ -3,7 +3,7 @@
 //! Audits two texts in one of the formats and checks places, counts and severities.
 
 use embedded_sec_ipsec_config_audit::{
-    audit, FindingKind, Findings, Format, Policy, Source, Version,
+    audit, FindingKind, Findings, Format, Policy, Side, Source, Version,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -35,6 +35,9 @@ fuzz_target!(|input: (u8, &[u8], &[u8])| {
         policy = policy
             .with_version(Version::new(6, 2, 0))
             .with_all_files();
+    }
+    if choice & 0x20 != 0 {
+        policy = policy.with_own_side(Side::Right);
     }
     let section = if choice & 0x40 != 0 {
         "charon.plugins"

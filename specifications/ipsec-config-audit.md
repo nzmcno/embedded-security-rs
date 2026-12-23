@@ -63,7 +63,8 @@ with a score, not a library for texts.
 pub enum Format { Swanctl, Strongswan, IpsecConf, IpsecSecrets }
 pub struct Source<'a>;            // new(format, text), within("charon.plugins")
 pub struct Version;               // new(major, minor, patch)
-pub struct Policy;                // new(), with_version, with_all_files
+pub enum Side { Left, Right }     // of ipsec.conf
+pub struct Policy;                // new(), with_version, with_all_files, with_own_side
 pub fn audit<const FINDINGS: usize>(sources: &[Source<'_>], policy: &Policy)
     -> Findings<FINDINGS>;
 pub struct Findings<const N: usize>; // iter, contains, len, is_empty, dropped, highest_severity
@@ -85,6 +86,8 @@ texts, file index, line and count.
   on the capacity.
 - A missing setting is judged with the default of the stated version; without a
   version, with the worst default known for 5.5.1 to 6.2.
+- In `ipsec.conf`, `left` is this device unless the policy says otherwise. If `left`
+  names an address and the policy says nothing, a finding tells about the assumption.
 - Every algorithm in a list counts, not only the first.
 
 ## Resource limits
@@ -106,8 +109,9 @@ Features `alloc` and `std` are reserved.
 
 ## Licensing rationale
 
-MIT OR Apache-2.0. strongSwan is GPL-2.0-or-later: only its documentation, manual
-pages and release announcements were read, for facts. Names of settings and
+MIT OR Apache-2.0. strongSwan is GPL-2.0-or-later, its online documentation CC BY 4.0:
+only the documentation, manual pages, `NEWS` and release announcements were read, for
+facts. Names of settings and
 algorithms are used as the interface requires. Secrets printed there are kept as
 64-bit fingerprints, not as text.
 
@@ -137,6 +141,9 @@ Addresses from RFC 5737 and RFC 3849, names under `.example`, made-up secrets.
 8. An empty, short or published secret is found, without a word about its content.
 9. An `include` is High unless the caller states that all files were given.
 10. No run of eight characters of a secret value appears in any output.
+11. A gateway that is named next to `%any` is judged like a gateway and like an open
+    list: a missing name of the peer is High, a pre-shared key for everybody Medium.
+12. A rule with `mode = drop` that is not installed at the start is Medium.
 
 ## Validation status
 

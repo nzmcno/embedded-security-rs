@@ -58,6 +58,15 @@ fn damaged_texts() {
         list(&[(Format::Swanctl, config.as_str())], newest()),
         ["high IPS-QUOTE-OPEN 5"]
     );
+    for (line, text, expected) in [
+        (13, "revocation = strict }\nremote-2 {\nid = gw.example", "medium IPS-BRACE-IN-VALUE 13"),
+        (13, "revocation = strict#comment", "low IPS-HASH-IN-VALUE 13"),
+        (2, "gateway.example {", "medium IPS-NAME-WITH-DOT 2"),
+    ] {
+        let config = swanctl(line, text);
+        let found = list(&[(Format::Swanctl, config.as_str())], newest());
+        assert!(found.iter().any(|finding| finding == expected), "{text}");
+    }
     let config = format!("{SWANCTL}{SWANCTL}");
     let findings = run(&[(Format::Swanctl, config.as_str())], newest());
     assert_eq!(findings.contains(FindingKind::SectionRepeated), Some(true));

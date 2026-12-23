@@ -13,7 +13,7 @@
 //! [`Policy`] can hold the version of strongSwan: some defaults changed, and without a
 //! version the worst one counts. Files that a text includes are not opened: give their
 //! texts to [`audit`] as well, with [`Source::within`] if the `include` stands inside a
-//! section.
+//! section. For `ipsec.conf`, [`Policy::with_own_side`] states which side is this device.
 //!
 //! # Nothing from the input comes out
 //!
@@ -78,7 +78,7 @@ mod totals;
 mod traffic;
 
 pub use finding::{Finding, FindingKind, Findings, Place, Severity};
-pub use policy::{Format, Policy, Source, Version};
+pub use policy::{Format, Policy, Side, Source, Version};
 
 use finding::Report;
 use totals::Totals;

@@ -799,3 +799,9 @@ compared the codes with tests and README, read all source and test files, the ex
 expected values by hand; the specification was not read in full. No error was found. A search engine quoted one line of nfs-utils
 (GPL) to the author; the file was not opened and nothing rests on that line, as THIRD_PARTY_NOTICES.md says. Nothing was compiled or
 run. reviewer-95 reviews it next.
+
+reviewer-91 reviewed ipsec-config-audit as a whole. No compile error was found, but seven dangers had no finding or one that was too
+mild, above all a named gateway next to "any address", and rules that drop traffic but are never installed. One step of the README
+could have locked an owner out of the device; it is corrected. The package now has 87 codes. The coordinator ran its text scans,
+compared the codes with tests and README, and read the whole difference of the source, the tests and most of the documents.
+Nothing was compiled or run.

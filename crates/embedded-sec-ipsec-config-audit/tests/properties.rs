@@ -3,7 +3,9 @@
 mod common;
 
 use common::{list, newest, replace, swanctl, IPSEC};
-use embedded_sec_ipsec_config_audit::{audit, Findings, Format, Policy, Severity, Source, Version};
+use embedded_sec_ipsec_config_audit::{
+    audit, Findings, Format, Policy, Severity, Side, Source, Version,
+};
 use proptest::prelude::*;
 
 const FORMATS: [Format; 4] = [
@@ -36,6 +38,7 @@ fn check_texts(texts: &[&[u8]]) {
             Policy::new(),
             Policy::new()
                 .with_version(Version::new(6, 2, 0))
+                .with_own_side(Side::Right)
                 .with_all_files(),
         ] {
             let all = audit::<1024>(&sources, &policy);
@@ -55,16 +58,17 @@ fn line() -> impl Strategy<Value = String> {
         "local {", "remote {", "ike {", "}", "}", "}", "version =", "aggressive =", "proposals =",
         "esp_proposals =", "remote_ts =", "auth =", "id =", "secret =", "mode =", "start_action =",
         "include", "conn", "ca", "config setup", " also=", " auto=", " ike=", " esp=", " right=",
-        " rightid=", " rightauth=", " authby=", " leftsubnet=", " charondebug=", ": PSK", ": RSA",
-        "a : EAP", "socket =", "load =", "user =", "#", "other",
+        " left=", " rightid=", " rightauth=", " authby=", " leftsubnet=", " charondebug=", ": PSK",
+        ": RSA", "a : EAP", "socket =", "load =", "user =", "#", "other",
     ]);
     let value = prop_oneof![
         prop::sample::select(vec![
             "", "0", "1", "yes", "no", "psk", "any", "pubkey", "eap-mschapv2", "rsa-1024-sha1",
             "%any", "%default", "a", "b", "a.example", "0.0.0.0/0", "192.0.2.0/24", "pass",
             "transport", "trap", "default", "des-md5-modp768", "aes256gcm16-ecp384!",
-            "aes256-sha256-ecp384,3des-sha1-modp1024", "\"a", "\"short\"", "0x00", "0sAAAA",
-            "tcp://0.0.0.0:1", "unix:///tmp/a", "ike 4, enc 3", "start", "/tmp/a", "a }", "{",
+            "aes256-sha256-ecp384,3des-sha1-modp1024", "\"a", "\"a\\", "\"short\"", "0x00",
+            "0sAAAA", "tcp://0.0.0.0:1", "unix:///tmp/a", "ike 4, enc 3", "start", "/tmp/a", "a }",
+            "{",
         ])
         .prop_map(String::from),
         any::<String>(),

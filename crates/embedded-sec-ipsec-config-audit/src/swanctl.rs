@@ -1,19 +1,19 @@
 //! Judges `swanctl.conf`.
 
 use crate::auth::{self, Auth, Connection, Method, Round, Rounds};
-use crate::finding::{Finding, FindingKind, Once, Place, Report, Severity};
+use crate::finding::{Finding, FindingKind, Once, Report, Severity};
 use crate::policy::{Format, Policy, Source};
 use crate::proposal::{self, Protocol};
 use crate::reader;
 use crate::secret::{self, Purpose};
 use crate::syntax;
 use crate::table::{Setting, Table, View, ROOT};
-use crate::text;
+use crate::text::{self, Peers};
 use crate::totals::{
-    add, check_files, has_format, has_mark, judge_replay_window, report_cut, unknown, worse_switch,
+    add, check_files, has_format, judge_replay_window, mark, report_cut, unknown, worse_switch,
     Totals,
 };
-use crate::traffic::{Mode, Traffic};
+use crate::traffic::{report_not_installed, Mode, Traffic};
 
 /// Sections at the top. Others are only there to be referred to.
 const TOP: &[&str] = &["authorities", "connections", "pools", "secrets"];
@@ -248,10 +248,9 @@ fn judge_connection(
     report: &mut dyn Report,
 ) {
     check_names(table, view, CONNECTION, report);
-    let is_any_address = table
+    let peers = table
         .get(view, "remote_addrs")
-        .map_or(true, |setting| text::is_any_address(setting.value));
-    let is_routed = has_mark(table, view, &["if_id_in", "if_id_out"]);
+        .map_or(Peers::ANY, |setting| text::peers(setting.value));
 
     let mut has_shunt = false;
     let mut has_tunnel = false;
@@ -261,15 +260,7 @@ fn judge_connection(
             if !totals.spend(child.place, report) {
                 break;
             }
-            let mode = judge_child(
-                table,
-                &child,
-                is_any_address,
-                is_routed,
-                policy,
-                totals,
-                report,
-            );
+            let mode = judge_child(table, &child, view, peers, policy, totals, report);
             has_shunt |= mode.is_shunt();
             has_tunnel |= !mode.is_shunt();
         }
@@ -306,7 +297,7 @@ fn judge_connection(
         place: view.place,
         ikev1: has_ikev1.then_some((place, "version")),
         aggressive: worse_switch(table, view, "aggressive", true, report),
-        is_any_address,
+        peers,
         local,
         remote,
     }
@@ -422,8 +413,8 @@ fn judge_round(
 fn judge_child(
     table: &Table<'_>,
     view: &View,
-    is_any_address: bool,
-    is_routed: bool,
+    connection: &View,
+    peers: Peers,
     policy: &Policy,
     totals: &mut Totals,
     report: &mut dyn Report,
@@ -441,8 +432,12 @@ fn judge_child(
             Mode::Tunnel
         }
     };
-    let marks = ["if_id_in", "if_id_out", "interface", "mark_in", "mark_out"];
-    let is_routed = is_routed || has_mark(table, view, &marks);
+    // The interface ID of the child replaces that of the connection.
+    let has_id = |option: &str| {
+        mark(table, view, option).or_else(|| mark(table, connection, option)) == Some(true)
+    };
+    let has_interface = has_id("if_id_out");
+    let is_marked_out = mark(table, view, "mark_out") == Some(true);
     let selectors = |option: &'static str| (table.get(view, option), option);
     Traffic {
         place: mode_place,
@@ -450,11 +445,15 @@ fn judge_child(
         mode_option: "mode",
         local: selectors("local_ts"),
         remote: selectors("remote_ts"),
-        is_any_address,
-        is_routed,
+        has_many_peers: peers.are_many,
+        is_marked_in: has_id("if_id_in") || mark(table, view, "mark_in") == Some(true),
+        is_marked_out: has_interface || is_marked_out,
     }
     .judge(report);
     if mode.is_shunt() {
+        if !has_trap(table.get(view, "start_action"), report) {
+            report_not_installed(mode, mode_place, "start_action", report);
+        }
         return mode;
     }
 
@@ -466,16 +465,29 @@ fn judge_child(
         judge_proposals(table, view, "esp_proposals", Protocol::Esp, policy, report);
     }
 
-    if !is_any_address && !is_routed {
-        judge_start(table.get(view, "start_action"), view.place, report);
+    let start = table.get(view, "start_action");
+    // An interface with an ID throws traffic away while there is no tunnel. A mark only
+    // does that together with a suitable interface or firewall.
+    if !has_trap(start, report) && peers.have_host && !has_interface {
+        let severity = if is_marked_out {
+            Severity::Info
+        } else {
+            Severity::Low
+        };
+        let place = start.map_or(view.place, |setting| setting.place);
+        add(severity, FindingKind::NoTrap, place, "start_action", report);
     }
     if let Some(place) = worse_switch(table, view, "policies", false, report) {
         add(Severity::Medium, FindingKind::PoliciesOff, place, "policies", report);
     }
     judge_replay_window(table.get(view, "replay_window"), report);
-    let mut has_limit = is_positive(table, view, "rekey_time", report) != Some(false);
+    // Each of the two times follows from the other one if only that is set, so that a
+    // zero may switch off both.
+    let rekey = is_positive(table, view, "rekey_time", report);
+    let life = is_positive(table, view, "life_time", report);
+    let mut has_limit =
+        rekey == Some(true) || life == Some(true) || (rekey.is_none() && life.is_none());
     for option in [
-        "life_time",
         "rekey_bytes",
         "life_bytes",
         "rekey_packets",
@@ -502,15 +514,19 @@ fn judge_child(
     mode
 }
 
-/// Reports a tunnel to a known gateway that does not catch traffic while it is down.
-fn judge_start(setting: Option<Setting<'_>>, start: Place, report: &mut dyn Report) {
-    let place = setting.map_or(start, |setting| setting.place);
-    match setting.map(|setting| setting.value) {
-        Some(b"trap" | b"trap|start" | b"start|trap") => return,
-        None | Some(b"none" | b"start") => {}
-        Some(_) => reader::malformed(place, "start_action", report),
+/// Whether `start_action` installs policies when the settings are loaded.
+fn has_trap(setting: Option<Setting<'_>>, report: &mut dyn Report) -> bool {
+    let Some(setting) = setting else {
+        return false;
+    };
+    match setting.value {
+        b"trap" | b"trap|start" | b"start|trap" => true,
+        b"none" | b"start" => false,
+        _ => {
+            reader::malformed(setting.place, "start_action", report);
+            false
+        }
     }
-    add(Severity::Low, FindingKind::NoTrap, place, "start_action", report);
 }
 
 fn judge_secret(

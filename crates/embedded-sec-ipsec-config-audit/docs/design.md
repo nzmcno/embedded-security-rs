@@ -25,6 +25,9 @@ Experimental. Code and tests authored but not compiled or executed. ESP32 compat
 - **A table first, then the judgement.** Settings come from references, `also`, `%default` and later files. Judging line by line would miss them. The table holds slices of the input and has a fixed size.
 - **One table at a time.** Each format is read and judged in a function that is not inlined, so that its table leaves the stack.
 - **IKE and the two protocols for traffic share the types, not the rules.** A missing group is an error for IKE and a missing protection for ESP.
+- **Two questions about the address of a peer.** Can this device connect to a named host, and are peers at other addresses let in? A list such as `gw.example, %any` answers yes to both. A single answer would hide one of the two dangers.
+- **The sides of `ipsec.conf` are a fact for the caller.** Only strongSwan knows the addresses of the device. Judging both ways would double the findings, and half of them would be wrong. Without the fact, `left` counts, and an Info finding says so if `left` names an address.
+- **A value over several lines is not joined.** The table holds slices of the input, and a joined value needs a copy. It gives a High finding, and the lines that continue it are skipped, so that they are not taken for settings.
 - **Every word in every proposal counts.** The peer takes part in the choice.
 - **Missing settings are judged** with the default of the version, or with the worst known one.
 - **Unknown words are not weak or strong.** They give a finding of their own, and the check for a complete proposal is skipped, since the unknown word may be what is missing.

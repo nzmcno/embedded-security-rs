@@ -33,10 +33,13 @@ pub(crate) struct Traffic<'a> {
     /// meant.
     pub(crate) local: (Option<Setting<'a>>, &'static str),
     pub(crate) remote: (Option<Setting<'a>>, &'static str),
-    /// Whether peers may come from any address.
-    pub(crate) is_any_address: bool,
-    /// Whether marks or interfaces decide, so that wide selectors are normal.
-    pub(crate) is_routed: bool,
+    /// Whether peers may come from many addresses.
+    pub(crate) has_many_peers: bool,
+    /// Whether a mark or interface decides about traffic that comes in, so that wide
+    /// selectors are normal.
+    pub(crate) is_marked_in: bool,
+    /// The same for traffic that goes out.
+    pub(crate) is_marked_out: bool,
 }
 
 impl Traffic<'_> {
@@ -61,26 +64,29 @@ impl Traffic<'_> {
             }
             Mode::Tunnel => {}
         }
-        let severity = |severity| {
-            if self.is_routed {
-                Severity::Info
-            } else {
-                severity
-            }
-        };
         // Towards a known gateway, everything is what a device wants to send.
         if let (Extent::Everything, true, (Some(setting), option)) =
-            (remote, self.is_any_address, self.remote)
+            (remote, self.has_many_peers, self.remote)
         {
+            let severity = if self.is_marked_out {
+                Severity::Info
+            } else {
+                Severity::Medium
+            };
             report.add(
-                Finding::new(severity(Severity::Medium), FindingKind::RemoteOpen)
+                Finding::new(severity, FindingKind::RemoteOpen)
                     .at(setting.place)
                     .option(option),
             );
         }
         if let (Extent::Everything, (Some(setting), option)) = (local, self.local) {
+            let severity = if self.is_marked_in {
+                Severity::Info
+            } else {
+                Severity::Low
+            };
             report.add(
-                Finding::new(severity(Severity::Low), FindingKind::LocalOpen)
+                Finding::new(severity, FindingKind::LocalOpen)
                     .at(setting.place)
                     .option(option),
             );
@@ -92,6 +98,26 @@ impl Traffic<'_> {
             .at(self.place)
             .option(self.mode_option)
     }
+}
+
+/// Reports a rule for traffic without a tunnel that is not installed when the settings
+/// are loaded. Without a rule that drops it, traffic leaves.
+pub(crate) fn report_not_installed(
+    mode: Mode,
+    place: Place,
+    option: &'static str,
+    report: &mut dyn Report,
+) {
+    let severity = if mode == Mode::Drop {
+        Severity::Medium
+    } else {
+        Severity::Low
+    };
+    report.add(
+        Finding::new(severity, FindingKind::RuleNotInstalled)
+            .at(place)
+            .option(option),
+    );
 }
 
 /// Extent of the selectors, which are reported if they cannot be read.

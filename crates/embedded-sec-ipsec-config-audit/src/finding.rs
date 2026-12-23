@@ -103,6 +103,7 @@ kinds! {
     ValueMalformed "IPS-VALUE-MALFORMED" "value is not known, the worse meaning was assumed";
     WithoutEffect "IPS-NO-EFFECT" "setting has no effect here";
     NotLoaded "IPS-NOT-LOADED" "connection is not loaded without a value for auto and was not judged";
+    SidesAssumed "IPS-SIDES-ASSUMED" "left was taken as this device, strongSwan compares both sides with its own addresses";
     NotJudged "IPS-NOT-JUDGED" "setting can matter, but this crate does not judge it";
     NoConnections "IPS-NO-CONNECTIONS" "no connection in the given text";
 
@@ -128,7 +129,7 @@ kinds! {
     PeerUndefined "IPS-PEER-UNDEFINED" "nothing is said about how the peer has to authenticate";
     PeerAnyMethod "IPS-PEER-ANY-METHOD" "peer may authenticate in any way, versions before 6.2.0 do so if auth is missing";
     PeerAnyName "IPS-PEER-ANY-NAME" "every certificate of a trusted authority is accepted as this peer";
-    SharedByMany "IPS-PSK-SHARED" "pre-shared key for any peer at any address, who knows it can pretend to be the other side";
+    SharedByMany "IPS-PSK-SHARED" "pre-shared key for peers at many addresses, who knows it can pretend to be the other side";
     EapUnprotected "IPS-EAP-UNPROTECTED" "EAP without a certificate of the other side, passwords can be collected or guessed";
     EapPassword "IPS-EAP-PASSWORD" "EAP method for passwords, only the certificate of the server protects it";
     Xauth "IPS-XAUTH" "password over XAuth, which only the first authentication protects";
@@ -138,10 +139,11 @@ kinds! {
     NoRevocation "IPS-NO-REVOCATION" "certificate is accepted if it cannot be learned whether it was revoked";
     PpkOptional "IPS-PPK-OPTIONAL" "post-quantum key is not required, an attacker may be able to leave it out";
 
-    RemoteOpen "IPS-REMOTE-OPEN" "peers at any address may send from and receive for every address";
+    RemoteOpen "IPS-REMOTE-OPEN" "peers at many addresses may send from and receive for every address";
     LocalOpen "IPS-LOCAL-OPEN" "peer may reach every address through this device";
     TransportMode "IPS-TRANSPORT-MODE" "transport mode shows the addresses and only protects the two hosts";
     Bypass "IPS-BYPASS" "traffic passes without protection";
+    RuleNotInstalled "IPS-RULE-NOT-INSTALLED" "rule that passes or drops traffic needs a trap to be installed at the start";
     NoTrap "IPS-NO-TRAP" "without a trap, traffic leaves unprotected while the tunnel is down";
     PoliciesOff "IPS-NO-POLICIES" "no policies are installed, traffic does not have to use the tunnel";
     NoReplayProtection "IPS-NO-REPLAY-PROTECTION" "recorded packets are accepted again";

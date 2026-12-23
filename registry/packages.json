@@ -1268,10 +1268,16 @@
       "validation": "NOT_RUN",
       "commit": "00d3244c42c46011989db19d80838f448758296cc83664950f48866adf0e7d04",
       "files": 40,
-      "tests": "43 unit, 53 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "45 unit, 58 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 43,
-        "tests": 53
+        "src": 45,
+        "tests": 58
+      },
+      "independent_review": {
+        "reviewer": "reviewer-91",
+        "definite_errors_fixed": "a named gateway next to any address, a network or rightallowany counts as named and open at once (peer name High, missing trap reported); pre-shared key without identity and remote_ts for everything for whole networks; 0.0.0.0/0 and fqdn:* as identity; new IPS-RULE-NOT-INSTALLED for drop and pass without a trap; only if_id_out silences IPS-NO-TRAP; life_time 0; Policy::with_own_side and IPS-SIDES-ASSUMED; ike: inside auth; continued quoted values skipped; README step 5 named a rule that was not installed; licence of the documentation corrected",
+        "compile_confidence_estimate": "about 85 % that it compiles, an estimate by reading",
+        "report": "reports/reviewer-91.md"
       }
     },
     {

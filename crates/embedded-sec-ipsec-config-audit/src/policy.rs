@@ -85,12 +85,22 @@ const ONLY_IKEV2: Version = Version::new(6, 1, 0);
 /// proposals.
 const STRICT_DEFAULTS: Version = Version::new(6, 2, 0);
 
-/// Facts that the texts do not contain. Everything that is left out is judged like
-/// the worse case.
+/// One of the two sides of a connection in `ipsec.conf`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Side {
+    /// The settings that begin with `left`.
+    Left,
+    /// The settings that begin with `right`.
+    Right,
+}
+
+/// Facts that the texts do not contain. What is left out is judged like the worse
+/// case, except for [`with_own_side`](Self::with_own_side).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Policy {
     version: Option<Version>,
     all_files: bool,
+    own_side: Option<Side>,
 }
 
 impl Policy {
@@ -100,6 +110,7 @@ impl Policy {
         Self {
             version: None,
             all_files: false,
+            own_side: None,
         }
     }
 
@@ -117,6 +128,20 @@ impl Policy {
     pub const fn with_all_files(mut self) -> Self {
         self.all_files = true;
         self
+    }
+
+    /// States which side is this device in all connections of `ipsec.conf`. strongSwan
+    /// finds that out by comparing both sides with its own addresses. Without this,
+    /// `left` is taken, and [`FindingKind::SidesAssumed`](crate::FindingKind::SidesAssumed)
+    /// tells if `left` names an address or a host.
+    #[must_use]
+    pub const fn with_own_side(mut self, side: Side) -> Self {
+        self.own_side = Some(side);
+        self
+    }
+
+    pub(crate) const fn own_side(&self) -> Option<Side> {
+        self.own_side
     }
 
     /// Severity of a line that reads a further file.
@@ -192,6 +217,12 @@ mod tests {
         assert!(!Policy::new().is_older_than_known() && !Policy::new().is_newer_than_known());
         assert!(with(5, 5, 0).is_older_than_known() && !with(5, 5, 1).is_older_than_known());
         assert!(with(6, 3, 0).is_newer_than_known() && !with(6, 2, 9).is_newer_than_known());
+    }
+
+    #[test]
+    fn own_side() {
+        assert_eq!(Policy::new().own_side(), None);
+        assert_eq!(Policy::new().with_own_side(Side::Right).own_side(), Some(Side::Right));
     }
 
     #[test]

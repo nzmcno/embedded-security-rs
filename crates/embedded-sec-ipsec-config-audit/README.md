@@ -37,7 +37,7 @@ assert_eq!(findings.contains(FindingKind::SecretShort), Some(true));
 
 ```text
 [low] IPS-LOCAL-OPEN: file 0, line 15: local_ts: peer may reach every address through this device
-[medium] IPS-PSK-SHARED: file 0, line 11: auth: pre-shared key for any peer at any address, who knows it can pretend to be the other side
+[medium] IPS-PSK-SHARED: file 0, line 11: auth: pre-shared key for peers at many addresses, who knows it can pretend to be the other side
 [info] IPS-SECRET-IN-TEXT: file 0, line 28: secrets are in the text, only root may read the file
 ```
 
@@ -47,6 +47,7 @@ assert_eq!(findings.contains(FindingKind::SecretShort), Some(true));
 - `Source::new(format, text)`. Give files that are included as sources of their own, where the `include` stands. `within("charon.plugins")` is for an `include` inside a section, as `strongswan.conf` has for the files in `strongswan.d/charon`.
 - `Policy::with_version`: without it, the worst default of the versions 5.5.1 to 6.2 is assumed. `6.0.1` is `Version::new(6, 0, 1)`.
 - `Policy::with_all_files`: the texts include everything that strongSwan reads.
+- `Policy::with_own_side`: whether `left` or `right` is this device in `ipsec.conf`, for all connections. Set it if you use that file. Without it, `left` is taken. If your device is `right`, the findings about peers are then about the wrong side, and a pre-shared key that is open to everybody can be missed.
 - `Findings::contains` answers `None` if findings were dropped and it cannot know. `highest_severity` includes dropped findings.
 
 ## What a peer can choose
@@ -71,7 +72,7 @@ A mistake can cut you off if you manage the device through the tunnel. Keep a co
 2. **A key exchange for ESP** (`esp_proposals = aes256gcm16-ecp384`) is only used when keys are renewed, not for the first keys with IKEv2. If the two sides do not agree, the tunnel comes up and fails later. Trigger a renewal while you watch.
 3. **`remote.id`** has to be in the certificate of the peer, usually as a subject alternative name. Look at the certificate first.
 4. **`revocation = strict`** refuses the peer if no fresh answer can be had. The server with the revocation list must be reachable *without* the tunnel, and before the clock of the device is far off.
-5. **`start_action = trap`** holds traffic back until the tunnel is up. With `remote_ts = 0.0.0.0/0`, this includes your own access from another network. A child with `mode = pass` for the management network keeps it open; it gives `IPS-BYPASS`, as Low.
+5. **`start_action = trap`** holds traffic back until the tunnel is up. With `remote_ts = 0.0.0.0/0`, this includes your own access from another network. A child with `mode = pass` and the management network in `remote_ts` keeps it open. It needs `start_action = trap` of its own, or it is not installed. Load this child first and test it, then add the trap for the tunnel. It gives `IPS-BYPASS`, as Low.
 6. **Pre-shared keys**: 32 random bytes, written as Base64 after `0s`, one key for each pair of devices. If peers have no fixed address, use certificates: a key that all clients know lets each of them pretend to be the gateway.
 7. **Another user than root** needs a build of strongSwan that supports it, and `updown` scripts may stop working. Test this apart from the other changes.
 
@@ -96,7 +97,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `IPS-PRIVATE-KEY-IN-TEXT` | Medium | the header of a private key, also in a comment |
 | `IPS-VERSION-OLD`, `IPS-VERSION-NEW` | Medium, Info | version of the policy is outside 5.5.1 to 6.2 |
 | `IPS-LINE-MALFORMED` | Medium | not read, or read as it was probably meant |
-| `IPS-QUOTE-OPEN`, `IPS-BRACE-UNMATCHED` | High | the text after it may mean something else |
+| `IPS-QUOTE-OPEN`, `IPS-BRACE-UNMATCHED` | High | the text after it may mean something else. In `ipsec.conf`, also a value that goes on after a backslash at the end of the line: only its first line is judged. Write it in one line |
 | `IPS-BRACE-IN-VALUE` | Medium | `a = b }` in one line, or `${name}` |
 | `IPS-NAME-WITH-DOT` | Medium | see the table of formats below |
 | `IPS-HASH-IN-VALUE` | Low | `a = b#c` without quotes |
@@ -110,6 +111,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `IPS-VALUE-MALFORMED` | Medium | the worse meaning is judged as well |
 | `IPS-NO-EFFECT` | Low | `aggressive` with IKEv2 |
 | `IPS-NOT-LOADED` | Info | `ipsec.conf`: no `auto`, or `auto=ignore`, and no `also` that refers to it |
+| `IPS-SIDES-ASSUMED` | Info | `ipsec.conf`: `left` names an address or a host, and `with_own_side` is not set. Reported once with a count |
 | `IPS-NOT-JUDGED` | Info | `mediation`; settings of `strongswan.conf` that this crate does not judge, with a count |
 | `IPS-NO-CONNECTIONS` | Info | |
 
@@ -143,10 +145,10 @@ Additional key exchanges (`ke1_mlkem768`) are known and cannot make a result wor
 | `IPS-IKEV1` | Low | IKEv1 is used or accepted |
 | `IPS-AGGRESSIVE-PSK` | High | aggressive mode, IKEv1 and a pre-shared key |
 | `IPS-AGGRESSIVE-MODE` | Low | without one |
-| `IPS-PEER-UNDEFINED` | High for a peer with an address, else Medium | connection without a `remote` section |
+| `IPS-PEER-UNDEFINED` | High if an address or host is named, else Medium | connection without a `remote` section |
 | `IPS-PEER-ANY-METHOD` | Medium | `auth = any`; no `auth` before 6.2.0; an unknown method |
-| `IPS-PEER-ANY-NAME` | High for a peer with an address, Low for peers from anywhere | certificate without `id`, `certs`, `pubkeys`, `groups` or `cert_policy`. In `ipsec.conf`, the host name in `right` is the identity if `rightid` is missing |
-| `IPS-PSK-SHARED` | Medium | pre-shared key, any identity, any address |
+| `IPS-PEER-ANY-NAME` | High if an address or host is named, also next to `%any`, a network, `rightallowany` or a `%` in front of the host; Low if only `%any`, networks or ranges are allowed | certificate without `id`, `certs`, `pubkeys`, `groups` or `cert_policy`. Wildcards such as `fqdn:*` and `0.0.0.0/0` as `id` count as missing. In `ipsec.conf`, the host name in `right` is the identity if `rightid` is missing |
+| `IPS-PSK-SHARED` | Medium | pre-shared key, any identity, and any address, a network or a range |
 | `IPS-EAP-UNPROTECTED` | High; Medium if the policy of the peer is unclear | EAP with a password while the server does not use a certificate |
 | `IPS-EAP-PASSWORD` | Low | MD5, MSCHAPv2 or GTC on the side of the server |
 | `IPS-XAUTH`, `IPS-XAUTH-UNCHECKED` | Low, Medium | XAuth; `xauth-noauth` |
@@ -159,18 +161,21 @@ Additional key exchanges (`ke1_mlkem768`) are known and cannot make a result wor
 
 | Code | Severity | When |
 |---|---|---|
-| `IPS-REMOTE-OPEN` | Medium | peers from anywhere and `remote_ts` for everything |
-| `IPS-LOCAL-OPEN` | Low | `local_ts` for everything. Normal for a gateway to the Internet |
+| `IPS-REMOTE-OPEN` | Medium; Info with `if_id_out` or a mark for outgoing traffic | `remote_ts` for everything, and peers from any address, a network or a range |
+| `IPS-LOCAL-OPEN` | Low; Info with `if_id_in` or a mark for incoming traffic | `local_ts` for everything. Normal for a gateway to the Internet |
 | `IPS-TRANSPORT-MODE` | Info | |
 | `IPS-BYPASS` | Medium for everything, else Low | `mode = pass`, `type=passthrough`; not for loopback |
-| `IPS-NO-TRAP` | Low | peer with an address, no trap |
+| `IPS-RULE-NOT-INSTALLED` | Medium for `drop`, Low for `pass` | `mode = pass` or `drop` without `trap` in `start_action`; `type=passthrough` or `drop` without `auto=route`. By the documentation, traps are what installs them. `swanctl --install` does it by hand |
+| `IPS-NO-TRAP` | Low; Info with a mark for outgoing traffic | an address or host is named, no trap. Not with `if_id_out`: the interface drops what has no tunnel |
 | `IPS-NO-POLICIES` | Medium | `policies = no`, `installpolicy=no` |
 | `IPS-NO-REPLAY-PROTECTION` | Medium | `replay_window = 0` |
-| `IPS-NO-REKEY` | Low | renewal off, and no limit instead |
+| `IPS-NO-REKEY` | Low | renewal off, and no limit instead. Also `life_time = 0` alone, since `rekey_time` then follows from it, and 0 for `ikelifetime` or `lifetime` in `ipsec.conf`, whose meaning is not documented |
 | `IPS-PROGRAM` | Info | `updown` |
 | `IPS-FILE-REPLACEABLE` | Medium; Low for logs | path below `/tmp`, `/var/tmp`, `/dev/shm`, `/run/user` and similar, or with `..` |
 
-Networks shorter than /8 (IPv4) or /16 (IPv6) count as everything, so that two halves do not pass. The private and link-local ranges of IPv6 are excepted. With marks or interface IDs, wide selectors are normal: then `IPS-REMOTE-OPEN` and `IPS-LOCAL-OPEN` are Info, and `IPS-NO-TRAP` is not reported.
+Networks shorter than /8 (IPv4) or /16 (IPv6) count as everything, so that two halves do not pass. The private and link-local ranges of IPv6 are excepted. With marks or interface IDs, wide selectors are normal. An `if_id_…` of a child replaces that of the connection, also if it is 0. The setting `interface` changes no severity: it limits policies, and other traffic still leaves.
+
+`if_id_out` only protects if the interface with this ID exists and the routes lead into it. Neither is visible here.
 
 ### Secrets
 
@@ -181,7 +186,7 @@ Networks shorter than /8 (IPv4) or /16 (IPv6) count as everything, so that two h
 | `IPS-SECRET-SHORT` | Medium for pre-shared keys below 16 bytes (`0x`, `0s`) or 22 characters; Low for post-quantum keys below 32 bytes or 43 characters, and for passwords below 12 characters | a long secret can still be easy to guess |
 | `IPS-SECRET-PUBLISHED` | High | example of the manual pages or of docs.strongswan.org. 18 are known |
 | `IPS-SECRET-MALFORMED` | Medium | `0x` or `0s` with other characters |
-| `IPS-SECRET-ANY-PEER` | Low | no identity, or `%any`. In `ipsec.secrets`, also a single selector: by the manual, it is only compared with the name of this device |
+| `IPS-SECRET-ANY-PEER` | Low | no identity, or `%any`. In `ipsec.secrets`, also a single selector: by the manual, it is only compared with the name of this device. In `swanctl.conf`, a single `id` gives no finding, although it could be the name of this device, which fits every peer |
 | `IPS-PSK-NOT-SEEN` | Info | a connection uses a pre-shared key and no text has one |
 
 ### `strongswan.conf`
@@ -208,10 +213,12 @@ Networks shorter than /8 (IPv4) or /16 (IPv6) count as everything, so that two h
 
 - **A result without High or Medium findings does not mean that the tunnel is safe.** It covers only the texts you supplied and only what is listed above. Silence means "nothing found in what was read".
 - **Not visible:** certificates and their names, file permissions, the firewall, routes, plugins that are built in, connections that other programs load over VICI, and whether the running daemon uses these files.
-- **Differences to strongSwan** when reading: quoted values must end on their line, although `ipsec.conf` allows more lines. After an open quote or a wrong bracket, the rest may be read differently; the finding is High for this reason. Settings of `also` count in the documented order, with the last one first.
-- In `ipsec.conf`, `left` is taken as this device. strongSwan looks at its own addresses and may swap the sides. If yours is `right`, the findings about peers are about the wrong side.
+- **Differences to strongSwan** when reading: quoted values must end on their line, although `ipsec.conf` allows more lines. Such a value gives a High finding, and the lines that continue it are skipped. After an open quote or a wrong bracket, the rest may be read differently; the finding is High for this reason. Settings of `also` count in the documented order, with the last one first.
+- In `ipsec.conf`, `left` is taken as this device unless `with_own_side` says otherwise. strongSwan compares both sides with its own addresses and may swap them, unless `charon.plugins.stroke.allow_swap = no`. `IPS-SIDES-ASSUMED` only appears if `left` names an address or a host. An address of this device in `right` with `left` missing or `%any` gives no hint.
 - Libreswan and Openswan have an `ipsec.conf` with other names and defaults. Do not use this crate for them.
 - Host names are not resolved. A peer with a host name counts as a peer with an address.
+- A pre-shared key with any identity and one fixed address gives no finding. Whoever knows the key and can send from that address is accepted.
+- With several `remote` sections, each is judged alone. A second one without `id` is High even if the first one names the peer.
 - Secrets that are tried by an attacker: only the length is judged. The words of a sentence are easier to guess than their number of characters suggests.
 - `leftauth` or `rightauth` takes precedence over `authby` here. The manual calls `authby` deprecated and does not say what happens with both.
 - `rightca`, `cacerts` and `ca_id` do not limit the name of a peer and are not judged. A CA that only issues the certificate of the gateway makes `IPS-PEER-ANY-NAME` harmless.

@@ -4,7 +4,7 @@
 mod common;
 
 use common::{check_alone, check_ipsec, list, newest, replace, IPSEC};
-use embedded_sec_ipsec_config_audit::{Format, Policy, Version};
+use embedded_sec_ipsec_config_audit::{Format, Policy, Side, Version};
 
 #[test]
 fn a_clean_text() {
@@ -64,6 +64,7 @@ fn peers() {
             (8, "", &[]),
             (8, "  rightid=%any", &["high IPS-PEER-ANY-NAME 3"]),
             (8, "  rightid=\"%*\"", &["high IPS-PEER-ANY-NAME 3"]),
+            (8, "  rightid=0.0.0.0/0", &["high IPS-PEER-ANY-NAME 3"]),
             (8, "  rightid=%gw.example", &[]),
             (8, "  rightid=%any\n  rightcert=gw.pem", &[]),
             (8, "  rightid=%any\n  rightgroups=gateways", &[]),
@@ -98,11 +99,19 @@ fn peers() {
 
 #[test]
 fn peers_from_anywhere() {
-    for address in ["", "  right=%any", "  right=gw.example\n  rightallowany=yes", "  right=%gw.example"] {
+    for (address, expected) in [
+        ("", "low IPS-PEER-ANY-NAME 3"),
+        ("  right=%any", "low IPS-PEER-ANY-NAME 3"),
+        ("  right=192.0.2.0/24", "low IPS-PEER-ANY-NAME 3"),
+        // This device connects to the gateway and takes everybody for it.
+        ("  right=gw.example\n  rightallowany=yes", "high IPS-PEER-ANY-NAME 3"),
+        ("  right=%gw.example", "high IPS-PEER-ANY-NAME 3"),
+        ("  right=gw.example,%any", "high IPS-PEER-ANY-NAME 3"),
+    ] {
         let config = replace(IPSEC, 7, address).replace("  rightid=gw.example", "");
         assert_eq!(
             list(&[(Format::IpsecConf, config.as_str())], newest()),
-            ["low IPS-PEER-ANY-NAME 3"],
+            [expected],
             "{address}"
         );
     }
@@ -122,6 +131,63 @@ fn peers_from_anywhere() {
     );
 }
 
+/// The device is the gateway on the right, and a pre-shared key is open to everybody.
+#[test]
+fn this_device_on_the_right() {
+    let config = "\
+conn devices
+  auto=route
+  keyexchange=ikev2
+  left=%any
+  leftauth=psk
+  leftsubnet=0.0.0.0/0
+  right=192.0.2.1
+  rightauth=pubkey
+  rightcert=device.pem
+  ike=aes256gcm16-prfsha384-ecp384!
+  esp=aes256gcm16-ecp384!
+";
+    let result = |policy: Policy| list(&[(Format::IpsecConf, config)], policy);
+    assert_eq!(
+        result(newest().with_own_side(Side::Right)),
+        [
+            "medium IPS-REMOTE-OPEN 6",
+            "medium IPS-PSK-SHARED 5",
+            "info IPS-PSK-NOT-SEEN 5",
+        ]
+    );
+    // The other way round, the certificate is that of the peer.
+    let left = ["low IPS-LOCAL-OPEN 6", "info IPS-PSK-NOT-SEEN 5"];
+    assert_eq!(result(newest()), left);
+    assert_eq!(result(newest().with_own_side(Side::Left)), left);
+
+    // An address on the left could be that of the peer.
+    let config = replace(IPSEC, 6, "  leftcert=device.pem\n  left=192.0.2.1");
+    let sources = [(Format::IpsecConf, config.as_str())];
+    assert_eq!(list(&sources, newest()), ["info IPS-SIDES-ASSUMED 7"]);
+    assert!(list(&sources, newest().with_own_side(Side::Left)).is_empty());
+    check_ipsec(newest(), &[(6, "  leftcert=device.pem\n  left=%defaultroute", &[])]);
+}
+
+#[test]
+fn a_value_over_two_lines() {
+    let value = "  esp=\"aes256gcm16-ecp384,\\\naes128gcm16-ecp256\"";
+    check_ipsec(
+        newest(),
+        &[(
+            11,
+            value,
+            &[
+                "high IPS-QUOTE-OPEN 11",
+                // Behind the comma, the first line has nothing more.
+                "medium IPS-ALGORITHM-UNKNOWN 11",
+                "low IPS-NO-PFS 11",
+                "info IPS-PROPOSAL-NOT-STRICT 11",
+            ],
+        )],
+    );
+}
+
 #[test]
 fn traffic_and_the_rest() {
     check_ipsec(
@@ -133,6 +199,12 @@ fn traffic_and_the_rest() {
             (9, "  type=transport", &["info IPS-TRANSPORT-MODE 9"]),
             (9, "  type=passthrough", &["low IPS-BYPASS 9"]),
             (9, "  type=drop", &[]),
+            (4, "  auto=add\n  type=drop", &["medium IPS-RULE-NOT-INSTALLED 5"]),
+            (
+                4,
+                "  auto=start\n  type=passthrough",
+                &["low IPS-BYPASS 5", "low IPS-RULE-NOT-INSTALLED 5"],
+            ),
             (9, "  type=beet", &["medium IPS-VALUE-MALFORMED 9"]),
             (9, "  installpolicy=no", &["medium IPS-NO-POLICIES 9"]),
             (9, "  replay_window=-1", &[]),
@@ -148,6 +220,9 @@ fn traffic_and_the_rest() {
             ),
             (9, "  pfs=no", &["medium IPS-SETTING-UNKNOWN 9"]),
             (4, "  auto=start", &["low IPS-NO-TRAP 4"]),
+            // Marked packets without a tunnel are not always held back.
+            (4, "  auto=start\n  mark=42", &["info IPS-NO-TRAP 4"]),
+            (4, "  auto=start\n  mark_in=42", &["low IPS-NO-TRAP 4"]),
             (4, "  auto=ignore", &["info IPS-NOT-LOADED 3"]),
             (4, "", &["info IPS-NOT-LOADED 3"]),
             (
