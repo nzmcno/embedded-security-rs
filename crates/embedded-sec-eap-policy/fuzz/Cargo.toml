@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-eap-policy-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.embedded-sec-eap-policy]
+path = ".."
+
+[[bin]]
+name = "observe"
+path = "fuzz_targets/observe.rs"
+test = false
+doc = false
+bench = false
+
+# Keep this package out of the repository's convenience workspace.
+[workspace]
