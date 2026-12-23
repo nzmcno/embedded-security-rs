@@ -172,6 +172,7 @@
         "embedded-sec-wifi-ie-analysis",
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
+        "embedded-sec-wireguard-config-audit",
         "embedded-sec-zigbee-metadata"
       ],
       "license_source": "0.4.13 archive read (2026-12-23): Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file. 0.4.9-0.4.13 declare the same expression"
@@ -282,6 +283,7 @@
         "embedded-sec-wifi-inventory",
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
+        "embedded-sec-wireguard-config-audit",
         "embedded-sec-zigbee-metadata"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read in the local copy (2026-12-23)"

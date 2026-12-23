@@ -2709,17 +2709,39 @@
       "priority": "P2",
       "scope": "Audit of a supplied WireGuard configuration: key status without returning keys, overlapping or overly broad AllowedIPs, repeated peers, endpoint and keepalive settings, script hooks",
       "source": "wave-5 gap: tls-policy and ssh-policy have no counterpart for the VPN used on ESP32 and gateways",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/rusty_wires_conf/0.2.0/src/rusty_wires_conf/file.rs.html",
+        "https://docs.rs/wireguard-conf/2.0.0",
+        "https://docs.rs/wg-config/0.0.8",
+        "https://docs.rs/defguard_wireguard_rs/0.12.7",
+        "https://docs.rs/boringtun/0.7.1/src/boringtun/lib.rs.html",
+        "https://docs.rs/wiresmith/0.4.5",
+        "https://crates.io/crates/onetun",
+        "https://crates.io/crates/qanah"
+      ],
+      "gap": "No crate found audits a WireGuard configuration; the closest parser needs std, stops at the first mistake and keeps both secrets.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-50",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wireguard-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "8425f529d763a6cef36795cebb8170d12a3b0205b671d0ad2487db99bf482c58"
     },
     {
       "id": "fit-image-inspect",

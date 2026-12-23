@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-81 packages authored with 5199 test functions; validation NOT_RUN for all.
+82 packages authored with 5269 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -100,6 +100,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-stp-observation`](crates/embedded-sec-stp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |
+| [`embedded-sec-wireguard-config-audit`](crates/embedded-sec-wireguard-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 
 ### Capabilities without a package (yet)
 
@@ -114,7 +115,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 | suit-manifest-inspect | P2 | RESEARCH | CLAIMED |  |
 | uboot-env-audit | P2 | RESEARCH | CLAIMED |  |
-| wireguard-config-audit | P2 | RESEARCH | CLAIMED |  |
 | wmbus-metadata | P2 | RESEARCH | CLAIMED |  |
 <!-- END GENERATED PACKAGES -->
 

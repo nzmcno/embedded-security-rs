@@ -184,3 +184,6 @@ reviewer-47 also checks the later change of MUD-014 in mud-policy. agent-45 and
 agent-46 ran small Python snippets for text edits and text comparisons, although
 the brief forbids scripts; no project code was executed. agent-45 says so in its
 report, agent-46 only in its closing message to the coordinator.
+
+eap-policy and wireguard-config-audit followed the same day after the same text
+checks and reading; reviewers 51 and 52 check them. That completes wave 5.

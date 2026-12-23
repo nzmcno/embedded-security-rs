@@ -1980,6 +1980,24 @@
       }
     },
     {
+      "name": "embedded-sec-wireguard-config-audit",
+      "capability": "wireguard-config-audit",
+      "path": "crates/embedded-sec-wireguard-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wireguard-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "8425f529d763a6cef36795cebb8170d12a3b0205b671d0ad2487db99bf482c58",
+      "files": 31,
+      "tests": "27 unit, 43 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 27,
+        "tests": 43
+      }
+    },
+    {
       "name": "embedded-sec-zigbee-metadata",
       "capability": "zigbee-metadata",
       "path": "crates/embedded-sec-zigbee-metadata",
