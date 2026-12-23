@@ -43,7 +43,8 @@ fn unlisted_bssid_is_rogue() {
     let frame = with_bssid(BEACON_RSN_PMF, ROGUE);
     let r = d.observe(meta(0), &frame, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-010"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::RogueBssid {
             bssid,
             network_index,
@@ -62,7 +63,8 @@ fn open_twin_of_rsn_network() {
     let frame = with_bssid(BEACON_OPEN, ROGUE);
     let r = d.observe(meta(0), &frame, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-010", "WMA-011"]);
-    match r.findings().nth(1).map(|f| f.kind) {
+    let kind = r.findings().nth(1).map(|f| f.kind);
+    match kind {
         Some(FindingKind::SecurityMismatch {
             expected, observed, ..
         }) => {
@@ -79,7 +81,8 @@ fn privacy_without_rsn_is_a_mismatch() {
     let mut d = detector();
     let frame = patched(BEACON_OPEN, OFF_CAPABILITY, 0x11); // ESS | Privacy, no RSN
     let r = d.observe(meta(0), &frame, &p).unwrap();
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::SecurityMismatch { observed, .. }) => {
             assert_eq!(observed, SecurityClass::PrivacyWithoutRsn);
         }
@@ -95,7 +98,8 @@ fn channel_outside_expected_set() {
     let frame = patched(BEACON_RSN_PMF, OFF_DS_CHANNEL, 11);
     let r = d.observe(meta_ch(0, 11), &frame, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-012"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::UnexpectedChannel { channel, .. }) => assert_eq!(channel, 11),
         other => panic!("unexpected {other:?}"),
     }
@@ -109,7 +113,8 @@ fn reception_channel_used_without_ds_element() {
     let p = Policy::new().with_networks(&OPEN_NETS);
     let mut d = detector();
     let r = d.observe(meta_ch(0, 1), &BEACON_OPEN[..45], &p).unwrap();
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::UnexpectedChannel { channel, .. }) => assert_eq!(channel, 1),
         other => panic!("unexpected {other:?}"),
     }

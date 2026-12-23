@@ -105,7 +105,8 @@ fn disassociation_counts_toward_the_same_key() {
     }
     // DISASSOC has A3 = AP as well.
     let r = d.observe(meta(4), &DISASSOC, &p).unwrap();
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::TeardownFlood {
             last_kind,
             last_reason,
@@ -150,7 +151,8 @@ fn group_addressed_flood() {
     let r = d.observe(meta(20), &DEAUTH_BROADCAST, &p).unwrap();
     assert_eq!(r.len(), 1);
     assert!(r.contains("WMA-002"));
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::GroupTeardownFlood {
             key,
             frames_in_window,

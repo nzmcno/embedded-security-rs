@@ -47,7 +47,8 @@ fn tsf_regression_beyond_tolerance() {
     d.observe(meta(0), &BEACON_RSN_PMF, &p).unwrap();
     let r = d.observe(meta(100), &with_tsf(BEACON_RSN_PMF, 900_000), &p).unwrap();
     assert_eq!(codes(&r), ["WMA-020"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::TsfRegression {
             bssid,
             previous_tsf,
@@ -114,7 +115,8 @@ fn ds_channel_mismatch_and_tolerance() {
     let mut d = detector(DetectorConfig::new());
     let r = d.observe(meta_ch(0, 1), &BEACON_RSN_PMF, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-021"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::DsChannelMismatch {
             ds_channel,
             rx_channel,
@@ -146,7 +148,8 @@ fn beacon_interval_change() {
     let changed = patched(BEACON_RSN_PMF, OFF_BEACON_INTERVAL, 200);
     let r = d.observe(meta(100), &changed, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-022"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::BeaconIntervalChanged {
             previous, current, ..
         }) => {
@@ -164,7 +167,8 @@ fn security_change_for_same_bssid() {
     d.observe(meta(0), &BEACON_RSN_PMF, &p).unwrap();
     let r = d.observe(meta(100), &BEACON_OPEN, &p).unwrap();
     assert_eq!(codes(&r), ["WMA-023"]);
-    match r.findings().next().map(|f| f.kind) {
+    let kind = r.findings().next().map(|f| f.kind);
+    match kind {
         Some(FindingKind::SecurityChanged {
             previous, current, ..
         }) => {

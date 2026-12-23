@@ -3036,17 +3036,40 @@
       "priority": "P2",
       "scope": "Audit of an sshd_config text or the output of sshd -T from the owner's device: root and password logins, empty passwords, forwarding, weak algorithm lists, Match blocks and first-value rule",
       "source": "wave-7 gap: the sshd-config crate reads the file, ssh-policy covers the handshake; none found that judges the configuration in no_std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/sshd-config",
+        "https://crates.io/crates/u2secure",
+        "https://crates.io/crates/vps-ready",
+        "https://crates.io/crates/pledgeshield",
+        "https://crates.io/crates/sootmark-persistence",
+        "https://crates.io/crates/bulwark-core",
+        "https://github.com/subnetsmith/sshdlint",
+        "https://github.com/AVALON-NETWORK/verifconf",
+        "https://github.com/openssh/openssh-portable"
+      ],
+      "gap": "Existing crates parse sshd_config with std or are hardening tools; none found that judges the effective state in no_std with version-dependent defaults, Match, PAM and AuthenticationMethods, and repeats nothing from the input",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-58",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sshd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "0d2d57a8a37fc3ec171c90dfd9f566a77388afe799b7c9797623f2c4fd4d6235"
     },
     {
       "id": "mosquitto-config-audit",

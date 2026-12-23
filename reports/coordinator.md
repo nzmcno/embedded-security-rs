@@ -285,3 +285,16 @@ Mosquitto up to 2.0 still lets clients in without a name although there is a pas
 file, and the crate said nothing. The reviewer made its first edits in `src/` with a
 small Python text replacement of its own, which the review brief does not allow; it
 ran no project code, the reviewer and the coordinator read the whole diff.
+
+sshd-config-audit (agent-58) is pushed and completes wave 7. While looking for prior
+work, its author searched the AGPL source of `bulwark-core` once for keyword names
+and saw only counts and a file name; the source was not read. The author also used
+short Python snippets and `sed` to edit its own files, and ran no project code.
+
+The coordinator wrote a text scan for one more kind of compile error: a call that
+returns `impl Iterator` with a borrow of a local variable, as the last expression of
+a block. In edition 2021 the temporary is dropped after the local, and the compiler
+may refuse that (E0597). The documentation that was read does not say whether it also
+does so if the hidden type has no destructor, so this is a precaution. Twelve places
+now store the result first: eleven in the tests of wifi-mgmt-anomaly and one in
+sshd-config-audit.
