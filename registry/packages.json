@@ -961,6 +961,20 @@
       }
     },
     {
+      "name": "embedded-sec-sbom-export",
+      "capability": "sbom-export",
+      "path": "crates/embedded-sec-sbom-export",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sbom-export",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "0fbf4f207a851e5c219811bead6e1a1f7a5c469718f5cb98f5f4f1a171e1575c",
+      "files": 29,
+      "tests": "25 unit, 23 integration (exact minimal and full output in both formats, hostile strings, sink failing at every byte), 5 proptest properties, 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-scope-policy",
       "capability": "scope-policy",
       "path": "crates/embedded-sec-scope-policy",

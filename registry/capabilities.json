@@ -2179,17 +2179,45 @@
       "priority": "P2",
       "scope": "Allocation-free CycloneDX 1.6 JSON and SPDX 2.3 tag-value SBOM writers for a caller-supplied component inventory (name, version, purl, license expression, hashes, supplier)",
       "source": "wave-3 gap: dependency-manifest builds inventories; no no_std SBOM writer",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/cyclonedx-bom",
+        "https://crates.io/crates/spdx-rs",
+        "https://crates.io/crates/serde-spdx",
+        "https://crates.io/crates/cargo-cyclonedx",
+        "https://crates.io/crates/cargo-sbom",
+        "https://github.com/CycloneDX/specification/blob/1.6/schema/bom-1.6.schema.json",
+        "https://spdx.github.io/spdx-spec/v2.3/",
+        "https://github.com/package-url/purl-spec/tree/main/docs/specification/standard"
+      ],
+      "gap": "Every library candidate found needs std and none writes both formats; no allocation-free CycloneDX or SPDX tag-value writer was found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-38",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sbom-export",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "serde_json",
+          "version": "1 (dev and fuzz)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "0fbf4f207a851e5c219811bead6e1a1f7a5c469718f5cb98f5f4f1a171e1575c"
     }
   ]
 }
