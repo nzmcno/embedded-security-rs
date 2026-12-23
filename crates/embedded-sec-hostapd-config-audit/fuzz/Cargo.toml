@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-hostapd-config-audit-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table keeps this package outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-hostapd-config-audit = { path = ".." }
+
+[[bin]]
+name = "audit_configs"
+path = "fuzz_targets/audit_configs.rs"
+test = false
+doc = false
+bench = false
