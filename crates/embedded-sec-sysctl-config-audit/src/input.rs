@@ -54,7 +54,7 @@ pub enum DeviceRole {
     Router,
     /// It does not.
     Host,
-    /// Not known. Every setting is judged as for the role for which it is worse.
+    /// Not known. A weak value is judged as for the role for which it is worse.
     Unknown,
 }
 

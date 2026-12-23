@@ -125,7 +125,8 @@ pub enum FindingKind {
     HexNumber(Setting),
     /// The value could not be judged.
     ValueUnclear(Setting, ValueProblem),
-    /// Lines set different values, and which one counts is not known. All of them were judged.
+    /// Lines set different values, and which one counts is not known. All of them were judged. Also
+    /// for a line that excludes a setting from patterns after an earlier line has set it.
     OrderMatters(Setting),
     /// A later line sets another value, which counts.
     Overridden(Setting),
@@ -257,7 +258,7 @@ impl fmt::Display for FindingKind {
             Self::ValueUnclear(setting, problem) => {
                 return write!(f, "{setting}: value {problem}")
             }
-            Self::OrderMatters(_) => "different values, and which one counts is not known",
+            Self::OrderMatters(_) => "lines disagree, and which one counts is not known",
             Self::Overridden(_) => "a later line sets another value",
             Self::Latched(_) => "an earlier value cannot be taken back",
             Self::Weak(_) => "value weakens the device",

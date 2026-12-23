@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (by the author) |
+| Status | STATIC_REVIEWED (author agent-71, independent reviewer-73) |
 | Validation | NOT_RUN |
 | Owner | agent-71 |
 
@@ -64,6 +64,7 @@ All read on 2026-12-23. **No source code of the kernel, procps, BusyBox, systemd
 | [`sysctl.d(5)`](https://man7.org/linux/man-pages/man5/sysctl.d.5.html), [`systemd-sysctl(8)`](https://man7.org/linux/man-pages/man8/systemd-sysctl.service.8.html), upstream state of 2026-12-13 (options up to version 262) | Format, separators, patterns, exclusions, order, interfaces that appear later |
 | [BusyBox command help](https://www.busybox.net/downloads/BusyBox.html); names no version | `sysctl -p FILE`. The format of the file is **not documented** |
 | [`core(5)`](https://man7.org/linux/man-pages/man5/core.5.html) | Pipe: absolute path right behind the bar, runs as root |
+| [`systemd-coredump(8)`](https://man7.org/linux/man-pages/man8/systemd-coredump.8.html), read by the reviewer | `core_pattern` that begins with `@@` names a socket |
 | [ArchWiki, Security](https://wiki.archlinux.org/title/Security) | `kernel.unprivileged_userns_clone` comes from a patch, not from the kernel |
 | RFC 1812 sections 5.2.7.2, 5.3.8, 5.3.13.4; RFC 2827; RFC 3704 sections 2.2, 2.4, 4.1 | Redirects and routers, source address validation, strict and loose mode |
 
@@ -90,7 +91,7 @@ struct Finding { severity, kind, file: Option<u8>, line: Option<u32> }
 
 | Tool | Files | Order | Several lines for one setting |
 |---|---|---|---|
-| `ProcpsLoad` | all | as given (`sysctl(8)`: read in the order specified) | last one |
+| `ProcpsLoad` | all | as given on the command line (`sysctl(8)`) | last one |
 | `ProcpsSystem` | `*.conf` in `/etc`, `/run`, `/usr/local/lib`, `/usr/lib`, `/lib` `sysctl.d`; the first directory wins for equal names; then `/etc/sysctl.conf` | by file name over all directories, `sysctl.conf` last | last one |
 | `SystemdSysctl` | the same without `/lib` and **without `/etc/sysctl.conf`** | by file name | last one; an explicit name goes before a pattern |
 | `BusyBoxLoad` | all | as given | not documented: every line is a candidate |
@@ -102,7 +103,12 @@ Assumptions, marked because the documentation does not say so in these words:
   back (`kexec_load_disabled=1`, `modules_disabled=1`, `unprivileged_bpf_disabled=1`, `yama.ptrace_scope=3`)
   stays in place if an earlier line set it (`SCA-LATCHED`).
 - Names are compared byte by byte. The manual pages say "lexicographic".
+- Apart from `mmap_min_addr`, a number of more than 32 bits is refused by the kernel.
+- `ip_forward` is 0 before the files are applied (documented default).
 - Two files with the same name and place are both evaluated, in the order given.
+
+procps before 3.3.17 (NEWS; manual page of 3.3.15) put `/run/sysctl.d` before `/etc/sysctl.d`, and its manual page
+names no sorting over all directories. This is not modelled.
 
 If every line is a candidate and the values differ, the result is `SCA-ORDER`, and every value is judged.
 
@@ -115,7 +121,7 @@ If every line is a candidate and the values differ, the result is `SCA-ORDER`, a
 | Separator | The first `.` or `/` decides (`sysctl.d(5)`). With `.` first, a `/` stands for a dot inside a name. procps says the same for VLAN interfaces in its NEWS. BusyBox and unknown tool: read the same way, `SCA-SEPARATOR` if there is a `/` |
 | `net.ipv4.conf.eth0.100.rp_filter` | names an interface `eth0` with a part `100`. `SCA-INTERFACE-NAME`, value judged all the same |
 | `-name = value` | `SCA-DASH`; value judged |
-| `-name` | excluded from patterns: systemd, procps from 4.0.5 (`SCA-PATTERN-VERSION`). Otherwise `SCA-NO-EQUALS` |
+| `-name` | excluded from patterns: systemd, procps from 4.0.5 (`SCA-PATTERN-VERSION`). Otherwise `SCA-NO-EQUALS`. Behind a line that sets the same name: also `SCA-ORDER`, since it is not documented whether that line still counts. An interface that is excluded and has no line of its own is not covered by the pattern `*` |
 | `*` as the interface | all interfaces that exist, and `all` and `default` unless they have their own line or are excluded. Tools other than systemd: `SCA-PATTERN-VERSION`, a weak value counts, a good one is not relied on |
 | Other pattern for the interface | judged like a named interface, and `SCA-PATTERN` |
 | Pattern elsewhere | `SCA-PATTERN` if it could match a setting of the table; not evaluated |
@@ -146,7 +152,9 @@ An unclear value has the severity of the worst value of the setting. An empty va
 Evaluation, for new interfaces (`all` with `default`), existing ones (`all` with the pattern `*`) and each named
 interface (`all` with its own line):
 
-1. Result weak, or unknown with a line that sets the weak value: `SCA-WEAK` at that line.
+1. Result weak, or unknown with a line that sets the weak value: `SCA-WEAK` at that line. So `all.rp_filter=0` with
+   `default.rp_filter=1` is weak, because existing interfaces do not get the value of `default`. Exception: if a named
+   interface has a good line, a weak `all` counts for new interfaces only, and rule 2 or 3 covers the others.
 2. New interfaces protected, existing ones unknown: `SCA-DEFAULT-ONLY`.
 3. Otherwise unknown: `SCA-NOT-SETTLED`.
 4. The line of a named interface does not change the result, because `all` decides: `SCA-NO-EFFECT`.
@@ -162,7 +170,7 @@ Severities are this package's own judgement. "R" is a router or an unknown role,
 | `rp_filter` | 0: Medium R, Low H. 2: Info (loose; RFC 3704 does not recommend it for a network edge) |
 | IPv4 `accept_redirects` | 1: Medium |
 | IPv6 `accept_redirects` | 1: Medium; Info if IPv6 forwarding is on, since redirects are then ignored |
-| `secure_redirects` | 0: Low unless redirects are off |
+| `secure_redirects` | Nothing if redirects are off. Otherwise 0: Low; 1: Info, since `shared_media` overrides it (default: on) |
 | `send_redirects` | 1: Low R, nothing H |
 | IPv4 `accept_source_route` | 1: Medium |
 | IPv6 `accept_source_route` | nothing: no value accepts more than routing header type 2 |
@@ -181,8 +189,8 @@ Severities are this package's own judgement. "R" is a router or an unknown role,
 | `protected_symlinks`, `protected_hardlinks` | 0: Medium |
 | `protected_fifos`, `protected_regular` | 0: Low |
 | `suid_dumpable` | 1: High (the documentation calls it insecure). 2: Low |
-| `core_pattern` | pipe to a program in a directory that every user can write: High. Other pipe: Low; `/bin/false` and `/bin/true`: nothing. File in such a directory: Low. Other file: Info |
-| `sysrq` | 1: High, as `sysrq_always_enabled` in `uboot-env-audit`. Mask with 8 (dumps) or 64 (signals): Medium. Other mask: Low |
+| `core_pattern` | pipe to a program, or socket (`@`, `@@`; `systemd-coredump(8)`), in a directory that every user can write: High. Other pipe or socket: Low; `/bin/false` and `/bin/true`: nothing. File in such a directory: Low. Other file: Info |
+| `sysrq` | 1: High, as `sysrq_always_enabled` in `uboot-env-audit`; the same for a mask with every function (510, 511). Mask with 8 (dumps) or 64 (signals): Medium. Other mask: Low |
 | `yama.ptrace_scope` | 0: Low |
 | `unprivileged_bpf_disabled` | 0: Medium |
 | `bpf_jit_harden` | 0: Low |
@@ -215,7 +223,7 @@ and is therefore Low.
 | `SCA-DASH` | Low | a failure is not reported |
 | `SCA-HEX` | Low | see reading rules |
 | `SCA-VALUE` | worst value of the setting | value unclear |
-| `SCA-ORDER` | Medium | different values, and the order is not known or not documented |
+| `SCA-ORDER` | Medium | different values, and the order is not known or not documented; or an exclusion behind a line that sets the same name |
 | `SCA-OVERRIDDEN` | Low | a later line sets another value |
 | `SCA-LATCHED` | Low | an earlier line cannot be taken back |
 | `SCA-NO-EFFECT` | that of `all`, or Info | see above |
@@ -256,7 +264,7 @@ Written independently from the documentation above. MIT OR Apache-2.0.
 - Hostile file: bounded work, checked access.
 - Leak: excluded by the types. `Debug` of a file shows lengths only.
 - Somebody who writes a file so that a weak setting is not seen: other spellings of names, numbers and separators
-  give a finding. Limits: names that are more than one letter off are only counted in `SCA-OTHER`.
+  give a finding. Limits: names that are more than one letter off, and names with a short last part, are only counted in `SCA-OTHER`.
 
 ## Synthetic examples
 
@@ -275,7 +283,7 @@ existing ones are not known to be (`SCA-DEFAULT-ONLY`).
 1. The same setting in two files: the later name counts for `--system` and systemd, and the values are both judged
    for an unknown tool.
 2. `/etc/sysctl.conf` is not read by systemd.
-3. `all.rp_filter=0` and `default.rp_filter=0` for a router is Medium; `all=1` settles it.
+3. `all.rp_filter=0` for a router is Medium, with `default` 0 or 1; `all=1` settles it.
 4. `eth0.accept_redirects=0` with `all=1` and forwarding off has no effect.
 5. `net.ipv4.conf.eth0/100.rp_filter` and `net/ipv4/conf/eth0.100/rp_filter` are one setting.
 6. `Kernel.sysrq`, `kernel.suid_dumpable`, `net.ipv6.conf.all.rp_filter` give `SCA-NAME-WRONG`.

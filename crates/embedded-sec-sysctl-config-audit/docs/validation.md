@@ -39,4 +39,31 @@ No hardware is needed. In a disposable virtual machine with synthetic files:
 
 ## Static review
 
-By the author on 2026-12-23, reading only; see `../../../reports/agent-71.md`. An independent review is still needed.
+By the author on 2026-12-23, reading only; see `../../../reports/agent-71.md`.
+
+## Static review (independent)
+
+Reviewer: reviewer-73. Date: 2026-12-23. By reading and by tracing expected results by hand. Nothing was compiled or executed; validation stays **NOT_RUN**.
+
+**Checked:** all source, test, example and fuzz files for compile errors under Rust 1.81; the rules for `all` and an interface, value ranges and values that cannot be taken back against the kernel documentation 7.4.0; directories, order, dashes, patterns and exclusions against the manual pages and NEWS of procps-ng and the manual pages of systemd; severities against `kernel-config-audit` and `uboot-env-audit`; output without input text; wording against the sources (runs of six equal words: only names, paths and one general phrase).
+
+**Fixed:**
+
+- `all.rp_filter = 0` with `default.rp_filter = 1` was only `SCA-DEFAULT-ONLY` (Low), although existing interfaces do not get the value of `default`. Now `SCA-WEAK`, unless a named interface has a good line.
+- An interface that is excluded from a pattern counted as covered by it.
+- An exclusion behind a line that sets the same name was only `SCA-EXCLUDED`. Now also `SCA-ORDER`.
+- With procps, `ip_forward = 1`, settings, `ip_forward = 0` gave no `SCA-RESET`.
+- `sysrq` 510 and 511 allow every function like 1, but were Medium. Now High.
+- `secure_redirects = 1` was silent, although `shared_media` overrides it. Now a note.
+- `core_pattern` with `@` (socket) was judged as a file.
+- Numbers of more than 32 bits counted as good for `perf_event_paranoid`, `panic` and IPv6 `accept_source_route`.
+- One test was built like an example of `sysctl.d(5)`. It has its own content now.
+- README and specification: procps before 3.3.17, names with a dot in front, `conf.all.forwarding`, short names, what `sysrq` does not limit.
+
+**Open:**
+
+- Whether a later exclusion takes back an earlier line, and whether `net.ipv4.conf.all.forwarding` resets settings like `ip_forward`: not documented, test on a running system.
+- `accept_redirects` switched off for `all` and `default`, but on for one interface: that line is reported, a weak `secure_redirects` is not.
+- `SCA-RESET` names only the first change of `ip_forward`.
+- Severity of `sysrq`: 1 is High here and Medium in `kernel-config-audit`; 176 is Low here and Info there.
+- The refusal of numbers over 32 bits is assumed, not documented in the sources read.

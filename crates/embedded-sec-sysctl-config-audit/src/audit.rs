@@ -384,6 +384,18 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
                 return;
             };
             let Some(value) = entry.value else {
+                // Whether an exclusion takes back an earlier line for the same name is not
+                // documented.
+                let is_set_before = self
+                    .entries
+                    .all()
+                    .iter()
+                    .take(index)
+                    .any(|other| other.value.is_some() && entry.has_same_target(other));
+                if is_set_before {
+                    let kind = Kind::OrderMatters(entry.setting);
+                    self.report(entry.at, Severity::Medium, kind);
+                }
                 continue;
             };
             if !self.tool.is_documented() {
@@ -517,6 +529,34 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
         }
     }
 
+    /// Whether a named interface has a good line of its own.
+    fn has_strong_interface(&self, setting: Setting) -> bool {
+        self.entries.all().iter().any(|entry| {
+            entry.counts
+                && entry.setting == setting
+                && matches!(entry.scope, Scope::Named(_))
+                && entry.value.is_some_and(|value| {
+                    matches!(
+                        judge(setting, value, &self.context),
+                        Judgement::Fine | Judgement::Note
+                    )
+                })
+        })
+    }
+
+    /// Whether a named interface is excluded from the pattern `*` and has no line of its own.
+    fn has_excluded_interface(&self, setting: Setting) -> bool {
+        let entries = self.entries.all();
+        entries.iter().any(|entry| {
+            entry.value.is_none()
+                && entry.setting == setting
+                && matches!(entry.scope, Scope::Named(_))
+                && !entries
+                    .iter()
+                    .any(|other| other.value.is_some() && entry.has_same_target(other))
+        })
+    }
+
     /// Combines the value for `all` with that of an interface.
     fn combine(&self, rule: Rule, for_all: Protection, own: Protection) -> Protection {
         use Protection::{Strong, Unknown, Weak};
@@ -625,13 +665,26 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
 
         let for_all = self.state(setting, Scope::All);
         let by_default = self.state(setting, Scope::Default);
-        let every = self.state_of_every(setting);
+        let every = match self.state_of_every(setting) {
+            // The pattern does not reach every interface.
+            State::Strong(_) if self.has_excluded_interface(setting) => State::Unclear,
+            state => state,
+        };
         let created_later = self.combine(rule, for_all.protection(), by_default.protection());
         let existing = self.combine(rule, for_all.protection(), every.protection());
+
+        // With a good line for a named interface, a weak `all` can be intended: the others then
+        // give `DefaultOnly` or `NotSettled`.
+        let existing_without_own_line = if self.has_strong_interface(setting) {
+            Protection::Strong
+        } else {
+            existing
+        };
 
         // A weak line is reported unless the result is good in spite of it.
         let lines = [
             (for_all, created_later),
+            (for_all, existing_without_own_line),
             (by_default, created_later),
             (every, existing),
         ];
@@ -645,7 +698,7 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
                 continue;
             };
             is_weak = true;
-            // The pattern `*` can stand behind all three.
+            // `all` is listed twice, and the pattern `*` can stand behind all of them.
             let is_repeated = lines
                 .iter()
                 .take(position)
@@ -678,26 +731,9 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
         }
     }
 
-    /// Reports `ip_forward = 1` if settings for IPv4 interfaces are written before it.
+    /// Reports a line that changes `ip_forward` after settings for IPv4 interfaces.
     fn check_reset_by_forwarding(&mut self) {
         let entries = self.entries.all();
-        // procps writes every line, also those that a later one replaces.
-        let is_procps = self.tool.is_procps();
-        let switches_on = |entry: &Entry<'_>| {
-            entry.setting == Setting::IpForward
-                && (entry.counts || is_procps)
-                && entry
-                    .value
-                    .is_some_and(|value| parse_number(value).is_ok_and(|number| number.value != 0))
-        };
-        let Some((index, forward)) = entries
-            .iter()
-            .enumerate()
-            .find(|(_, entry)| switches_on(entry))
-        else {
-            return;
-        };
-        let at = forward.at;
         let has_settings = |entries: &[Entry<'_>]| {
             entries.iter().any(|entry| {
                 entry.value.is_some()
@@ -705,16 +741,32 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
                     && entry.setting != Setting::Ipv4Forwarding
             })
         };
-        let severity = if is_procps {
-            entries
-                .get(..index)
-                .is_some_and(has_settings)
-                .then_some(Severity::Medium)
-        } else {
-            // In which order the others write is not documented.
-            has_settings(entries).then_some(Severity::Low)
-        };
-        if let Some(severity) = severity {
+        let mut found = None;
+        // The documented default is 0. `None` if the last value was unclear.
+        let mut is_on = Some(false);
+        for (index, entry) in entries.iter().enumerate() {
+            let Some(value) = entry
+                .value
+                .filter(|_| entry.setting == Setting::IpForward)
+            else {
+                continue;
+            };
+            let new = parse_number(value).ok().map(|number| number.value != 0);
+            if self.tool.is_procps() {
+                // procps writes every line, also those that a later one replaces.
+                let is_change = new.is_some() && new != is_on;
+                is_on = new;
+                if is_change && entries.get(..index).is_some_and(has_settings) {
+                    found = Some((entry.at, Severity::Medium));
+                    break;
+                }
+            } else if entry.counts && new == Some(true) && has_settings(entries) {
+                // In which order the others write is not documented.
+                found = Some((entry.at, Severity::Low));
+                break;
+            }
+        }
+        if let Some((at, severity)) = found {
             self.report(at, severity, Kind::ResetByForwarding);
         }
     }

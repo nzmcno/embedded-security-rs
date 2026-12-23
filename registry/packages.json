@@ -2222,10 +2222,16 @@
       "validation": "NOT_RUN",
       "commit": "3e9794c3713ccc45823c5ad9c95fb8c3adccbaa0e4c6e43ce3093a0688c59ca7",
       "files": 28,
-      "tests": "37 unit, 33 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "37 unit, 34 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 37,
-        "tests": 33
+        "tests": 34
+      },
+      "independent_review": {
+        "reviewer": "reviewer-73",
+        "definite_errors_fixed": "0 compile; 8 behaviour (weak all next to a good default, excluded interfaces, exclusions behind a line, ip_forward set back to 0, sysrq masks with every function, secure_redirects, sockets in core_pattern, numbers over 32 bits)",
+        "compile_confidence_estimate": "high (estimate)",
+        "report": "reports/reviewer-73.md"
       }
     },
     {

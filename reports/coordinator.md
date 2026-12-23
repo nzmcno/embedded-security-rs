@@ -480,3 +480,16 @@ both are corrected. New codes: UEA-079, UEA-080, AVB-CMDLINE-QUOTE-OPEN, AVB-CMD
 The coordinator read the whole change and traced the new tests; an independent review of it is still
 missing. Nothing was compiled or run. Still open: device-tree-audit and kernel-config-audit read
 `selinux=no` as off, and kernel-config-audit accepts `ro=1` and misses the weak dm-verity options.
+
+Review 73 (sysctl-config-audit) found no compile error by reading and fixed eight logic errors. The
+most serious: `all.rp_filter = 0` next to `default.rp_filter = 1` was only Low although existing
+interfaces stay unprotected, an interface excluded from a pattern counted as covered, and a mask that
+allows every SysRq function was milder than the value 1. One test followed an example of sysctl.d(5)
+too closely and was written anew. The coordinator read the whole change and traced the new tests.
+The reviewer used inline Python to replace text in own files; no project code was run.
+
+Decision of the coordinator on SysRq: Medium in every package, for the value 1, for masks with every
+function and for `sysrq_always_enabled`. It needs a keyboard or a serial console and gives dumps,
+signals and a restart, but no shell and no files, unlike a kernel debugger, which stays High. Review
+73 recommends this; agent-74 preferred High for `sysrq_always_enabled`. `sysctl.kernel.sysrq=` among
+kernel arguments follows the same scale. The packages are aligned by agent-77.

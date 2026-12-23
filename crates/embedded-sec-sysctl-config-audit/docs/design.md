@@ -23,7 +23,7 @@ Find out what the `sysctl.conf` and `sysctl.d` files of one's own Linux image se
 - **The caller names the tool.** Without it, or with BusyBox, whose behaviour is not documented, every line is a candidate and the worst one is reported.
 - **The crate sorts the files** for tools that read directories, so a wrong order of the caller cannot hide anything. For `sysctl -p` the order of the caller is the order of the command line.
 - **No defaults.** A missing setting is unknown and reported once. For interface settings, unknown is a possible value: `all = 0` with a rule that needs both gives `SCA-NOT-SETTLED`.
-- **An unknown result with a weak line is weak.** Somebody wrote the weak value on purpose, so it is reported at that line.
+- **An unknown result with a weak line is weak.** Somebody wrote the weak value on purpose, so it is reported at that line. The exception is a weak `all` next to a good line for a named interface: `all = 0` is needed there to use different values.
 - **Weak, strong and unknown are combined, not numbers.** For `rp_filter` the maximum rule becomes "weak only if both are 0". Loose mode (2) is a note at its line, because it wins against 1.
 - **An unclear value counts like the worst value** of its setting. Otherwise `"1"` with quotation marks would be milder than `1`.
 - **A finding about uncertainty is never worse than the weakness it may hide.**

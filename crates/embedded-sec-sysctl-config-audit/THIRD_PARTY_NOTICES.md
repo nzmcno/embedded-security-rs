@@ -9,4 +9,4 @@ No runtime dependencies.
 
 Documentation only, facts paraphrased, no text copied: Linux kernel documentation 7.4.0, manual pages and NEWS of procps-ng, manual pages of systemd, BusyBox command help, `core(5)`, ArchWiki, RFC 1812, RFC 2827, RFC 3704. The source code of the kernel, procps, BusyBox, systemd, kernel-hardening-checker and `hardhat` was not read.
 
-All files in tests, documentation and the example are synthetic. One test follows the structure of an example in `sysctl.d(5)` with other names and values.
+All files in tests, documentation and the example are synthetic.

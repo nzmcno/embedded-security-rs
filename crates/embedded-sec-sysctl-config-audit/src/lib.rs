@@ -1,5 +1,6 @@
-//! `embedded-sec-sysctl-config-audit`: finds out what `sysctl.conf` and `sysctl.d` files of one's
-//! own Linux firmware image really set, and which of these values weaken the device.
+//! `embedded-sec-sysctl-config-audit`: works out from the text of the `sysctl.conf` and
+//! `sysctl.d` files of one's own Linux firmware image which lines count, and which of the values it
+//! knows weaken the device.
 //!
 //! **Experimental source.** Code and tests authored but not compiled or executed. ESP32
 //! compatibility is a design target, not a verified claim. Not ready for production use.

@@ -44,7 +44,13 @@ fn reverse_path_filter_uses_the_maximum() {
         check(&[("all", "0"), ("default", "0")]),
         ["medium WEAK 1", "medium WEAK 2"]
     );
-    assert_eq!(check(&[("all", "0"), ("default", "1")]), ["low DEFAULT-ONLY 2"]);
+    // Interfaces that exist already do not get the value of `default`.
+    assert_eq!(check(&[("all", "0"), ("default", "1")]), ["medium WEAK 1"]);
+    // With a line for an interface it can be intended.
+    assert_eq!(
+        check(&[("all", "0"), ("default", "1"), ("eth0", "1")]),
+        ["low INTERFACE 3", "low DEFAULT-ONLY 2"]
+    );
     assert_eq!(check(&[("default", "1")]), ["low DEFAULT-ONLY 1"]);
     // The value for all interfaces is higher.
     assert_eq!(
@@ -129,6 +135,8 @@ fn settings_for_the_role() {
 
     let secure = conf("secure_redirects", &[("all", "0"), ("default", "0")]);
     assert_eq!(router(&secure), ["low WEAK 1", "low WEAK 2"]);
+    // It has no effect while `shared_media` is on.
+    assert_eq!(router(&conf("secure_redirects", &[("all", "1")])), ["info NOTE 1"]);
     let off = conf("accept_redirects", &[("all", "0"), ("default", "0")]);
     assert_eq!(router(&format!("{off}{secure}")), ["low DEFAULT-ONLY 2"]);
 }
@@ -169,13 +177,12 @@ fn interface_names_with_a_dot() {
 
 #[test]
 fn patterns_of_systemd() {
-    // Example 4 of sysctl.d(5), with other names: the pattern covers what exists, `default` what
-    // comes later, and `all` is left alone.
-    let text = "net.ipv4.conf.default.rp_filter = 1\n\
-                net.ipv4.conf.*.rp_filter = 1\n\
-                -net.ipv4.conf.all.rp_filter\n\
-                net.ipv4.conf.lan0.rp_filter = 1\n";
-    assert_eq!(systemd(text), ["info EXCLUDED 3"]);
+    // The pattern covers what exists, `default` what comes later, and `all` is left alone.
+    let text = "-net/ipv4/conf/all/arp_ignore\n\
+                net/ipv4/conf/wan0/arp_ignore = 2\n\
+                net/ipv4/conf/*/arp_ignore = 1\n\
+                net/ipv4/conf/default/arp_ignore = 1\n";
+    assert_eq!(systemd(text), ["info EXCLUDED 1"]);
     // The pattern matches `all` and `default` too.
     assert_eq!(systemd("net.ipv4.conf.*.accept_redirects = 0"), NOTHING);
     assert_eq!(systemd("net.ipv4.conf.*.accept_redirects = 1"), ["medium WEAK 1"]);
@@ -187,6 +194,21 @@ fn patterns_of_systemd() {
     assert_eq!(
         systemd("net.ipv4.conf.eth*.rp_filter = 0"),
         ["medium PATTERN 1", "medium WEAK 1", "low NOT-SETTLED 1"]
+    );
+}
+
+#[test]
+fn exclusions_that_leave_something_open() {
+    // Nothing sets the value of eth0.
+    let pattern = "net.ipv4.conf.*.accept_redirects = 0\n";
+    let excluded = format!("{pattern}-net.ipv4.conf.eth0.accept_redirects\n");
+    assert_eq!(systemd(&excluded), ["info EXCLUDED 2", "low DEFAULT-ONLY 1"]);
+    let with_own_line = format!("{excluded}net.ipv4.conf.eth0.accept_redirects = 0\n");
+    assert_eq!(systemd(&with_own_line), ["info EXCLUDED 2"]);
+    // It may take back the line before it.
+    assert_eq!(
+        systemd("kernel.sysrq = 0\n-kernel.sysrq"),
+        ["info EXCLUDED 2", "medium ORDER 2"]
     );
 }
 
@@ -226,6 +248,11 @@ fn forwarding_after_other_settings() {
         router(&replaced),
         ["low OVERRIDDEN 2", "info NOTE 3", "medium RESET 2"]
     );
+    // Back to 0 is a change too, also if the first line was in the right place.
+    let back = format!("{forward}{filter}net.ipv4.ip_forward = 0\n");
+    assert_eq!(host(&back), ["low OVERRIDDEN 1", "medium RESET 3"]);
+    // The same value again is none.
+    assert_eq!(router(&format!("{forward}{filter}{forward}")), NOTHING);
 }
 
 #[test]

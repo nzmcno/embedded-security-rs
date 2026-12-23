@@ -16,6 +16,8 @@ const MAX_CORE_PATTERN_LEN: usize = 127;
 const SYSRQ_BITS: i64 = 0x1FF;
 /// Dumps of processes, and signals to them.
 const SYSRQ_STRONG_BITS: i64 = 8 | 64;
+/// Every function: as a mask the same as the value 1.
+const SYSRQ_ALL_FUNCTIONS: i64 = SYSRQ_BITS & !1;
 
 /// Whether the device forwards packets, as far as the files show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,6 +128,10 @@ fn judge_number(setting: Setting, value: i64, context: &Context) -> Judgement {
     use Setting as S;
     use Severity::{High, Info, Low, Medium};
 
+    // Assumed: apart from an address, the kernel keeps these settings in 32 bits and refuses more.
+    if setting != S::MmapMinAddr && i32::try_from(value).is_err() {
+        return Unclear(ValueProblem::OutOfRange);
+    }
     let host_or = |on_host: Severity, otherwise: Severity| {
         Weak(if context.is_host() { on_host } else { otherwise })
     };
@@ -163,7 +169,14 @@ fn judge_number(setting: Setting, value: i64, context: &Context) -> Judgement {
                 Weak(Low)
             }
         }
-        (S::SecureRedirects, 1) => Fine,
+        // `shared_media` overrides it, and that is on by default.
+        (S::SecureRedirects, 1) => {
+            if context.redirects_off {
+                Fine
+            } else {
+                Note
+            }
+        }
         (S::SendRedirects, 0) => Fine,
         (S::SendRedirects, 1) => {
             if context.is_host() {
@@ -235,7 +248,9 @@ fn judge_number(setting: Setting, value: i64, context: &Context) -> Judgement {
         (S::Sysrq, 0) => Fine,
         (S::Sysrq, 1) => Weak(High),
         (S::Sysrq, 2..=SYSRQ_BITS) => {
-            if value & SYSRQ_STRONG_BITS == 0 {
+            if value & SYSRQ_ALL_FUNCTIONS == SYSRQ_ALL_FUNCTIONS {
+                Weak(High)
+            } else if value & SYSRQ_STRONG_BITS == 0 {
                 Weak(Low)
             } else {
                 Weak(Medium)
@@ -282,6 +297,17 @@ fn judge_core_pattern(value: &[u8]) -> Judgement {
     }
     if matches!(value.first(), Some(b'"' | b'\'')) {
         return Unclear(ValueProblem::Quoted);
+    }
+    if let Some(socket) = value.strip_prefix(b"@") {
+        // Newer kernels send the dump to a socket, with one or two of these characters in front.
+        let socket = socket.strip_prefix(b"@").unwrap_or(socket);
+        return if !is_plain_path(socket) {
+            Unclear(ValueProblem::NotAPath)
+        } else if is_in_writable_place(socket) {
+            Weak(Severity::High)
+        } else {
+            Weak(Severity::Low)
+        };
     }
     if is_in_writable_place(value) {
         Weak(Severity::Low)
@@ -359,6 +385,8 @@ mod tests {
         context.redirects_off = true;
         assert_eq!(number(Setting::SecureRedirects, 0, &context), Fine);
         assert_eq!(number(Setting::SecureRedirects, 0, &ROUTER), Weak(Severity::Low));
+        assert_eq!(number(Setting::SecureRedirects, 1, &context), Fine);
+        assert_eq!(number(Setting::SecureRedirects, 1, &ROUTER), Note);
     }
 
     #[test]
@@ -383,6 +411,18 @@ mod tests {
         assert_eq!(number(Setting::PerfEventParanoid, -1, &HOST), Weak(Severity::Medium));
         assert_eq!(number(Setting::PerfEventParanoid, 1, &HOST), Weak(Severity::Low));
         assert_eq!(number(Setting::PerfEventParanoid, 2, &HOST), Fine);
+        // More than 32 bits.
+        for setting in [
+            Setting::PerfEventParanoid,
+            Setting::Panic,
+            Setting::Ipv6AcceptSourceRoute,
+        ] {
+            assert_eq!(
+                number(setting, 1 << 31, &HOST),
+                Unclear(ValueProblem::OutOfRange),
+                "{setting}"
+            );
+        }
     }
 
     #[test]
@@ -395,7 +435,11 @@ mod tests {
             (176, Weak(Severity::Low)),
             (8, Weak(Severity::Medium)),
             (64, Weak(Severity::Medium)),
-            (511, Weak(Severity::Medium)),
+            // Without nicing of tasks.
+            (254, Weak(Severity::Medium)),
+            // Every function, as with 1.
+            (510, Weak(Severity::High)),
+            (511, Weak(Severity::High)),
             (512, Unclear(ValueProblem::OutOfRange)),
             (-1, Unclear(ValueProblem::OutOfRange)),
         ] {
@@ -406,7 +450,7 @@ mod tests {
     #[test]
     fn core_patterns() {
         let long = [b'c'; 128];
-        let cases: [(&[u8], Judgement); 13] = [
+        let cases: [(&[u8], Judgement); 17] = [
             (b"core", Note),
             (b"/var/crash/core.%p", Note),
             (b"/tmp/core.%p", Weak(Severity::Low)),
@@ -417,6 +461,10 @@ mod tests {
             (b"| /bin/false", Unclear(ValueProblem::NotAPath)),
             (b"|", Unclear(ValueProblem::NotAPath)),
             (b"\"|/tmp/x\"", Unclear(ValueProblem::Quoted)),
+            (b"@/run/dump.socket", Weak(Severity::Low)),
+            (b"@@/run/dump.socket", Weak(Severity::Low)),
+            (b"@@/tmp/dump.socket", Weak(Severity::High)),
+            (b"@dump", Unclear(ValueProblem::NotAPath)),
             (b"", Unclear(ValueProblem::Empty)),
             (&long[..127], Note),
             (&long, Unclear(ValueProblem::TooLong)),
