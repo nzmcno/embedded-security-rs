@@ -4031,6 +4031,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "miniupnpd-config-audit",
+      "package": "embedded-sec-miniupnpd-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of miniupnpd.conf from the owner's router or gateway: programs in the home network that may open any port to the inside, also for other devices or for privileged ports, permission rules that are missing, in the wrong order or without effect, answers on the outer interface, secure_mode switched off, addresses from STUN, leases and rules that never end, limits that stop the service",
+      "source": "wave-20 gap: ssdp-observation looks at messages and openwrt-config-audit at UCI files, none at miniupnpd.conf; crates.io queries for miniupnpd, upnp and nat-pmp give clients, none that judges the settings of the service",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-95",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "nfs-exports-audit",
+      "package": "embedded-sec-nfs-exports-audit",
+      "priority": "P2",
+      "scope": "Audit of the texts that say which directories an embedded Linux device shares by NFS and with whom (/etc/exports, exports.d, nfs.conf): shares for everybody, root rights for clients, the blank before the bracket that opens a share to all, weak security flavours next to strong ones, shares that let clients leave the directory, unsafe ports, old protocol versions",
+      "source": "wave-20 gap: fstab-audit judges NFS on the side of the client and smb-config-audit another protocol; crates.io queries for nfs exports and root squash give clients, servers and nfswolf, an attack and test tool over the network, none that judges the texts on the device",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-96",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
