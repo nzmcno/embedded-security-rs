@@ -175,3 +175,11 @@ device trees, Bluetooth Mesh and wireless M-Bus, a std tool for the U-Boot
 environment, crates that create and sign SUIT manifests (`taylor`, `brody`) but
 none that inspects them, and only drivers for ESP-NOW. Each
 author repeats that research first.
+
+mcuboot-inspect, radius-observation, stp-observation and account-file-audit were
+pushed on 2026-12-23 after the text checks of the coordinator (names, borrows,
+matches, private strings) and a reading of their parsing and rating code. No
+error was found in that reading. Reviewers 47 to 50 check them independently;
+reviewer-47 also checks the later change of MUD-014 in mud-policy. agent-45 and
+agent-46 ran small Python snippets for text edits and text comparisons outside
+the project code, which their reports disclose.

@@ -15,7 +15,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6b | Wave 2 gaps from the tool-family map (agents 24–30): nvs-inspect, efuse-posture, secure-boot-verify, ble-pairing-audit, wifi-mgmt-anomaly, ndp-observation, ble-tracker-detect; followup-03 | PUSHED_UNVERIFIED; independent static reviews 23–29 recorded |
 | 6c | Wave 3 gaps (agents 31–38): otadata-inspect, advisory-match, elf-hardening, crl-inspect, matter-onboarding-audit, flow-acl, boot-log-posture, sbom-export | PUSHED_UNVERIFIED; independent static reviews 30–37 recorded |
 | 6d | Wave 4 gaps (agents 39–44): rng-health, ssh-policy, mud-policy, thread-dataset-audit, coredump-inspect, auth-throttle | PUSHED_UNVERIFIED; independent static reviews 40–45 recorded |
-| 6e | Wave 5 gaps (agents 45–50): mcuboot-inspect, radius-observation, stp-observation, account-file-audit, eap-policy, wireguard-config-audit | IN PROGRESS |
+| 6e | Wave 5 gaps (agents 45–50): mcuboot-inspect, radius-observation, stp-observation, account-file-audit, eap-policy, wireguard-config-audit | IN PROGRESS; the first four are pushed, unverified, reviews 47–50 running |
 | 6f | Wave 6 gaps (agents 51–56): fit-image-inspect, suit-manifest-inspect, uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata, espnow-observation | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
