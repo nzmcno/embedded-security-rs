@@ -2570,17 +2570,37 @@
       "priority": "P2",
       "scope": "Audit of passwd, shadow and group files from the owner's firmware image: empty passwords, duplicate UID 0, obsolete hash schemes, login shells of service accounts; hashes are classified by scheme and never returned or tested",
       "source": "wave-5 gap from the firmware analysis family (config-audit covers sdkconfig and generic options only)",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/uu_shadow_core",
+        "https://crates.io/crates/uu_pwck",
+        "https://crates.io/crates/pwhash",
+        "https://crates.io/crates/users",
+        "https://crates.io/crates/nix",
+        "https://musl.libc.org/releases/musl-1.2.6.tar.gz"
+      ],
+      "gap": "No crate found audits supplied passwd, shadow and group files in no_std, keeps hashes out of its types and reports security findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-48",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-account-file-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "3474867d68182423f1bfa9bed7d8aeaa0dc6ffabf5a113f9630c030e3af1dd41"
     },
     {
       "id": "eap-policy",

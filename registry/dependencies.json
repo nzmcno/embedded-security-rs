@@ -110,6 +110,7 @@
       "license": "(MIT OR Apache-2.0) AND NCSA",
       "optional_or_dev": "fuzz-only",
       "used_by": [
+        "embedded-sec-account-file-audit",
         "embedded-sec-advisory-match",
         "embedded-sec-arp-observation",
         "embedded-sec-audit-records",
@@ -197,6 +198,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev",
       "used_by": [
+        "embedded-sec-account-file-audit",
         "embedded-sec-advisory-match",
         "embedded-sec-arp-observation",
         "embedded-sec-artifact-digest",

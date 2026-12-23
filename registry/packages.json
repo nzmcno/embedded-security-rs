@@ -5,6 +5,24 @@
   "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
   "packages": [
     {
+      "name": "embedded-sec-account-file-audit",
+      "capability": "account-file-audit",
+      "path": "crates/embedded-sec-account-file-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-account-file-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "3474867d68182423f1bfa9bed7d8aeaa0dc6ffabf5a113f9630c030e3af1dd41",
+      "files": 24,
+      "tests": "47 test functions (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 18,
+        "tests": 29
+      }
+    },
+    {
       "name": "embedded-sec-advisory-match",
       "capability": "advisory-match",
       "path": "crates/embedded-sec-advisory-match",
