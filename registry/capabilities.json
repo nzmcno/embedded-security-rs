@@ -3922,17 +3922,36 @@
       "priority": "P2",
       "scope": "Audit of the text of sudoers files and doas.conf from the owner's device: rights without a password, rules for everybody, commands that give a shell or can be replaced, wildcards that allow more than they name, environment variables that are kept, exclusions that do not protect, rules that a later rule cancels",
       "source": "wave-17 gap: account-file-audit names sudoers as unchecked; crates.io queries give sudo-rs, which applies such rules, but none that judges them",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/sudo-rs",
+        "https://crates.io/crates/pledgeshield",
+        "https://crates.io/crates/sootmark-persistence",
+        "https://crates.io/crates/unbidden",
+        "https://crates.io/crates/grantctl"
+      ],
+      "gap": "No crate found that judges sudoers or doas.conf in no_std without repeating the text. The parser of sudo-rs is not public, needs std and refuses text that the original sudo accepts; pledgeshield compares single lines and repeats them.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-87",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sudoers-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "7907c5803a06b1915989428add27ec6def96892bf1076d63528bd1e3bf632d00"
     },
     {
       "id": "pam-config-audit",

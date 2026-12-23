@@ -742,3 +742,10 @@ as `js*` count as storage, and several dangers were rated too mildly, among them
 behind `!=` on an attribute, and static nodes in rules for removal; all are fixed. The coordinator ran its text scans, counted
 the entries of all 36 tables with a fixed size, and read the whole diff. No further error was found. Nothing was compiled or
 run. 40 unit and 52 integration tests now.
+
+agent-87 wrote sudoers-audit (70 codes) for sudoers files and `doas.conf`. The coordinator ran its text scans, counted the
+entries of all tables with a fixed size, and read all source files, the example, the shared test code and all test files. No
+error was found; one statement of the README about `find` does not match the table of programs and is left to the reviewer.
+Nothing was compiled or run. The author derived some texts in its scratch folder with sed, mandoc and shell redirection,
+against its instructions; in the repository only `mkdir -p` and `cp` of the licence files were used. reviewer-89 reviews the
+package, above all whether something that opens root can stay without a finding.
