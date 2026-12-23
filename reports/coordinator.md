@@ -665,3 +665,8 @@ never closed. `module.sig_enforce=0` went from High to Info, since only switchin
 the changes to source and tests, except for repeated parts of device-tree-audit, and compared the names in the three
 tables with a script: equal, apart from four rows in kernel-config-audit that the others judge in code. Nothing was
 compiled or run. reviewer-83 reviews the changes.
+
+agent-85 worked on the nine points that review 79 left open in lighttpd-config-audit: six corrected, one kept as a
+documented limitation, one recalculated by hand. Point 5 (`ssl.acme-tls-1` and client certificates) stays open; the
+coordinator took that part out of the change and of the report before the commit and adapted the counts. The
+coordinator read the changes to source and tests. Nothing was compiled or run. reviewer-84 reviews the changes.

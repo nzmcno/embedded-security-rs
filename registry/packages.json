@@ -1285,10 +1285,10 @@
       "validation": "NOT_RUN",
       "commit": "0d177b53a08bb038b256f66aa0ed1811962a4edd9239ab9326105e46a1029b56",
       "files": 40,
-      "tests": "35 unit, 48 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "37 unit, 55 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 35,
-        "tests": 48
+        "src": 37,
+        "tests": 55
       },
       "independent_review": {
         "reviewer": "reviewer-79",
