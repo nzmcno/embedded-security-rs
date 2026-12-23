@@ -137,6 +137,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | smb-config-audit | P2 | RESEARCH | CLAIMED |  |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 | swupdate-config-audit | P2 | RESEARCH | CLAIMED |  |
+| time-sync-config-audit | P2 | RESEARCH | CLAIMED |  |
 <!-- END GENERATED PACKAGES -->
 
 ## Layout

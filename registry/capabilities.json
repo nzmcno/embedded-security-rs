@@ -3717,6 +3717,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "time-sync-config-audit",
+      "package": "embedded-sec-time-sync-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of chrony.conf, ntp.conf and timesyncd.conf from the owner's device: time sources without authentication, too few sources, a server open to everyone, remote control, clock steps at any time, certificate checks switched off for NTS, keys in the text",
+      "source": "wave-15 gap: crates.io queries give a parser for one of the files (chrony-confile) and reconstructions of the daemons, but no audit",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-81",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

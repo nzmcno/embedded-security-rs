@@ -25,6 +25,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6l | Wave 12 gap (agent 75): lighttpd-config-audit | IN PROGRESS |
 | 6m | Wave 13 gaps (agents 78–79): smb-config-audit, swupdate-config-audit | IN PROGRESS |
 | 6n | Wave 14 gap (agent 80): bluez-config-audit | IN PROGRESS |
+| 6o | Wave 15 gap (agent 81): time-sync-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
