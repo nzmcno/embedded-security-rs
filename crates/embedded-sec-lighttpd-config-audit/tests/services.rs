@@ -65,12 +65,39 @@ fn limits_to_addresses() {
     // A later list replaces the one that refuses.
     let later = "$HTTP[\"url\"] =~ \"^/\" {\nurl.access-deny = (\"~\", \".inc\")\n}\n";
     check(&format!("{STATUS}{refused}{later}"), &open);
+    // With a list of what is allowed, the other list is not used.
+    let allowed = "$HTTP[\"url\"] =~ \"^/s\" {\nurl.access-allow = (\"s\")\n}\n";
+    check(
+        &format!("{STATUS}{allowed}{refused}"),
+        &["medium LTD-ACCESS-ALLOW 1:4", open[0]],
+    );
     // Clients can choose their address.
     let forwarder = "server.modules += (\"mod_extforward\")\n\
                      extforward.forwarder = (\"all\" => \"trust\")\n";
     check(
         &format!("{STATUS}{refused}{forwarder}"),
         &["high LTD-FORWARD-ALL 1:7", open[0]],
+    );
+}
+
+/// lighttpd makes one block of both conditions, which is not used for the host `a`.
+#[test]
+fn a_condition_that_also_follows_an_else() {
+    let condition = "$HTTP[\"url\"] =^ \"/s\" {\n";
+    let protected = format!("{STATUS}{condition}{RULE}}}\n");
+    check(
+        &protected,
+        &["low LTD-AUTH-CONDITIONAL 1:5", "info LTD-AUTH-ATTEMPTS 1:5"],
+    );
+    check(
+        &format!(
+            "{STATUS}$HTTP[\"host\"] == \"a\" {{\n}} else {condition}}}\n{condition}{RULE}}}\n"
+        ),
+        &[
+            "low LTD-AUTH-CONDITIONAL 1:8",
+            "info LTD-AUTH-ATTEMPTS 1:8",
+            "medium LTD-STATUS-OPEN 1:2",
+        ],
     );
 }
 

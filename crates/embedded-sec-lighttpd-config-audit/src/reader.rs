@@ -46,10 +46,11 @@ pub(crate) fn read<'a>(
                 file: index,
                 line: 1,
             };
+            // Protections in this text count in the other findings.
             let kind = FindingKind::FileNotIncluded;
             reader
                 .report
-                .add(Finding::new(Severity::Low, kind).at(place));
+                .add(Finding::new(Severity::Medium, kind).at(place));
             reader.run(index);
         }
     }

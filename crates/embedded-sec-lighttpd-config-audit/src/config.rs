@@ -92,12 +92,17 @@ impl<'a> Config<'a> {
     pub(crate) fn add_context(&mut self, context: Context<'a>) -> Option<u8> {
         let known = self
             .contexts
-            .iter()
+            .iter_mut()
+            .enumerate()
             .take(self.context_count)
             .skip(1)
-            .position(|known| known.is_same(&context));
+            .find(|(_, known)| known.is_same(&context));
         let index = match known {
-            Some(position) => position + 1,
+            Some((index, known)) => {
+                // One block for both, so an `else` before one of them restricts both.
+                known.is_chained |= context.is_chained;
+                index
+            }
             None => {
                 *self.contexts.get_mut(self.context_count)? = context;
                 self.context_count += 1;

@@ -619,3 +619,9 @@ no mistake in it. Thirteen errors in the code were fixed and two in the advice o
 the advice: it recommended `forced-signer-name` without a version, although that setting opens a double free before
 2026.05.2. An own script compared the codes again: 85, unique, each expected in a test and each in the README. The
 list of settings of `swupdate.cfg` is still incomplete. Nothing was compiled or run.
+
+Review 79 (lighttpd-config-audit): the coordinator read the whole difference of source, tests, README and
+specification, and compared the calls in the new code with the functions they use. No mistake was seen. Twelve
+errors were fixed. Three of them were false protection, the kind that matters most here: a password rule after an
+`else`, a limit to addresses that `url.access-allow` switches off, and patterns with a hidden `|`. Nine points stay
+open; the ones that can be silent go to agent-85. Nothing was compiled or run.

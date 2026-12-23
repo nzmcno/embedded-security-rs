@@ -128,7 +128,13 @@ impl<'c, 'a> Guard<'c, 'a> {
                 && self.covers(context.parent, service)
                 && refuses_all(config, id);
         }
-        is_refused
+        // The two lists are replaced one by one. With `url.access-allow` from another
+        // condition, lighttpd does not look at `url.access-deny`.
+        let may_be_allowed = config.holders(Opt::AccessAllow).any(|holder| {
+            !self.is_apart(holder, service)
+                && config.entries(Opt::AccessAllow, holder).next().is_some()
+        });
+        is_refused && !may_be_allowed
     }
 
     fn needs_password(&self, service: &Service<'_>) -> bool {

@@ -435,7 +435,6 @@ const KNOWN: &[Group] = &[
             "ssl.disable-client-renegotiation",
             "ssl.ech-public-name",
             "ssl.read-ahead",
-            "ssl.session-cache",
             "ssl.stapling-file",
             "ssl.verifyclient.ca-crl-file",
             "ssl.verifyclient.ca-dn-file",

@@ -251,10 +251,11 @@ impl<'a> Lexer<'a> {
         self.line = self.line.saturating_add(1);
     }
 
+    /// Goes to the end of the line. A NUL byte ends the whole text here, too.
     fn comment(&mut self) {
         while self
             .at(0)
-            .is_some_and(|byte| !matches!(byte, b'\r' | b'\n'))
+            .is_some_and(|byte| !matches!(byte, b'\r' | b'\n' | 0))
         {
             self.offset += 1;
         }
@@ -494,6 +495,7 @@ mod tests {
         assert_eq!(tokens("\"a\nb\" c"), ["1 text a\nb", "2 key c"]);
         assert_eq!(tokens("\"a\0b\""), ["1 open"]);
         assert_eq!(tokens("a\0b"), ["1 key a", "1 nul"]);
+        assert_eq!(tokens("a # x\0\nb"), ["1 key a", "1 nul"]);
     }
 
     #[test]

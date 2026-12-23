@@ -121,9 +121,15 @@ fn fits_exactly(mut elements: Elements<'_>, name: &[u8]) -> bool {
     let mut star: Option<(Elements<'_>, &[u8])> = None;
     let mut variable: Option<(Elements<'_>, &[u8])> = None;
     loop {
+        // As in a shell, only a written dot fits the one of a hidden file.
+        let is_hidden = rest.first() == Some(&b'.')
+            && match name.len().checked_sub(rest.len() + 1) {
+                Some(before) => name.get(before) == Some(&b'/'),
+                None => true,
+            };
         match (elements.next(), rest.split_first()) {
             (None, None) => return true,
-            (Some(Element::Star), _) => {
+            (Some(Element::Star), _) if !is_hidden => {
                 star = Some((elements.clone(), rest));
                 continue;
             }
@@ -136,7 +142,7 @@ fn fits_exactly(mut elements: Elements<'_>, name: &[u8]) -> bool {
                 rest = after;
                 continue;
             }
-            (Some(Element::One), Some((byte, after))) if *byte != b'/' => {
+            (Some(Element::One), Some((byte, after))) if *byte != b'/' && !is_hidden => {
                 rest = after;
                 continue;
             }
@@ -212,6 +218,19 @@ mod tests {
             ("dir + \"/\" + name + \"0-a.conf\"", &[2, 3]),
             ("dir", &[]),
             ("\"[lm]*.conf\"", &[]),
+        ] {
+            assert_eq!(included(expression, &names), expected, "{expression}");
+        }
+    }
+
+    #[test]
+    fn hidden_names() {
+        let names = ["/etc/web/.a.conf", "/etc/web/b.conf", "/etc/web/.conf"];
+        for (expression, expected) in [
+            ("\"*.conf\"", &[1][..]),
+            ("\"/etc/web/*\"", &[1]),
+            ("\"/etc/web/?a.conf\"", &[]),
+            ("\"/etc/web/.*\"", &[0, 2]),
         ] {
             assert_eq!(included(expression, &names), expected, "{expression}");
         }

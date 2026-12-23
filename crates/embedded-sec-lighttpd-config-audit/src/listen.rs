@@ -5,6 +5,7 @@ use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use crate::condition::Context;
 use crate::config::{Answer, Config, GLOBAL, MAX_CONTEXTS};
 use crate::finding::{Finding, FindingKind, Place, Report, Severity};
+use crate::handlers;
 use crate::options::{Module, Opt};
 use crate::policy::{Policy, Reach};
 use crate::text::{self, Str};
@@ -18,8 +19,10 @@ pub(crate) struct Socket {
     /// `None` if it cannot be told.
     pub(crate) tls: Option<bool>,
     pub(crate) place: Option<Place>,
-    /// All requests without TLS are led to HTTPS.
+    /// All requests without TLS that reach `mod_redirect` are led to HTTPS.
     pub(crate) redirects: bool,
+    /// A module before `mod_redirect` can answer requests without TLS.
+    answers_first: bool,
 }
 
 impl Socket {
@@ -49,9 +52,12 @@ enum Host {
 }
 
 impl Host {
+    /// `any` is the address for an empty host.
     fn new(raw: &[u8], any: IpAddr) -> Self {
         match raw {
-            b"" | b"*" => Self::Address(any),
+            b"" => Self::Address(any),
+            // IPv4, also with `server.use-ipv6`.
+            b"*" => Self::Address(IpAddr::V4(Ipv4Addr::UNSPECIFIED)),
             b"[]" => Self::Address(IpAddr::V6(Ipv6Addr::UNSPECIFIED)),
             _ if raw.eq_ignore_ascii_case(b"localhost") => Self::Local,
             _ => text::address(raw).map_or(Self::Unclear, Self::Address),
@@ -107,12 +113,17 @@ impl Sockets {
         let bind = config.text(Opt::Bind, GLOBAL);
         let port = config.number(Opt::Port, GLOBAL);
         let main_port = match port {
-            Answer::Unset => Some(if main_tls == Some(true) { 443 } else { 80 }),
+            // 0 means the default, too.
+            Answer::Unset | Answer::Is(0, _) => {
+                Some(if main_tls == Some(true) { 443 } else { 80 })
+            }
             Answer::Is(port, _) => Some(port),
             Answer::Unclear(_) => None,
         };
         let main_host = match bind {
             Answer::Unset => Host::new(b"", any(GLOBAL)),
+            // An open socket that lighttpd gets from the program that starts it.
+            Answer::Is(value, _) if value.is("/dev/stdin") => Host::Unclear,
             Answer::Is(value, _) if is_unix(value.raw()) => Host::Local,
             Answer::Is(value, _) => Host::new(value.raw(), any(GLOBAL)),
             Answer::Unclear(_) => Host::Unclear,
@@ -148,6 +159,7 @@ impl Sockets {
                     tls,
                     place: Some(context.place),
                     redirects: redirects(config, id),
+                    answers_first: answers_before_redirect(config, id),
                 });
             }
         }
@@ -158,6 +170,7 @@ impl Sockets {
                 tls: main_tls,
                 place: bind.place().or(port.place()),
                 redirects: redirects(config, GLOBAL),
+                answers_first: answers_before_redirect(config, GLOBAL),
             });
         }
         Self { list }
@@ -231,16 +244,56 @@ fn redirects(config: &Config<'_>, socket: u8) -> bool {
         let is_met = |(id, outer): (u8, &Context<'_>)| {
             outer.is_every_http() || outer.is_always_met() || (outer.is_socket() && id == socket)
         };
-        let is_elsewhere = config.is_https_only(holder)
-            || config
-                .chain(holder)
-                .any(|(id, outer)| outer.is_socket() && id != socket);
-        if is_elsewhere {
+        if is_elsewhere(config, holder, socket) {
             continue;
         }
         result = config.chain(holder).all(is_met) && leads_to_https(config, holder);
     }
     result
+}
+
+/// Whether a condition is never met by a request without TLS on the socket.
+fn is_elsewhere(config: &Config<'_>, context: u8, socket: u8) -> bool {
+    config.is_https_only(context)
+        || config
+            .chain(context)
+            .any(|(id, outer)| outer.is_socket() && id != socket)
+}
+
+/// Whether a module that comes before `mod_redirect` in the list can answer requests
+/// without TLS on a socket, so that the redirect never sees them.
+fn answers_before_redirect(config: &Config<'_>, socket: u8) -> bool {
+    let is_before = |module| config.answers_before(module, Module::Redirect);
+    // By default, these two look for a file, which comes later.
+    let has_fastcgi = is_before(Module::Fastcgi)
+        && handlers::skips_local_check(config, Opt::FastcgiServer);
+    let has_scgi =
+        is_before(Module::Scgi) && handlers::skips_local_check(config, Opt::ScgiServer);
+    let has_service = config.settings().any(|setting| {
+        let is_service = match setting.option {
+            Opt::ProxyServer
+            | Opt::StatusUrl
+            | Opt::StatusConfigUrl
+            | Opt::StatusStatisticsUrl => true,
+            Opt::FastcgiServer => has_fastcgi,
+            Opt::ScgiServer => has_scgi,
+            _ => return false,
+        };
+        let is_empty = if setting.value.is_list() {
+            setting.value.entries().next().is_none()
+        } else {
+            setting.value.text().is_some_and(Str::is_blank)
+        };
+        is_service
+            && !is_empty
+            && is_before(setting.option.module())
+            && !is_elsewhere(config, setting.context, socket)
+    });
+    // The conditions of the options of these modules are not kept.
+    has_service
+        || [Module::Ajp13, Module::Magnet, Module::Wstunnel]
+            .into_iter()
+            .any(|module| is_before(module) && config.module_use(module).is_some())
 }
 
 /// Whether the first redirects of the list lead to HTTPS, up to one for all paths.
@@ -285,7 +338,9 @@ pub(crate) fn audit(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Rep
         }
         match socket.tls {
             Some(true) => {}
-            _ if socket.redirects => add(Severity::Info, FindingKind::PlainRedirect, socket),
+            _ if socket.redirects && !socket.answers_first => {
+                add(Severity::Info, FindingKind::PlainRedirect, socket);
+            }
             Some(false) => add(
                 at_most_low_inside(Severity::Medium, socket.reach),
                 FindingKind::PlainHttp,
@@ -331,5 +386,8 @@ mod tests {
         ] {
             assert!(split(raw.as_bytes(), any) == (host, port), "{raw}");
         }
+        // With `server.use-ipv6`.
+        assert!(split(b":443", any6) == (Host::Address(any6), Some(443)));
+        assert!(split(b"*:443", any6) == (Host::Address(any), Some(443)));
     }
 }

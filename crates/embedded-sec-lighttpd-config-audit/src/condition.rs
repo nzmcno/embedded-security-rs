@@ -81,15 +81,14 @@ impl<'a> Context<'a> {
         place: Place { file: 0, line: 1 },
     };
 
-    /// Whether lighttpd takes both for the same condition.
+    /// Whether lighttpd takes both for the same condition. An `else` before one of
+    /// them makes no difference.
     pub(crate) fn is_same(&self, other: &Context<'_>) -> bool {
         let has_same_value = match (self.value, other.value) {
             (Some(value), Some(other)) => value.same_ignoring_case(other),
             _ => false,
         };
         has_same_value
-            && !self.is_chained
-            && !other.is_chained
             && self.parent == other.parent
             && self.field == other.field
             && self.operator == other.operator
@@ -270,13 +269,21 @@ fn pattern_start(raw: &[u8]) -> &[u8] {
 
 /// Whether there is a `|` outside of all parentheses. `true` if in doubt.
 fn has_outer_alternative(body: &[u8]) -> bool {
+    // Parentheses in `\Q…\E` and in the comment `(?#…)` are plain characters, and
+    // `(?x)` allows comments of another form. Not followed.
+    let has_special_group = body
+        .windows(3)
+        .any(|window| window.starts_with(b"(?") && !window.ends_with(b":"));
     let mut depth = 0_usize;
     let mut bytes = body.iter();
     while let Some(byte) = bytes.next() {
         match byte {
             b'\\' => {
-                bytes.next();
+                if bytes.next() == Some(&b'Q') {
+                    return true;
+                }
             }
+            b'(' if has_special_group => return true,
             b'(' => depth = depth.saturating_add(1),
             b')' => depth = depth.saturating_sub(1),
             b'|' if depth == 0 => return true,
@@ -364,6 +371,10 @@ mod tests {
             ("^/(a|b)", "/"),
             ("^/a[|]", ""),
             ("^/a\\|b", "/a"),
+            // The second `|` is outside of all groups.
+            ("^/a\\Q(\\E|/b", ""),
+            ("^/a(?#()|/b", ""),
+            ("^/a(?:/|$)", "/a"),
             ("/a", ""),
             ("(?i)^/a", ""),
         ] {
@@ -432,6 +443,7 @@ mod tests {
         };
         assert!(chained.limits_address() && !chained.opposite().is_everybody_else());
         assert!(lan.is_same(&lan) && !lan.is_same(&lan.opposite()));
+        assert!(lan.is_same(&chained) && chained.is_same(&lan));
         assert!(context(Field::Url, Operator::Equal, "/A").is_same(&context(
             Field::Url,
             Operator::Equal,

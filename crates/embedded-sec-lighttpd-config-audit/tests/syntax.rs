@@ -33,6 +33,11 @@ fn characters() {
         "x = 1\n\0server.core-files = 1\n",
         &["high LTD-NUL-BYTE 1:2"],
     );
+    // Also in a comment: lighttpd reads nothing after it.
+    check(
+        "x = 1\n# a\0b\nserver.core-files = 1\n",
+        &["high LTD-NUL-BYTE 1:2"],
+    );
     check("\u{FEFF}x = 1\n", &["medium LTD-BYTE-ORDER-MARK 1:1"]);
     check(
         "# \u{202E}\n#\u{200B}\nx = 1\n",
@@ -115,6 +120,11 @@ fn conditions() {
 #[test]
 fn names() {
     check("server.tga = \"x\"\n", &["medium LTD-OPTION-UNKNOWN 1:1"]);
+    // A key of `server.feature-flags`, not an option.
+    check(
+        "ssl.session-cache = \"disable\"\n",
+        &["medium LTD-OPTION-UNKNOWN 1:1"],
+    );
     check(
         "evasive.max-conns-per-ip = 5\n",
         &["medium LTD-OPTION-REMOVED 1:1"],
@@ -221,7 +231,7 @@ fn included_texts() {
     assert_eq!(
         findings,
         [
-            "low LTD-FILE-NOT-INCLUDED 2:1",
+            "medium LTD-FILE-NOT-INCLUDED 2:1",
             "low LTD-LISTEN-OUTSIDE -",
             "info LTD-AUTH-NONE -",
             "low LTD-CORE-FILES 2:1",

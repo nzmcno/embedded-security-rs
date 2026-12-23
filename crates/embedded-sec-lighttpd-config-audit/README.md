@@ -65,11 +65,11 @@ A mistake can lock you out of the web interface.
 3. **Load the module before you rely on its options.** lighttpd does not add `mod_auth` or `mod_access` because their options are used. Name them before modules that answer, such as `mod_status` and `mod_proxy`.
 4. **Then try it.** Fetch each protected path without a password, over HTTP and HTTPS and by every address and host name. The answer has to be 401 or 403.
 5. **In a condition, `=` replaces the whole outer list.** Use `+=` to add to it.
-6. **Close HTTP or let it lead to HTTPS.** A block for port 443 opens a second socket. The first one stays. Name `mod_redirect` before `mod_auth`; otherwise the password is asked for, and sent, before the redirect.
+6. **Close HTTP or let it lead to HTTPS.** A block for port 443 opens a second socket. The first one stays. Name `mod_redirect` before `mod_auth`; otherwise the password is asked for, and sent, before the redirect. Name it before `mod_status`, `mod_proxy` and other modules that answer, too; otherwise they answer over HTTP.
 7. **Strict-Transport-Security** makes browsers refuse HTTP and certificates that they do not trust for the given time. Many devices have a certificate that they signed themselves. Set the header only if HTTPS works without a warning, and begin with a short time.
 8. **A higher lowest TLS version** locks out old clients, also other devices that use the interface. Try them first.
 9. **`server.username`** needs read access to the files, and write access to the directory of the logs and, for WebDAV, to the shared directory. lighttpd 1.4.85 reads the certificates before it gives up its rights, but opens the error log afterwards.
-10. **`url.access-deny = ("")` with `$HTTP["remoteip"] != …`** refuses everybody else. Behind a proxy, the address is that of the proxy.
+10. **`url.access-deny = ("")` with `$HTTP["remoteip"] != …`** refuses everybody else, but not where `url.access-allow` has entries, also from another condition. Behind a proxy, the address is that of the proxy.
 
 ## What stays out of the results
 
@@ -103,7 +103,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `LTD-CONDITION` | Medium | unknown field, or a variable. Protections inside are not trusted |
 | `LTD-INCLUDE` | High; Info with `with_all_files` | no text fits the `include` |
 | `LTD-INCLUDE-SHELL` | High; Low with `with_all_files` | `include_shell` |
-| `LTD-FILE-NOT-INCLUDED` | Low | a text that no `include` names |
+| `LTD-FILE-NOT-INCLUDED` | Medium | a text that no `include` names. It is judged all the same, so its protections count. Leave it out if lighttpd does not read it |
 | `LTD-VERSION-OLD` | Low | before 1.4.45 |
 
 ### Modules
@@ -123,13 +123,13 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `LTD-SOCKET-CONDITION` | Medium | `$SERVER["socket"]` with another operator than `==` |
 | `LTD-SOCKET-ACTIVATION` | Low | `server.systemd-socket-activation`. The sockets of the text are judged |
 | `LTD-HTTP-PLAIN` | Medium; Low inside | socket without TLS |
-| `LTD-HTTP-REDIRECT` | Info | the same, but every request leads to `https://`. See Limitations |
+| `LTD-HTTP-REDIRECT` | Info | the same, but every request leads to `https://`, and no module before `mod_redirect` answers. See Limitations |
 | `LTD-TLS-UNCLEAR` | Medium | block without its own `ssl.engine` before 1.4.65, or a value that was not judged |
 | `LTD-TLS-CERT` | Medium | TLS socket without `ssl.pemfile` |
 | `LTD-TLS-OLD` | High | SSL 3, TLS 1.0 or 1.1 by `MinProtocol`, `MaxProtocol`, `Protocol` or `ssl.use-sslv2`, `-sslv3` |
 | `LTD-TLS-MINIMUM` | Medium | not set before 1.4.56, or not readable |
 | `LTD-TLS-PROTOCOL-LIST` | Low | `Protocol` without `MinProtocol` |
-| `LTD-TLS-CIPHERS` | High; Medium if only 3DES | RC4, RC2, DES, MD5, `LOW`, `MEDIUM`, `ALL` |
+| `LTD-TLS-CIPHERS` | High; Medium if only 3DES | RC4, RC2, DES, MD5, `LOW`, `MEDIUM`, `ALL`; in `ssl.cipher-list` also ciphers without encryption, without a certificate or for export, such as `eNULL`, `aNULL`, `EXP`. lighttpd takes these out of `CipherString` only |
 | `LTD-TLS-OPTIONS` | Medium | compression, unsafe renegotiation, security level 0 |
 | `LTD-TLS-REPLACED` | Medium | `ssl-conf-cmd` in a block lacks the version or ciphers of the outer one |
 | `LTD-CLIENT-CERT-OPTIONAL` | Medium | `ssl.verifyclient.enforce` off |
@@ -213,8 +213,9 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 - `else if` in versions before 1.4.74, a second `=` for an option that is only known, not judged, and `=` in a condition that uses a variable are not reported.
 - Whether two different conditions mean the same is not recognised. Letter case of paths is compared as written; on a file system that ignores it, use `server.force-lowercase-filenames`.
 - Only the last value of a repeated option is judged together with others.
-- `include` patterns with `[` or `{` are not followed.
-- `ssl.disable-client-renegotiation`, `Curves`, `DHParameters` and `Ciphersuites` are not judged. `HIGH` and `ALL:!RC4` can still include 3DES with OpenSSL before 1.1.
+- `include` patterns with `[` or `{` are not followed. A name that begins with `./` or `../` depends on the directory lighttpd was started in and gives `LTD-INCLUDE`.
+- A directory list in a condition is Low, also if the condition holds for all or most requests. `LTD-UPLOAD-RUNS` looks for programs in the condition of the WebDAV share and around it, not in other conditions.
+- `ssl.disable-client-renegotiation`, `Curves`, `DHParameters` and `Ciphersuites` are not judged. `HIGH` and `ALL:!RC4` can still include 3DES with OpenSSL before 1.1 and, in `ssl.cipher-list`, ciphers without a certificate. Add `!aNULL` there.
 - LDAP certificates, `mod_magnet` scripts, rewrites, `simple-vhost.*`, `evhost.*`, `vhostdb.*`, `ajp13.*`, `wstunnel.*` and `sockproxy.*` are not judged. A rewrite can lead around a condition on the path.
 - Releases before 1.4.45 were not studied. lighttpd 1.5 and 2 have another configuration.
 - **Not visible:** command line, environment, file permissions, contents of certificates and password files, firewall, what a distribution changed, whether the running server uses this file.

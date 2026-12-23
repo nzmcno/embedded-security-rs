@@ -23,6 +23,12 @@ fn addresses() {
         "server.bind = \"device.example\"\n",
         &["medium LTD-ADDRESS-UNKNOWN 1:1"],
     );
+    check("server.bind = \"/run/web.sock\"\n", &[]);
+    // Opened by the program that starts lighttpd.
+    check(
+        "server.bind = \"/dev/stdin\"\n",
+        &["medium LTD-ADDRESS-UNKNOWN 1:1"],
+    );
     check(
         "server.systemd-socket-activation = 1\n",
         &["low LTD-SOCKET-ACTIVATION 1:1"],
@@ -44,6 +50,12 @@ fn a_block_with_the_same_address_is_one_socket() {
             "low LTD-LISTEN-OUTSIDE 1:1",
             "info LTD-AUTH-NONE -"
         ]
+    );
+    // Port 0 means the default.
+    let text = "server.port = 0\n$SERVER[\"socket\"] == \"0.0.0.0:443\" {\n}\n";
+    assert_eq!(
+        list(&[BASE, text], &POLICY),
+        ["low LTD-LISTEN-OUTSIDE 1:2", "info LTD-AUTH-NONE -"]
     );
 }
 
@@ -83,6 +95,43 @@ fn plain_http() {
             "{redirect}"
         );
     }
+}
+
+#[test]
+fn a_module_before_the_redirect() {
+    let redirect =
+        "$HTTP[\"scheme\"] == \"http\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n";
+    let text = |modules: &str, service: &str| {
+        format!(
+            "{PLAIN}{redirect}server.modules := ({modules}, \"mod_setenv\", \"mod_openssl\")\n\
+             {service}\n"
+        )
+    };
+    let before = "\"mod_access\", \"mod_auth\", \"mod_status\", \"mod_redirect\"";
+    let after = "\"mod_access\", \"mod_redirect\", \"mod_auth\", \"mod_status\"";
+    let status = "status.status-url = \"/s\"";
+    let outside = "low LTD-LISTEN-OUTSIDE 1:1";
+    check(
+        &text(before, status),
+        &[
+            outside,
+            "medium LTD-HTTP-PLAIN 1:1",
+            "medium LTD-STATUS-OPEN 1:8",
+        ],
+    );
+    check(
+        &text(after, status),
+        &[
+            outside,
+            "info LTD-HTTP-REDIRECT 1:1",
+            "medium LTD-STATUS-OPEN 1:8",
+        ],
+    );
+    // The module serves nothing.
+    check(
+        &text(before, "status.status-url = \"\""),
+        &[outside, "info LTD-HTTP-REDIRECT 1:1"],
+    );
 }
 
 #[test]
@@ -142,6 +191,12 @@ fn ciphers_and_options() {
         &["medium LTD-TLS-CIPHERS 1:1"],
     );
     check_command("\"CipherString\" => \"EECDH+AESGCM:!RC4\"", &[]);
+    // lighttpd takes ciphers without encryption out of one of the two lists only.
+    check(
+        "ssl.cipher-list = \"HIGH:eNULL\"\n",
+        &["high LTD-TLS-CIPHERS 1:1"],
+    );
+    check_command("\"CipherString\" => \"HIGH:eNULL\"", &[]);
     check_command(
         "\"Options\" => \"-SessionTicket, +Compression\"",
         &["medium LTD-TLS-OPTIONS 1:1"],

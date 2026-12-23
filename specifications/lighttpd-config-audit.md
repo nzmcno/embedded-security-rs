@@ -59,7 +59,7 @@ No code and no text was copied.
   2026-07-08: `configfile.c`, `configparser.y`, `configfile-glue.c`, `network.c`,
   `server.c`, `plugin.c`, `gw_backend.c` and the modules. Single files of 1.4.45,
   1.4.49, 1.4.50, 1.4.54, 1.4.55, 1.4.56, 1.4.59, 1.4.63, 1.4.64, 1.4.65, 1.4.67,
-  1.4.68, 1.4.77 and 1.4.84 for comparison.
+  1.4.68, 1.4.69, 1.4.70, 1.4.77 and 1.4.84 for comparison.
 - **[NEWS]** the `NEWS` file of that tag, and the announcement of
   [1.4.68](https://www.lighttpd.net/2023/1/3/1.4.68/).
 - **[WIKI]** <https://redmine.lighttpd.net/projects/lighttpd/wiki>, read on
@@ -80,7 +80,7 @@ No code and no text was copied.
 |---|---|---|---|
 | Blanks | space, tab, and U+00A0 between words | [SRC] | the same |
 | Line ends | `\n`, `\r`, `\r\n`. They end nothing inside parentheses | [SRC] | the same |
-| Comment | `#` outside a string, to the end of the line | [SRC] | the same |
+| Comment | `#` outside a string, to the end of the line or a NUL byte | [SRC] | the same |
 | String | `"…"`, may span lines. Only `\"` is an escape | [SRC] | the same |
 | String without end | error, lighttpd does not start | [SRC] | finding; the rest of this text is not judged |
 | NUL byte | reading ends there | [SRC] | the same, and a finding |
@@ -94,7 +94,7 @@ No code and no text was copied.
 | Name of a module that is not loaded | the same warning, ignored | [SRC], [WIKI] | finding |
 | Switch | `enable`, `enabled`, `true`, `1` or the opposite, any letter case, or a number | [SRC] | the same; anything else: finding |
 | Condition | `$HTTP["…"]`, `$REQUEST_HEADER["…"]`, `$SERVER["socket"]` with `==`, `!=`, `=~`, `!~`, and since 1.4.65 `=^`, `=$` | [SRC] | the same |
-| Same condition twice in the same place | one block, at the position of the first | [SRC] | the same, if the text is a plain string |
+| Same condition twice in the same place | one block, at the position of the first. If an `else` stands before one of them, it restricts the whole block | [SRC] | the same, if the text is a plain string |
 | Several matching conditions | the last one in the text that sets the option wins, with its whole value | [WIKI], [SRC] | each value is judged on its own |
 | `else` | opposite of the condition before | [SRC] | the same |
 | `include` | name or pattern, relative to the directory of the main file; also inside a condition | [SRC] | the caller names the texts. See below |
@@ -106,10 +106,12 @@ No code and no text was copied.
 
 Each text has a name. An `include` with a plain string or a pattern is matched with
 these names: equal, or, for a relative name, equal to the end of the name after a
-`/`. `*` and `?` are followed, in the order of the names. A variable in the name
+`/`. `*` and `?` are followed, in the order of the names; as in lighttpd, they do not
+fit the dot of a hidden file. A variable in the name
 matches any text. A pattern with `[` or `{` is not followed. An include without a
 text is a High finding unless the caller states that all files are given. A text that
-no include names is judged after the others.
+no include names is judged after the others, with a Medium finding, since its
+protections count although lighttpd may not read it.
 
 ### Facts that decide the findings
 
@@ -118,9 +120,9 @@ no include names is judged after the others.
 | Modules | `mod_indexfile`, `mod_dirlisting`, `mod_staticfile` load by themselves; `mod_openssl` too if `ssl.engine` is used, which a future release will stop doing. `mod_auth` is added only if a `mod_authn_…` is in the list without it, `mod_vhostdb` likewise, `mod_access` never. `server.compat-module-load` switches all this off | [SRC], [WIKI] |
 | Order | `mod_auth`, `mod_access`, `mod_redirect`, `mod_status`, `mod_proxy`, `mod_fastcgi`, `mod_scgi` answer in the order of `server.modules`. One that comes before `mod_auth` is not covered by it if it answers by URL | [SRC], [CONF] |
 | Sockets | default is all IPv4 addresses, port 80. `$SERVER["socket"] == "…"` opens **another** socket, the first one stays | [SRC], [WIKI] |
-| TLS | `ssl.engine` of the global part holds for sockets since 1.4.65 | [NEWS], [WIKI] |
+| TLS | `ssl.engine` of the global part holds for sockets since 1.4.65. Up to 1.4.69, such a socket speaks TLS but its handshakes fail, by reading the source | [NEWS], [WIKI], [SRC] |
 | Lowest TLS version | up to 1.4.55 whatever the TLS library allows; 1.4.56: TLS 1.2; 1.4.77: TLS 1.3 | [WIKI], [SRC] |
-| Ciphers | without encryption or for export: always off | [SRC] |
+| Ciphers | `CipherString` in `ssl.openssl.ssl-conf-cmd` gets an addition that takes out ciphers without encryption, without a certificate and for export. `ssl.cipher-list` goes to the TLS library as it stands | [SRC] `mod_openssl.c` |
 | Removed | in 1.4.64: `mod_authn_mysql`, `mod_cml`, `mod_flv_streaming`, `mod_geoip`, `mod_mysql_vhost`, `mod_trigger_b4_dl`; in 1.4.68: `mod_evasive`, `mod_secdownload`, `mod_uploadprogress`, `mod_usertrack`, `ssl.use-sslv2`, `ssl.use-sslv3`, `ssl.honor-cipher-order`, `ssl.dh-file`, `ssl.ec-curve`, `ssl.empty-fragments` | [SRC], [NEWS] |
 | Login | the first path in `auth.require` that fits counts; the digest algorithm is MD5 unless set; there is no limit of attempts | [SRC], [WIKI] |
 | `url.access-deny` | endings of the path; `""` refuses everything. Ignored where `url.access-allow` has entries | [SRC] |
@@ -170,6 +172,9 @@ Agreement with other packages:
   Low. Here a missing HSTS is High if lighttpd itself sends all responses, and Medium if
   a program behind it could set the header, since the text does not show that.
 - `openwrt-config-audit`: HTTP only is Medium, all addresses Low. The same here.
+- `snmpd-config-audit`: all addresses Low, an unclear address Medium. The same here.
+- `smb-config-audit`: a server for files that listens outside is High there. Here it is
+  Low, since a web server may be meant for everybody; what it serves is judged apart.
 - `mosquitto-config-audit`: a connection to another machine without TLS is Medium. The
   same here.
 

@@ -212,8 +212,16 @@ fn commands(value: Value<'_>, place: Place, report: &mut dyn Report) {
     }
 }
 
-/// Judges a list of OpenSSL cipher names. lighttpd itself always takes out ciphers
-/// without encryption or login, and those for export.
+/// Names of ciphers without encryption, without a certificate, and for export, each
+/// with the words that take them out.
+const UNSAFE_CIPHERS: [(&[&str], &[&str]); 3] = [
+    (&["NULL", "eNULL", "COMPLEMENTOFALL"], &["NULL", "eNULL"]),
+    (&["aNULL", "ADH", "AECDH", "COMPLEMENTOFDEFAULT"], &["aNULL"]),
+    (&["EXP", "EXPORT", "EXPORT40", "EXPORT56"], &["EXP", "EXPORT"]),
+];
+
+/// Judges a list of OpenSSL cipher names. lighttpd itself takes out
+/// [`UNSAFE_CIPHERS`] in `CipherString`, but not in `ssl.cipher-list`.
 fn ciphers(list: Str<'_>, option: Opt, place: Place, report: &mut dyn Report) {
     if list.has("@seclevel=0") {
         report.add(finding(
@@ -239,7 +247,12 @@ fn ciphers(list: Str<'_>, option: Opt, place: Place, report: &mut dyn Report) {
                     .any(|part| part.eq_ignore_ascii_case(name.as_bytes()))
             };
             let is_triple = has("3DES") || has("CBC3");
-            let is_weak = (has("RC4") && !bans("RC4"))
+            let is_unsafe = option == Opt::SslCipherList
+                && UNSAFE_CIPHERS.iter().any(|(names, words)| {
+                    names.iter().any(|name| has(name)) && !words.iter().any(|word| bans(word))
+                });
+            let is_weak = is_unsafe
+                || (has("RC4") && !bans("RC4"))
                 || has("RC2")
                 || (has("DES") && !is_triple && !bans("DES"))
                 || (has("MD5") && !bans("MD5"))
@@ -427,6 +440,11 @@ mod tests {
             ("ALL:!RC4", None),
             ("ALL:-RC4", Some(Severity::High)),
             ("HIGH:MEDIUM", Some(Severity::High)),
+            ("HIGH:aNULL", Some(Severity::High)),
+            ("HIGH:!aNULL", None),
+            ("NULL-SHA", Some(Severity::High)),
+            ("NULL-SHA:!eNULL", None),
+            ("EXP", Some(Severity::High)),
         ] {
             let mut findings = Findings::<4>::new();
             ciphers(Str::new(list.as_bytes()), Opt::SslCipherList, PLACE, &mut findings);
