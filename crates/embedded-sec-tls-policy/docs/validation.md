@@ -44,3 +44,7 @@ Open issues (non-blocking):
 - The IANA "Recommended" column is a moving target; re-diff before release (already listed above).
 
 Compile confidence (estimate, not a compilation result): high.
+
+## Change after the review (coordinator, 2026-12-23)
+
+`evaluate_certificate` gave no finding for a certificate signed with RSASSA-PSS, although the hash may be SHA-1. It now gives `SignatureHashNotEvaluated` (Info), except for a self-issued root. `tests/certificate.rs` (`weak_signature_hash`) covers it. Not independently reviewed, not compiled, not run.

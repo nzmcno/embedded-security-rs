@@ -92,7 +92,7 @@ instead of findings about the extensions it cannot carry.
 | `CRL-WEAK-SIGNATURE-ALG` | High (MD2, MD5) or Medium (SHA-1) |
 | `CRL-NO-NEXT-UPDATE`, `CRL-THIS-UPDATE-FUTURE`, `CRL-VERSION-INVALID`, `CRL-V1-EXTENSIONS`, `CRL-DUPLICATE-SERIAL`, `CRL-REMOVE-FROM-BASE`, `CRL-IDP-SCOPE-CONFLICT`, `CRL-CERT-ISSUER-NOT-INDIRECT` | Medium |
 | `CRL-VERSION-1`, `CRL-EXT-CRITICALITY`, `CRL-NO-CRL-NUMBER`, `CRL-NO-KEY-ID`, `CRL-TIME-ENCODING`, `CRL-SERIAL-NOT-DER`, `CRL-UNKNOWN-REASON` | Low |
-| `CRL-DELTA`, `CRL-IDP-SCOPED`, `CRL-INDIRECT`, `CRL-DUPLICATE-CHECK-INCOMPLETE` | Info |
+| `CRL-DELTA`, `CRL-IDP-SCOPED`, `CRL-INDIRECT`, `CRL-DUPLICATE-CHECK-INCOMPLETE`, `CRL-SIGNATURE-HASH-UNKNOWN` | Info |
 
 ## Indirect CRLs
 
@@ -126,8 +126,8 @@ because the crate does not see the certificate's cRLDistributionPoints.
 - issuerAltName, freshestCRL and authorityInfoAccess are recognised, not decoded.
   If `has_freshest_crl` is set, a delta CRL may list newer revocations; no
   caveat says so.
-- The hash of an RSASSA-PSS signature is not decoded, so SHA-1 there (also its
-  default) does not give `CRL-WEAK-SIGNATURE-ALG`.
+- The hash of an RSASSA-PSS signature is not decoded. SHA-1 there (also its
+  default) gives `CRL-SIGNATURE-HASH-UNKNOWN`, not `CRL-WEAK-SIGNATURE-ALG`.
 - Not reported: an empty revokedCertificates list, an empty IDP, freshestCRL in
   a delta CRL, and a CRL Number longer than 20 octets.
 - Repeated unrecognised extensions are not detected.

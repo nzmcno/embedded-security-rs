@@ -117,6 +117,9 @@ pub enum SignatureAlgorithm {
 impl SignatureAlgorithm {
     /// `true` for MD2, MD5 and SHA-1 based algorithms (collision-prone;
     /// RFC 6151, RFC 6194, RFC 9155).
+    ///
+    /// `false` for [`RsaPss`](Self::RsaPss) and [`Unknown`](Self::Unknown),
+    /// although their hash is not known.
     #[must_use]
     pub const fn has_weak_hash(self) -> bool {
         matches!(

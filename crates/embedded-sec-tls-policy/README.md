@@ -35,7 +35,7 @@ No runtime dependencies.
 | Cipher suite | `NullCipher`, `ExportCipher`, `Rc4Cipher` (RFC 7465), `AnonymousKeyExchange` Critical; `DesCipher`, `ObsoleteCipher`, `Md5Mac`, `ProtocolCipherMismatch`, `SignalingCipherSuite` High; `TripleDesCipher` Medium; `CbcWithSha1`, `NoForwardSecrecy` Low (policy flags); `NotRecommendedCipherSuite`, `UnknownCipherSuite` Info |
 | Group / scheme | `WeakNamedGroup`, `WeakSignatureScheme` (RFC 9155) High; `DiscouragedNamedGroup` Medium; unknown → Info |
 | ALPN / SNI | `MalformedAlpn`, `AlpnMissing`, `SniMissing` Low |
-| Certificate | `Expired`, `NotYetValid` (with skew), `InvalidValidityPeriod`, `ShortRsaKey`, `WeakEcKey`, `WeakSignatureHash` (MD2/MD5 Critical, SHA-1 High), `HostnameMismatch`, `SelfIssuedLeaf` High; `ValidityTooLong`, `MissingSubjectAltName`, `CaCertificateAsLeaf` Medium; `HostnameCheckInconclusive` Low; `InvalidReferenceHostname`, `IpIdentityNotChecked`, unknown key/signature Info |
+| Certificate | `Expired`, `NotYetValid` (with skew), `InvalidValidityPeriod`, `ShortRsaKey`, `WeakEcKey`, `WeakSignatureHash` (MD2/MD5 Critical, SHA-1 High), `HostnameMismatch`, `SelfIssuedLeaf` High; `ValidityTooLong`, `MissingSubjectAltName`, `CaCertificateAsLeaf` Medium; `HostnameCheckInconclusive` Low; `InvalidReferenceHostname`, `IpIdentityNotChecked`, `SignatureHashNotEvaluated` (RSASSA-PSS), unknown key/signature Info |
 
 ## Example
 
@@ -81,7 +81,7 @@ is documented in `src/facts.rs` (skip truncated DNS names and set
 - Cipher-suite table is a subset of the IANA registry (common and known-weak
   suites); others yield `UnknownCipherSuite` (Info) — including real suites
   such as static `DH_*`/`ECDH_RSA_*`, ARIA, Camellia.
-- RSASSA-PSS hash parameters are not evaluated.
+- RSASSA-PSS hash parameters are not evaluated (`SignatureHashNotEvaluated`).
 - Hostname checks: ASCII DNS-IDs only (convert IDNs to A-labels first); no
   IP-ID matching; no public-suffix awareness beyond "wildcard needs ≥ 2
   further labels".

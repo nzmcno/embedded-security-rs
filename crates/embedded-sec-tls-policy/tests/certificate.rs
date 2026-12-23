@@ -194,6 +194,13 @@ fn weak_signature_hash() {
     let out = eval(&cert, &leaf_ctx(T0 + DAY, None), &policy);
     assert_eq!(out.max_severity(), Some(Severity::Critical));
 
+    // RSASSA-PSS names the hash in parameters that the facts do not carry.
+    cert.signature_algorithm = SignatureAlgorithm::RsaPss;
+    let out = eval(&cert, &leaf_ctx(T0 + DAY, None), &policy);
+    assert_eq!(out.len(), 1);
+    assert!(out.contains(&FindingKind::SignatureHashNotEvaluated));
+    assert_eq!(out.max_severity(), Some(Severity::Info));
+
     // Self-issued root: its own signature hash is not assessed.
     let root = CertificateFacts::new(
         T0,

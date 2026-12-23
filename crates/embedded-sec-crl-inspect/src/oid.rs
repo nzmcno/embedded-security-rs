@@ -133,6 +133,9 @@ impl SignatureAlgorithm {
     /// `true` for algorithms built on MD2, MD5 or SHA-1, whose collision
     /// resistance is broken (RFC 6151 for MD5; SHA-1 deprecated for
     /// signatures, e.g. RFC 9155 in the TLS context).
+    ///
+    /// `false` for [`RsaPss`](Self::RsaPss) and [`Unknown`](Self::Unknown),
+    /// although their hash is not known.
     #[must_use]
     pub const fn uses_weak_hash(self) -> bool {
         matches!(

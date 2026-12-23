@@ -130,6 +130,10 @@ pub enum FindingKind {
     UnknownKeyAlgorithm,
     /// Certificate signed with an MD2/MD5/SHA-1 based algorithm.
     WeakSignatureHash(SignatureAlgorithm),
+    /// Certificate signed with RSASSA-PSS, whose hash is in parameters that
+    /// [`crate::CertificateFacts`] does not carry. It may be SHA-1, the
+    /// default (RFC 4055 §3.1).
+    SignatureHashNotEvaluated,
     /// Certificate signature algorithm not recognised.
     UnknownSignatureAlgorithm,
     /// Leaf has no subjectAltName.
@@ -199,6 +203,7 @@ impl FindingKind {
             | Self::UnknownNamedGroup(_)
             | Self::UnknownSignatureScheme(_)
             | Self::UnknownKeyAlgorithm
+            | Self::SignatureHashNotEvaluated
             | Self::UnknownSignatureAlgorithm
             | Self::InvalidReferenceHostname
             | Self::IpIdentityNotChecked => Severity::Info,
@@ -242,6 +247,7 @@ impl FindingKind {
             Self::WeakEcKey { .. } => "ec key smaller than policy minimum",
             Self::UnknownKeyAlgorithm => "unknown public key algorithm",
             Self::WeakSignatureHash(_) => "certificate signature uses a weak hash",
+            Self::SignatureHashNotEvaluated => "hash of rsassa-pss certificate signature not evaluated",
             Self::UnknownSignatureAlgorithm => "unknown certificate signature algorithm",
             Self::MissingSubjectAltName => "certificate has no subjectaltname",
             Self::HostnameMismatch => "certificate does not match expected hostname",

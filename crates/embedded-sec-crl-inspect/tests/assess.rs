@@ -304,6 +304,19 @@ fn signature_algorithms() {
 }
 
 #[test]
+fn signature_hash_that_cannot_be_told() {
+    for (oid, algorithm) in [
+        (OID_RSA_PSS, SignatureAlgorithm::RsaPss),
+        (OID_PRIVATE, SignatureAlgorithm::Unknown),
+    ] {
+        let mut spec = CrlSpec::clean();
+        spec.tbs_algorithm = alg(oid);
+        spec.outer_algorithm = alg(oid);
+        assert_eq!(findings(&spec), [Finding::SignatureHashUnknown(algorithm)]);
+    }
+}
+
+#[test]
 fn missing_crl_number_and_key_identifier() {
     let mut spec = CrlSpec::clean();
     spec.extensions = vec![aki()];

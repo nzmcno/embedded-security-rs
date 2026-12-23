@@ -4,6 +4,7 @@ use core::fmt;
 
 use crate::crl::{Crl, CrlVersion, DuplicateCheck};
 use crate::finding::{Finding, Findings};
+use crate::oid::SignatureAlgorithm;
 use crate::time::{is_future, is_past, CrlTime};
 
 /// Caller-supplied inputs for [`assess`]. `Debug` hides the issuer name.
@@ -138,6 +139,13 @@ pub fn assess(crl: &Crl<'_>, policy: &AssessPolicy<'_>) -> Findings {
     out.push_if(
         algorithm.uses_weak_hash(),
         Finding::WeakSignatureAlgorithm(algorithm),
+    );
+    out.push_if(
+        matches!(
+            algorithm,
+            SignatureAlgorithm::RsaPss | SignatureAlgorithm::Unknown
+        ),
+        Finding::SignatureHashUnknown(algorithm),
     );
 
     // The v1 format has no field for these two. The version finding covers it.

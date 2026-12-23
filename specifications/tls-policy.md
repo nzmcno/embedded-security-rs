@@ -125,8 +125,9 @@ bounded loops, conservative wildcard rules, explicit policy.
 3. `0x000A` 3DES → `TripleDesCipher`; `0x002F` → CBC-SHA1 advisory + no FS.
 4. TLS 1.3 suite with TLS 1.2 version → `ProtocolCipherMismatch`.
 5. RSA 1024 → `ShortRsaKey`.
-6. SHA-1 signature on a leaf → `WeakSignatureHash`; not reported for a
-   self-issued root.
+6. SHA-1 signature on a leaf → `WeakSignatureHash`; RSASSA-PSS →
+   `SignatureHashNotEvaluated` (Info), because its hash is not an input.
+   Neither is reported for a self-issued root.
 7. now > notAfter + skew → `Expired`; within skew → nothing.
 8. `*.example.test` matches `a.example.test`, not `a.b.example.test`,
    not `example.test`; `*.test` never matches.

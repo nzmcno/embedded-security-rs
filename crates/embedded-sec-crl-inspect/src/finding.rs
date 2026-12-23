@@ -99,6 +99,11 @@ pub enum Finding {
     SignatureAlgorithmMismatch,
     /// The CRL is signed with an MD2, MD5 or SHA-1 based algorithm.
     WeakSignatureAlgorithm(SignatureAlgorithm),
+    /// The hash function of the signature is not known to this crate: the
+    /// algorithm is unknown, or it is RSASSA-PSS, which names the hash in
+    /// parameters that are not decoded. It may be a broken one (SHA-1 is the
+    /// default of RSASSA-PSS, RFC 4055 §3.1).
+    SignatureHashUnknown(SignatureAlgorithm),
     /// CRL Number is absent (§5.2.3).
     CrlNumberMissing,
     /// Authority Key Identifier is absent or has no keyIdentifier (§5.2.1).
@@ -154,6 +159,7 @@ impl Finding {
             Self::IssuerMismatch => "CRL-ISSUER-MISMATCH",
             Self::SignatureAlgorithmMismatch => "CRL-SIGALG-MISMATCH",
             Self::WeakSignatureAlgorithm(_) => "CRL-WEAK-SIGNATURE-ALG",
+            Self::SignatureHashUnknown(_) => "CRL-SIGNATURE-HASH-UNKNOWN",
             Self::CrlNumberMissing => "CRL-NO-CRL-NUMBER",
             Self::KeyIdentifierMissing => "CRL-NO-KEY-ID",
             Self::TimeEncoding { .. } => "CRL-TIME-ENCODING",
@@ -194,7 +200,8 @@ impl Finding {
             | Self::TimeEncoding { .. }
             | Self::NonMinimalSerial { .. }
             | Self::UnknownReason { .. } => Severity::Low,
-            Self::DuplicateCheckIncomplete
+            Self::SignatureHashUnknown(_)
+            | Self::DuplicateCheckIncomplete
             | Self::DeltaCrl
             | Self::ScopedByIdp
             | Self::IndirectCrl => Severity::Info,
@@ -223,6 +230,7 @@ impl Finding {
             Self::IssuerMismatch => "crl issuer is not the expected issuer",
             Self::SignatureAlgorithmMismatch => "signature algorithm fields differ",
             Self::WeakSignatureAlgorithm(_) => "signature uses a broken hash function",
+            Self::SignatureHashUnknown(_) => "hash function of the signature is not known",
             Self::CrlNumberMissing => "crl number is missing",
             Self::KeyIdentifierMissing => "authority key identifier has no key identifier",
             Self::TimeEncoding { .. } => "generalizedtime used for a date before 2050",
@@ -306,7 +314,7 @@ mod tests {
     use std::vec::Vec;
 
     /// One value per variant.
-    fn every_kind() -> [Finding; 25] {
+    fn every_kind() -> [Finding; 26] {
         [
             Finding::Stale { next_update: 0, now: 1 },
             Finding::NextUpdateMissing,
@@ -324,6 +332,7 @@ mod tests {
             Finding::IssuerMismatch,
             Finding::SignatureAlgorithmMismatch,
             Finding::WeakSignatureAlgorithm(SignatureAlgorithm::Sha1WithRsa),
+            Finding::SignatureHashUnknown(SignatureAlgorithm::RsaPss),
             Finding::CrlNumberMissing,
             Finding::KeyIdentifierMissing,
             Finding::TimeEncoding { update_times: true, entries: 0 },
@@ -342,7 +351,7 @@ mod tests {
         assert!(codes.iter().all(|c| c.starts_with("CRL-")));
         codes.sort_unstable();
         codes.dedup();
-        assert_eq!(codes.len(), 25);
+        assert_eq!(codes.len(), 26);
     }
 
     #[test]
@@ -353,8 +362,8 @@ mod tests {
         for finding in every_kind() {
             list.push_if(true, finding);
         }
-        assert_eq!(list.len(), 25);
-        assert_eq!(list.iter().count(), 25);
+        assert_eq!(list.len(), 26);
+        assert_eq!(list.iter().count(), 26);
         assert_eq!(list.highest_severity(), Some(Severity::High));
         for _ in 0..MAX_FINDINGS {
             list.push_if(true, Finding::DeltaCrl);

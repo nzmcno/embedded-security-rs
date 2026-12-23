@@ -257,6 +257,8 @@ pub fn evaluate_certificate<const N: usize>(
             out.push(FindingKind::UnknownSignatureAlgorithm);
         } else if cert.signature_algorithm.has_weak_hash() {
             out.push(FindingKind::WeakSignatureHash(cert.signature_algorithm));
+        } else if cert.signature_algorithm == SignatureAlgorithm::RsaPss {
+            out.push(FindingKind::SignatureHashNotEvaluated);
         }
     }
 

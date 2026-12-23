@@ -186,6 +186,7 @@ are errors; policy problems are findings.
 | `CRL-ISSUER-MISMATCH` | issuer ≠ caller-supplied DER | High | §6.3.3 (caller policy) |
 | `CRL-SIGALG-MISMATCH` | inner ≠ outer algorithm | High | §5.1.1.2 |
 | `CRL-WEAK-SIGNATURE-ALG` | MD2, MD5 (High); SHA-1 (Medium) | High/Medium | RFC 6151, RFC 9155 context |
+| `CRL-SIGNATURE-HASH-UNKNOWN` | RSASSA-PSS or unknown algorithm | Info | RFC 4055 §3.1 |
 | `CRL-NO-CRL-NUMBER` | CRL Number absent, unless v1 without crlExtensions | Low | §5.2.3 |
 | `CRL-NO-KEY-ID` | AKI or its keyIdentifier absent, unless v1 without crlExtensions | Low | §5.2.1 |
 | `CRL-TIME-ENCODING` | GeneralizedTime for 1950–2049 | Low | §5.1.2.4, §5.1.2.6 |
