@@ -3815,6 +3815,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "dbus-policy-audit",
+      "package": "embedded-sec-dbus-policy-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of D-Bus bus configuration files (system.conf, system.d/*.conf) from the owner's device: who may own names, send to privileged services or listen to the messages of others, rules that open more than they name, addresses that listen on the network, anonymous logins, text that looks like a secret",
+      "source": "wave-16 gap: crates.io queries give clients, launchers and tools for a running bus, but none that judges the policy files",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-82",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "udev-rules-audit",
+      "package": "embedded-sec-udev-rules-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of udev rules files from the owner's device: device files that every user may read or write, sensitive devices given to a broad group, programs that a rule starts and values from a device that reach them, programs in writable places, rules that have no effect",
+      "source": "wave-16 gap: crates.io queries give programs that install or use rules, but none that reads and judges them",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-83",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
