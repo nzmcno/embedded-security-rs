@@ -729,3 +729,10 @@ stated, settings for certificates next to a library that ignores them, and advic
 stopped updates from hawkBit. The coordinator ran its text scans and read the whole diff. Nothing was compiled or run. The
 reviewer wrote one search script into its scratch folder with a here-document, against its instructions; no file of the
 repository was touched that way. 87 integration tests now.
+
+agent-88 wrote pam-config-audit (67 codes): it follows the `auth` and `account` stacks with all includes and reports ways to a
+yes on which nothing was checked. The coordinator ran its text scans and read all source files except the unit tests in them
+and the end of `options.rs`, the shared test code and the tests with whole sets of files, and traced four of those by hand.
+The other test files were not read. No error was found. Nothing was compiled or run. reviewer-88 reviews the package, above
+all the argument in `docs/design.md` that no way is missed, and the table of modules, of which 15 are classed from general
+knowledge.

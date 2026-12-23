@@ -3940,17 +3940,37 @@
       "priority": "P2",
       "scope": "Audit of the text of PAM service files (pam.d, pam.conf) from the owner's device: stacks that let everybody in, control words that skip a later check, empty passwords, missing limits for failed attempts, old hash schemes, modules that run programs or come from writable places, services without a file",
       "source": "wave-17 gap: account-file-audit names PAM as unchecked; crates.io queries for pam.d give nothing that reads and judges service files",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/sootmark-persistence",
+        "https://github.com/Sootmark/persistence",
+        "https://crates.io/crates/pledgeshield",
+        "https://crates.io/crates/u2secure",
+        "https://github.com/jupyterj0nes/etcdump",
+        "https://github.com/kanidm/pam_tester"
+      ],
+      "gap": "No crate found that follows a whole PAM stack with its includes and reports ways to a yes without a check. sootmark-persistence splits and marks single lines and needs std; the pam crates are bindings to libpam.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-88",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-pam-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "905f92ddc6096c2b2e54a2d52e09e63123c6aeb30dcd9be7e7540777ac4dd136"
     },
     {
       "id": "wpa-supplicant-config-audit",

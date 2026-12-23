@@ -1801,6 +1801,24 @@
       }
     },
     {
+      "name": "embedded-sec-pam-config-audit",
+      "capability": "pam-config-audit",
+      "path": "crates/embedded-sec-pam-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-pam-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "905f92ddc6096c2b2e54a2d52e09e63123c6aeb30dcd9be7e7540777ac4dd136",
+      "files": 36,
+      "tests": "42 unit, 59 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 42,
+        "tests": 59
+      }
+    },
+    {
       "name": "embedded-sec-partition-inspect",
       "capability": "partition-inspect",
       "path": "crates/embedded-sec-partition-inspect",

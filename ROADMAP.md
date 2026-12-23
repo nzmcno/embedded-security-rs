@@ -30,7 +30,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6q | More kernel arguments in uboot-env-audit, device-tree-audit and kernel-config-audit (agent 84) | PUSHED_UNVERIFIED, review 83 done |
 | 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | PUSHED_UNVERIFIED, review 84 done |
 | 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | PUSHED_UNVERIFIED, review 87 done |
-| 6s | Wave 17 gaps (agents 87–88): sudoers-audit, pam-config-audit | IN PROGRESS |
+| 6s | Wave 17 gaps (agents 87–88): sudoers-audit (in progress), pam-config-audit (pushed, review 88 running) | IN PROGRESS |
 | 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: agent 92 extends hostapd-config-audit), ipsec-config-audit | IN PROGRESS |
 | 6v | Wave 19 gaps (agents 93–94): mender-config-audit, package-source-audit | IN PROGRESS |
 | 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit, nfs-exports-audit | IN PROGRESS |
