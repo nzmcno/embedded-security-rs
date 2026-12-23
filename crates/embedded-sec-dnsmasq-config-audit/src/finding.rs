@@ -112,7 +112,7 @@ kinds! {
     RouterOutside "DMQ-RA-OUTSIDE" "router advertisements can be sent on an outside interface or address";
     DhcpAuthoritative "DMQ-DHCP-AUTHORITATIVE" "DHCP server acts as the only one on its networks";
     RelayReplies "DMQ-RELAY-REPLIES" "DHCP relay accepts replies from every interface";
-    LeasequeryOpen "DMQ-LEASEQUERY" "every DHCP relay may query the leases";
+    LeasequeryOpen "DMQ-LEASEQUERY" "DHCP relays at any address, or in a very large range, may query the leases";
     ClientNames "DMQ-CLIENT-NAMES" "DHCP clients choose their names in the DNS, also names like wpad";
     ClientRouting "DMQ-CLIENT-ROUTING" "DHCP gives clients a router, DNS server or proxy set by hand";
 
@@ -121,7 +121,7 @@ kinds! {
     RebindDomain "DMQ-REBIND-DOMAIN" "domains are exempt from the rebinding check";
     DnssecOff "DMQ-DNSSEC-OFF" "DNSSEC is not checked";
     DnssecProxy "DMQ-DNSSEC-PROXY" "DNSSEC result of the upstream server is passed on unchecked";
-    TrustAnchorMissing "DMQ-ANCHOR-MISSING" "DNSSEC has no usable trust anchor in the given text";
+    TrustAnchorMissing "DMQ-ANCHOR-MISSING" "DNSSEC has no usable trust anchor for the root in the given text";
     TrustAnchorOld "DMQ-ANCHOR-OLD" "root trust anchors do not include key 38696, which signs since October 2026";
     TrustAnchorNegative "DMQ-ANCHOR-NEGATIVE" "domain is exempt from DNSSEC";
     DnssecUnsigned "DMQ-DNSSEC-UNSIGNED" "unsigned answers are accepted without proof, forged ones too";

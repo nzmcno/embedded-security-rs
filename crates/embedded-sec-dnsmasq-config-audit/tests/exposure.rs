@@ -67,6 +67,8 @@ fn addresses() {
             ("listen-address=fe80::1%wan0", &["high DMQ-DNS-OUTSIDE 1:1"]),
             ("listen-address=10.0.0.9", &["medium DMQ-INTERFACE-UNKNOWN 1:1"]),
             ("listen-address=router", &["medium DMQ-VALUE-MALFORMED 1:1"]),
+            // No address at all.
+            ("listen-address=,", &["high DMQ-DNS-EVERYWHERE -"]),
             // The manual and the changelog disagree, so this is no excuse.
             (
                 "listen-address=198.51.100.7\nexcept-interface=wan0",
@@ -94,11 +96,38 @@ fn local_service() {
                 "local-service\ninterface=wan0",
                 &["low DMQ-LOCAL-SERVICE-OFF 1:1", "high DMQ-DNS-OUTSIDE 1:2"],
             ),
+            // The empty option limits nothing, but it can switch `local-service` off.
+            (
+                "local-service\nexcept-interface=",
+                &[
+                    "medium DMQ-VALUE-MISSING 1:2",
+                    "low DMQ-LOCAL-SERVICE-OFF 1:1",
+                    "high DMQ-DNS-EVERYWHERE -",
+                ],
+            ),
         ],
     );
     let unknown = Policy::new(&["wan0"], &[]);
     let expected: &[&str] = &["info DMQ-OPTION-VERSION 1:1"];
     check(OPEN, &unknown, &[("local-service=host", expected)]);
+
+    // No interface is named as outside. That does not matter for DNS on this
+    // machine only, but it does for the subnets of all interfaces and for TFTP.
+    check(
+        OPEN,
+        &Policy::new(&[], &["br-lan"]).with_version(Version::new(2, 93)),
+        &[
+            ("local-service=host", &[]),
+            (
+                "local-service",
+                &["info DMQ-DNS-LOCAL-SUBNETS 1:1", "medium DMQ-INTERFACE-UNKNOWN -"],
+            ),
+            (
+                "local-service=host\nenable-tftp\ntftp-secure\ntftp-root=/srv/tftp",
+                &["medium DMQ-INTERFACE-UNKNOWN -", "low DMQ-TFTP-CONTENT 1:2"],
+            ),
+        ],
+    );
 
     let findings = run(&[OPEN, "local-service\ninterface=br-lan"], &POLICY);
     let related = findings

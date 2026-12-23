@@ -11,19 +11,24 @@ pub(crate) fn audit(files: &[&[u8]], report: &mut dyn Report) {
     for setting in settings(files) {
         match setting.name() {
             "dhcp-relay" => {
-                // After the local address: a server, an interface, or both.
+                // After the local address: a server, an interface, or both. `*`
+                // means every interface.
                 let names_interface = setting
                     .items()
                     .skip(1)
-                    .any(|item| item.cut(b'#').0.address().is_none());
+                    .any(|item| !item.is("*") && item.cut(b'#').0.address().is_none());
                 if !names_interface {
                     report.add(setting.finding(Severity::Low, FindingKind::RelayReplies));
                 }
             }
             "leasequery" => {
-                let prefix = setting.value.cut(b'/').1.and_then(Word::number);
-                if setting.value.is_empty() || prefix == Some(0) {
+                let (address, length) = setting.value.cut(b'/');
+                let prefix = length.map_or(Some(128), Word::number);
+                // No private network is larger than a /8.
+                if setting.value.is_empty() || prefix.is_some_and(|length| length < 8) {
                     report.add(setting.finding(Severity::Low, FindingKind::LeasequeryOpen));
+                } else if prefix.is_none() || address.address().is_none() {
+                    report.add(setting.finding(Severity::Medium, FindingKind::ValueMalformed));
                 }
             }
             "dhcp-option" | "dhcp-option-force" => {
@@ -62,8 +67,12 @@ fn sets_routing(setting: &Setting<'_>) -> bool {
             // A tag.
             continue;
         };
-        // Without a value, the option is not sent.
-        return is_routing && items.any(|value| !is_this_machine(value));
+        // Without a value, the option is not sent or is empty. A quoted line break is
+        // the usual way to send an empty proxy setting (252).
+        return is_routing
+            && items.any(|value| {
+                !is_this_machine(value) && !value.bytes().all(|byte| byte.is_ascii_whitespace())
+            });
     }
     false
 }

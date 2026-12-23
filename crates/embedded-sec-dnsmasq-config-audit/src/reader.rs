@@ -83,6 +83,8 @@ fn is_used(entry: &Entry, value: Word<'_>) -> bool {
 /// First place of every option.
 pub(crate) struct Seen {
     first: [Option<Place>; options::COUNT],
+    /// First option of [`options::LIMITS`] without a value.
+    empty_limit: Option<Place>,
 }
 
 impl Seen {
@@ -100,6 +102,12 @@ impl Seen {
     /// First of these options, in the order of `names`.
     pub(crate) fn any(&self, names: &[&str]) -> Option<Place> {
         names.iter().find_map(|name| self.place(name))
+    }
+
+    /// What switches `local-service` off. A line without a value does not limit
+    /// anything, but it can still count as given.
+    pub(crate) fn limit(&self) -> Option<Place> {
+        self.any(&options::LIMITS).or(self.empty_limit)
     }
 
     /// Reports a finding about an option at its first place, if it is there.
@@ -130,6 +138,7 @@ impl Seen {
 pub(crate) fn check(files: &[&[u8]], policy: &Policy<'_>, report: &mut dyn Report) -> Seen {
     let mut seen = Seen {
         first: [None; options::COUNT],
+        empty_limit: None,
     };
     let mut nul = Tally::NONE;
     let mut carriage_return = Tally::NONE;
@@ -215,6 +224,9 @@ fn check_line(
         }
         Form::Value | Form::Number if value.is_empty() => {
             report.add(setting.finding(Severity::Medium, FindingKind::ValueMissing));
+            if options::LIMITS.contains(&entry.name) {
+                seen.empty_limit = seen.empty_limit.or(Some(place));
+            }
         }
         Form::Number if value.number().is_none() => {
             report.add(setting.finding(Severity::Medium, FindingKind::ValueMalformed));

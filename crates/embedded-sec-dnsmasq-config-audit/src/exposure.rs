@@ -9,8 +9,16 @@ use crate::text::Word;
 /// Names that are kept from each kind of exception.
 const MAX_NAMES: usize = 16;
 
-/// Options that switch `local-service` off.
-const LIMITS: [&str; 4] = ["interface", "except-interface", "listen-address", "auth-server"];
+/// Whom `local-service` lets ask.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LocalService {
+    /// Everybody. It is missing or has no effect.
+    Off,
+    /// The subnets of all interfaces.
+    Subnets,
+    /// This machine.
+    Host,
+}
 
 /// What an exception is about.
 #[derive(Clone, Copy, Default)]
@@ -239,7 +247,9 @@ impl<'a> Audit<'a> {
     /// Judges `interface`, or that it is missing.
     fn listeners(&mut self, seen: &Seen, report: &mut dyn Report) {
         let mut everything = None;
-        let mut is_limited = seen.has("listen-address");
+        // Commas alone do not limit anything.
+        let mut is_limited = named(self.files, "listen-address")
+            .any(|setting| setting.items().next().is_some());
         for setting in named(self.files, "interface") {
             for item in setting.items() {
                 is_limited = true;
@@ -255,7 +265,7 @@ impl<'a> Audit<'a> {
             }
         }
         let serves_all = everything.is_some() || !is_limited;
-        let is_local = self.local_service(seen, report);
+        let local_service = self.local_service(seen, report);
 
         let mut names_outside = false;
         let mut is_open = false;
@@ -279,12 +289,16 @@ impl<'a> Audit<'a> {
         if !serves_all {
             return;
         }
-        if !names_outside {
+        // `local-service=host` is about DNS only.
+        let is_host_only = local_service == LocalService::Host
+            && self.tftp.is_none()
+            && self.ranges.is_empty();
+        if !names_outside && !is_host_only {
             // Whether one of them is outside is not known.
             let kind = FindingKind::InterfaceUnknown;
             report.add(Finding::new(Severity::Medium, kind).at(everything));
         }
-        if is_local {
+        if local_service != LocalService::Off {
             return;
         }
         if self.excluded.is_empty() && (is_open || !names_outside) {
@@ -324,10 +338,10 @@ impl<'a> Audit<'a> {
         is_open
     }
 
-    /// Judges `local-service`. `true` if it limits who gets an answer.
-    fn local_service(&self, seen: &Seen, report: &mut dyn Report) -> bool {
+    /// Judges `local-service`.
+    fn local_service(&self, seen: &Seen, report: &mut dyn Report) -> LocalService {
         let Some(place) = seen.place("local-service") else {
-            return false;
+            return LocalService::Off;
         };
         let mut is_local = true;
         let mut is_host = true;
@@ -347,23 +361,29 @@ impl<'a> Audit<'a> {
                 report.add(setting.finding(Severity::Medium, FindingKind::ValueMalformed));
             }
         }
-        if let Some(limit) = seen.any(&LIMITS) {
+        if let Some(limit) = seen.limit() {
             report.add(
                 Finding::new(Severity::Low, FindingKind::LocalServiceOff)
                     .at(Some(place))
                     .option("local-service")
                     .related(Some(limit)),
             );
-            return false;
+            return LocalService::Off;
         }
-        if is_local && !is_host && self.dns {
+        if !is_local {
+            return LocalService::Off;
+        }
+        if is_host {
+            return LocalService::Host;
+        }
+        if self.dns {
             report.add(
                 Finding::new(Severity::Info, FindingKind::DnsLocalSubnets)
                     .at(Some(place))
                     .option("local-service"),
             );
         }
-        is_local
+        LocalService::Subnets
     }
 
     /// Judges `listen-address`. `except-interface` is no excuse: the manual and the

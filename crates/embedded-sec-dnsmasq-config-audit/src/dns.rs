@@ -8,6 +8,10 @@ use crate::text::Word;
 /// Tag of the key that signs the root zone since 2026-10-11 (KSK-2024, IANA).
 const ROOT_KEY: u32 = 38_696;
 
+/// Tags of all root keys that IANA has published. An anchor with another one lets
+/// its owner sign everything.
+const ROOT_KEYS: [u32; 3] = [19_036, 20_326, ROOT_KEY];
+
 /// Smallest cache that DNSSEC allows, the default size.
 const DNSSEC_CACHE: u32 = 150;
 
@@ -134,18 +138,19 @@ fn read_anchor(setting: &Setting<'_>) -> Anchor {
 }
 
 fn anchors(files: &[&[u8]], seen: &Seen, report: &mut dyn Report) {
-    let mut has_anchor = false;
     let mut root = None;
     let mut has_root_key = false;
     for setting in named(files, "trust-anchor") {
         let (domain, _) = setting.value.cut(b',');
         let is_root = domain.is(".") || domain.is_empty();
         match read_anchor(&setting) {
+            // An anchor for another domain says nothing about all the others.
+            Anchor::Digest(_) if !is_root => {}
             Anchor::Digest(tag) => {
-                has_anchor = true;
-                if is_root {
-                    root = root.or(Some(setting.place));
-                    has_root_key |= tag == ROOT_KEY;
+                root = root.or(Some(setting.place));
+                has_root_key |= tag == ROOT_KEY;
+                if !ROOT_KEYS.contains(&tag) {
+                    report.add(setting.finding(Severity::Medium, FindingKind::ValueMalformed));
                 }
             }
             Anchor::Negative => {
@@ -161,7 +166,7 @@ fn anchors(files: &[&[u8]], seen: &Seen, report: &mut dyn Report) {
             }
         }
     }
-    if !has_anchor {
+    if root.is_none() {
         report.add(
             Finding::new(Severity::Medium, FindingKind::TrustAnchorMissing)
                 .at(seen.place("dnssec"))

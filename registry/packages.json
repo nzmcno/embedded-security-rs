@@ -733,6 +733,12 @@
       "test_functions": {
         "src": 22,
         "tests": 38
+      },
+      "independent_review": {
+        "reviewer": "reviewer-72",
+        "definite_errors_fixed": "0 compile; 10 behaviour (local-service next to an empty limit, listen-address without an address, false alarm for local-service=host, root anchors with an unknown key tag or missing, empty user and group, paths to /tmp, dhcp-relay with *, leasequery ranges, empty proxy option)",
+        "compile_confidence_estimate": "high (estimate)",
+        "report": "reports/reviewer-72.md"
       }
     },
     {

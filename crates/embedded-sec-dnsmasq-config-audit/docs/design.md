@@ -22,6 +22,7 @@
 - **The texts are read again for each question** instead of being stored. Only exceptions (`except-interface` and similar) are kept, because they can follow later. This costs time, not memory; such files are short, except for long lists of blocked names.
 - **One table for all options**, also for those that are not judged. Only so can an unknown option be told from an irrelevant one.
 - **Every value of a repeated option is judged**, since the manual does not say which one counts. DNS counts as off only if every `port` is 0.
+- **A line without a value never counts as protection.** It limits nothing, but the manual does not say whether it still switches `local-service` off. The worse case is assumed.
 - **Missing options are judged**, since the open settings are the defaults. An empty file is not clean.
 - **An outside pattern and an `interface` line are compared by overlap.** The narrower of the two is then compared with the exceptions. An exception has to cover it completely.
 - **`except-interface` does not excuse a listed address**, because manual and changelog contradict each other.

@@ -89,7 +89,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `DMQ-OPTION-DASHES`, `DMQ-OPTION-COMMAND` | Medium | `--name` or `-x`; `help`, `test`, `version` |
 | `DMQ-OPTION-VERSION` | Medium; Info without a version | option is newer than the version of the policy, or than 2.80 |
 | `DMQ-OPTION-REPEATED` | Medium | see [Repeated options](#repeated-options) |
-| `DMQ-VALUE-MISSING`, `DMQ-VALUE-UNEXPECTED`, `DMQ-VALUE-MALFORMED` | Medium | judged as not set; judged as set; not judged. DHCP ranges without an address count as open |
+| `DMQ-VALUE-MISSING`, `DMQ-VALUE-UNEXPECTED`, `DMQ-VALUE-MALFORMED` | Medium | judged as not set, but an empty `interface`, `except-interface`, `listen-address` or `auth-server` switches `local-service` off; judged as set; not judged. DHCP ranges without an address count as open. A root `trust-anchor` with a key tag that IANA has never published is malformed, too |
 | `DMQ-TOO-MANY-NAMES` | High | more than 16 names in `except-interface`, in `no-dhcp-interface` with its variants, or in `auth-server` |
 | `DMQ-INCLUDE` | High; Medium for `servers-file`; Info with `with_all_files` | `conf-file`, `conf-dir`, `conf-script`, `servers-file` |
 | `DMQ-DATA-FILE` | Low | `addn-hosts`, `hostsdir`, `dhcp-hostsfile`, `dhcp-hostsdir`, `dhcp-optsfile`, `dhcp-optsdir`, `read-ethers` |
@@ -106,13 +106,13 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `DMQ-DNS-OUTSIDE` | High; Low with a firewall | an outside interface or address is served |
 | `DMQ-DNS-LOCAL-SUBNETS` | Info | `local-service` is in effect. It also answers neighbours in the outside subnet |
 | `DMQ-ALL-BUT-EXCLUDED` | Low | everything is served except what is named. A new interface is served at once |
-| `DMQ-INTERFACE-UNKNOWN` | Medium | a served interface or address is not in the policy, or the policy names no outside interface |
+| `DMQ-INTERFACE-UNKNOWN` | Medium | a served interface or address is not in the policy, or the policy names no outside interface. Not with `local-service=host`, unless TFTP or a `dhcp-range` is there |
 | `DMQ-LOCAL-SERVICE-OFF` | Low | `local-service` next to `interface`, `except-interface`, `listen-address` or `auth-server` |
 | `DMQ-AUTH-SERVER`, `DMQ-ZONE-TRANSFER` | Info, Low | `auth-server`; `auth-sec-servers` without `auth-peer` |
 | `DMQ-DHCP-OUTSIDE`, `DMQ-RA-OUTSIDE` | Medium | DHCP or router advertisements where an outside interface is served |
 | `DMQ-DHCP-AUTHORITATIVE` | Info; Medium if DHCP is open outside | `dhcp-authoritative` |
-| `DMQ-RELAY-REPLIES` | Low | `dhcp-relay` without an interface |
-| `DMQ-LEASEQUERY` | Low | `leasequery` without an address |
+| `DMQ-RELAY-REPLIES` | Low | `dhcp-relay` without an interface, or with `*` |
+| `DMQ-LEASEQUERY` | Low | `leasequery` without an address, or with a prefix shorter than /8 |
 | `DMQ-CLIENT-NAMES` | Low; Info if limited by tags | DHCP without `dhcp-ignore-names` |
 | `DMQ-CLIENT-ROUTING` | Info | `dhcp-option` sets router, DNS server, static routes or proxy to another machine |
 
@@ -127,7 +127,7 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `DMQ-REBIND-DOMAIN` | Info; Medium for a top-level domain | `rebind-domain-ok` |
 | `DMQ-DNSSEC-OFF` | Info | no `dnssec` |
 | `DMQ-DNSSEC-PROXY` | Medium; Low with `dnssec` | `proxy-dnssec`: worth as much as the way to the upstream server |
-| `DMQ-ANCHOR-MISSING`, `DMQ-ANCHOR-OLD` | Medium | no complete `trust-anchor`; root anchors without key 38696 |
+| `DMQ-ANCHOR-MISSING`, `DMQ-ANCHOR-OLD` | Medium | no complete `trust-anchor` for the root; root anchors without key 38696 |
 | `DMQ-ANCHOR-NEGATIVE` | Low; Medium for the root or a top-level domain | `trust-anchor` with a name only |
 | `DMQ-DNSSEC-UNSIGNED` | Medium | `dnssec-check-unsigned=no`, or missing in versions before 2.80 |
 | `DMQ-DNSSEC-NO-TIME`, `DMQ-DNSSEC-DEBUG`, `DMQ-DNSSEC-CACHE` | Low, Medium, Medium | `dnssec-no-timecheck`; `dnssec-debug`; `cache-size` below 150 |
@@ -159,7 +159,7 @@ A redirected name is a hint, not proof of an attack. The line number leads to it
 | `DMQ-SCRIPT-ROOT`, `DMQ-SCRIPT` | Medium, Info | `dhcp-script` or `dhcp-luascript` as root, which is the default; with another `dhcp-scriptuser` |
 | `DMQ-PROGRAM-REPLACEABLE` | High | program below `/tmp`, `/var/tmp`, `/dev/shm`, or a path with `..` |
 | `DMQ-CONF-SCRIPT` | Medium | `conf-script` |
-| `DMQ-RUNS-AS-ROOT` | Medium; Low for `group` | `user` or `group` is `root` or 0; `no-daemon` |
+| `DMQ-RUNS-AS-ROOT` | Medium; Low for `group` | `user` or `group` is `root`, 0 or empty; `no-daemon` |
 | `DMQ-DUMPFILE` | Medium | `dumpfile` |
 | `DMQ-LOG-QUERIES`, `DMQ-LOG-DHCP` | Info | `log-queries`, `log-dhcp`. Log data about persons; frequent writing wears out flash |
 
@@ -179,6 +179,12 @@ A redirected name is a hint, not proof of an attack. The line number leads to it
 
 ## Limitations
 
+- **A result without High or Medium findings does not mean that the router is safe.** It covers only the texts you supplied and only what is listed above.
+- Distributions may build dnsmasq with other defaults, start it with options of their own or generate the file. OpenWrt generates it from `/etc/config/dhcp`: audit the generated file, not only your own additions.
+- For options that are allowed only once, the manual says that the configuration file wins over the command line. This crate does not know which text is the command line. It judges every value.
+- Only the key tag and the length of a root `trust-anchor` are checked. Compare the digest with the one that IANA publishes.
+- A `dhcp-relay` or `dhcp-split-relay` that listens on an outside address is not reported.
+- Domains such as `co.uk`, under which others register names, are not recognised as broad.
 - **Tags are not evaluated.** An option with `tag:` is judged as if it always applied. `dhcp-ignore=tag:!known` does not lower a finding.
 - The manual says that `except-interface` wins over everything, the changelog of 2.67 that `listen-address` wins. A listed address is judged without regard to `except-interface`.
 - `bind-interfaces` and `bind-dynamic` give no finding: they decide how sockets are bound, not who gets an answer. Without them, a list of sockets shows port 53 on all addresses even if `interface` is set.
@@ -209,7 +215,7 @@ The texts have to be in memory as a whole.
 
 ## Reused and new
 
-No existing crate was found that judges `dnsmasq.conf`. `dnsmasq-conf` 0.0.0 parses it by its description; `adnix` writes such files. Everything here is new. dnsmasq is under the GPL: only facts from its manual page and changelog were used, neither its source code nor its example configuration was opened, and no text was copied. See `../../specifications/dnsmasq-config-audit.md`.
+No existing crate was found that judges `dnsmasq.conf`. `dnsmasq-conf` 0.0.0 parses it by its description; `adnix` writes such files. Everything here is new. dnsmasq is under the GPL: only facts from its manual page and changelog were used, and no text was copied. Its source code was not opened. The author did not open the example configuration; the reviewer compared facts with it on 2026-12-23. See `../../specifications/dnsmasq-config-audit.md`.
 
 ## Validation
 

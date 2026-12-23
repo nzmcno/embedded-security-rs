@@ -18,9 +18,17 @@ fn dhcp() {
             ("dhcp-relay=192.168.1.1,192.0.2.5", &["low DMQ-RELAY-REPLIES 1:1"]),
             ("dhcp-relay=192.168.1.1,192.0.2.5#1067,eth1", &[]),
             ("dhcp-relay=192.168.1.1,eth1", &[]),
+            // This names no interface.
+            ("dhcp-relay=192.168.1.1,192.0.2.5,*", &["low DMQ-RELAY-REPLIES 1:1"]),
             ("leasequery", &["low DMQ-LEASEQUERY 1:1"]),
             ("leasequery=0.0.0.0/0", &["low DMQ-LEASEQUERY 1:1"]),
+            // Half of all addresses.
+            ("leasequery=128.0.0.0/1", &["low DMQ-LEASEQUERY 1:1"]),
+            ("leasequery=10.0.0.0/7", &["low DMQ-LEASEQUERY 1:1"]),
+            ("leasequery=10.0.0.0/8", &[]),
             ("leasequery=192.0.2.5", &[]),
+            ("leasequery=any", &["medium DMQ-VALUE-MALFORMED 1:1"]),
+            ("leasequery=10.0.0.0/x", &["medium DMQ-VALUE-MALFORMED 1:1"]),
         ],
     );
 }
@@ -44,6 +52,7 @@ fn options_for_clients() {
         "dhcp-option=option6:23,[::],[fe80::]",
         "dhcp-option=option:ntp-server,192.168.1.2",
         "dhcp-option=vendor:PXEClient,6,192.168.1.2",
+        "dhcp-option=252,\"\\n\"",
     ] {
         check(LAN, &POLICY, &[(text, &[])]);
     }
@@ -181,6 +190,10 @@ fn programs_and_rights() {
                 &["high DMQ-PROGRAM-REPLACEABLE 1:1", "info DMQ-SCRIPT 1:1"],
             ),
             (
+                "dhcp-script=//var/./tmp/lease\ndhcp-scriptuser=nobody",
+                &["high DMQ-PROGRAM-REPLACEABLE 1:1", "info DMQ-SCRIPT 1:1"],
+            ),
+            (
                 "conf-script=/usr/sbin/names /tmp/names.gz",
                 &["medium DMQ-CONF-SCRIPT 1:1", "high DMQ-INCLUDE 1:1"],
             ),
@@ -195,6 +208,18 @@ fn programs_and_rights() {
             ("user=nobody\ngroup=nogroup", &[]),
             ("user=0", &["medium DMQ-RUNS-AS-ROOT 1:1"]),
             ("group=root", &["low DMQ-RUNS-AS-ROOT 1:1"]),
+            // Without a value, the change is switched off.
+            ("user=", &["medium DMQ-RUNS-AS-ROOT 1:1"]),
+            ("group=", &["low DMQ-RUNS-AS-ROOT 1:1"]),
+            (
+                "enable-tftp\ntftp-secure\nuser=",
+                &[
+                    "high DMQ-TFTP-NO-ROOT 1:1",
+                    "medium DMQ-TFTP-AS-ROOT 1:1",
+                    "low DMQ-TFTP-CONTENT 1:1",
+                    "medium DMQ-RUNS-AS-ROOT 1:3",
+                ],
+            ),
             ("no-daemon", &["medium DMQ-RUNS-AS-ROOT 1:1"]),
             ("dumpfile=/var/log/packets", &["medium DMQ-DUMPFILE 1:1"]),
             ("log-queries=extra", &["info DMQ-LOG-QUERIES 1:1"]),

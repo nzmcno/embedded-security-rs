@@ -15,4 +15,6 @@ Documentation read, not copied. The addresses are in `../../specifications/dnsma
 
 Option names, defaults and the effect of options are taken from there as facts.
 
-**Not read:** source code and example configuration file of dnsmasq.
+The example configuration file (`dnsmasq.conf.example`) was not opened by the author. The reviewer compared facts with it on 2026-12-23. No text was taken from it.
+
+**Not read:** source code of dnsmasq.

@@ -53,7 +53,8 @@ Decision: **CREATE**. The gap is the audit.
 ## Sources
 
 dnsmasq is under the GPL (version 2 or 3). Only its manual page and its changelog
-were read. **Its source code and its example configuration file were not opened.**
+were read by the author. **Its source code was not opened.** The reviewer compared
+facts with the example configuration file on 2026-12-23.
 No text was copied.
 
 - **[MAN]** dnsmasq(8) of version 2.93 (Debian package 2.93-3),
@@ -78,13 +79,13 @@ used.
 |---|---|---|---|
 | Names | long options without the leading dashes, one per line | [MAN] | exact letter case. Leading dashes and unknown names: own findings, line not judged |
 | Comment | `#` at the start of a line or after white space | [OLD] 2.6 | the same, outside quotes |
-| White space | leading space is tolerated; spaces around commas are ignored | [OLD] 2.36, 2.39 | the same; also around `=` and at the end of a line |
+| White space | leading space is tolerated; spaces around commas are ignored; the manual and the example file show lines with blanks around `=` | [OLD] 2.36, 2.39, [MAN], example file | the same; also at the end of a line (assumption) |
 | Quotes | between `"`, the characters `, : . #` lose their meaning | [MAN] | the same. `/` still separates |
 | Escapes | `\\ \" \t \e \b \r \n`, only between quotes | [MAN] | the same; others: finding, taken literally |
 | Quote without end | not documented | | finding; the rest of the line counts as quoted |
-| No value where one belongs | in general switches the function off | [MAN] | finding, judged as not set. `conf-file=` and `pid-file=` without a finding |
+| No value where one belongs | in general switches the function off | [MAN] | finding, judged as not set. Only `local-service` counts as switched off by such a line of `interface`, `except-interface`, `listen-address` or `auth-server`. `user=` and `group=` count as root. `conf-file=` and `pid-file=` without a finding |
 | Value where none belongs | not documented | | finding; the option counts as set |
-| Repetition | "options which may only be specified once" exist, illegal repetition is an error | [MAN], [LOG] 2.43 | see below |
+| Repetition | "options which may only be specified once" exist, illegal repetition is an error. For them, the file wins over the command line | [MAN], [LOG] 2.43 | see below |
 | Unknown option | error; dnsmasq does not start | task, exit code 1 in [MAN] | finding |
 | NUL byte, UTF-16, byte order mark | not documented | | finding; lines with NUL and UTF-16 files are not judged |
 
@@ -194,7 +195,7 @@ None at run time. `proptest` for tests, `libfuzzer-sys` in the fuzz package. Fea
 ## Licensing rationale
 
 MIT OR Apache-2.0. Option names, defaults and effects are facts of dnsmasq's interface,
-taken from its manual page and changelog. No code or text of dnsmasq (GPL) is used.
+taken from its manual page and changelog and compared with its example file. No code or text of dnsmasq (GPL) is used.
 
 ## Threat model
 

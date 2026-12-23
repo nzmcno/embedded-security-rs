@@ -152,6 +152,9 @@ pub(crate) static TABLE: [Entry; COUNT] = [
     optional("tftp-unique-root", true, 0),
     optional("umbrella", true, 90),
     optional("use-stale-cache", true, 88),
+    // Without a value, the change to another user or group is off.
+    optional("group", true, 0),
+    optional("user", true, 0),
     number("cache-size", 0),
     number("dhcp-lease-max", 0),
     number("dns-forward-max", 0),
@@ -177,7 +180,6 @@ pub(crate) static TABLE: [Entry; COUNT] = [
     single("dnssec-timestamp", 73),
     single("dumpfile", 80),
     single("dumpmask", 80),
-    single("group", 0),
     single("local-ttl", 0),
     single("log-facility", 0),
     single("max-cache-ttl", 64),
@@ -186,7 +188,6 @@ pub(crate) static TABLE: [Entry; COUNT] = [
     single("mx-target", 0),
     single("neg-ttl", 0),
     single("tftp-port-range", 0),
-    single("user", 0),
     list("addn-hosts", 0),
     list("address", 0),
     list("alias", 0),
@@ -262,6 +263,10 @@ pub(crate) static TABLE: [Entry; COUNT] = [
     list("txt-record", 0),
 ];
 
+/// Options that switch `local-service` off.
+pub(crate) const LIMITS: [&str; 4] =
+    ["interface", "except-interface", "listen-address", "auth-server"];
+
 /// Options that do nothing unless one of the others is there.
 pub(crate) const NEEDS: [(&str, &[&str], Severity); 22] = [
     ("rebind-localhost-ok", &["stop-dns-rebind"], Severity::Low),
@@ -314,6 +319,9 @@ mod tests {
             for other in needed {
                 assert!(position(other.as_bytes()).is_some(), "{other}");
             }
+        }
+        for name in LIMITS {
+            assert!(position(name.as_bytes()).is_some(), "{name}");
         }
     }
 

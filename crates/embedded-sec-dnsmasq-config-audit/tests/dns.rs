@@ -42,8 +42,15 @@ fn dnssec() {
     let old = format!("trust-anchor=.,20326,8,2,{DIGEST}");
     let class = format!("trust-anchor=.,IN,38696,8,2,{DIGEST}");
     let short = format!("trust-anchor=.,38696,8,2,{}", &DIGEST[1..]);
+    let foreign = format!("trust-anchor=.,12345,8,2,{DIGEST}");
+    let island = format!("trust-anchor=a.example,12345,8,2,{DIGEST}");
     let text = |anchors: &[&str]| format!("dnssec\n{}", anchors.join("\n"));
-    let cases: [(String, &[&str]); 11] = [
+    let cases: [(String, &[&str]); 14] = [
+        // Not a key of IANA. The good one next to it does not make it harmless.
+        (text(&[&new, &foreign]), &["medium DMQ-VALUE-MALFORMED 1:3"]),
+        // Nothing for the root.
+        (text(&[&island]), &["medium DMQ-ANCHOR-MISSING 1:1"]),
+        (text(&[&new, &island]), &[]),
         (text(&[&new]), &[]),
         (text(&[&class]), &[]),
         (text(&[&old, &new]), &[]),

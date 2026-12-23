@@ -44,3 +44,28 @@ On a test machine of your own without a connection to other networks, with dnsma
 - `fuzz/fuzz_targets/audit.rs`: places, NUL bytes and counts.
 
 22 unit tests, 38 integration tests (4 of them property tests). Every finding code occurs in the expected results. All expected results were worked out by hand.
+
+## Static review (independent)
+
+Reviewer: reviewer-72. Date: 2026-12-23. Method: reading and tracing by hand. **Nothing was compiled or run.**
+
+Checked: all source files, tests, example, fuzz target, README, design, specification; borrows and closures at Rust 1.81; the 193 option names and their first versions against the manual pages of 2.80, 2.85, 2.90, 2.91 and 2.93 and the changelogs; the rules for comments, blanks, quotes, lists and repetition against the cited entries; root key tags against IANA; the wording against the manual, the changelogs and the example configuration file. The source code of dnsmasq was not opened.
+
+Fixed:
+
+1. `reader.rs`, `exposure.rs`: `local-service` counted as a protection next to an empty `interface=`, `except-interface=`, `listen-address=` or `auth-server=`. Whether dnsmasq switches it off then is not documented; the worse case is assumed.
+2. `exposure.rs`: `listen-address=,` counted as a limit, so that an open DNS server was silent.
+3. `exposure.rs`: false `DMQ-INTERFACE-UNKNOWN` with `local-service=host`, without DHCP and TFTP.
+4. `dns.rs`: a root anchor with a key tag that IANA has never published was silent next to a good one. An anchor for another domain hid that the root has none.
+5. `options.rs`, `system.rs`: empty `user=` and `group=` did not count as root. Paths such as `//tmp/./a` did not count as below `/tmp`.
+6. `dhcp.rs`: `dhcp-relay` with `*` counted as naming an interface; `leasequery=0.0.0.0/1` and malformed values were silent; an empty proxy setting (`252,"\n"`) was reported.
+7. README, specification, notices: the points above, more limitations, and who read the example configuration file.
+
+Open:
+
+1. Not documented, to be tried with the real program: empty values, quotes without an end, repeated single options, commas without a value.
+2. `dhcp-relay` and `dhcp-split-relay` on an outside address are not reported.
+3. The digest of a root anchor is not compared, only its key tag and length.
+4. Public suffixes with two labels (`co.uk`) are not recognised as broad.
+5. `stop-dns-rebind=no` counts as set. `DMQ-VALUE-UNEXPECTED`, Medium, is there in this case.
+6. The exact version that brought `local-service=host` was not found.

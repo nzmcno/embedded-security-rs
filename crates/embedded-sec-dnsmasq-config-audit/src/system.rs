@@ -5,11 +5,13 @@ use crate::policy::Policy;
 use crate::reader::{named, settings, Seen, Setting};
 use crate::text::Word;
 
-/// Directories in which every user can create files.
-const OPEN_DIRECTORIES: [&str; 3] = ["/tmp/", "/var/tmp/", "/dev/shm/"];
+/// Directories in which every user can create files, by the names on the way there.
+const OPEN_DIRECTORIES: [&[&str]; 3] = [&["tmp"], &["var", "tmp"], &["dev", "shm"]];
 
+/// Also `true` without a value: the manual says that a missing parameter switches
+/// the function off, here the change to another user or group.
 fn is_root(user: Word<'_>) -> bool {
-    user.is("root") || user.number() == Some(0)
+    user.is_empty() || user.is("root") || user.number() == Some(0)
 }
 
 /// Whether dnsmasq keeps root rights, by one of its options at least.
@@ -72,9 +74,19 @@ pub(crate) fn audit(files: &[&[u8]], policy: &Policy<'_>, seen: &Seen, report: &
 fn program(setting: &Setting<'_>, path: Word<'_>, report: &mut dyn Report) {
     let is_replaceable = OPEN_DIRECTORIES
         .iter()
-        .any(|directory| path.starts_with(directory))
+        .any(|directory| is_below(path, directory))
         || path.split(b'/').any(|part| part.is(".."));
     if is_replaceable {
         report.add(setting.finding(Severity::High, FindingKind::ProgramReplaceable));
     }
+}
+
+/// Whether the path leads through `directory`. `//tmp/./a` is below `/tmp`.
+fn is_below(path: Word<'_>, directory: &[&str]) -> bool {
+    let mut parts = path
+        .split(b'/')
+        .filter(|part| !part.is_empty() && !part.is("."));
+    directory
+        .iter()
+        .all(|name| parts.next().is_some_and(|part| part.is(name)))
 }
