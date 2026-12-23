@@ -91,8 +91,9 @@ fn an_empty_text() {
 
 #[test]
 fn too_much_work() {
-    // Each of the last three lines needs one walk over 3 MB, and 8 MB are allowed.
-    let comment = format!("#{}\n", "x".repeat(3_000_000));
+    // 8 MB are allowed. Each line needs a walk over 2 MB to look for an earlier one, and
+    // the first line another one for the view `none`.
+    let comment = format!("#{}\n", "x".repeat(2_000_000));
     let line = |name: &str| format!("rocommunity {name} 127.0.0.1 .1.3.6.1.2\n");
     let two = format!("{comment}{}{}", line("a"), line("b"));
     let three = format!("{two}{}", line("c"));

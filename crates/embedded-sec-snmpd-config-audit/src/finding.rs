@@ -160,6 +160,14 @@ pub enum FindingKind {
     TrapNoPrivacy,
     /// Requests are passed on to another agent.
     Proxy,
+    /// The agent writes a value itself, at a time or after an event. The access lines
+    /// decide whether its internal user may do that.
+    InternalWrite,
+    /// A fixed value takes the place of what the agent would answer. Whoever reads it
+    /// does not see the real state.
+    Override,
+    /// The agent ends right after its start, so it answers nobody.
+    Quit,
 }
 
 impl FindingKind {
@@ -345,6 +353,15 @@ impl FindingKind {
                 "notifications without encryption",
             ),
             Self::Proxy => ("SNMPD-PROXY", "passes requests on to another agent"),
+            Self::InternalWrite => (
+                "SNMPD-INTERNAL-WRITE",
+                "the agent writes a value itself, at a time or after an event",
+            ),
+            Self::Override => (
+                "SNMPD-OVERRIDE",
+                "a fixed value takes the place of the real answer",
+            ),
+            Self::Quit => ("SNMPD-QUIT", "the agent ends right after its start"),
         }
     }
 }

@@ -20,6 +20,16 @@ fn user_lines() {
         ("rouser alice authPriv -V system", "low VIEW-UNDEFINED 3"),
         ("rouser alice priv -V system\nview system included .1.3.6.1.2.1.1", "info USER-READ 3"),
         ("rouser alice encrypted", "medium LINE-REFUSED 3"),
+        // The agent reads the quoted words a second time, one by one.
+        (
+            "rouser alice \"noauth prefix _all_ _all_ _all_\"",
+            "medium NOT-JUDGED 3, high USER-WRITE-NOAUTH 3, low WHOLE-TREE 3",
+        ),
+        // The second line writes into the entry of the first one.
+        (
+            "rouser alice noauth .1.3.6.1.2\nauthuser write alice priv .1.3.6.1.2",
+            "high USER-WRITE-NOAUTH 3>4, high USER-WRITE-NOAUTH 4",
+        ),
         ("rouser", "medium LINE-REFUSED 3"),
     ];
     for (lines, expected) in cases {

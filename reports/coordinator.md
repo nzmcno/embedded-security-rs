@@ -426,3 +426,12 @@ except the message table and all tests, traced most expected results by hand and
 one function signature was shortened. A text search with inline Python confirmed that no message
 contains a fragment that the redaction test forbids. Nothing was compiled or run. The author edited
 own files with inline Perl and Python replacements; no project code was run.
+
+Review 68 (snmpd-config-audit) found no compile error by reading and fixed 16 logic errors against
+net-snmp 5.9.5.2. The most serious were open accesses that the crate missed: an SNMPv3 user behind
+the model `any`, a `setaccess` line that writes into an earlier entry for everybody, and a view with
+the name `none`, which gives write access to every line for reading only. New codes:
+SNMPD-INTERNAL-WRITE, SNMPD-OVERRIDE, SNMPD-QUIT. The coordinator read the whole change and traced
+the new access tests. The reviewer ran one read-only Perl line over the downloaded net-snmp source
+to list its keywords; no project code was run. The registry had an outdated number of tests for
+rauc-config-audit after review 69; it is corrected here.

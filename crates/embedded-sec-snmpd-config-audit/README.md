@@ -21,6 +21,7 @@ The rules are those of net-snmp 5.9.5.2. Other agents, such as `mini_snmpd`, hav
 - **`rocommunity NAME` without a source means everybody**, the same as `default`.
 - **`rouser NAME` does not ask for encryption.** Without a level, `auth` is enough. Write `rouser NAME priv`.
 - **With no access line at all, the agent answers nobody.** That is a safe state.
+- **`none` is not a fixed word.** snmpd uses it as the name of the view for writing in every line that only reads. A line `view none included .1` would let all of them write.
 
 ## Before you change a configuration
 
@@ -96,7 +97,7 @@ The severities are this crate's own. High: access with too little proof, or a pa
 | `SNMPD-LINE-REFUSED` | Medium | snmpd logs an error, or skips the line silently, and runs on |
 | `SNMPD-KEYWORD-UNKNOWN` | Medium | not a keyword of 5.9.5.2. Not evaluated |
 | `SNMPD-WRONG-SECTION` | Medium | the keyword works only under `[snmp]`, or only outside of it |
-| `SNMPD-NOT-JUDGED` | Medium | the line can affect access and is not judged completely: longer than 1024 bytes, names that snmpd shortens or reads twice, unknown types, `certSecName`, `injectHandler`, sessions without version or level |
+| `SNMPD-NOT-JUDGED` | Medium | the line can affect access and is not judged completely: longer than 1024 bytes, words that snmpd shortens or reads twice, names that snmpd makes itself (`comm1`, `grpcomm1`, `viewComm1`, `viewUSM1`), unknown types, `certSecName`, `injectHandler`, `sourceFilterType`, `sourceFilterAddress`, `deliverByNotify`, `targetAddr`, `targetParams`, sessions without version or level or with `-Y` or a long option |
 | `SNMPD-INCLUDE` | High | `includeDir`, `includeFile` or `includeSearch`; the files are not evaluated |
 | `SNMPD-STORED-ACCESS` | High | `vacmView`, `vacmGroup`, `vacmAccess`, `vacmAuthAccess`: rules that the agent stored after changes over SNMP. Not evaluated |
 | `SNMPD-WORK-LIMIT` | High | too many connected lines for the size of the text; some were not evaluated |
@@ -108,7 +109,7 @@ The severities are this crate's own. High: access with too little proof, or a pa
 | `SNMPD-COMMUNITY-WRITE` | High; Medium if local | a community can write, by its own line or through a chain |
 | `SNMPD-COMMUNITY-READ` | Medium; Low if local | a community can read |
 | `SNMPD-COMMUNITY-PUBLISHED` | High, also for a host name; Medium for a network or single address; Low if local | the community with access is `public` or `private`, compared exactly as the agent does |
-| `SNMPD-SOURCE-EVERYONE` | Medium | no source, `default`, or a mask shorter than 8 bits (IPv6: 16, except private ranges) |
+| `SNMPD-SOURCE-EVERYONE` | Medium | no source, `default`, or a mask shorter than 8 bits (IPv6: 16, except private ranges), also behind a name such as `0/0` |
 | `SNMPD-SOURCE-HOST-NAME` | Medium | the source is a name, also `localhost`. It is resolved when the agent starts |
 | `SNMPD-SOURCE-NOBODY` | Low | `0.0.0.0` or `::` without a mask |
 | `SNMPD-SOURCE-DENIED` | Info | a source with `!` |
@@ -159,6 +160,9 @@ The severities are this crate's own. High: access with too little proof, or a pa
 | `SNMPD-PASS` | Medium | `pass`, `pass_persist` |
 | `SNMPD-CODE` | Medium | `perl`, `perlInitFile`, `dlmod` |
 | `SNMPD-PROXY` | Medium | `proxy` |
+| `SNMPD-INTERNAL-WRITE` | Medium | `setEvent`, `cron`, `at`, `repeat`, and their stored forms: the agent writes a value itself. The access lines decide whether its internal user may |
+| `SNMPD-OVERRIDE` | Low | `override`: a fixed value takes the place of the real answer. An unknown OID or type is not noticed |
+| `SNMPD-QUIT` | Medium | `quit yes`: the agent ends right after its start |
 | `SNMPD-TRAP-CLEAR-TEXT` | Low | `trapsink`, `trap2sink`, `informsink`, or `trapsess` with version 1 or 2c |
 | `SNMPD-TRAP-SHARES-COMMUNITY` | Medium | it sends a community that also stands in an access line. A sink without a community uses `public` |
 | `SNMPD-TRAP-NO-PRIVACY` | Low | `trapsess` with version 3 below `authPriv` |
@@ -191,15 +195,16 @@ About 3 KB of stack and 24 bytes per finding, more if the compiler copies the re
 - For repeated communities the first matching line counts. Every line is judged as if it were reached.
 - Contexts are ignored. Exclusions are not subtracted from a view.
 - Findings about communities stay if versions 1 and 2c are switched off.
-- `priv` for a user is judged by the access line. Whether the user exists and has keys is not compared.
+- `priv` for a user is judged by the access line. Whether the user exists and has keys is not compared. So `group NAME any SECNAME` also gives findings about an SNMPv3 user `SECNAME`. Write `v2c` instead of `any` if only a community is meant.
+- `setaccess`, `authaccess`, and `authuser` or `authgroup` with other types than `read` or `read,write` do not always make a new entry: snmpd may write the view into an earlier one, which can have a lower level. The crate takes the lowest level and the widest model of all earlier entries of the group that fit.
 
 **It can miss:**
 
-- A `group` line with the model `any` whose name also stands in a `com2sec` line is judged for the community only. An SNMPv3 user with the same name would have the access as well.
-- Names that snmpd makes for its own entries (`comm1`, `anonymousSecName001`), used in lines of your own.
+- What names that snmpd makes for its own entries open. `com2sec comm1 default NAME` gives `NAME` the access of the first short line, such as `rwcommunity`. The number counts the lines of all files, so the crate says `SNMPD-NOT-JUDGED` and does not follow it. Do not use such names.
 - `extend` before net-snmp 5.9: whoever could write could also change commands. Since 5.9 this is off by default. With an older version, take `SNMPD-COMMAND` together with any write access as High.
 - An OID by name, such as `mib-2`, counts as a part of the tree without being looked up.
-- `setEvent`, `monitor`, `sourceFilterType`, `override`, `logmatch` and other keywords that are known but not judged. For these only an empty line is noticed.
+- Mistakes in lines that have no finding of their own, such as `monitor`, `notificationEvent`, `logmatch`, `file`, `agentSecName`, `iquerySecName`, `disk`. They open no access, write no value and run no program. For these only an empty line is noticed.
+- Settings under `[snmp]` about certificates and SSH sockets, such as `trustCert` or `sshtosnmpsocketperms`.
 
 SHA-1 gives no finding. As HMAC it is not known to be broken, but prefer SHA-256 or longer if all your systems have it. How good a community or passphrase is, is not judged.
 

@@ -112,6 +112,11 @@ impl<'a> Group<'a> {
         }))
     }
 
+    /// `true` for a name that snmpd gives to the group of a community line.
+    pub fn is_made(self) -> bool {
+        matches!(self, Self::Named(name) if is_made(&name, "grpcomm"))
+    }
+
     pub fn same_as(self, other: Group<'_>) -> bool {
         !matches!(self, Self::Internal)
             && !matches!(other, Group::Internal)
@@ -183,6 +188,9 @@ pub(crate) struct Grant<'a> {
     pub level: Level,
     pub read: Option<ViewRef<'a>>,
     pub write: Option<ViewRef<'a>>,
+    /// If an earlier entry of the group admits these messages, snmpd writes the
+    /// views into that entry, with its model and level.
+    pub changes_earlier: bool,
 }
 
 /// A line of a view.
@@ -204,6 +212,46 @@ pub(crate) struct Entry<'a> {
     pub view: Option<View<'a>>,
     /// Something in the line is read in a way that is not followed here.
     pub is_unclear: bool,
+    /// The line uses a name that snmpd makes itself for a short line.
+    pub has_made_name: bool,
+}
+
+/// `true` for `prefix` and a number.
+fn is_made(name: &Word<'_>, prefix: &str) -> bool {
+    let number = name.after(prefix.len());
+    name.starts_with(prefix)
+        && !number.is_empty()
+        && number.bytes().all(|byte| byte.is_ascii_digit())
+}
+
+impl ViewRef<'_> {
+    /// `true` for a name that snmpd gives to the view of a short line.
+    pub fn is_made(self) -> bool {
+        matches!(self, Self::Named(name) if is_made_view(&name))
+    }
+}
+
+fn is_made_view(name: &Word<'_>) -> bool {
+    is_made(name, "viewComm") || is_made(name, "viewUSM")
+}
+
+impl Entry<'_> {
+    /// Looks for names such as `comm1`. The number counts the short lines, also
+    /// those in other files.
+    fn uses_made_name(&self) -> bool {
+        let is_made_name = |name: Word<'_>| is_made(&name, "comm");
+        self.community
+            .and_then(|community| community.security_name)
+            .is_some_and(is_made_name)
+            || self
+                .member
+                .is_some_and(|member| is_made_name(member.name) || member.group.is_made())
+            || self.grant.is_some_and(|grant| {
+                grant.group.is_made()
+                    || [grant.read, grant.write].into_iter().flatten().any(ViewRef::is_made)
+            })
+            || self.view.is_some_and(|view| is_made_view(&view.name))
+    }
 }
 
 /// All entries of a text with their lines.
@@ -222,12 +270,12 @@ pub(crate) fn parse(keyword: Vacm, rest: &[u8]) -> Option<Entry<'_>> {
         return None;
     }
     let mut words = Words::new(rest);
-    match keyword {
+    let mut entry = match keyword {
         Vacm::Community { family, writes } => {
             let rights = Rights {
                 read: true,
                 write: writes,
-                has_unknown: false,
+                ..Rights::default()
             };
             community_line(words, family, rights)
         }
@@ -244,7 +292,7 @@ pub(crate) fn parse(keyword: Vacm, rest: &[u8]) -> Option<Entry<'_>> {
             let rights = Rights {
                 read: true,
                 write: writes,
-                has_unknown: false,
+                ..Rights::default()
             };
             user_line(words, rights, false)
         }
@@ -257,7 +305,10 @@ pub(crate) fn parse(keyword: Vacm, rest: &[u8]) -> Option<Entry<'_>> {
             user_line(words, rights, true)
         }
         Vacm::View => view(rest),
-    }
+    }?;
+    entry.has_made_name = entry.uses_made_name();
+    entry.is_unclear |= entry.has_made_name;
+    Some(entry)
 }
 
 /// The types in front of an `auth...` line, such as `read,write`.
@@ -265,6 +316,8 @@ pub(crate) fn parse(keyword: Vacm, rest: &[u8]) -> Option<Entry<'_>> {
 struct Rights {
     read: bool,
     write: bool,
+    /// One of the types that are not judged, such as `notify`.
+    has_other: bool,
     has_unknown: bool,
 }
 
@@ -281,6 +334,7 @@ impl Rights {
             return Some(Self {
                 read: true,
                 write: true,
+                has_other: true,
                 has_unknown: true,
             });
         };
@@ -295,7 +349,8 @@ impl Rights {
         match name {
             "read" => self.read = true,
             "write" => self.write = true,
-            "notify" | "log" | "execute" | "net" | "" => {}
+            "notify" | "log" | "execute" | "net" => self.has_other = true,
+            "" => {}
             _ => self.has_unknown = true,
         }
     }
@@ -303,6 +358,30 @@ impl Rights {
     fn views(self, view: ViewRef<'_>) -> [Option<ViewRef<'_>>; 2] {
         [self.read.then_some(view), self.write.then_some(view)]
     }
+
+    /// `true` if snmpd makes one new `access` entry of a short line. For all other
+    /// types it changes entries like `setaccess`.
+    const fn is_plain(self) -> bool {
+        self.read && !self.has_other
+    }
+
+    /// The views of a short line. A line for reading only gets the view `none` for
+    /// writing, and that is a name like any other: a `view` line can fill it.
+    fn views_of_short_line(self, view: ViewRef<'_>) -> [Option<ViewRef<'_>>; 2] {
+        let [read, write] = self.views(view);
+        let none = self.is_plain().then_some(ViewRef::Named(Word::plain("none")));
+        [read, write.or(none)]
+    }
+}
+
+/// White space, which splits a word when snmpd reads it the second time.
+const BLANKS: &[u8] = b" \t\r\x0B\x0C";
+
+/// `true` if one of the words that snmpd puts into new lines falls apart there. Then
+/// it can stand for other fields, for example a lower level.
+fn has_split_word(words: &Words<'_>) -> bool {
+    // Source or level, `-V`, view or OID, context.
+    words.clone().take(4).any(|word| word.contains_any(BLANKS))
 }
 
 /// The OID or `-V VIEW` after a community or user. What follows is a context,
@@ -313,7 +392,10 @@ fn own_view<'a>(words: &mut Words<'a>) -> Option<ViewRef<'a>> {
     }
     if words.rest.starts_with(b"-V ") {
         words.next();
-        return words.next().map(ViewRef::Named);
+        return words
+            .next()
+            .filter(|name| !name.is_empty() && !name.is_longer_than(NAME_LEN))
+            .map(ViewRef::Named);
     }
     words.next().and_then(|oid| subtree(&oid)).map(ViewRef::Own)
 }
@@ -323,22 +405,29 @@ const REREAD: &[u8] = b" \t\r\x0B\x0C'\"\\#";
 
 fn community_line(mut words: Words<'_>, family: Family, rights: Rights) -> Option<Entry<'_>> {
     let mut word = words.next()?;
+    let mut is_split = false;
     if word.is("-v") {
         // The version. Both are judged the same.
-        words.next()?;
+        is_split = words.next()?.contains_any(BLANKS);
         word = words.next()?;
     }
+    is_split |= has_split_word(&words);
     let source_word = words.next();
     let source = match &source_word {
-        Some(source) => source_of(source, family),
-        None => Source::Everyone,
+        Some(source) if !is_split => source_of(source, family),
+        _ => Source::Everyone,
     };
     if source == Source::Refused || word.is_empty() || word.is("COMMUNITY") {
         return None;
     }
-    let [read, write] = rights.views(own_view(&mut words)?);
+    let [read, write] = if is_split {
+        [Some(ViewRef::Own(Extent::Whole)); 2]
+    } else {
+        rights.views_of_short_line(own_view(&mut words)?)
+    };
     // snmpd puts these words into a new line and reads that.
     let is_unclear = rights.has_unknown
+        || is_split
         || word.is_longer_than(COMMUNITY_LEN)
         || word.contains_any(b"'\\")
         || source_word.is_some_and(|source| source.contains_any(REREAD));
@@ -355,6 +444,7 @@ fn community_line(mut words: Words<'_>, family: Family, rights: Rights) -> Optio
             level: Level::NoAuth,
             read,
             write,
+            changes_earlier: false,
         }),
         is_unclear,
         ..Entry::default()
@@ -396,10 +486,11 @@ fn group(mut words: Words<'_>) -> Option<Entry<'_>> {
         return None;
     }
     Some(Entry {
+        // snmpd cuts both names.
         member: Some(Member {
-            name,
+            name: name.cut(NAME_LEN),
             model,
-            group: Group::Named(group),
+            group: Group::Named(group.cut(NAME_LEN)),
         }),
         is_unclear: name.is_longer_than(NAME_LEN) || group.is_longer_than(NAME_LEN),
         ..Entry::default()
@@ -410,30 +501,47 @@ fn group(mut words: Words<'_>) -> Option<Entry<'_>> {
 fn user_line(mut words: Words<'_>, rights: Rights, is_group: bool) -> Option<Entry<'_>> {
     let mut name = words.next()?;
     let mut model = Model::User;
+    let mut is_split = false;
     if name.is("-s") {
-        model = Model::read(&words.next()?)?;
+        let word = words.next()?;
+        is_split = word.contains_any(BLANKS);
+        model = if is_split { Model::Any } else { Model::read(&word)? };
         name = words.next()?;
     }
     if name.is_empty() {
         return None;
     }
+    is_split |= has_split_word(&words);
     // Without a level, authentication is enough.
     let level = match words.next() {
+        _ if is_split => Level::NoAuth,
         Some(level) => Level::read(&level)?,
         None => Level::Auth,
     };
-    let [read, write] = rights.views(own_view(&mut words)?);
+    let [read, write] = if is_split {
+        [Some(ViewRef::Own(Extent::Whole)); 2]
+    } else {
+        rights.views_of_short_line(own_view(&mut words)?)
+    };
     let group = if is_group { Group::Named(name) } else { Group::OfUser(name) };
+    // snmpd cuts the name in the group, but not the one of the user.
+    let member = Member {
+        name: name.cut(NAME_LEN),
+        model,
+        group,
+    };
     Some(Entry {
-        member: (!is_group).then_some(Member { name, model, group }),
+        member: (!is_group).then_some(member),
         grant: Some(Grant {
             group,
             model,
             level,
             read,
             write,
+            changes_earlier: !rights.is_plain(),
         }),
-        is_unclear: rights.has_unknown
+        is_unclear: is_split
+            || rights.has_unknown
             || name.is_longer_than(NAME_LEN)
             || name.contains_any(if is_group { REREAD } else { b"\"\\" }),
         ..Entry::default()
@@ -462,9 +570,8 @@ fn view_name<'a>(fields: &mut Fields<'a>) -> Option<ViewRef<'a>> {
 
 fn grant_entry<'a>(
     (group, model, level): (Word<'a>, Model, Level),
-    read: Option<ViewRef<'a>>,
-    write: Option<ViewRef<'a>>,
-    is_unclear: bool,
+    [read, write]: [Option<ViewRef<'a>>; 2],
+    changes_earlier: bool,
 ) -> Entry<'a> {
     Entry {
         grant: Some(Grant {
@@ -473,8 +580,8 @@ fn grant_entry<'a>(
             level,
             read,
             write,
+            changes_earlier,
         }),
-        is_unclear,
         ..Entry::default()
     }
 }
@@ -485,7 +592,7 @@ fn access(rest: &[u8]) -> Option<Entry<'_>> {
     let read = view_name(&mut fields)?;
     let write = view_name(&mut fields)?;
     view_name(&mut fields)?;
-    Some(grant_entry(head, Some(read), Some(write), false))
+    Some(grant_entry(head, [Some(read), Some(write)], false))
 }
 
 fn set_access(rest: &[u8]) -> Option<Entry<'_>> {
@@ -500,8 +607,7 @@ fn set_access(rest: &[u8]) -> Option<Entry<'_>> {
     if rights.has_unknown {
         return None;
     }
-    let [read, write] = rights.views(view);
-    Some(grant_entry(head, read, write, false))
+    Some(grant_entry(head, rights.views(view), true))
 }
 
 fn auth_access(mut words: Words<'_>) -> Option<Entry<'_>> {
@@ -525,8 +631,10 @@ fn auth_access(mut words: Words<'_>) -> Option<Entry<'_>> {
     if group.is_longer_than(NAME_LEN) {
         return None;
     }
-    let [read, write] = rights.views(view);
-    Some(grant_entry((group, model, level), read, write, rights.has_unknown))
+    Some(Entry {
+        is_unclear: rights.has_unknown,
+        ..grant_entry((group, model, level), rights.views(view), true)
+    })
 }
 
 fn view(rest: &[u8]) -> Option<Entry<'_>> {
@@ -560,11 +668,13 @@ fn has_wildcard(rest: &[u8]) -> Option<bool> {
         if part.is_empty() {
             continue;
         }
-        let digits = part.strip_prefix(b"0x").unwrap_or(part);
+        // A number with a sign is accepted too.
+        let number = part.strip_prefix(b"+").or(part.strip_prefix(b"-")).unwrap_or(part);
+        let digits = number.strip_prefix(b"0x").unwrap_or(number);
         if !digits.first().is_some_and(u8::is_ascii_hexdigit) {
             return None;
         }
-        has_wildcard |= !digits.eq_ignore_ascii_case(b"ff");
+        has_wildcard |= number.len() != part.len() || !digits.eq_ignore_ascii_case(b"ff");
         count += 1;
     }
     (count <= MASK_LEN).then_some(has_wildcard)
@@ -634,7 +744,7 @@ fn ipv4(text: &str) -> Source {
     let (is_denied, address, mask) = split_source(text);
     let mask = if mask.is_empty() {
         u32::MAX
-    } else if let Ok(len) = mask.trim_start().parse::<u32>() {
+    } else if let Ok(len) = mask.trim_start().parse::<i64>() {
         match len {
             0 => 0,
             1..=32 => u32::MAX << (32 - len),
@@ -650,6 +760,9 @@ fn ipv4(text: &str) -> Source {
             Source::Refused
         } else if is_denied {
             Source::Denied
+        } else if mask.count_ones() < 8 {
+            // Such as `0/0`: the name `0` is resolved to 0.0.0.0.
+            Source::Everyone
         } else {
             Source::HostName
         };
@@ -676,7 +789,7 @@ fn ipv6(text: &str) -> Source {
     let (is_denied, address, mask) = split_source(text);
     let mask = if mask.is_empty() {
         u128::MAX
-    } else if let Ok(len) = mask.trim_start().parse::<u32>() {
+    } else if let Ok(len) = mask.trim_start().parse::<i64>() {
         match len {
             0 => 0,
             1..=128 => u128::MAX << (128 - len),
@@ -694,6 +807,8 @@ fn ipv6(text: &str) -> Source {
             Source::OtherFamily
         } else if is_denied {
             Source::Denied
+        } else if mask.count_ones() < 16 {
+            Source::Everyone
         } else {
             Source::HostName
         };
@@ -757,6 +872,15 @@ mod tests {
             ("NETWORK/24", Family::V4, Source::Refused),
             ("2001:db8::1", Family::V4, Source::Refused),
             ("\"\"", Family::V4, Source::Refused),
+            // Names, and forms of 0.0.0.0 that the resolver accepts.
+            ("0/0", Family::V4, Source::Everyone),
+            ("0.0/0.0.0.0", Family::V4, Source::Everyone),
+            ("0/0", Family::V6, Source::Everyone),
+            ("!0/0", Family::V4, Source::Denied),
+            ("gateway/32", Family::V4, Source::HostName),
+            ("gateway/64", Family::V6, Source::HostName),
+            ("0.0.0.0/-0", Family::V4, Source::Everyone),
+            ("0.0.0.0/-1", Family::V4, Source::Refused),
             ("default", Family::V6, Source::Everyone),
             ("::/0", Family::V6, Source::Everyone),
             ("2000::/3", Family::V6, Source::Everyone),
@@ -805,6 +929,9 @@ mod tests {
         assert_eq!(has_wildcard(b""), Some(false));
         assert_eq!(has_wildcard(b" ff:FF.0xff"), Some(false));
         assert_eq!(has_wildcard(b" ff a0"), Some(true));
+        assert_eq!(has_wildcard(b" +80"), Some(true));
+        assert_eq!(has_wildcard(b" -1"), Some(true));
+        assert_eq!(has_wildcard(b" -"), None);
         assert_eq!(has_wildcard(b" # all"), None);
         assert_eq!(has_wildcard(b" xyz"), None);
         assert_eq!(has_wildcard(&b"ff ".repeat(MASK_LEN)), Some(false));
@@ -822,6 +949,77 @@ mod tests {
         assert!(Group::OfUser(word("a234567890123456789012345678x"))
             .same_as(Group::OfUser(word(long))));
         assert!(!Group::Internal.same_as(Group::Internal));
+    }
+
+    #[test]
+    fn names_that_snmpd_makes() {
+        let read = |keyword, rest: &'static str| parse(keyword, rest.as_bytes()).unwrap();
+        let user = Vacm::User { writes: false };
+        for (keyword, rest) in [
+            (Vacm::Com2sec(Family::V4), "comm1 default example"),
+            (Vacm::Group, "admins v2c comm12"),
+            (Vacm::Group, "grpcomm1 v2c ops"),
+            (Vacm::Access, "grpcomm1 \"\" any noauth exact all all none"),
+            (Vacm::Access, "admins \"\" any noauth exact viewComm1 none none"),
+            (Vacm::View, "viewUSM3 included .1"),
+            (user, "comm1 priv"),
+            (user, "alice priv -V viewUSM1"),
+        ] {
+            let entry = read(keyword, rest);
+            assert!(entry.has_made_name && entry.is_unclear, "{rest}");
+        }
+        for (keyword, rest) in [
+            (Vacm::Com2sec(Family::V4), "comm default example"),
+            (Vacm::Com2sec(Family::V4), "Comm1 default example"),
+            (Vacm::Group, "grpcomm1x v2c community1"),
+            (Vacm::View, "viewUSM included .1"),
+        ] {
+            assert!(!read(keyword, rest).has_made_name, "{rest}");
+        }
+    }
+
+    #[test]
+    fn cut_names() {
+        let long = "a2345678901234567890123456789012xyz";
+        let line = std::format!("{long} v2c {long}");
+        let entry = parse(Vacm::Group, line.as_bytes()).unwrap();
+        let member = entry.member.unwrap();
+        assert!(entry.is_unclear && member.name.is(&long[..32]));
+        assert!(member.group.same_as(Group::Named(word(&long[..32]))));
+    }
+
+    #[test]
+    fn words_that_fall_apart() {
+        let community = Vacm::Community {
+            family: Family::V4,
+            writes: false,
+        };
+        for (keyword, rest) in [
+            (Vacm::User { writes: false }, "alice \"noauth prefix _all_ _all_ _all_\""),
+            (Vacm::User { writes: false }, "alice priv \".1.3.6.1.2 00\""),
+            (community, "example 192.0.2.1 .1.3.6.1.2 \"a b\""),
+            (community, "example \"192.0.2.1 x\""),
+        ] {
+            let entry = parse(keyword, rest.as_bytes()).unwrap();
+            let grant = entry.grant.unwrap();
+            assert!(entry.is_unclear && grant.level == Level::NoAuth, "{rest}");
+            assert!(matches!(grant.write, Some(ViewRef::Own(Extent::Whole))), "{rest}");
+            assert!(entry.community.map_or(true, |one| one.source == Source::Everyone));
+        }
+    }
+
+    #[test]
+    fn write_views_of_lines_for_reading() {
+        let write = |keyword, rest: &'static str| {
+            parse(keyword, rest.as_bytes()).unwrap().grant.unwrap().write
+        };
+        let is_none = |view: Option<ViewRef<'_>>| {
+            matches!(view, Some(ViewRef::Named(name)) if name.is("none"))
+        };
+        assert!(is_none(write(Vacm::User { writes: false }, "alice")));
+        assert!(is_none(write(Vacm::AuthUser, "read alice")));
+        assert!(write(Vacm::AuthUser, "read,notify alice").is_none());
+        assert!(write(Vacm::AuthAccess, "read admins all").is_none());
     }
 
     #[test]
@@ -860,6 +1058,7 @@ mod tests {
             (community, "c 192.0.2.1/24"),
             (community, "c default -V"),
             (community, "c default -V\tv"),
+            (community, "c default -V \"\""),
             (Vacm::AuthCommunity, "read"),
             (v4, "name default"),
             (v4, "-Cn ctx name default"),

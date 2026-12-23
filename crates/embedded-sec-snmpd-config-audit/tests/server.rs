@@ -75,6 +75,17 @@ fn commands_and_code() {
         ("smuxpeer .1.3.6.1.4.1.8072.9999 example", "SMUX"),
         ("proxy -v 2c -c example 192.0.2.9 .1.3.6.1.4", "PROXY"),
         ("injectHandler debug name", "NOT-JUDGED"),
+        ("setEvent name .1.3.6.1.4.1.8072.9999.1 = 1", "INTERNAL-WRITE"),
+        ("cron 0 0 * * * .1.3.6.1.4.1.8072.9999.1 = 1", "INTERNAL-WRITE"),
+        ("at 0 0 1 1 * .1.3.6.1.4.1.8072.9999.1 = 1", "INTERNAL-WRITE"),
+        ("repeat 60 .1.3.6.1.4.1.8072.9999.1 = 1", "INTERNAL-WRITE"),
+        ("quit yes", "QUIT"),
+        ("quit perhaps", "LINE-REFUSED"),
+        ("override .1.3.6.1.2.1.1.1.0", "LINE-REFUSED"),
+        ("sourceFilterType acceptlist", "NOT-JUDGED"),
+        ("sourceFilterAddress 192.0.2.1", "NOT-JUDGED"),
+        ("deliverByNotify 60 .1.3.6.1.2.1.1", "NOT-JUDGED"),
+        ("notificationLogMax 10", "KEYWORD-UNKNOWN"),
     ];
     for (line, code) in cases {
         assert_eq!(after(line), format!("medium {code} 3"), "{line}");
@@ -83,6 +94,22 @@ fn commands_and_code() {
         after("proxy -v 3 -u alice -A passphrase-1 192.0.2.9 .1.3.6.1.4"),
         "medium PROXY 3, medium SECRET-IN-FILE 3"
     );
+    assert_eq!(
+        after("proxy -v 2c -c example -Y \"rwcommunity example\" 192.0.2.9 .1.3.6.1.4"),
+        "medium PROXY 3, medium NOT-JUDGED 3"
+    );
+    let fixed = "override -rw .1.3.6.1.2.1.1.1.0 octet_str example";
+    assert_eq!(after(fixed), "low OVERRIDE 3");
+    for silent in [
+        "quit no",
+        "dontRetainLogs yes",
+        "agentSecName internal",
+        "monitor -e name load .1.3.6.1.4.1.2021.10.1.5.1 > 1",
+        "logmatch name /var/log/example 60 example",
+        "file /var/log/example",
+    ] {
+        assert_eq!(after(silent), "", "{silent}");
+    }
 }
 
 #[test]
@@ -96,6 +123,11 @@ fn notifications() {
         ("trapsess -v 3 -u alice -l authNoPriv 192.0.2.9", "low TRAP-NO-PRIVACY 3"),
         ("trapsess -v 3 -u alice 192.0.2.9", "medium NOT-JUDGED 3"),
         ("trapsess 192.0.2.9", "medium NOT-JUDGED 3"),
+        // The option holds a whole line of its own.
+        (
+            "trapsess -v 2c -c example --rwcommunity=example 192.0.2.9",
+            "low TRAP-CLEAR-TEXT 3, medium NOT-JUDGED 3",
+        ),
         (
             "trapsess -v 3 -u alice -l authPriv -A passphrase-1 192.0.2.9",
             "medium SECRET-IN-FILE 3",

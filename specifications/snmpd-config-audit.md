@@ -113,8 +113,20 @@ Advice to use SNMPv3 with encryption:
 - **Levels.** An access entry for `noauth` also admits messages with more
   protection. Entries for `auth` or `priv` never admit a community.
 - **View.** The longest matching subtree decides. A view without lines gives no
-  access; `none` is only a name of this kind. `_all_` and `_none_` are built in and can
-  be extended.
+  access; `none` is only a name of this kind. Every short line for reading only uses it
+  as its view for writing, so a `view none included` line opens them all. `_all_` and
+  `_none_` are built in and can be extended.
+- **Changed entries.** `access` always makes a new entry. `setaccess`, `authaccess`, and
+  short `auth...` lines with other types than `read` or `read,write` first look for an
+  earlier entry of the group that admits the given model and level, and write into it.
+  Its model and level stay, and they can be weaker.
+- **Made names.** For the N-th short line, snmpd uses the security name `commN`, the
+  group `grpcommN` and the view `viewCommN` or `viewUSMN`. N counts all of these lines.
+  Lines of the owner can refer to them. The crate marks such lines.
+- **Words read twice.** snmpd puts the words of a short line into new lines and reads
+  those. A quoted word with blanks falls apart there.
+- **Lengths.** `group` cuts names to 32 characters; `com2sec` and `access` refuse longer
+  ones.
 - **Nothing configured.** The agent answers nobody.
 
 The crate is not an exact simulation. It reports an access if some path of lines opens
@@ -138,7 +150,10 @@ is a stated limit. So it can report too much, and by design not too little.
 - `master agentx`, `agentXSocket`, `agentXPerms`: AgentX has no login.
 - `exec`, `sh`, `extend` and relatives run commands on requests. The `extend` MIB is
   read-only by default since 5.9; before, whoever may write could change commands.
-- `trapsink` and relatives send a community in clear text.
+- `trapsink` and relatives send a community in clear text. In `trapsess` and `proxy`, the
+  option `-Y` and long options hold a configuration line of their own.
+- `setEvent`, `cron`, `at` and `repeat` let the agent write a value itself. `override`
+  answers with a fixed value. `quit yes` ends the agent after its start.
 
 ## Public API (sketch)
 

@@ -2,7 +2,9 @@
 
 use crate::finding::{Finding, FindingKind, Severity};
 use crate::keyword::{self, Family, LibraryRole, Role, Vacm};
-use crate::server::{boolean, endpoint, is_none, is_writable_by_all, master, Endpoint, Listen};
+use crate::server::{
+    boolean, endpoint, is_none, is_override, is_writable_by_all, master, Endpoint, Listen,
+};
 use crate::text::{is_misleading, Content, Fields, Lines, Section, Setting, Word, Words};
 use crate::users::{create_user, session, stored_user, Keys, Strength, Version};
 use crate::vacm::{
@@ -34,6 +36,8 @@ pub(crate) fn run(text: &[u8], input: Input, sink: &mut dyn FnMut(Finding)) {
         is_limited: false,
         is_incomplete: false,
         opens_access: false,
+        has_made_name: false,
+        extent_of_none: None,
         trap_community: None,
         excluded: None,
         addresses: Addresses::default(),
@@ -108,6 +112,11 @@ struct Audit<'a, 's> {
     /// Some part of the text was not evaluated.
     is_incomplete: bool,
     opens_access: bool,
+    /// The judged line uses a name that snmpd makes itself. What completes it may not
+    /// be visible.
+    has_made_name: bool,
+    /// What the view `none` opens. Every line for reading only refers to it.
+    extent_of_none: Option<Extent>,
     trap_community: Option<Word<'a>>,
     /// The first `excluded` line and how many there are.
     excluded: Option<(u32, u32)>,
@@ -139,7 +148,15 @@ impl<'a> Audit<'a, '_> {
     }
 
     fn not_judged(&mut self) {
+        self.is_incomplete = true;
         self.emit(Severity::Medium, FindingKind::NotJudged);
+    }
+
+    /// Says that another line is missing, unless it may exist unseen.
+    fn missing(&mut self, severity: Severity, kind: FindingKind) {
+        if !(self.is_limited || self.has_made_name) {
+            self.emit(severity, kind);
+        }
     }
 
     /// A passphrase or key belongs in the file of the agent, not in the
@@ -277,12 +294,29 @@ impl<'a> Audit<'a, '_> {
             Role::CommandOnWrite => self.emit(Severity::Medium, FindingKind::CommandOnWrite),
             Role::Pass => self.emit(Severity::Medium, FindingKind::PassCommand),
             Role::Code => self.emit(Severity::Medium, FindingKind::CodeInAgent),
+            Role::InternalWrite => self.emit(Severity::Medium, FindingKind::InternalWrite),
+            Role::Override => {
+                if is_override(rest) {
+                    self.emit(Severity::Low, FindingKind::Override);
+                } else {
+                    self.refused();
+                }
+            }
+            Role::Quit => match boolean(rest) {
+                Some(true) => self.emit(Severity::Medium, FindingKind::Quit),
+                Some(false) => {}
+                None => self.refused(),
+            },
             Role::TrapSink => self.trap_sink(rest),
             Role::TrapCommunity => self.trap_community = Words::new(rest).next(),
             Role::TrapSession => self.trap_session(rest),
             Role::Proxy => {
                 self.emit(Severity::Medium, FindingKind::Proxy);
-                if session(rest).has_secret {
+                let session = session(rest);
+                if session.has_setting {
+                    self.not_judged();
+                }
+                if session.has_secret {
                     self.secret();
                 }
             }
@@ -291,6 +325,7 @@ impl<'a> Audit<'a, '_> {
     }
 
     fn access_line(&mut self, entry: &Entry<'a>) {
+        self.has_made_name = entry.has_made_name;
         if entry.is_unclear {
             self.not_judged();
         }
@@ -300,12 +335,14 @@ impl<'a> Audit<'a, '_> {
         if let Some(member) = entry.member {
             self.member(&member);
         } else if let Some(grant) = entry.grant.filter(|_| entry.community.is_none()) {
+            let line = self.line;
+            let grant = self.widened(grant, line);
             let mut entries = self.walk().filter_map(|(_, entry)| entry.member);
             let has_member = entries.any(|member| {
                 member.group.same_as(grant.group) && member.model.fits(grant.model)
             });
-            if !has_member && !self.is_limited {
-                self.emit(Severity::Medium, FindingKind::Unconnected);
+            if !has_member {
+                self.missing(Severity::Medium, FindingKind::Unconnected);
             }
         }
         if let Some(grant) = entry.grant {
@@ -319,6 +356,32 @@ impl<'a> Audit<'a, '_> {
                 self.emit(Severity::Low, FindingKind::ViewMask);
             }
         }
+    }
+
+    /// `setaccess` and relatives write their view into an earlier entry of the group if
+    /// one admits the same messages. Then its lower level and wider model count. Of
+    /// several entries snmpd takes one, here the widest values are taken.
+    fn widened(&mut self, mut grant: Grant<'a>, line: u32) -> Grant<'a> {
+        if !grant.changes_earlier {
+            return grant;
+        }
+        let (model, level) = (grant.model, grant.level);
+        for earlier in self
+            .walk()
+            .take_while(|(number, _)| *number < line)
+            .filter_map(|(_, entry)| entry.grant)
+        {
+            let is_changed = (earlier.model == Model::Any || earlier.model == model)
+                && earlier.level <= level
+                && earlier.group.same_as(grant.group);
+            if is_changed {
+                grant.level = grant.level.min(earlier.level);
+                if earlier.model == Model::Any {
+                    grant.model = Model::Any;
+                }
+            }
+        }
+        grant
     }
 
     /// Reports a view without a line.
@@ -336,8 +399,8 @@ impl<'a> Audit<'a, '_> {
                     .walk()
                     .filter_map(|(_, entry)| entry.view)
                     .any(|view| view.name.same_as(&name));
-            if !is_defined && !self.is_limited {
-                self.emit(Severity::Low, FindingKind::ViewUndefined);
+            if !is_defined {
+                self.missing(Severity::Low, FindingKind::ViewUndefined);
                 return;
             }
         }
@@ -345,17 +408,33 @@ impl<'a> Audit<'a, '_> {
 
     /// The largest part that a view opens. Exclusions are not subtracted.
     fn extent(&mut self, view: Option<ViewRef<'a>>) -> Extent {
-        match view {
-            None => Extent::Nothing,
-            Some(ViewRef::Own(extent)) => extent,
-            Some(ViewRef::Named(name)) if name.is("_all_") => Extent::Whole,
-            Some(ViewRef::Named(name)) => self
-                .walk()
-                .filter_map(|(_, entry)| entry.view)
-                .filter(|view| view.is_included && view.name.same_as(&name))
-                .map(|view| view.extent)
-                .max()
-                .unwrap_or(Extent::Nothing),
+        let (name, is_made) = match view {
+            None => return Extent::Nothing,
+            Some(ViewRef::Own(extent)) => return extent,
+            Some(view @ ViewRef::Named(name)) => (name, view.is_made()),
+        };
+        if name.is("_all_") {
+            return Extent::Whole;
+        }
+        let is_none = name.is("none");
+        if let Some(extent) = self.extent_of_none.filter(|_| is_none) {
+            return extent;
+        }
+        let extent = self
+            .walk()
+            .filter_map(|(_, entry)| entry.view)
+            .filter(|view| view.is_included && view.name.same_as(&name))
+            .map(|view| view.extent)
+            .max()
+            .unwrap_or(Extent::Nothing);
+        if is_none {
+            self.extent_of_none = Some(extent);
+        }
+        // The view of a short line covers something, but how much is not followed.
+        if is_made {
+            extent.max(Extent::Part)
+        } else {
+            extent
         }
     }
 
@@ -384,8 +463,8 @@ impl<'a> Audit<'a, '_> {
             let (read, write) = (self.extent(grant.read), self.extent(grant.write));
             opened.add(read, write, self.line);
         }
-        if !opened.has_grant && !self.is_limited {
-            self.emit(Severity::Low, FindingKind::Unconnected);
+        if !opened.has_grant {
+            self.missing(Severity::Low, FindingKind::Unconnected);
         }
         let is_local = community.source == Source::Local;
         let weaker = |local, other| if is_local { local } else { other };
@@ -451,14 +530,18 @@ impl<'a> Audit<'a, '_> {
             if !member.model.is_for_communities() || !member.name.same_as(name) {
                 continue;
             }
+            // Such a group has the access of a community line.
+            opened.has_grant |= member.group.is_made();
             for (line, entry) in self.walk() {
-                let Some(grant) = entry.grant else {
+                let Some(grant) =
+                    entry.grant.filter(|grant| grant.group.same_as(member.group))
+                else {
                     continue;
                 };
+                let grant = self.widened(grant, line);
                 let is_open = grant.level == Level::NoAuth
                     && grant.model.is_for_communities()
-                    && grant.model.fits(member.model)
-                    && grant.group.same_as(member.group);
+                    && grant.model.fits(member.model);
                 if is_open {
                     let (read, write) = (self.extent(grant.read), self.extent(grant.write));
                     opened.add(read, write, line);
@@ -469,35 +552,32 @@ impl<'a> Audit<'a, '_> {
 
     /// Judges a name in a group, also the one of `rouser` and relatives.
     fn member(&mut self, member: &Member<'a>) {
-        if member.model.is_for_communities() {
-            let mut communities = self.walk().filter_map(|(_, entry)| entry.community);
-            if communities.any(|community| {
-                community.security_name.is_some_and(|name| name.same_as(&member.name))
-            }) {
-                // Judged at the line of the community.
-                return;
-            }
-        }
+        let has_community = member.model.is_for_communities()
+            && self
+                .walk()
+                .filter_map(|(_, entry)| entry.community?.security_name)
+                .any(|name| name.same_as(&member.name));
         if !member.model.is_for_users() {
-            if !self.is_limited {
-                self.emit(Severity::Low, FindingKind::Unconnected);
+            // With a community, it is judged at the line of that one.
+            if !has_community {
+                self.missing(Severity::Low, FindingKind::Unconnected);
             }
             return;
         }
 
+        // The model `any` admits a user of the same name as well.
         let mut read = None;
         let mut write = None;
         let mut whole = None;
-        let mut has_grant = false;
+        let mut has_grant = has_community;
         let mut has_other_model = member.model == Model::Other;
         for (line, entry) in self.walk() {
-            let Some(grant) = entry.grant else {
+            let Some(grant) = entry.grant.filter(|grant| grant.group.same_as(member.group))
+            else {
                 continue;
             };
-            let fits = grant.model.is_for_users()
-                && grant.model.fits(member.model)
-                && grant.group.same_as(member.group);
-            if !fits {
+            let grant = self.widened(grant, line);
+            if !(grant.model.is_for_users() && grant.model.fits(member.model)) {
                 continue;
             }
             has_grant = true;
@@ -512,8 +592,8 @@ impl<'a> Audit<'a, '_> {
                 }
             }
         }
-        if !has_grant && !self.is_limited {
-            self.emit(Severity::Low, FindingKind::Unconnected);
+        if !has_grant {
+            self.missing(Severity::Low, FindingKind::Unconnected);
         }
         self.user_access(read, write);
         if read.or(write).is_none() {
@@ -658,6 +738,7 @@ impl<'a> Audit<'a, '_> {
 
     fn trap_session(&mut self, rest: &'a [u8]) {
         let session = session(rest);
+        let mut is_unclear = session.has_setting;
         match session.version {
             Version::Old => {
                 self.emit(Severity::Low, FindingKind::TrapClearText);
@@ -668,9 +749,12 @@ impl<'a> Audit<'a, '_> {
             Version::V3 => match session.level {
                 Some(Level::Priv) => {}
                 Some(_) => self.emit(Severity::Low, FindingKind::TrapNoPrivacy),
-                None => self.not_judged(),
+                None => is_unclear = true,
             },
-            Version::Unclear => self.not_judged(),
+            Version::Unclear => is_unclear = true,
+        }
+        if is_unclear {
+            self.not_judged();
         }
         if session.has_secret {
             self.secret();

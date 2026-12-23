@@ -40,6 +40,10 @@ fn community_lines() {
             "medium COMMUNITY-READ 3, medium SOURCE-EVERYONE 3",
         ),
         (
+            "rocommunity example 0/0 .1.3.6.1.2",
+            "medium COMMUNITY-READ 3, medium SOURCE-EVERYONE 3",
+        ),
+        (
             "rocommunity example station .1.3.6.1.2",
             "medium COMMUNITY-READ 3, medium SOURCE-HOST-NAME 3",
         ),
@@ -180,6 +184,85 @@ fn views() {
         chain_with(3, "view all included .1 # everything"),
         "low VIEW-UNDEFINED 5, medium LINE-REFUSED 6"
     );
+}
+
+/// Findings with these lines after an address, from line 2 on, without a user.
+fn alone(lines: &str) -> String {
+    config(&format!("agentaddress udp:192.0.2.10:1161\n{lines}\n"))
+}
+
+#[test]
+fn the_model_any_admits_users_too() {
+    assert_eq!(
+        chain_with(1, "group writers any ops"),
+        "high COMMUNITY-WRITE 3>5, low WHOLE-TREE 3>5, \
+         high USER-WRITE-NOAUTH 4>5, low WHOLE-TREE 4>5"
+    );
+    let with_access = |access: &str| {
+        after(&format!(
+            "com2sec ops 192.0.2.0/24 example\ngroup writers any ops\n{access}\n\
+             view all included .1.3.6.1.2"
+        ))
+    };
+    assert_eq!(
+        with_access("access writers \"\" usm priv exact all none none"),
+        "low UNCONNECTED 3, info USER-READ 4>5"
+    );
+    // Said once.
+    assert_eq!(with_access(""), "low UNCONNECTED 3");
+}
+
+#[test]
+fn a_line_that_changes_an_earlier_entry() {
+    let chain = "com2sec ops 192.0.2.0/24 example\ngroup writers v2c ops";
+    let read = "access writers \"\" any noauth exact all none none";
+    let change = "setaccess writers \"\" usm priv exact write all";
+    let view = "view all included .1.3.6.1.2";
+    // The view for writing goes into the entry for everybody.
+    assert_eq!(
+        after(&format!("{chain}\n{read}\n{change}\n{view}")),
+        "high COMMUNITY-WRITE 3>6"
+    );
+    // In front of it, it makes an entry of its own.
+    assert_eq!(
+        after(&format!("{chain}\n{change}\n{read}\n{view}")),
+        "medium COMMUNITY-READ 3>6, medium UNCONNECTED 5"
+    );
+}
+
+#[test]
+fn the_view_none_is_a_name_like_any_other() {
+    assert_eq!(
+        alone("rocommunity example 192.0.2.1 .1.3.6.1.2\nview none included .1"),
+        "high COMMUNITY-WRITE 2, low WHOLE-TREE 2"
+    );
+    assert_eq!(
+        alone("rouser alice priv .1.3.6.1.2\nview none included .1.3.6.1.2"),
+        "low USER-WRITE 2"
+    );
+    assert_eq!(
+        alone("rouser alice priv .1.3.6.1.2\nview none excluded .1"),
+        "info USER-READ 2, info VIEW-EXCLUDES 3"
+    );
+}
+
+#[test]
+fn names_that_the_agent_makes() {
+    // `comm1` is the security name of line 3. Everybody can write with `other`.
+    assert_eq!(
+        after("rwcommunity example 127.0.0.1 .1.3.6.1.2\ncom2sec comm1 default other"),
+        "medium COMMUNITY-WRITE 3, medium NOT-JUDGED 4"
+    );
+    assert_eq!(
+        after("com2sec ops 192.0.2.1 example\ngroup grpcomm1 v2c ops"),
+        "medium NOT-JUDGED 4"
+    );
+    assert_eq!(
+        after("rocommunity example 192.0.2.1 -V viewComm9"),
+        "medium NOT-JUDGED 3, medium COMMUNITY-READ 3"
+    );
+    // Not "no access".
+    assert_eq!(alone("com2sec comm1 default other"), "medium NOT-JUDGED 2");
 }
 
 #[test]

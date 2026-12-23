@@ -213,6 +213,15 @@ pub(crate) struct Word<'a> {
 }
 
 impl<'a> Word<'a> {
+    /// A word that does not come from the text.
+    pub const fn plain(text: &'a str) -> Self {
+        Self {
+            raw: text.as_bytes(),
+            has_escapes: false,
+            is_open: false,
+        }
+    }
+
     /// The content without quotation marks and escapes.
     pub const fn bytes(&self) -> Bytes<'a> {
         Bytes {
@@ -257,6 +266,16 @@ impl<'a> Word<'a> {
 
     pub fn contains_any(&self, set: &[u8]) -> bool {
         self.bytes().any(|byte| set.contains(&byte))
+    }
+
+    /// The first `len` bytes of the word.
+    pub fn cut(&self, len: usize) -> Self {
+        let left = self.after(len).raw.len();
+        let end = self.raw.len().saturating_sub(left);
+        Self {
+            raw: self.raw.get(..end).unwrap_or(self.raw),
+            ..*self
+        }
     }
 
     /// The word without its first `count` bytes.
@@ -412,6 +431,7 @@ mod tests {
         assert!(word.is_longer_than(5) && !word.is_longer_than(6));
         assert!(word.after(3).is("lic"));
         assert!(word.after(9).is_empty());
+        assert!(word.cut(4).is("Publ") && word.cut(9).is("Public") && word.cut(0).is_empty());
         assert!(word.contains_any(b"xl") && !word.contains_any(b"\\"));
     }
 

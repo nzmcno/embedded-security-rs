@@ -43,3 +43,31 @@ On a test machine of your own, with net-snmp 5.9.5.2 and only a loopback address
 - `fuzz/fuzz_targets/audit_text.rs`: line numbers in range, consistent counts for both inputs.
 
 Every finding code occurs in the expected results.
+
+## Static review (independent)
+
+Reviewer: reviewer-68. Date: 2026-12-23. By reading and by tracing the expected results by hand. Nothing was compiled or executed; validation stays **NOT_RUN**.
+
+**Checked:** all source and test files for compile errors under Rust 1.81; the access keywords, sources, masks, name lengths, `createUser`, sessions, `agentaddress`, AgentX values, switches and the list of keywords against the source of net-snmp 5.9.5.2 (commit `319bbd0bb36547992c0e1302fef278c6f49d0c80`); severities, early returns, work budget, output without input text, README tables.
+
+**Fixed:**
+
+- `group NAME any SECNAME` with a `com2sec` line of the same name was judged for the community only.
+- `setaccess`, `authaccess` and some `authuser` and `authgroup` lines change an earlier entry with a lower level. The access was reported at the higher level, or for communities not at all.
+- `view none included ...` gives write access to every line for reading only. This was silent.
+- `comm1`, `grpcomm1`, `viewComm1`, `viewUSM1` in lines of the owner: "nothing completes this line" and `SNMPD-NO-ACCESS` were wrong. Now `SNMPD-NOT-JUDGED`.
+- Names over 32 characters were compared in full, snmpd cuts them.
+- `0/0` as a source was only a host name.
+- Quoted words with blanks were called refused, but snmpd accepts some of them with a lower level.
+- `-Y` and long options in `trapsess` and `proxy`, which hold a configuration line, were silent.
+- `setEvent`, `cron`, `at`, `repeat`, `override`, `quit`, `sourceFilterType`, `sourceFilterAddress`, `deliverByNotify`, `targetAddr`, `targetParams` had no finding.
+- Smaller ones: masks with a sign, `-V ""`, `createUser` with a missing name, `NOAUTH` or a wrong key, `master +1`, `agentXPerms -1`, the keywords `dontRetainLogs` and `notificationLogMax`.
+
+**Open:**
+
+- The access behind the made names is not followed.
+- `rouser alice badlevel` is refused, but its `group` entry stays. An `access grpalice` line could use it. The crate does not see that member.
+- The length of a key after `-l` is not checked. snmpd refuses a wrong one.
+- Unknown types in `override`, and mistakes in lines without a finding of their own, are not noticed.
+- Settings under `[snmp]` about certificates and SSH sockets are not judged.
+- Settings of a distribution or other build options were not compared.

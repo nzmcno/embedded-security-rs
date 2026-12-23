@@ -7,13 +7,13 @@ use embedded_sec_snmpd_config_audit::{audit, FindingKind, Findings, Input, Sever
 use proptest::prelude::*;
 
 /// Words that lead deep into the crate. `%` is replaced by a name.
-static WORDS: [&str; 44] = [
+static WORDS: [&str; 47] = [
     "rocommunity", "rwcommunity6", "authcommunity", "com2sec", "group", "access", "setaccess",
     "authaccess", "rouser", "rwuser", "authgroup", "view", "createUser", "usmUser",
     "agentaddress", "master", "agentXSocket", "trapsink", "trapsess", "proxy", "[snmp]",
     "[snmpd]", "disableSNMPv3", "%", "%x", "default", "192.0.2.0/24", "!::1", "any", "v2c",
     "usm", "noauth", "priv", "exact", "read,write", "included", "excluded", ".1", ".1.3.6.1.2",
-    "ff:a0", "-V", "-s", "\"", "#",
+    "ff:a0", "-V", "-s", "\"", "#", "none", "comm1", "viewComm1",
 ];
 
 prop_compose! {

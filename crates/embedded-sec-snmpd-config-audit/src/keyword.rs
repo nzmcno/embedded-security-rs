@@ -58,7 +58,14 @@ pub(crate) enum Role {
     TrapCommunity,
     TrapSession,
     Proxy,
-    /// Has to do with access, but is not evaluated.
+    /// The agent writes a value itself, at a time or after an event.
+    InternalWrite,
+    /// A fixed value takes the place of the agent's own answer.
+    Override,
+    /// The agent ends right after its start.
+    Quit,
+    /// Has to do with access or with values that leave the device, but is not
+    /// evaluated.
     Unjudged,
     /// Not part of the audit.
     Ignored,
@@ -94,7 +101,7 @@ const VACM: [(&str, Vacm); 17] = [
     ("view", Vacm::View),
 ];
 
-const JUDGED: [(&str, Role); 41] = [
+const JUDGED: [(&str, Role); 54] = [
     ("createuser", Role::CreateUser),
     ("usmuser", Role::StoredUser),
     ("usersetauthpass", Role::Secret),
@@ -134,15 +141,32 @@ const JUDGED: [(&str, Role); 41] = [
     ("trapcommunity", Role::TrapCommunity),
     ("trapsess", Role::TrapSession),
     ("proxy", Role::Proxy),
+    ("setevent", Role::InternalWrite),
+    ("cron", Role::InternalWrite),
+    ("at", Role::InternalWrite),
+    ("repeat", Role::InternalWrite),
+    ("_schedtable", Role::InternalWrite),
+    ("_mteesettable", Role::InternalWrite),
+    ("override", Role::Override),
+    ("quit", Role::Quit),
     ("certsecname", Role::Unjudged),
     ("injecthandler", Role::Unjudged),
+    ("sourcefiltertype", Role::Unjudged),
+    ("sourcefilteraddress", Role::Unjudged),
+    ("deliverbynotify", Role::Unjudged),
+    ("targetaddr", Role::Unjudged),
+    ("targetparams", Role::Unjudged),
 ];
 
+/// Known keywords without a finding of their own. They open no access, write no value
+/// and run no program. `monitor` and `notificationEvent` only send notifications
+/// (what they write is in `setEvent`), `agentSecName`, `iquerySecName` and relatives
+/// name the user of internal queries, whose rights the access lines still decide,
+/// and `file` and `logmatch` read a file that the owner names.
 const IGNORED: &[&str] = &[
     "_expetable",
     "_expotable",
     "_mteenottable",
-    "_mteesettable",
     "_mteetable",
     "_mteotable",
     "_mtetbltable",
@@ -150,7 +174,6 @@ const IGNORED: &[&str] = &[
     "_mtetextable",
     "_mtetthtable",
     "_mtettable",
-    "_schedtable",
     "add_row",
     "agentgroup",
     "agentsecname",
@@ -158,13 +181,10 @@ const IGNORED: &[&str] = &[
     "agentxpinginterval",
     "agentxretries",
     "agentxtimeout",
-    "at",
     "authtrapenable",
     "avgbulkvarbindsize",
     "count_kthreads",
-    "cron",
     "defaultmonitors",
-    "deliverbynotify",
     "deliverbynotifyfrequencyoid",
     "deliverbynotifymaxmessagenumberoid",
     "deliverbynotifymaxpacketsize",
@@ -178,6 +198,7 @@ const IGNORED: &[&str] = &[
     "diskio_exclude_ram",
     "donotretainnotificationlogs",
     "dontlogtcpwrappersconnects",
+    "dontretainlogs",
     "engineboots",
     "engineid",
     "engineidnic",
@@ -211,9 +232,7 @@ const IGNORED: &[&str] = &[
     "mtetriggertable",
     "notificationevent",
     "notificationfilter",
-    "notificationlogmax",
     "oldengineid",
-    "override",
     "pauthtrapenable",
     "pdustatsmax",
     "pdustatsthreshold",
@@ -225,22 +244,17 @@ const IGNORED: &[&str] = &[
     "psyscontact",
     "psyslocation",
     "psysname",
-    "quit",
     "realstorageunits",
-    "repeat",
     "sendmail_config",
     "sendmail_index",
     "sendmail_queue",
     "sendmail_queue_t",
     "sendmail_stats",
     "sendmail_stats_t",
-    "setevent",
     "setserialno",
     "skipnfsinhostresources",
     "snmpnotifyfilterprofiletable",
     "snmpnotifytable",
-    "sourcefilteraddress",
-    "sourcefiltertype",
     "storageusenfs",
     "strictdisman",
     "swap",
@@ -251,8 +265,6 @@ const IGNORED: &[&str] = &[
     "sysobjectid",
     "sysservices",
     "table",
-    "targetaddr",
-    "targetparams",
     "traceroutectltable",
     "traceroutehopstable",
     "tracerouteprobehistorytable",
@@ -427,6 +439,9 @@ mod tests {
         assert_eq!(agent(&word("AuthGroup")), Some(Role::Vacm(Vacm::AuthUser)));
         assert_eq!(agent(&word("rocommunity7")), None);
         assert_eq!(agent(&word("disableSNMPv1")), None);
+        assert_eq!(agent(&word("dontRetainLogs")), Some(Role::Ignored));
+        // Only in a part of the source that is never compiled.
+        assert_eq!(agent(&word("notificationLogMax")), None);
         assert_eq!(library(&word("disableSNMPv1")), Some(LibraryRole::DisableOld));
         assert_eq!(library(&word("rocommunity")), None);
     }

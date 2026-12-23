@@ -2,7 +2,7 @@
 
 use core::net::IpAddr;
 
-use crate::text::{Fields, Short};
+use crate::text::{Fields, Short, Words};
 
 /// Where the agent waits for requests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,6 +161,7 @@ pub(crate) fn master(value: &[u8]) -> Option<bool> {
         b"no" | b"off" => return Some(false),
         _ => {}
     }
+    let value = value.strip_prefix(b"+").unwrap_or(value);
     if !value.first().is_some_and(u8::is_ascii_digit) {
         return None;
     }
@@ -176,8 +177,30 @@ pub(crate) fn is_writable_by_all(rest: &[u8]) -> bool {
     Fields { rest }
         .next()
         .and_then(|word| Short::copy(word.bytes()))
-        .and_then(|copy| copy.as_str().map(|text| number(text.as_bytes(), 8)))
+        .and_then(|copy| copy.as_str().map(permissions))
         .is_some_and(|permissions| permissions & 0o002 != 0)
+}
+
+/// An octal number, which can have a sign: `-1` stands for all permissions.
+fn permissions(text: &str) -> u32 {
+    match text.strip_prefix('-') {
+        Some(digits) => number(digits.as_bytes(), 8).wrapping_neg(),
+        None => number(text.strip_prefix('+').unwrap_or(text).as_bytes(), 8),
+    }
+}
+
+/// `true` if `override` has an OID, a type and, except for `null`, a value. Whether
+/// they are known is not checked.
+pub(crate) fn is_override(rest: &[u8]) -> bool {
+    let mut words = Words::new(rest);
+    let oid = match words.next() {
+        Some(word) if word.is("-rw") => words.next(),
+        word => word,
+    };
+    let has_type = words
+        .next()
+        .is_some_and(|kind| kind.is("null") || !words.is_finished());
+    oid.is_some() && has_type
 }
 
 /// The digits at the start.
@@ -259,6 +282,7 @@ mod tests {
             ("agentx", Some(true)),
             ("on", Some(true)),
             ("1", Some(true)),
+            ("+1", Some(true)),
             ("off", Some(false)),
             ("0", Some(false)),
             ("1 # comment", Some(true)),
@@ -284,11 +308,21 @@ mod tests {
 
     #[test]
     fn permissions() {
-        for open in ["0777", "777 0755 snmp", "666", "2"] {
+        for open in ["0777", "777 0755 snmp", "666", "2", "+777", "-1"] {
             assert!(is_writable_by_all(open.as_bytes()), "{open}");
         }
-        for closed in ["0770", "660 0755", "775", "x", "0"] {
+        for closed in ["0770", "660 0755", "775", "x", "0", "-0"] {
             assert!(!is_writable_by_all(closed.as_bytes()), "{closed}");
+        }
+    }
+
+    #[test]
+    fn overrides() {
+        for good in [".1.3.6.1.4 integer 1", "-rw .1.3.6.1.4 octet_str \"\"", ".1.3.6.1.4 null"] {
+            assert!(is_override(good.as_bytes()), "{good}");
+        }
+        for refused in ["-rw", ".1.3.6.1.4", ".1.3.6.1.4 integer", "-rw .1.3.6.1.4 integer # 1"] {
+            assert!(!is_override(refused.as_bytes()), "{refused}");
         }
     }
 }

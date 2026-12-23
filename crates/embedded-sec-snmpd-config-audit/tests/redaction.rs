@@ -13,7 +13,7 @@ const VALUES: [&str; 6] = [
 ];
 
 /// `%` stands for a value.
-const LINES: [&str; 34] = [
+const LINES: [&str; 38] = [
     "rocommunity %",
     "rwcommunity % %",
     "rwcommunity6 % % %",
@@ -44,6 +44,10 @@ const LINES: [&str; 34] = [
     "trapcommunity %",
     "trapsink % %",
     "trapsess -v 2c -c % -A % %",
+    "trapsess -v 3 -Y % --%=% %",
+    "setEvent % % = 1",
+    "override % octet_str %",
+    "targetParams % %",
     "includeDir %",
     "[%] % %",
     "[snmp] defAuthPassphrase %",

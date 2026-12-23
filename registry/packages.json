@@ -1717,7 +1717,7 @@
       "validation": "NOT_RUN",
       "commit": "252efcb946a06a9a94c960a9bc1a718272794aa55dfb9326846e205ae7de6fe0",
       "files": 34,
-      "tests": "22 unit, 54 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "22 unit, 55 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 22,
         "tests": 55
@@ -2063,10 +2063,16 @@
       "validation": "NOT_RUN",
       "commit": "422e05f25bee75fad5e8047dca373463634c1d68fbb7b799f83a6bc3f11b09ac",
       "files": 31,
-      "tests": "24 unit, 40 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "29 unit, 44 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 29,
         "tests": 44
+      },
+      "independent_review": {
+        "reviewer": "reviewer-68",
+        "definite_errors_fixed": "16 logic errors (users behind the model any, setaccess that opens an earlier entry, the view none, names that snmpd makes or cuts, 0/0 as a source, quoted words read twice, -Y in sessions, keywords with which the agent writes values itself, smaller ones)",
+        "compile_confidence_estimate": "medium to high",
+        "report": "reports/reviewer-68.md"
       }
     },
     {

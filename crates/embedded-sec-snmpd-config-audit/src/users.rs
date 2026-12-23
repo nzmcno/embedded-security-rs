@@ -27,16 +27,17 @@ pub(crate) struct Keys {
 /// Reads `createUser`. `None` if snmpd refuses the line.
 pub(crate) fn create_user(rest: &[u8]) -> Option<Keys> {
     let mut words = Words::new(rest);
+    // If no name follows, snmpd takes the last word that it read as the name. An
+    // empty name is accepted too.
     let mut name = words.next()?;
     if name.is("-M") {
-        name = words.next()?;
+        name = words.next().unwrap_or(name);
     }
     if name.is("-e") {
-        words.next()?;
-        name = words.next()?;
-    }
-    if name.is_empty() {
-        return None;
+        if !is_hex(&words.next()?) {
+            return None;
+        }
+        words.next();
     }
     let mut keys = Keys {
         authentication: Strength::None,
@@ -46,7 +47,9 @@ pub(crate) fn create_user(rest: &[u8]) -> Option<Keys> {
     let Some(protocol) = words.next() else {
         return Some(keys);
     };
-    keys.authentication = authentication(&protocol)?;
+    // `NOAUTH` is a known name, but has no key length, and snmpd refuses the line.
+    keys.authentication =
+        authentication(&protocol).filter(|strength| *strength != Strength::None)?;
     let first = secret(&mut words)?;
     let Some(protocol) = words.next() else {
         return Some(keys);
@@ -60,9 +63,24 @@ pub(crate) fn create_user(rest: &[u8]) -> Option<Keys> {
 fn secret<'a>(words: &mut Words<'a>) -> Option<Word<'a>> {
     let word = words.next()?;
     if word.is("-m") || word.is("-l") {
-        return words.next();
+        return words.next().filter(is_hex);
     }
     word.is_longer_than(PASSPHRASE_LEN - 1).then_some(word)
+}
+
+/// Pairs of hexadecimal digits, with or without `0x` and with blanks between them.
+fn is_hex(word: &Word<'_>) -> bool {
+    let has_prefix = word.starts_with("0x") || word.starts_with("0X");
+    let digits = word.after(if has_prefix { 2 } else { 0 });
+    let mut bytes = digits.bytes();
+    while let Some(byte) = bytes.next() {
+        let is_pair = byte.is_ascii_hexdigit()
+            && bytes.next().is_some_and(|byte| byte.is_ascii_hexdigit());
+        if !(is_pair || byte == b' ') {
+            return false;
+        }
+    }
+    true
 }
 
 /// The first name that starts with the word counts, in any letter case.
@@ -169,6 +187,8 @@ pub(crate) struct Session<'a> {
     pub level: Option<Level>,
     /// A passphrase or key stands in the line.
     pub has_secret: bool,
+    /// `-Y` or a long option, which can hold any other configuration line.
+    pub has_setting: bool,
 }
 
 /// Reads the arguments of `trapsess` or `proxy`.
@@ -178,6 +198,7 @@ pub(crate) fn session(rest: &[u8]) -> Session<'_> {
         community: None,
         level: None,
         has_secret: false,
+        has_setting: false,
     };
     let mut words = Words::new(rest);
     // `trapsess` has long options in front.
@@ -190,6 +211,10 @@ pub(crate) fn session(rest: &[u8]) -> Session<'_> {
         words = ahead.clone();
     }
     while let Some(word) = words.next() {
+        if word.is("--") {
+            // The end of the options.
+            break;
+        }
         if word.starts_with("-") {
             option(&mut session, word.after(1), &mut words);
         }
@@ -225,6 +250,7 @@ fn option<'a>(session: &mut Session<'a>, mut word: Word<'a>, words: &mut Words<'
                 session.level = if is_priv { Some(Level::Priv) } else { Level::read(&value) };
             }
             b'A' | b'X' | b'3' => session.has_secret = true,
+            b'Y' | b'-' => session.has_setting = true,
             // `proxy -Cn CONTEXT`
             b'C' if value.starts_with("n") => {
                 words.next();
@@ -259,15 +285,21 @@ mod tests {
             ("alice S \"a phrase\" A -l 0x01", (Usable, Usable, false)),
             ("alice SHA -m 0x01 aes256 passphrase-2", (Usable, Usable, false)),
             ("alice sha512 12345678 NOPRIV 87654321", (Usable, Missing, false)),
+            // Users with the names `-M`, `0x01` and an empty one.
+            ("-M", (Missing, Missing, false)),
+            ("-e 0x01", (Missing, Missing, false)),
+            ("\"\"", (Missing, Missing, false)),
         ];
         for (rest, expected) in cases {
             assert_eq!(keys(rest), Some(expected), "{rest}");
         }
         for refused in [
             "",
-            "-M",
-            "-e 0x01",
-            "\"\"",
+            "-e",
+            "-e name alice",
+            "-e 0x123 alice",
+            "alice NOAUTH passphrase-1",
+            "alice SHA -m 0x0g",
             "alice SHA",
             "alice SHA 1234567",
             "alice SHA9 passphrase-1",
@@ -310,6 +342,12 @@ mod tests {
         let user = session(b"host -v 3 -u alice -l authPriv -A passphrase-1");
         assert_eq!((user.version, user.level), (Version::V3, Some(Level::Priv)));
         assert!(user.has_secret && user.community.is_none());
+
+        assert!(!old.has_setting && !user.has_setting);
+        assert!(session(b"-v 2c -Y \"rwcommunity example\" host").has_setting);
+        assert!(session(b"-dYrwcommunity\\ example host").has_setting);
+        assert!(session(b"--rwcommunity=example host").has_setting);
+        assert!(!session(b"-- -Yexample").has_setting);
 
         // The name of the context is not an option.
         let proxy = session(b"-Cn -v2c host .1.3");

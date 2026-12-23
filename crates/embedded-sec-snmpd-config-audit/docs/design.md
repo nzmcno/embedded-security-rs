@@ -20,7 +20,13 @@ snmpd turns `rouser` or `rocommunity` into `group`, `access` and `view` entries.
 
 The number of lines has no limit, and there is no heap. Each question ("which grants has this group?") is a walk over the text. All walks share a budget of 8,000,000 bytes, paid before the walk starts. If it is used up, walks are empty, findings that say that something is missing are held back, and `SNMPD-WORK-LIMIT` (High) appears.
 
-A chain is judged at the line where the requester comes in: `com2sec` for communities, `group` or `rouser` for users. `related` names the access line.
+A chain is judged at the line where the requester comes in: `com2sec` for communities, `group` or `rouser` for users. `related` names the access line. A `group` line with the model `any` is judged for both.
+
+Three effects of snmpd need more than one line:
+
+- `setaccess` and relatives can change an earlier entry. `Audit::widened` takes the lowest level and the widest model of the earlier entries that fit.
+- A line for reading only names the view `none` for writing. What `none` covers is computed once and kept.
+- Names that snmpd makes itself (`comm1` and others) count the lines of all files. They are marked, not followed, and nothing is called missing or without access because of them.
 
 ## Decisions
 
@@ -40,6 +46,7 @@ A chain is judged at the line where the requester comes in: `com2sec` for commun
 - `embedded-sec-snmp-metadata` rates communities the same way (Medium, High for a known name). It rates a packet without authentication as Medium, since the packet may be refused. Here the configuration accepts it, so it is High.
 - What cannot be evaluated at all (`includeDir`, stored rules, NUL, UTF-16, work limit) is High.
 - Commands are Medium regardless of who has access, because access may come from another file.
+- A value that the agent writes itself (`setEvent`, `cron`) is Medium like a command: it changes the device without a request. `override` is Low, since it changes only what is shown. `quit yes` is Medium: the monitoring gets no answer.
 
 ## Alternatives not chosen
 
