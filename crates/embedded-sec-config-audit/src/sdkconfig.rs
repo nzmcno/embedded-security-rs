@@ -1,13 +1,13 @@
 //! Bounded parser for ESP-IDF `sdkconfig` files (the `KEY=value` output that
 //! ESP-IDF's configuration tooling generates from Kconfig).
 //!
-//! Accepted line forms (after stripping `\r` and surrounding ASCII whitespace):
+//! Accepted line forms (after stripping the line ending and trailing ASCII whitespace):
 //!
 //! | Line | Result |
 //! |---|---|
 //! | empty | skipped |
-//! | `# KEY is not set` | `KEY` = `Bool(false)` |
-//! | other `#...` | skipped (comment) |
+//! | `# KEY is not set`, also with more text behind it | `KEY` = `Bool(false)` |
+//! | other `#...`, or any indented `#...` | skipped (comment) |
 //! | `KEY=y` / `KEY=n` | `Bool(true)` / `Bool(false)` |
 //! | `KEY=-?[0-9]+` | `Int` (or `UInt` if above `i64::MAX`) |
 //! | `KEY=0x[0-9a-fA-F]+` | `UInt` |
@@ -15,6 +15,11 @@
 //! | `KEY=anything else` | `Str(raw)` (e.g. tristate `m`, empty) |
 //!
 //! Integers that overflow 64 bits are kept as `Str(raw)`.
+//!
+//! An audit is wrong if it reads other values than the build. Line endings, indentation,
+//! `is not set` and the block of deprecated options therefore follow Espressif's reader,
+//! `esp-idf-kconfig` v3.15.0 (`esp_kconfiglib/core.py`, `_load_config`). Where that reader
+//! ignores or splits a line that looks like an assignment, this parser returns an error.
 
 use core::fmt;
 
@@ -23,6 +28,11 @@ use crate::{ConfigEntry, ConfigTable, ConfigValue, SdkconfigError, SdkconfigErro
 
 /// Maximum `sdkconfig` line length in bytes (excluding the line ending).
 pub const MAX_SDKCONFIG_LINE_LEN: usize = 512;
+
+/// First and last line of the block in which ESP-IDF repeats values under old names
+/// (`esp-idf-kconfig` v3.15.0, `esp_kconfiglib/constants.py`).
+const DEPRECATED_BEGIN: &[u8] = b"# Deprecated options for backward compatibility";
+const DEPRECATED_END: &[u8] = b"# End of deprecated options";
 
 /// A double-quoted `sdkconfig` string, escapes not yet decoded.
 /// `Debug` prints only the length.
@@ -179,7 +189,18 @@ fn parse_number(v: &[u8]) -> Option<SdkValue<'_>> {
     })
 }
 
+/// Key of a `# KEY is not set` line. Like ESP-IDF, accepts any text after `set`.
+fn unset_key(line: &[u8]) -> Option<&[u8]> {
+    let rest = line.strip_prefix(b"# ")?;
+    let end = rest.iter().position(|&b| b == b' ')?;
+    let (key, tail) = rest.split_at_checked(end)?;
+    (tail.starts_with(b" is not set") && is_valid_key(key)).then_some(key)
+}
+
 /// Parses one `sdkconfig` line. `Ok(None)` for blank and comment lines.
+///
+/// A single line does not tell whether it belongs to the block of deprecated options;
+/// [`parse_sdkconfig`] does.
 ///
 /// # Errors
 ///
@@ -190,19 +211,23 @@ pub fn parse_sdkconfig_line(line: &[u8]) -> Result<Option<SdkconfigLine<'_>>, Sd
     if line.len() > MAX_SDKCONFIG_LINE_LEN {
         return Err(SdkconfigErrorKind::LineTooLong);
     }
+    if line.contains(&b'\r') {
+        return Err(SdkconfigErrorKind::StrayCarriageReturn);
+    }
+    let indented = line.first().is_some_and(u8::is_ascii_whitespace);
     let line = line.trim_ascii();
     if line.is_empty() {
         return Ok(None);
     }
     if line.first() == Some(&b'#') {
-        let not_set = line
-            .strip_prefix(b"# ")
-            .and_then(|rest| rest.strip_suffix(b" is not set"))
-            .filter(|key| is_valid_key(key));
+        let not_set = if indented { None } else { unset_key(line) };
         return Ok(not_set.map(|key| SdkconfigLine {
             key,
             value: SdkValue::Bool(false),
         }));
+    }
+    if indented {
+        return Err(SdkconfigErrorKind::IndentedAssignment);
     }
     let eq = line
         .iter()
@@ -281,6 +306,8 @@ pub struct SdkconfigStats {
     pub entries: u32,
     /// Blank and comment lines skipped.
     pub skipped: u32,
+    /// Assignments in the block of deprecated options, stored or not.
+    pub deprecated: u32,
     /// Scratch bytes used for unescaped strings.
     pub scratch_used: usize,
 }
@@ -290,6 +317,11 @@ pub struct SdkconfigStats {
 /// Quoted strings without escapes borrow `text`; strings with escapes are
 /// decoded into `scratch` (consumed front to back). Keys listed in
 /// `options.sensitive_keys` are marked sensitive.
+///
+/// The block that ESP-IDF writes under `# Deprecated options for backward compatibility`
+/// repeats values under old names, and an ESP-IDF build does not read it. An assignment in it
+/// is stored only if `table` has no entry with that key yet, so it never replaces a value the
+/// build uses. [`SdkconfigStats::deprecated`] counts these assignments.
 ///
 /// # Errors
 ///
@@ -305,6 +337,7 @@ pub fn parse_sdkconfig<'a, const N: usize>(
     let mut stats = SdkconfigStats::default();
     let mut rest = text;
     let mut line_no: u32 = 0;
+    let mut in_deprecated = false;
     // Bounded: every iteration consumes at least one byte of `rest`, and the
     // line count is capped by `options.max_lines`.
     while !rest.is_empty() {
@@ -327,8 +360,19 @@ pub fn parse_sdkconfig<'a, const N: usize>(
             // Saturating: with `max_lines == u32::MAX` the line counter
             // saturates and more than u32::MAX lines could be skipped.
             stats.skipped = stats.skipped.saturating_add(1);
+            match line.trim_ascii() {
+                DEPRECATED_BEGIN => in_deprecated = true,
+                DEPRECATED_END => in_deprecated = false,
+                _ => {}
+            }
             continue;
         };
+        if in_deprecated {
+            stats.deprecated = stats.deprecated.saturating_add(1);
+            if table.get(parsed.key).is_some() {
+                continue;
+            }
+        }
         let value = match parsed.value {
             SdkValue::Bool(b) => ConfigValue::Bool(b),
             SdkValue::Int(i) => ConfigValue::Int(i),
@@ -445,6 +489,64 @@ mod tests {
         assert_eq!(parse_sdkconfig_line(&long), Err(SdkconfigErrorKind::LineTooLong));
         // Malformed "not set" comments are just comments.
         assert_eq!(line(b"# bad key is not set"), None);
+        assert_eq!(line(b"#CONFIG_A is not set"), None);
+        assert_eq!(line(b"# CONFIG_A is not"), None);
+    }
+
+    #[test]
+    fn lines_that_esp_idf_reads_differently() {
+        use SdkconfigErrorKind::{IndentedAssignment, StrayCarriageReturn};
+        // ESP-IDF ends a line at every CR and would read the second assignment.
+        for text in [
+            &b"# note\rCONFIG_A=y"[..],
+            b"CONFIG_B=y\rCONFIG_A=y\r\n",
+            b"CONFIG_B=\"x\rCONFIG_A=y\"",
+            b"\rCONFIG_A=y",
+            b"CONFIG_A=y\r\r\n",
+        ] {
+            assert_eq!(parse_sdkconfig_line(text), Err(StrayCarriageReturn));
+        }
+        // It ignores an indented assignment and an indented "is not set".
+        assert_eq!(parse_sdkconfig_line(b" CONFIG_A=y"), Err(IndentedAssignment));
+        assert_eq!(parse_sdkconfig_line(b"\tCONFIG_A=y"), Err(IndentedAssignment));
+        assert_eq!(line(b" # CONFIG_A is not set"), None);
+        // Trailing white space does not matter.
+        assert_eq!(line(b"CONFIG_A=y \t\r\n").map(|l| l.value), Some(SdkValue::Bool(true)));
+        // It accepts text after "is not set".
+        for text in [&b"# CONFIG_A is not set"[..], b"# CONFIG_A is not set (old board)", b"# CONFIG_A is not setx"] {
+            let l = line(text).unwrap();
+            assert_eq!((l.key, l.value), (&b"CONFIG_A"[..], SdkValue::Bool(false)));
+        }
+    }
+
+    #[test]
+    fn deprecated_block_never_replaces_a_value() {
+        let text = b"\
+# CONFIG_A is not set\n\
+# Deprecated options for backward compatibility\n\
+CONFIG_A=y\n\
+CONFIG_OLD=y\n\
+CONFIG_C=y\n\
+# End of deprecated options\n\
+# CONFIG_C is not set\n\
+CONFIG_A=3\n";
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+        let stats = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap();
+        assert_eq!((stats.lines, stats.entries, stats.skipped, stats.deprecated), (8, 5, 2, 3));
+        let value = |key: &[u8]| table.get(key).map(|e| e.value());
+        // The assignment after the block counts, the one inside does not.
+        assert_eq!(value(b"CONFIG_A"), Some(ConfigValue::Int(3)));
+        assert_eq!(value(b"CONFIG_C"), Some(ConfigValue::Bool(false)));
+        // An old name that appears nowhere else stays available to rules.
+        assert_eq!(value(b"CONFIG_OLD"), Some(ConfigValue::Bool(true)));
+
+        // Without anything after the block, the value before it stays.
+        let end = text.len() - b"# CONFIG_C is not set\nCONFIG_A=3\n".len();
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+        parse_sdkconfig(&text[..end], &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap();
+        assert_eq!(table.get(b"CONFIG_A").map(|e| e.value()), Some(ConfigValue::Bool(false)));
     }
 
     #[test]

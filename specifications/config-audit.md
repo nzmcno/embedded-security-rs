@@ -79,11 +79,19 @@ pub fn write_entry_json<W: core::fmt::Write>(e: &ConfigEntry<'_>, w: &mut W) -> 
 - Keys: 1..=128 bytes of ASCII `[A-Za-z0-9_.-]`.
 - `sdkconfig` (format produced by ESP-IDF's kconfgen / kconfiglib, observed in public
   ESP-IDF projects): `KEY=y` → `Bool(true)`, `KEY=n` → `Bool(false)`,
-  `# KEY is not set` → `Bool(false)`, decimal → `Int` (or `UInt` if > i64::MAX),
+  `# KEY is not set`, also with text behind it → `Bool(false)`, decimal → `Int` (or `UInt` if > i64::MAX),
   `0x`/`0X` hex → `UInt`, `"..."` → `Str` with `\"` and `\\` unescaped (escaped strings are
   copied into a caller scratch buffer, plain ones are borrowed), other unquoted values
   (e.g. tristate `m`) → `Str(raw)`. Other `#` lines and blank lines are skipped. CRLF
   accepted.
+- The reader that decides what a build uses is `esp-idf-kconfig` (`esp_kconfiglib/core.py` v3.15.0, checked
+  2026-12-23; ESP-IDF v6.1.1 requires `>=3.11.1,<4.0.0`). It opens the file in Python text mode, so a lone CR
+  ends a line (`_open_config`); it matches `CONFIG_…=` and `# CONFIG_… is not set` only at the start of a line
+  and ignores what follows `is not set` (`_set_match`, `_unset_match`); it skips the lines between
+  `# Deprecated options for backward compatibility` and `# End of deprecated options` (`_load_config`).
+  Consequences here: a CR inside a line → `StrayCarriageReturn`; an indented assignment →
+  `IndentedAssignment`; an indented `# KEY is not set` is a comment; an assignment in the deprecated block is
+  stored only if its key is not in the table yet.
 - Export: JSON object per finding: `{"rule":"..","severity":"high","key":"..","kind":".."}`;
   entry export writes `"value":"[REDACTED]"` for sensitive entries.
 
@@ -116,8 +124,8 @@ Findings never contain configuration values (only rule id, severity, rule key, k
 `ConfigError` (`InvalidKey`, `CapacityExceeded`), `RuleError { index, kind: RuleErrorKind }`
 (`InvalidKey`, `EmptyId`, `InvalidRange`, `InvalidLengths`, `EmptySet`),
 `SdkconfigError { line, kind: SdkconfigErrorKind }` (`LineTooLong`, `InvalidKey`,
-`MissingEquals`, `UnterminatedString`, `TrailingData`, `ScratchExhausted`,
-`TableFull`, `TooManyLines`). All `#[non_exhaustive]`, Copy, Display, `core::error::Error`.
+`MissingEquals`, `UnterminatedString`, `TrailingData`, `StrayCarriageReturn`,
+`IndentedAssignment`, `ScratchExhausted`, `TableFull`, `TooManyLines`). All `#[non_exhaustive]`, Copy, Display, `core::error::Error`.
 
 ## Dependencies / features
 
@@ -134,7 +142,7 @@ cited from Espressif's public Kconfig reference; no Espressif text copied beyond
 
 Configuration may contain credentials. The engine reads values but never copies them
 into findings, Debug or export. Adversarial `sdkconfig` text: bounded lines, bounded
-scratch, no panics. A rule set is trusted caller data, but `validate_rules` rejects
+scratch, no panics, and no line that an ESP-IDF build reads differently may pass silently. A rule set is trusted caller data, but `validate_rules` rejects
 malformed rules (inverted ranges, empty ids/keys).
 
 ## Synthetic examples
@@ -160,7 +168,8 @@ rule set is therefore marked illustrative and version-specific.
 3. Findings buffer full → `dropped` counter, no panic.
 4. Debug of sensitive entry/value does not contain the secret bytes.
 5. `sdkconfig`: `y`/`n`/not-set/int/negative/hex/quoted/escaped/unterminated/CRLF/
-   comment/blank/line too long/scratch exhausted/table full.
+   comment/blank/line too long/scratch exhausted/table full/CR inside a line/indented/
+   text after `is not set`/deprecated block.
 6. `validate_rules` rejects inverted range and empty id.
 7. proptest/fuzz: arbitrary text never panics in `parse_sdkconfig`.
 

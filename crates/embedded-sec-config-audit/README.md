@@ -69,6 +69,14 @@ of a key wins.
 - Equality and set checks on non-secret values are not constant time; use `Check::Secret` for secrets.
 - `subtle`'s slice comparison returns early on length mismatch: secret lengths are not hidden.
 - Duplicate keys are not reported; the last occurrence wins.
+- `parse_sdkconfig` follows Espressif's own reader (`esp-idf-kconfig` v3.15.0) for line endings, indentation,
+  `is not set` and the block of deprecated options. A carriage return inside a line and an indented
+  assignment are errors, because the build would read something else than the line seems to say.
+- ESP-IDF does not read the block of deprecated options. Values in it are kept only for keys that appear
+  nowhere else, so rules may use old names; in a file edited by hand they prove nothing. Check
+  `SdkconfigStats::deprecated` if that matters.
+- Comments behind an unquoted value (`CONFIG_A=y # note`) are read as part of the value, which gives a type
+  mismatch rather than a pass. Renamed options are not mapped to their new names.
 
 ## Reused crates vs. new code
 

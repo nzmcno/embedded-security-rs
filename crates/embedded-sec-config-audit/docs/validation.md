@@ -66,3 +66,16 @@ in use.
   `OnMissing::Ignore`, consistent). `ESP-SEC-003` reports `Missing` when flash encryption is
   off (choice symbol not written). Both are acceptable for an illustrative set.
 - Compile confidence (estimate, not a compilation result): high.
+
+## Change after the review (coordinator, 2026-12-23)
+
+A comparison with Espressif's reader (`esp-idf-kconfig` v3.15.0, `esp_kconfiglib/core.py`) showed four cases in
+which this parser reported a value that the build does not use, so an insecure option could pass the audit:
+
+- `# note<CR>CONFIG_X=y`: ESP-IDF reads the assignment, this parser skipped it as a comment.
+- An indented `CONFIG_X=y`: ESP-IDF ignores it, this parser stored it.
+- `# CONFIG_X is not set (note)`: ESP-IDF unsets the option, this parser skipped the line.
+- An assignment in the block of deprecated options replaced the value above it.
+
+Fixed as described in the specification, with two unit tests. The earlier review (reviewer-22) and the
+coordinator had missed this. Not independently reviewed; nothing was compiled or executed.

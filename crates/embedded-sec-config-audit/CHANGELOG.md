@@ -6,3 +6,6 @@
   (11 check kinds), value-free findings with bounded buffer, constant-time known-default
   secret check via `subtle`, bounded `sdkconfig` parser, JSON export, illustrative ESP-IDF
   rule set example. Not compiled, tests not run, hardware compatibility unverified.
+- `parse_sdkconfig` no longer reports values that an ESP-IDF build does not use: a carriage return inside a line
+  (`StrayCarriageReturn`) and an indented assignment (`IndentedAssignment`) are errors, text after `is not set`
+  is accepted, and the block of deprecated options never replaces another value (`SdkconfigStats::deprecated`).

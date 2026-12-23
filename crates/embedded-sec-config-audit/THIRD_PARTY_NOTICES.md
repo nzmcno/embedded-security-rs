@@ -12,4 +12,6 @@ binary redistributions of `subtle`; downstream firmware must ship that notice.
 Specifications and references consulted (cited, not copied):
 
 - Espressif ESP-IDF Kconfig reference, ESP32-S3, v5.3 and stable (v6.1.1), checked 2026-12-19 (option names only).
+- `esp-idf-kconfig` v3.15.0 (Apache-2.0), `esp_kconfiglib/core.py` and `constants.py`, read on 2026-12-23 for the
+  behaviour of the reader and the two marker lines; no code copied.
 - RFC 8259 JSON (§7 string escaping).
