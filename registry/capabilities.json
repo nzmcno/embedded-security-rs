@@ -3995,6 +3995,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "mender-config-audit",
+      "package": "embedded-sec-mender-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of the configuration of the Mender update client from the owner's device (mender.conf, its fallback file, mender-connect.conf): servers without TLS, certificate checks that are switched off, updates without a signature key, a tenant token in the text, remote terminal and file transfer that are open, poll intervals that stop updates",
+      "source": "wave-19 gap: rauc-config-audit and swupdate-config-audit cover the two other update clients of embedded Linux; crates.io queries for mender give a parser of artifacts, none that judges the configuration",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-93",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "package-source-audit",
+      "package": "embedded-sec-package-source-audit",
+      "priority": "P2",
+      "scope": "Audit of the texts that say from where an embedded Linux device gets its packages and whether it checks them: opkg.conf and its feeds, apt sources (both formats) and apt.conf options, apk repositories: feeds without TLS and without a signature, checks that are switched off, sources marked as trusted, keys in a shared keyring, credentials in addresses",
+      "source": "wave-19 gap: crates.io queries for opkg and apt sources give parsers and package managers; none found that judges whether packages are checked",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-94",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
