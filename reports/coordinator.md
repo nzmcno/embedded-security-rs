@@ -221,3 +221,11 @@ the repository.
 Agents 51, 53, 54 and 55 and reviewers 52 and 53 used small Python, perl or sed
 snippets for text edits and text checks, although the brief forbids scripts. No
 project code was compiled or executed by them.
+
+Wave 7 (claimed 2026-12-23): hostapd-config-audit, sshd-config-audit,
+mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy and
+init-service-audit. A crates.io keyword search found programs that control or
+replace hostapd, a reader for sshd_config, clients and plugins for mosquitto,
+crates that create firewall rules, and full OPC UA stacks, but none that judges
+such a configuration. BACnet, KNX, OCPP, PROFINET, LLDP and UF2 are well covered
+by existing crates and were not claimed. Each author repeats the search first.
