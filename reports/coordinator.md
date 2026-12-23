@@ -347,3 +347,9 @@ five published test keys again with `openssl` and a short Python program outside
 repository; no code of the project was run. The number of tests did not change. The
 coordinator read the whole diff. Open: a quote that is not closed on a command line is
 only a documented limit.
+
+sysctl-config-audit (agent-71) is claimed after a look at the documentation of three crates.
+`hardhat-core` 0.1.0 is GPL-3.0-only, needs a host and compares a dump with general
+recommendations. `toride-harden` 0.1.0 (MIT) changes the running system.
+`reforge-sysctl-key` 0.1.0 (LGPL-2.1-or-later) compares names of settings. None of them
+judges the files of a firmware image without std, by what was read there.

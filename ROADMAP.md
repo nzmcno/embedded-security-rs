@@ -20,7 +20,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6g | Wave 7 gaps (agents 57–62): hostapd-config-audit, sshd-config-audit, mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy, init-service-audit | PUSHED_UNVERIFIED, reviews 59–64 done |
 | 6h | Wave 8 gaps (agents 63–64): avb-vbmeta-inspect, openwrt-config-audit | PUSHED_UNVERIFIED, review 65 done, review 66 running |
 | 6i | Wave 9 gaps (agents 65–69): device-tree-audit, kernel-config-audit, snmpd-config-audit, rauc-config-audit, systemd-unit-audit | IN PROGRESS |
-| 6j | Wave 10 gaps (agent 70): dnsmasq-config-audit | IN PROGRESS |
+| 6j | Wave 10 gaps (agents 70–71): dnsmasq-config-audit, sysctl-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

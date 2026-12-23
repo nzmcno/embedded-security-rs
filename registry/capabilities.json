@@ -3411,6 +3411,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "sysctl-config-audit",
+      "package": "embedded-sec-sysctl-config-audit",
+      "priority": "P2",
+      "scope": "Audit of sysctl.conf and sysctl.d text from the owner's firmware image: which assignment counts across files, network settings of a gateway (forwarding, reverse path filter, redirects, source routing, router advertisements), exposure of kernel information, core dumps, limits on ptrace, BPF and module loading; missing settings are unknown, not assumed",
+      "source": "wave-10 gap: hardhat-core (GPL-3.0-only, host) checks a dump against general recommendations, toride-harden changes a running system; none found that judges the files of an image without std",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-71",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
