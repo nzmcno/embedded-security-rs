@@ -70,18 +70,22 @@ the input carry a count and the offset of the one that was read first.
 
 | Severity | Codes (`SUIT-` left out) |
 |---|---|
-| High | `MANIFEST-MISSING`, `AUTH-MISSING`, `AUTH-NO-BLOCK`, `ALGORITHM-MISSING`, `ALGORITHM-WEAK`, `DIGEST-LENGTH`, `DIGEST-MISMATCH`, `DUPLICATE-KEY`, `VERSION-MISSING`, `SEQUENCE-NUMBER-MISSING`, `SEQUENCE-NUMBER-LOW`, `COMMON-MISSING`, `FETCH-UNCHECKED`, `FORBIDDEN-COMMAND` |
-| Medium | `TRAILING-BYTES`, `KEY-ORDER`, `AUTH-AFTER-MANIFEST`, `AUTH-MAC-ONLY`, `AUTH-BLOCK-UNKNOWN`, `AUTH-PAYLOAD-ATTACHED`, `ALGORITHM-UNPROTECTED`, `ALGORITHM-NOT-INTEGER`, `ALGORITHM-UNKNOWN`, `ALGORITHM-MISMATCH`, `DIGEST-ALGORITHM-UNKNOWN`, `IMAGE-DIGEST-ALGORITHM-UNKNOWN`, `IMAGE-DIGEST-MISSING`, `MEMBER-UNAUTHENTICATED`, `MEMBER-ABSENT`, `NO-COMPONENTS`, `UNKNOWN-ENVELOPE-KEY`, `UNKNOWN-MANIFEST-KEY`, `UNKNOWN-COMMAND`, `UNKNOWN-PARAMETER`, `VENDOR-CHECK-MISSING`, `CLASS-CHECK-MISSING`, `FETCH-CHECK-UNKNOWN`, `COMPONENT-INDEX-RANGE`, `COMPONENT-INDEX-MISSING`, `SHARED-COMMAND`, `BAD-ARGUMENT`, `BAD-PARAMETER`, `PARAMETER-NOT-SET`, `SOFT-FAILURE-OUTSIDE` |
+| High | `MANIFEST-MISSING`, `AUTH-MISSING`, `AUTH-NO-BLOCK`, `AUTH-NO-KNOWN-BLOCK`, `AUTH-LENGTH`, `ALGORITHM-MISSING`, `ALGORITHM-WEAK`, `DIGEST-LENGTH`, `DIGEST-MISMATCH`, `DUPLICATE-KEY`, `VERSION-MISSING`, `SEQUENCE-NUMBER-MISSING`, `SEQUENCE-NUMBER-LOW`, `COMMON-MISSING`, `FETCH-UNCHECKED`, `FORBIDDEN-COMMAND` |
+| Medium | `TRAILING-BYTES`, `KEY-ORDER`, `AUTH-AFTER-MANIFEST`, `AUTH-MAC-ONLY`, `AUTH-BLOCK-UNKNOWN`, `AUTH-PAYLOAD-ATTACHED`, `ALGORITHM-UNPROTECTED`, `ALGORITHM-NOT-INTEGER`, `ALGORITHM-UNKNOWN`, `ALGORITHM-MISMATCH`, `DIGEST-ALGORITHM-UNKNOWN`, `IMAGE-DIGEST-ALGORITHM-UNKNOWN`, `IMAGE-DIGEST-MISSING`, `MEMBER-UNAUTHENTICATED`, `MEMBER-ABSENT`, `NO-COMPONENTS`, `UNKNOWN-ENVELOPE-KEY`, `UNKNOWN-MANIFEST-KEY`, `UNKNOWN-COMMAND`, `UNKNOWN-PARAMETER`, `VENDOR-CHECK-MISSING`, `CLASS-CHECK-MISSING`, `FETCH-CHECK-UNKNOWN`, `INVOKE-UNVERIFIED`, `COMPONENT-INDEX-RANGE`, `COMPONENT-INDEX-MISSING`, `SHARED-COMMAND`, `BAD-ARGUMENT`, `BAD-PARAMETER`, `PARAMETER-NOT-SET`, `SOFT-FAILURE-OUTSIDE` |
 | Low | `UNTAGGED`, `NON-SHORTEST`, `INDEFINITE-LENGTH`, `AUTH-CRITICAL-HEADER`, `ALGORITHM-DEPRECATED`, `ALGORITHM-NOT-RECOMMENDED`, `SEQUENCE-NUMBER-ZERO`, `NO-VALIDATE`, `VENDOR-CHECK-PARTIAL`, `CLASS-CHECK-PARTIAL`, `IMAGE-SIZE-MISSING`, `CUSTOM-COMMAND`, `CUSTOM-PARAMETER`, `SOFT-FAILURE` |
 | Info | `AUTH-NO-KEY-ID`, `DIGEST-NOT-CHECKED`, `DEPENDENCIES`, `COMPONENT-FACTS-UNKNOWN` |
 
-`MEMBER-ABSENT` is Info for text and CoSWID. Severities are this crate's own
-judgement. Conditions and sources: `../../specifications/suit-manifest-inspect.md`.
+`MEMBER-ABSENT` is Info for text and CoSWID. `DIGEST-NOT-CHECKED` is Medium if the
+digest has extension elements. Severities are this crate's own judgement.
+Conditions and sources: `../../specifications/suit-manifest-inspect.md`.
 
 `ALGORITHM-DEPRECATED` appears for ES256, ES384, ES512 and EdDSA. RFC 9864
 deprecates these identifiers because they do not name the curve; the algorithms
 are not broken. Many verifiers know only the old identifiers, so check yours
 before you change.
+
+`AUTH-LENGTH` compares only the length of a signature or MAC with its algorithm.
+A signature of the right length can still be wrong.
 
 ## "Unknown" is an answer
 
@@ -91,10 +95,16 @@ behind an unknown command, in a dependency, or on only one branch.
 `Evidence::Seen` means "on at least one path".
 
 `SUIT-FETCH-UNCHECKED` means that something is fetched into a component and no
-image-match, check-content or dependency-integrity follows in any sequence. A
-check that a try-each, soft failure or disabled strict order can bypass gives
-`SUIT-FETCH-CHECK-UNKNOWN`. So does a copy of unchecked data: the crate does not
-track the source of a copy, and the check of the copy may be enough.
+image-match, check-content or dependency-integrity follows in any sequence, or
+only after the component was invoked. A check that a try-each, soft failure or
+disabled strict order can bypass gives `SUIT-FETCH-CHECK-UNKNOWN`. So does a copy of
+unchecked data: the crate does not track the source of a copy, and the check of
+the copy may be enough.
+
+`SUIT-INVOKE-UNVERIFIED` is about every start of the device, not about the update:
+validate, load and invoke have no integrity check before the invoke. It does not
+look at which component was checked, or whether the check can be bypassed. The
+three examples of trust-domains-12 give it, because they have no validate.
 
 ## Resource use (estimates, not measurements)
 
@@ -141,8 +151,11 @@ track the source of a copy, and the check of the copy may be enough.
 - Not reported: an integrated payload that no URI names, or a fragment URI
   without a payload; a vendor or class identifier that is not a proper UUID
   (only the length is checked); an empty command sequence; an image digest that
-  is set only in install although validate needs it after a reboot;
-  process-dependency without dependency-integrity before it.
+  or another parameter that is set only in an update sequence although validate,
+  load or invoke needs it after a reboot; process-dependency without
+  dependency-integrity before it; a parameter that is set twice with different
+  values (set-parameters does not change one that is already set, override does);
+  an image digest with extension elements; a component that is listed twice.
 - The table of COSE algorithms is a copy of the IANA registry of 2026-12-23.
 - SHAKE128 and SHAKE256 digests are recognised, not computed.
 
@@ -150,10 +163,10 @@ track the source of a copy, and the check of the copy may be enough.
 
 `Debug` and `Display` print no URIs, content, identifiers, payload names, key
 identifiers or signatures. They do print numbers (commands, parameters,
-algorithms, integer values), offsets, lengths and the digests in
-`Authentication` and `SuitDigest`. In a damaged or hostile input a number can be
-anything. `reference_uri()`, `ParameterValue::Text` and `IntegratedMember::name`
-return the text itself; URIs can hold credentials.
+algorithms, integer values), offsets and lengths. In a damaged or hostile input a
+number can be anything. `reference_uri()`, `signed_bytes()`, `SuitDigest::bytes()`,
+`ParameterValue::Text` and `IntegratedMember::name` return the content itself; URIs
+can hold credentials.
 
 ## Reused crates vs. new code
 

@@ -93,6 +93,8 @@ findings! {
     ManifestMissing = "SUIT-MANIFEST-MISSING", High, "envelope without manifest";
     AuthMissing = "SUIT-AUTH-MISSING", High, "no authentication wrapper";
     AuthNoBlock = "SUIT-AUTH-NO-BLOCK", High, "authentication wrapper has a digest but no signature or mac";
+    AuthNoKnownBlock = "SUIT-AUTH-NO-KNOWN-BLOCK", High, "no authentication block has a known cose tag, nothing recognisable signs the manifest";
+    AuthLength(u8) = "SUIT-AUTH-LENGTH", High, "signature or mac is empty or its length does not fit the algorithm";
     AuthMacOnly = "SUIT-AUTH-MAC-ONLY", Medium, "authenticated by mac only, every holder of the key can create manifests";
     AuthBlockUnknown(u8) = "SUIT-AUTH-BLOCK-UNKNOWN", Medium, "authentication block without a known cose tag";
     AuthPayloadAttached(Tally) = "SUIT-AUTH-PAYLOAD-ATTACHED", Medium, "cose payload is not nil";
@@ -120,7 +122,7 @@ findings! {
     CommonMissing = "SUIT-COMMON-MISSING", High, "manifest without common part";
     NoComponents = "SUIT-NO-COMPONENTS", Medium, "no components listed";
     UnknownManifestKey(Tally) = "SUIT-UNKNOWN-MANIFEST-KEY", Medium, "unknown key in the manifest, for example from an older draft";
-    NoValidate = "SUIT-NO-VALIDATE", Low, "no validate sequence";
+    NoValidate = "SUIT-NO-VALIDATE", Low, "no validate sequence, or no integrity check in it";
     Dependencies(u8) = "SUIT-DEPENDENCIES", Info, "dependencies are declared, their manifests were not inspected";
     VendorCheckMissing = "SUIT-VENDOR-CHECK-MISSING", Medium, "no vendor identifier condition";
     ClassCheckMissing = "SUIT-CLASS-CHECK-MISSING", Medium, "no class identifier condition";
@@ -129,8 +131,9 @@ findings! {
     ImageDigestMissing(ComponentSet) = "SUIT-IMAGE-DIGEST-MISSING", Medium, "no image digest for these components";
     ImageSizeMissing(ComponentSet) = "SUIT-IMAGE-SIZE-MISSING", Low, "no image size for these components";
     ComponentFactsUnknown(ComponentSet) = "SUIT-COMPONENT-FACTS-UNKNOWN", Info, "image digest or size of these components cannot be told";
-    FetchUnchecked(ComponentSet) = "SUIT-FETCH-UNCHECKED", High, "fetched into these components without a later integrity check";
+    FetchUnchecked(ComponentSet) = "SUIT-FETCH-UNCHECKED", High, "fetched into these components without an integrity check afterwards and before use";
     FetchCheckUnknown(ComponentSet) = "SUIT-FETCH-CHECK-UNKNOWN", Medium, "integrity check after a fetch cannot be told, an empty set means unknown components";
+    InvokeUnverified(Tally) = "SUIT-INVOKE-UNVERIFIED", Medium, "invoke without an integrity check before it in validate, load or invoke";
     ComponentIndexRange(Tally) = "SUIT-COMPONENT-INDEX-RANGE", Medium, "component index beyond the component list";
     ComponentIndexMissing(Tally) = "SUIT-COMPONENT-INDEX-MISSING", Medium, "sequence does not begin with set-component-index although there are several components";
     UnknownCommand(Tally) = "SUIT-UNKNOWN-COMMAND", Medium, "unknown command";
@@ -153,6 +156,9 @@ impl Finding {
         match self {
             // A recipient does not need these two; severing them is normal.
             Self::MemberAbsent(Section::Text | Section::Coswid) => Severity::Info,
+            // No draft defines an extension, so a processor can refuse it or
+            // ignore it. The other reasons are limits of this crate.
+            Self::DigestNotChecked(_, NotCheckedReason::Extensions) => Severity::Medium,
             _ => self.table_severity(),
         }
     }
@@ -178,6 +184,7 @@ impl fmt::Display for Finding {
             | Self::AuthPayloadAttached(t)
             | Self::ImageDigestAlgorithmUnknown(t)
             | Self::UnknownManifestKey(t)
+            | Self::InvokeUnverified(t)
             | Self::ComponentIndexRange(t)
             | Self::ComponentIndexMissing(t)
             | Self::UnknownCommand(t)
@@ -191,6 +198,7 @@ impl fmt::Display for Finding {
             | Self::SoftFailure(t)
             | Self::SoftFailureOutside(t) => tally(f, t),
             Self::AuthBlockUnknown(count)
+            | Self::AuthLength(count)
             | Self::AuthCriticalHeader(count)
             | Self::AuthNoKeyId(count)
             | Self::AlgorithmMissing(count)
@@ -224,6 +232,7 @@ impl fmt::Display for Finding {
             | Self::ManifestMissing
             | Self::AuthMissing
             | Self::AuthNoBlock
+            | Self::AuthNoKnownBlock
             | Self::AuthMacOnly
             | Self::VersionMissing
             | Self::SequenceNumberMissing
@@ -239,12 +248,12 @@ impl fmt::Display for Finding {
     }
 }
 
-/// Capacity of [`Findings`]. There are 62 kinds. 51 of them occur at most once.
+/// Capacity of [`Findings`]. There are 65 kinds. 54 of them occur at most once.
 /// The five about one algorithm occur at most twice for each of 8 signatures
 /// and MACs, the four about digests at most twice for each of 7 subjects, the
 /// two about members at most once for each of 6 sections:
-/// 51 + 16 + 14 + 6 = 87.
-pub const MAX_FINDINGS: usize = 88;
+/// 54 + 16 + 14 + 6 = 90.
+pub const MAX_FINDINGS: usize = 91;
 
 /// Findings in a list of fixed capacity.
 #[derive(Clone)]
@@ -311,11 +320,11 @@ mod tests {
     #[test]
     fn codes_are_unique_and_described_in_lower_case() {
         let mut codes: Vec<&str> = Finding::CODES.to_vec();
-        assert_eq!(codes.len(), 62);
+        assert_eq!(codes.len(), 65);
         assert!(codes.iter().all(|code| code.starts_with("SUIT-")));
         codes.sort_unstable();
         codes.dedup();
-        assert_eq!(codes.len(), 62);
+        assert_eq!(codes.len(), 65);
     }
 
     #[test]
@@ -337,9 +346,12 @@ mod tests {
     }
 
     #[test]
-    fn severity_depends_on_the_section_for_absent_members() {
+    fn severity_depends_on_the_section_or_reason() {
         assert_eq!(Finding::MemberAbsent(Section::Install).severity(), Severity::Medium);
         assert_eq!(Finding::MemberAbsent(Section::Text).severity(), Severity::Info);
+        let not_checked = |reason| Finding::DigestNotChecked(DigestSubject::Manifest, reason);
+        assert_eq!(not_checked(NotCheckedReason::Extensions).severity(), Severity::Medium);
+        assert_eq!(not_checked(NotCheckedReason::FeatureDisabled).severity(), Severity::Info);
     }
 
     #[test]

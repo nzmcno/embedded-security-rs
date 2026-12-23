@@ -1,6 +1,8 @@
 //! The authentication wrapper (§8.3): one digest and any number of COSE
 //! blocks (RFC 9052). Nothing here verifies a signature or a MAC.
 
+use core::fmt;
+
 use crate::cbor::{open, read_map, EncodingNotes, Key, Tally, Value};
 use crate::digest::SuitDigest;
 use crate::error::{Error, ErrorKind, Part};
@@ -86,10 +88,28 @@ pub struct Authenticator {
     /// A `crit` header is present: a verifier that does not know the listed
     /// labels must refuse the block.
     pub has_critical: bool,
+    /// Length of the signature or MAC in bytes, `None` if the block was not
+    /// read. The bytes are not verified.
+    pub signature_len: Option<usize>,
 }
 
-/// The authentication wrapper.
-#[derive(Debug, Clone, Copy)]
+impl Authenticator {
+    /// Whether the length can belong to the algorithm, see
+    /// [`Algorithm::length_fits`]. `None` if this is not judged; `Some(true)`
+    /// does not mean that the signature is valid.
+    #[must_use]
+    pub const fn length_fits(&self) -> Option<bool> {
+        match (self.signature_len, self.algorithm.algorithm()) {
+            (None, _) => None,
+            (Some(0), _) => Some(false),
+            (Some(_), None) => None,
+            (Some(len), Some(algorithm)) => algorithm.length_fits(len),
+        }
+    }
+}
+
+/// The authentication wrapper. `Debug` prints lengths instead of bytes.
+#[derive(Clone, Copy)]
 pub struct Authentication<'a> {
     digest: SuitDigest<'a>,
     signed: &'a [u8],
@@ -157,13 +177,20 @@ impl<'a> Authentication<'a> {
         Ok(this)
     }
 
-    fn push(&mut self, at: Value<'a>, kind: BlockKind, headers: Headers) -> Result<(), Error> {
+    fn push(
+        &mut self,
+        at: Value<'a>,
+        kind: BlockKind,
+        headers: Headers,
+        signature_len: Option<usize>,
+    ) -> Result<(), Error> {
         let entry = Authenticator {
             block: self.blocks,
             kind,
             algorithm: headers.algorithm(),
             has_key_id: headers.key_id,
             has_critical: headers.critical,
+            signature_len,
         };
         let slot = self
             .entries
@@ -176,14 +203,16 @@ impl<'a> Authentication<'a> {
 
     fn read_block(&mut self, block: Value<'a>, notes: &mut EncodingNotes) -> Result<(), Error> {
         let Some((tag, content)) = block.tag() else {
-            return self.push(block, BlockKind::Untagged, Headers::default());
+            return self.push(block, BlockKind::Untagged, Headers::default(), None);
         };
         let kind = match tag {
             18 => BlockKind::Sign1,
             98 => BlockKind::Sign,
             17 => BlockKind::Mac0,
             97 => BlockKind::Mac,
-            other => return self.push(block, BlockKind::Unknown(other), Headers::default()),
+            other => {
+                return self.push(block, BlockKind::Unknown(other), Headers::default(), None);
+            }
         };
         // [protected, unprotected, payload, signature / tag / signatures, ...]
         let mut items = content.array().ok_or(content.unexpected("cose array"))?;
@@ -196,8 +225,8 @@ impl<'a> Authentication<'a> {
         }
         let last = items.next().ok_or(content.unexpected("signature or tag"))?;
         if kind != BlockKind::Sign {
-            last.blob().ok_or(last.unexpected("signature or tag byte string"))?;
-            return self.push(block, kind, headers);
+            let bytes = last.blob().ok_or(last.unexpected("signature or tag byte string"))?;
+            return self.push(block, kind, headers, Some(bytes.content.len()));
         }
         let mut signatures = 0_u16;
         for signature in last.array().ok_or(last.unexpected("array of signatures"))? {
@@ -206,14 +235,26 @@ impl<'a> Authentication<'a> {
             let mut own = Headers { critical: headers.critical, ..Headers::default() };
             own.read(&mut fields, signature, notes)?;
             let bytes = fields.next().ok_or(signature.unexpected("signature"))?;
-            bytes.blob().ok_or(bytes.unexpected("signature byte string"))?;
-            self.push(signature, kind, own)?;
+            let bytes = bytes.blob().ok_or(bytes.unexpected("signature byte string"))?;
+            self.push(signature, kind, own, Some(bytes.content.len()))?;
             signatures = signatures.saturating_add(1);
         }
         if signatures == 0 {
             return Err(last.unexpected("at least one signature"));
         }
         Ok(())
+    }
+}
+
+impl fmt::Debug for Authentication<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Authentication")
+            .field("digest", &self.digest)
+            .field("signed_len", &self.signed.len())
+            .field("blocks", &self.blocks)
+            .field("authenticators", &self.entries)
+            .field("attached_payloads", &self.attached)
+            .finish()
     }
 }
 

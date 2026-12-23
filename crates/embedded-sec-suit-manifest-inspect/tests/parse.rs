@@ -36,6 +36,8 @@ fn describes_the_hand_written_envelope() {
     assert_eq!(blocks[0].kind, BlockKind::Sign1);
     assert_eq!(blocks[0].algorithm, AlgorithmHeader::Protected(Algorithm::Esp256));
     assert!(blocks[0].has_key_id && !blocks[0].has_critical);
+    assert_eq!(blocks[0].signature_len, Some(64));
+    assert_eq!(blocks[0].length_fits(), Some(true));
 
     let manifest = envelope.manifest().unwrap();
     assert_eq!(manifest.version(), Some(1));
@@ -159,6 +161,15 @@ fn errors_name_the_part() {
         error(&spec.build()),
         (ErrorKind::UnexpectedType { expected: "byte string" }, Part::Manifest)
     );
+
+    let mut spec = Spec::clean();
+    spec.manifest.insert(6, int(1)); // set-version is a byte string
+    assert_eq!(
+        error(&spec.build()),
+        (ErrorKind::UnexpectedType { expected: "byte string" }, Part::Manifest)
+    );
+    spec.manifest.insert(6, bytes(&[]));
+    assert!(parse(&spec.build()).is_ok());
 
     let mut spec = Spec::clean();
     spec.common.insert(2, array(&[bytes(&[0])])); // identifier without its array

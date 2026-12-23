@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-88 packages authored with 5817 test functions; validation NOT_RUN for all.
+88 packages authored with 5828 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -101,7 +101,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-secure-boot-verify`](crates/embedded-sec-secure-boot-verify/) | P2 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-24 |
 | [`embedded-sec-ssh-policy`](crates/embedded-sec-ssh-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-44 |
 | [`embedded-sec-stp-observation`](crates/embedded-sec-stp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-50 |
-| [`embedded-sec-suit-manifest-inspect`](crates/embedded-sec-suit-manifest-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-suit-manifest-inspect`](crates/embedded-sec-suit-manifest-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-57 |
 | [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-uboot-env-audit`](crates/embedded-sec-uboot-env-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |

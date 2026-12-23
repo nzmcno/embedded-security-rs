@@ -92,6 +92,7 @@ fn blocks(authentication: &Authentication<'_>, out: &mut Findings) {
     let unknown = |a: &Authenticator| a.kind.purpose() == AlgorithmPurpose::Unknown;
     let known = |a: &Authenticator| a.kind.purpose() != AlgorithmPurpose::Unknown;
 
+    out.push_if(count(known) == 0, Finding::AuthNoKnownBlock);
     let macs = count(|a| a.kind.purpose() == AlgorithmPurpose::Mac);
     out.push_if(macs > 0 && macs == count(known), Finding::AuthMacOnly);
     let unknown = count(unknown);
@@ -115,6 +116,10 @@ fn blocks(authentication: &Authentication<'_>, out: &mut Findings) {
     out.push_if(unprotected > 0, Finding::AlgorithmUnprotected(unprotected));
     let not_integer = count(|a| a.algorithm == AlgorithmHeader::NotAnInteger);
     out.push_if(not_integer > 0, Finding::AlgorithmNotInteger(not_integer));
+
+    // Also with an algorithm that is missing or not judged: empty never fits.
+    let wrong_length = count(|a| a.length_fits() == Some(false));
+    out.push_if(wrong_length > 0, Finding::AuthLength(wrong_length));
 
     for authenticator in authentication.authenticators() {
         let Some(algorithm) = authenticator.algorithm.algorithm() else {
@@ -203,10 +208,7 @@ fn fields(
         Finding::NoComponents,
     );
     report(out, manifest.unknown_keys(), Finding::UnknownManifestKey);
-    out.push_if(
-        envelope.section(Section::Validate) == SectionState::Absent,
-        Finding::NoValidate,
-    );
+    out.push_if(!envelope.flow().validate_checks, Finding::NoValidate);
     let dependencies = manifest.dependency_count();
     out.push_if(dependencies > 0, Finding::Dependencies(dependencies));
 }
@@ -251,6 +253,7 @@ fn commands(
         Finding::FetchCheckUnknown(unclear),
     );
 
+    report(out, flow.invoke_unverified, Finding::InvokeUnverified);
     report(out, flow.index_out_of_range, Finding::ComponentIndexRange);
     report(out, flow.index_not_set, Finding::ComponentIndexMissing);
     report(out, flow.unknown_commands, Finding::UnknownCommand);

@@ -81,14 +81,25 @@ pub fn image_digest() -> Vec<u8> {
     bytes(&array(&[int(-16), bytes(&[0x33; 32])]))
 }
 
-/// A COSE_Sign1 with the given protected and unprotected headers and payload.
+/// A COSE_Sign1 with the given protected and unprotected headers and payload,
+/// and 64 bytes as the signature.
 pub fn sign1(
     protected: &[(Vec<u8>, Vec<u8>)],
     unprotected: &[(Vec<u8>, Vec<u8>)],
     payload: Vec<u8>,
 ) -> Vec<u8> {
+    sign1_of(protected, unprotected, payload, 64)
+}
+
+/// The same with another length of the signature.
+pub fn sign1_of(
+    protected: &[(Vec<u8>, Vec<u8>)],
+    unprotected: &[(Vec<u8>, Vec<u8>)],
+    payload: Vec<u8>,
+    signature_len: usize,
+) -> Vec<u8> {
     let protected = if protected.is_empty() { Vec::new() } else { map(protected) };
-    let items = [bytes(&protected), map(unprotected), payload, bytes(&[0x44; 64])];
+    let items = [bytes(&protected), map(unprotected), payload, bytes(&vec![0x44; signature_len])];
     tag(18, &array(&items))
 }
 
@@ -102,7 +113,12 @@ pub fn alg(code: i64) -> (Vec<u8>, Vec<u8>) {
 
 /// A COSE_Sign1 with `alg` protected and a key identifier.
 pub fn signed_with(code: i64) -> Vec<u8> {
-    sign1(&[alg(code)], &[kid()], nil())
+    signed_of(code, 64)
+}
+
+/// The same with another length of the signature.
+pub fn signed_of(code: i64, signature_len: usize) -> Vec<u8> {
+    sign1_of(&[alg(code)], &[kid()], nil(), signature_len)
 }
 
 #[derive(Clone)]

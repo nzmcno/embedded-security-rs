@@ -57,6 +57,11 @@ struct State {
     maybe_checked: ComponentSet,
     /// A fetch for components that are not known, not checked since.
     unknown_fetch: bool,
+    /// Used while unchecked, or fetched by uninstall and left unchecked. A
+    /// later check does not repair that.
+    late: ComponentSet,
+    /// The same, where a check may have come in time.
+    late_unclear: ComponentSet,
     /// Strict order was switched off.
     unordered: bool,
 }
@@ -76,6 +81,13 @@ struct Scope {
 pub(crate) struct Flow {
     components: u8,
     state: State,
+    /// This is a repetition of the shared sequence.
+    repeated: bool,
+    /// Validate has a command that checks integrity.
+    pub validate_checks: bool,
+    /// Validate, load or invoke has such a command.
+    boot_checks: bool,
+    pub invoke_unverified: Tally,
     pub vendor_check: Place,
     pub class_check: Place,
     pub commands: CommandSet,
@@ -118,6 +130,27 @@ impl State {
         }
     }
 
+    /// Unchecked components: those certainly without a check, and those for
+    /// which it cannot be told.
+    fn open_fetches(&self) -> (ComponentSet, ComponentSet) {
+        // An AEAD-encrypted payload is authenticated by its decryption, so a
+        // missing image match is not necessarily a gap.
+        let encrypted = self.set_for(Parameter::EncryptionInfo);
+        let unclear = if self.may_be_set_unseen(Parameter::EncryptionInfo) {
+            self.unchecked
+        } else {
+            self.unchecked.intersection(self.maybe_checked.union(encrypted))
+        };
+        (self.unchecked.without(unclear), unclear)
+    }
+
+    /// From here on a check of `used` comes too late.
+    fn keep_open(&mut self, used: ComponentSet) {
+        let (missing, unclear) = self.open_fetches();
+        self.late = self.late.union(missing.intersection(used));
+        self.late_unclear = self.late_unclear.union(unclear.intersection(used));
+    }
+
     fn set_for(&self, parameter: Parameter) -> ComponentSet {
         slot(parameter.code())
             .and_then(|index| self.set.get(index).copied())
@@ -153,8 +186,14 @@ impl Flow {
                 unchecked: ComponentSet::EMPTY,
                 maybe_checked: ComponentSet::EMPTY,
                 unknown_fetch: false,
+                late: ComponentSet::EMPTY,
+                late_unclear: ComponentSet::EMPTY,
                 unordered: false,
             },
+            repeated: false,
+            validate_checks: false,
+            boot_checks: false,
+            invoke_unverified: Tally::default(),
             vendor_check: Place::Absent,
             class_check: Place::Absent,
             commands: CommandSet::EMPTY,
@@ -191,19 +230,29 @@ impl Flow {
         evidence(self.state.fetched, unseen, component)
     }
 
-    /// Fetched components without any later check, and those for which this
-    /// cannot be told. The flag says that a fetch had an unknown target.
+    /// Fetched components without a check afterwards and before they are
+    /// invoked, and those for which this cannot be told. The flag says that a
+    /// fetch had an unknown target.
     pub(crate) fn unchecked_fetches(&self) -> (ComponentSet, ComponentSet, bool) {
         let state = &self.state;
-        // An AEAD-encrypted payload is authenticated by its decryption, so a
-        // missing image match is not necessarily a gap.
-        let encrypted = state.set_for(Parameter::EncryptionInfo);
-        let unknown = if state.may_be_set_unseen(Parameter::EncryptionInfo) {
-            state.unchecked
-        } else {
-            state.unchecked.intersection(state.maybe_checked.union(encrypted))
-        };
-        (state.unchecked.without(unknown), unknown, state.unknown_fetch)
+        let (open, unclear) = state.open_fetches();
+        let missing = state.late.union(open);
+        let unknown = state.late_unclear.union(unclear).without(missing);
+        (missing, unknown, state.unknown_fetch)
+    }
+
+    /// The device runs the shared sequence before each of the others (§5.3.2,
+    /// §5.3.3). Only the effect on the state is kept: its findings were
+    /// recorded by the first walk.
+    pub(crate) fn repeat_shared(
+        &mut self,
+        commands: Commands<'_>,
+        notes: &mut EncodingNotes,
+    ) -> Result<(), Error> {
+        let mut again = Self { repeated: true, ..*self };
+        again.walk(Section::Shared, commands, notes)?;
+        self.state = again.state;
+        Ok(())
     }
 
     /// Walks one sequence.
@@ -214,8 +263,13 @@ impl Flow {
         notes: &mut EncodingNotes,
     ) -> Result<(), Error> {
         // Uninstall is a procedure of its own (trust domains, section 5): what
-        // it sets or fetches says nothing about the update.
+        // it sets or fetches says nothing about the update. What it leaves
+        // unchecked is kept.
         let before = self.state;
+        if section == Section::Uninstall {
+            self.state.unchecked = ComponentSet::EMPTY;
+            self.state.maybe_checked = ComponentSet::EMPTY;
+        }
         let start = if self.components == 1 {
             Target::Known(ComponentSet::first(1))
         } else {
@@ -238,7 +292,14 @@ impl Flow {
             self.apply(section, &step, scope, notes)?;
         }
         if section == Section::Uninstall {
-            self.state = before;
+            let left = self.state.unchecked;
+            self.state.keep_open(left);
+            self.state = State {
+                late: self.state.late,
+                late_unclear: self.state.late_unclear,
+                unknown_fetch: self.state.unknown_fetch,
+                ..before
+            };
         }
         Ok(())
     }
@@ -287,10 +348,21 @@ impl Flow {
             }
             Command::CopyParameters => {
                 if let Some(map) = step.argument().map() {
-                    read_map(map, notes, |_, list, _| {
+                    read_map(map, notes, |source, list, _| {
+                        self.check_source(source);
                         // Whether the source has the parameter is not tracked.
                         for code in list.array().into_iter().flatten().filter_map(Value::int) {
-                            self.state.mark_set(Parameter::from_code(code), Target::Unknown);
+                            let parameter = Parameter::from_code(code);
+                            match parameter {
+                                // The copied value may be the unsafe one.
+                                Parameter::SoftFailure => scope.soft = true,
+                                Parameter::StrictOrder => self.state.unordered = true,
+                                Parameter::Unknown(_) => {
+                                    self.unknown_parameter(parameter, section, offset);
+                                }
+                                _ => {}
+                            }
+                            self.state.mark_set(parameter, Target::Unknown);
                         }
                         Ok(())
                     })?;
@@ -299,8 +371,21 @@ impl Flow {
             Command::Fetch => self.fetched(scope.target),
             Command::Copy | Command::Swap => self.moved(scope.target),
             Command::ImageMatch | Command::CheckContent | Command::DependencyIntegrity => {
-                let certain = !step.is_conditional() && !scope.soft && !self.state.unordered;
+                self.validate_checks |= section == Section::Validate;
+                self.boot_checks |= runs_at_boot(section);
+                // Whether a processor really repeats the shared sequence is
+                // not certain, so a repeated check is not either.
+                let certain = !step.is_conditional()
+                    && !scope.soft
+                    && !self.state.unordered
+                    && !self.repeated;
                 self.checked(scope.target, certain);
+            }
+            Command::Invoke => {
+                if runs_at_boot(section) && !self.boot_checks {
+                    self.invoke_unverified.add(offset);
+                }
+                self.invoked(scope.target);
             }
             // The commands of the dependency are not in this manifest.
             Command::ProcessDependency => self.state.hidden = true,
@@ -325,13 +410,24 @@ impl Flow {
     }
 
     fn require_parameter(&mut self, command: Command, target: Target, offset: usize) {
-        let (Some(parameter), Target::Known(target)) = (command.required_parameter(), target)
-        else {
+        let Some(parameter) = command.required_parameter() else {
             return;
         };
-        let missing = target.without(self.state.set_for(parameter));
-        if !missing.is_empty() && !self.state.may_be_set_unseen(parameter) {
+        let set = self.state.set_for(parameter);
+        let missing = match target {
+            Target::Known(target) => !target.without(set).is_empty(),
+            // Whatever the target is: it is set for no component.
+            Target::Unknown => set.is_empty(),
+        };
+        if missing && !self.state.may_be_set_unseen(parameter) {
             self.parameter_not_set.add(offset);
+        }
+    }
+
+    /// The source of a copy is an index into the component list as well.
+    fn check_source(&mut self, source: Value<'_>) {
+        if source.uint().is_some_and(|index| index >= u64::from(self.components)) {
+            self.index_out_of_range.add(source.offset());
         }
     }
 
@@ -344,6 +440,15 @@ impl Flow {
                 state.maybe_checked = state.maybe_checked.without(set);
             }
             Target::Unknown => state.unknown_fetch = true,
+        }
+    }
+
+    /// What runs now must have been checked before.
+    fn invoked(&mut self, target: Target) {
+        let state = &mut self.state;
+        match target {
+            Target::Known(set) => state.keep_open(set),
+            Target::Unknown => state.late_unclear = state.late_unclear.union(state.unchecked),
         }
     }
 
@@ -378,6 +483,17 @@ impl Flow {
         }
     }
 
+    fn unknown_parameter(&mut self, parameter: Parameter, section: Section, offset: usize) {
+        if parameter.is_custom() {
+            self.custom_parameters.add(offset);
+            if section == Section::Shared {
+                self.not_allowed_in_shared.add(offset);
+            }
+        } else {
+            self.unknown_parameters.add(offset);
+        }
+    }
+
     fn read_parameters(
         &mut self,
         section: Section,
@@ -399,14 +515,7 @@ impl Flow {
             };
             let parameter = Parameter::from_code(code);
             if let Parameter::Unknown(_) = parameter {
-                if parameter.is_custom() {
-                    self.custom_parameters.add(offset);
-                    if section == Section::Shared {
-                        self.not_allowed_in_shared.add(offset);
-                    }
-                } else {
-                    self.unknown_parameters.add(offset);
-                }
+                self.unknown_parameter(parameter, section, offset);
                 return Ok(());
             }
             if !self.parameter_fits(parameter, value, Part::Section(section), notes) {
@@ -432,6 +541,7 @@ impl Flow {
                         self.state.unordered = true;
                     }
                 }
+                Parameter::SourceComponent => self.check_source(value),
                 _ => {}
             }
             self.state.mark_set(parameter, scope.target);
@@ -486,6 +596,11 @@ impl Flow {
             Parameter::Unknown(_) => true,
         }
     }
+}
+
+/// The invocation procedure (§5.3.3), which runs at every start.
+const fn runs_at_boot(section: Section) -> bool {
+    matches!(section, Section::Validate | Section::Load | Section::Invoke)
 }
 
 const fn sets_index(command: Command) -> bool {
@@ -653,5 +768,26 @@ mod tests {
         // Copied on: both components are unclear.
         flow.moved(Target::Known(ComponentSet::single(1)));
         assert_eq!(flow.unchecked_fetches().1, ComponentSet::first(2));
+    }
+
+    #[test]
+    fn a_check_after_the_use_does_not_help() {
+        let one = Target::Known(ComponentSet::single(0));
+        let mut flow = Flow::new(2);
+        flow.fetched(one);
+        // Another component is invoked.
+        flow.invoked(Target::Known(ComponentSet::single(1)));
+        flow.checked(one, true);
+        assert!(flow.unchecked_fetches().0.is_empty());
+        flow.fetched(one);
+        flow.invoked(one);
+        flow.checked(one, true);
+        assert_eq!(flow.unchecked_fetches().0, ComponentSet::single(0));
+        // An unknown target may be the unchecked component.
+        let mut flow = Flow::new(2);
+        flow.fetched(one);
+        flow.invoked(Target::Unknown);
+        flow.checked(one, true);
+        assert_eq!(flow.unchecked_fetches().1, ComponentSet::single(0));
     }
 }

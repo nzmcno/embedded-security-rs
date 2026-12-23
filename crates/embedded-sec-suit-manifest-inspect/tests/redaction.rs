@@ -1,6 +1,6 @@
 //! Text and identifiers from the input do not reach `Debug` or `Display`.
-//! Limit: algorithm, tag, command and parameter numbers, digests of the
-//! manifest and offsets are printed.
+//! Limit: algorithm, tag, command and parameter numbers, lengths and offsets
+//! are printed.
 
 mod common;
 
@@ -38,7 +38,7 @@ fn printed(input: &[u8]) -> String {
     let mut out = format!(
         "{envelope:?} {:?} {:?} {:?}",
         envelope.manifest(),
-        envelope.authentication().map(|a| a.authenticators().copied().collect::<Vec<_>>()),
+        envelope.authentication(),
         envelope.integrated(),
     );
     if let Some(manifest) = envelope.manifest() {
@@ -49,6 +49,7 @@ fn printed(input: &[u8]) -> String {
         );
     }
     for section in Section::ALL {
+        out += &format!("{:?}", envelope.section(section));
         for step in envelope.commands(section).into_iter().flatten() {
             out += &format!("{step:?} {:?}", step.parameters());
         }
@@ -68,6 +69,18 @@ fn assert_clean(input: &[u8]) {
 #[test]
 fn intact_input() {
     let input = marked();
+    assert!(parse(&input).is_ok());
+    assert_clean(&input);
+}
+
+/// With a damaged structure a digest can hold other data.
+#[test]
+fn digest_bytes() {
+    let mark = array(&[int(-16), bytes(MARK.as_bytes())]);
+    let mut spec = Spec::clean();
+    spec.digest = Some(mark.clone());
+    spec.manifest.insert(20, mark);
+    let input = spec.build();
     assert!(parse(&input).is_ok());
     assert_clean(&input);
 }

@@ -165,7 +165,10 @@ fn block_kinds() {
     let items = [bytes(&map(&[alg(5)])), map(&[kid()]), nil(), bytes(&[0x55; 32]), array(&[])];
     check_blocks(&[tag(97, &array(&items))], &["SUIT-AUTH-MAC-ONLY"]);
     // An unread block is neither a MAC nor a signature.
-    check_blocks(&[tag(61, &nil())], &["SUIT-AUTH-BLOCK-UNKNOWN"]);
+    check_blocks(
+        &[tag(61, &nil())],
+        &["SUIT-AUTH-BLOCK-UNKNOWN", "SUIT-AUTH-NO-KNOWN-BLOCK"],
+    );
     check_blocks(&[array(&[]), signed_with(-9)], &["SUIT-AUTH-BLOCK-UNKNOWN"]);
     check_blocks(
         &[mac0(5), tag(61, &nil())],
@@ -202,15 +205,42 @@ fn cose_headers() {
 fn algorithms() {
     check_blocks(&[signed_with(-999)], &["SUIT-ALGORITHM-UNKNOWN"]);
     check_blocks(&[signed_with(-7)], &["SUIT-ALGORITHM-DEPRECATED"]);
-    check_blocks(&[signed_with(-257)], &["SUIT-ALGORITHM-NOT-RECOMMENDED"]);
-    check_blocks(&[signed_with(-65535)], &["SUIT-ALGORITHM-WEAK"]);
-    check_blocks(&[signed_with(5)], &["SUIT-ALGORITHM-MISMATCH"]);
-    check_blocks(&[mac0(-9)], &["SUIT-ALGORITHM-MISMATCH", "SUIT-AUTH-MAC-ONLY"]);
+    check_blocks(&[signed_of(-257, 256)], &["SUIT-ALGORITHM-NOT-RECOMMENDED"]);
+    check_blocks(&[signed_of(-65535, 256)], &["SUIT-ALGORITHM-WEAK"]);
+    check_blocks(&[signed_of(5, 32)], &["SUIT-ALGORITHM-MISMATCH"]);
+    check_blocks(
+        &[mac0(-9)],
+        &["SUIT-ALGORITHM-MISMATCH", "SUIT-AUTH-LENGTH", "SUIT-AUTH-MAC-ONLY"],
+    );
     // Every signature is judged, not only the first.
     check_blocks(
         &[signed_with(-19), signed_with(-7), signed_with(-35)],
         &["SUIT-ALGORITHM-DEPRECATED", "SUIT-ALGORITHM-DEPRECATED"],
     );
+}
+
+#[test]
+fn authentication_length() {
+    let bad = "SUIT-AUTH-LENGTH";
+    check_blocks(&[signed_of(-9, 0)], &[bad]);
+    check_blocks(&[signed_of(-9, 63)], &[bad]);
+    check_blocks(&[signed_of(-257, 64)], &["SUIT-ALGORITHM-NOT-RECOMMENDED", bad]);
+    check_blocks(&[mac0(6)], &["SUIT-AUTH-MAC-ONLY", bad]);
+    // An empty signature is wrong for every algorithm, also for none.
+    check_blocks(&[signed_of(-999, 0)], &["SUIT-ALGORITHM-UNKNOWN", bad]);
+    check_blocks(&[signed_of(-999, 1)], &["SUIT-ALGORITHM-UNKNOWN"]);
+    check_blocks(
+        &[sign1_of(&[], &[kid()], nil(), 0)],
+        &["SUIT-ALGORITHM-MISSING", bad],
+    );
+    // COSE_Sign: each signature counts.
+    let signature = |len: usize| {
+        array(&[bytes(&map(&[alg(-9)])), map(&[kid()]), bytes(&vec![0x44; len])])
+    };
+    let list = array(&[signature(64), signature(0), signature(65)]);
+    let mut spec = Spec::clean();
+    spec.blocks = vec![tag(98, &array(&[bytes(&[]), map(&[]), nil(), list]))];
+    assert_eq!(findings(&spec.build(), &AssessPolicy::new()), [Finding::AuthLength(2)]);
 }
 
 // --- Digests and severed members ------------------------------------------
@@ -238,6 +268,11 @@ fn manifest_digest() {
     );
     check_spec(
         |spec| spec.digest = Some(array(&[int(-18), bytes(&[0; 32])])),
+        &["SUIT-DIGEST-NOT-CHECKED"],
+    );
+    // An extension element prevents the comparison in every build.
+    check_spec(
+        |spec| spec.digest = Some(array(&[int(-16), bytes(&[0; 32]), int(0)])),
         &["SUIT-DIGEST-NOT-CHECKED"],
     );
     // A digest over the content without the header, a known mistake.
@@ -314,6 +349,9 @@ fn manifest_fields() {
         },
         &["SUIT-NO-VALIDATE"],
     );
+    // An empty sequence, or one that checks something else.
+    check_spec(|spec| spec.commands(7, &[]), &["SUIT-NO-VALIDATE"]);
+    check_spec(|spec| spec.commands(7, &[policy_step(1)]), &["SUIT-NO-VALIDATE"]);
     // An empty manifest map: no version, number, common part or validate.
     let mut spec = Spec::clean();
     spec.digest = Some(digest_of(&bytes(&map(&[]))));
@@ -453,6 +491,127 @@ fn fetch_without_check() {
     check_spec(|spec| spec.commands(20, &[uri, fetch]), &[]);
 }
 
+/// Two components that share identity, digest and size.
+fn two_components(spec: &mut Spec) {
+    spec.components(2);
+    spec.shared(&[
+        (12, boolean(true)),
+        identity(),
+        image(),
+        policy_step(1),
+        policy_step(2),
+    ]);
+}
+
+#[test]
+fn check_of_another_component_or_in_an_earlier_section() {
+    let [uri, fetch] = Spec::fetch();
+    check_spec(
+        |spec| {
+            two_components(spec);
+            spec.manifest.remove(&7);
+            let select = |index| (12, int(index));
+            spec.commands(
+                20,
+                &[select(0), uri.clone(), fetch.clone(), select(1), policy_step(3)],
+            );
+        },
+        &["SUIT-FETCH-UNCHECKED", "SUIT-NO-VALIDATE"],
+    );
+    // Candidate verification runs before install.
+    check_spec(
+        |spec| {
+            spec.manifest.remove(&7);
+            spec.commands(18, &[policy_step(3)]);
+            spec.commands(20, &[uri.clone(), fetch.clone()]);
+        },
+        &["SUIT-FETCH-UNCHECKED", "SUIT-NO-VALIDATE"],
+    );
+}
+
+#[test]
+fn shared_sequence_runs_before_each_sequence() {
+    let [uri, fetch] = Spec::fetch();
+    let shared = |extra: &[(i64, Vec<u8>)]| {
+        concat(&[&[identity(), image(), policy_step(1), policy_step(2)], extra])
+    };
+    // The fetch is repeated before validate, after the check in install.
+    let fetching = shared(&[uri.clone(), fetch.clone()]);
+    check_spec(
+        |spec| {
+            spec.shared(&fetching);
+            spec.commands(20, &[policy_step(3)]);
+            spec.commands(7, &[policy_step(1)]);
+        },
+        &["SUIT-FETCH-UNCHECKED", "SUIT-NO-VALIDATE", "SUIT-SHARED-COMMAND"],
+    );
+    check_spec(
+        |spec| {
+            spec.shared(&fetching);
+            spec.commands(20, &[policy_step(3)]);
+        },
+        &["SUIT-SHARED-COMMAND"],
+    );
+    // An image match in the shared sequence runs again before validate, but
+    // not after the last sequence.
+    let checking = shared(&[policy_step(3)]);
+    check_spec(
+        |spec| {
+            spec.shared(&checking);
+            spec.commands(20, &[uri.clone(), fetch.clone()]);
+            spec.commands(7, &[policy_step(1)]);
+        },
+        &["SUIT-FETCH-CHECK-UNKNOWN", "SUIT-NO-VALIDATE"],
+    );
+    check_spec(
+        |spec| {
+            spec.shared(&checking);
+            spec.commands(20, &[uri.clone(), fetch.clone()]);
+            spec.manifest.remove(&7);
+        },
+        &["SUIT-FETCH-UNCHECKED", "SUIT-NO-VALIDATE"],
+    );
+}
+
+#[test]
+fn invoke_needs_a_check_at_boot() {
+    let invoke = policy_step(23);
+    check_spec(|spec| spec.commands(9, &[invoke.clone()]), &[]);
+    // The check in install does not help after a restart.
+    check_spec(
+        |spec| {
+            spec.manifest.remove(&7);
+            spec.commands(9, &[invoke.clone()]);
+        },
+        &["SUIT-INVOKE-UNVERIFIED", "SUIT-NO-VALIDATE"],
+    );
+    // A check in load counts.
+    check_spec(
+        |spec| {
+            spec.manifest.remove(&7);
+            spec.commands(8, &[policy_step(3)]);
+            spec.commands(9, &[invoke.clone()]);
+        },
+        &["SUIT-NO-VALIDATE"],
+    );
+    // The check after the invoke is too late for both rules.
+    check_spec(
+        |spec| {
+            spec.manifest.remove(&7);
+            spec.commands(20, &Spec::fetch());
+            spec.commands(9, &[invoke.clone(), policy_step(3)]);
+        },
+        &["SUIT-FETCH-UNCHECKED", "SUIT-INVOKE-UNVERIFIED", "SUIT-NO-VALIDATE"],
+    );
+}
+
+#[test]
+fn uninstall_is_judged_by_itself() {
+    check_spec(|spec| spec.commands(24, &Spec::fetch_and_check()), &[]);
+    // The check in validate belongs to another procedure.
+    check_spec(|spec| spec.commands(24, &Spec::fetch()), &["SUIT-FETCH-UNCHECKED"]);
+}
+
 #[test]
 fn uncertain_checks_are_unknown_not_fine() {
     let [uri, fetch] = Spec::fetch();
@@ -476,6 +635,14 @@ fn uncertain_checks_are_unknown_not_fine() {
         &concat(&[&unordered, &start, &[policy_step(3)]]),
         &["SUIT-FETCH-CHECK-UNKNOWN"],
     );
+    // Copied from another component, both settings may be the unsafe ones.
+    for code in [12, 13] {
+        let copied = [(35, map(&[(int(0), array(&[int(code)]))]))];
+        check_install(
+            &concat(&[&copied, &start, &[policy_step(3)]]),
+            &["SUIT-FETCH-CHECK-UNKNOWN"],
+        );
+    }
     // A custom command may check, a processed dependency too.
     check_install(
         &concat(&[&start, &[(-300, nil())]]),
@@ -524,14 +691,7 @@ fn copy_passes_the_mark_on() {
 #[test]
 fn component_index() {
     let two = |spec: &mut Spec, validate: &[(i64, Vec<u8>)]| {
-        spec.components(2);
-        spec.shared(&[
-            (12, boolean(true)),
-            identity(),
-            image(),
-            policy_step(1),
-            policy_step(2),
-        ]);
+        two_components(spec);
         spec.commands(20, &concat(&[&[(12, int(0))], &Spec::fetch_and_check()]));
         spec.commands(7, validate);
     };
@@ -541,11 +701,26 @@ fn component_index() {
         &["SUIT-COMPONENT-INDEX-RANGE"],
     );
     check_spec(|spec| two(spec, &[policy_step(3)]), &["SUIT-COMPONENT-INDEX-MISSING"]);
+    // A parameter that is set for no component is missing for any target.
+    check_spec(
+        |spec| two(spec, &[policy_step(3), policy_step(5)]),
+        &["SUIT-COMPONENT-INDEX-MISSING", "SUIT-PARAMETER-NOT-SET"],
+    );
     // One component needs no index, but an index must exist.
     check_spec(
         |spec| spec.commands(7, &[(12, int(1)), policy_step(3)]),
         &["SUIT-COMPONENT-INDEX-RANGE"],
     );
+    // The same for the source of a copy.
+    for source in [
+        (20, parameters(&[(22, int(1))])),
+        (35, map(&[(int(1), array(&[int(14)]))])),
+    ] {
+        check_install(
+            &concat(&[&Spec::fetch_and_check(), &[source]]),
+            &["SUIT-COMPONENT-INDEX-RANGE"],
+        );
+    }
 }
 
 #[test]
@@ -553,14 +728,7 @@ fn index_changed_inside_a_nested_sequence_is_unknown_afterwards() {
     let nested = bytes(&sequence(&[(12, int(1)), policy_step(3)]));
     check_spec(
         |spec| {
-            spec.components(2);
-            spec.shared(&[
-                (12, boolean(true)),
-                identity(),
-                image(),
-                policy_step(1),
-                policy_step(2),
-            ]);
+            two_components(spec);
             spec.manifest.remove(&7);
             let [uri, fetch] = Spec::fetch();
             // The last fetch may go to component 0 or 1.
@@ -583,6 +751,8 @@ fn unknown_and_custom_codes() {
     check_install(&and_then((20, parameters(&[(-257, nil())]))), &["SUIT-CUSTOM-PARAMETER"]);
     let text_key = map(&[(text("uri"), text("x"))]);
     check_install(&and_then((20, text_key)), &["SUIT-UNKNOWN-PARAMETER"]);
+    let copied = map(&[(int(0), array(&[int(99)]))]);
+    check_install(&and_then((35, copied)), &["SUIT-UNKNOWN-PARAMETER"]);
 }
 
 #[test]

@@ -2797,7 +2797,7 @@
       ],
       "gap": "Existing crates execute, verify, write or sign SUIT manifests; none was found that lists commands and defects of an envelope without a heap.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-52",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-suit-manifest-inspect",
       "dependencies": [

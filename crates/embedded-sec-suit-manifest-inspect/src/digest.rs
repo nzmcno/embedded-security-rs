@@ -1,11 +1,14 @@
 //! SUIT_Digest (§10) and the optional comparison with a computed digest.
 
+use core::fmt;
+
 use crate::cbor::Value;
 use crate::error::Error;
 use crate::names::DigestAlgorithm;
 
-/// A SUIT_Digest: algorithm identifier and digest bytes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A SUIT_Digest: algorithm identifier and digest bytes. `Debug` prints the
+/// length instead of the bytes: with a damaged length they can be other data.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub struct SuitDigest<'a> {
     algorithm: DigestAlgorithm,
     bytes: &'a [u8],
@@ -58,6 +61,16 @@ impl<'a> SuitDigest<'a> {
             return DigestCheck::NotChecked(NotCheckedReason::Extensions);
         }
         compute(self.algorithm, encoded, self.bytes)
+    }
+}
+
+impl fmt::Debug for SuitDigest<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SuitDigest")
+            .field("algorithm", &self.algorithm)
+            .field("len", &self.bytes.len())
+            .field("extended", &self.extended)
+            .finish()
     }
 }
 

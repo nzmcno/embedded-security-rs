@@ -287,6 +287,47 @@ impl Algorithm {
         }
     }
 
+    /// Whether a signature or MAC of `len` bytes can belong to the algorithm.
+    /// `None` if this is not judged: an unknown algorithm, HSS-LMS and
+    /// WalnutDSA. An empty one never fits.
+    ///
+    /// ES256, ES384 and ES512 do not name the curve, so the lengths for
+    /// P-256, P-384 and P-521 all fit. RSA needs a key of 2048 bits or more
+    /// (RFC 8230 §6.1, RFC 8812 §2).
+    #[must_use]
+    pub const fn length_fits(self, len: usize) -> Option<bool> {
+        if len == 0 {
+            return Some(false);
+        }
+        let fits = match self {
+            Self::Hmac256Tag64 | Self::AesMac128Tag64 | Self::AesMac256Tag64 => len == 8,
+            Self::AesMac128Tag128 | Self::AesMac256Tag128 => len == 16,
+            Self::Hmac256 => len == 32,
+            Self::Hmac384 => len == 48,
+            Self::Hmac512 => len == 64,
+            Self::Es256 | Self::Es384 | Self::Es512 => matches!(len, 64 | 96 | 132),
+            Self::Esp256 | Self::Esb256 | Self::Es256k | Self::Ed25519 => len == 64,
+            Self::Esb320 => len == 80,
+            Self::Esp384 | Self::Esb384 => len == 96,
+            Self::Esb512 => len == 128,
+            Self::Esp512 => len == 132,
+            Self::EdDsa => matches!(len, 64 | 114),
+            Self::Ed448 => len == 114,
+            Self::MlDsa44 => len == 2420,
+            Self::MlDsa65 => len == 3309,
+            Self::MlDsa87 => len == 4627,
+            Self::Ps256
+            | Self::Ps384
+            | Self::Ps512
+            | Self::Rs256
+            | Self::Rs384
+            | Self::Rs512
+            | Self::Rs1 => len >= 256,
+            Self::HssLms | Self::WalnutDsa | Self::Unknown(_) => return None,
+        };
+        Some(fits)
+    }
+
     /// Registry state.
     #[must_use]
     pub const fn status(self) -> AlgorithmStatus {
@@ -479,5 +520,32 @@ mod tests {
         assert_eq!(Algorithm::Es256.status(), AlgorithmStatus::Deprecated);
         assert_eq!(Algorithm::Esp256.status(), AlgorithmStatus::Recommended);
         assert_eq!(Algorithm::Rs1.status(), AlgorithmStatus::Weak);
+    }
+
+    #[test]
+    fn signature_lengths() {
+        for a in Algorithm::KNOWN {
+            assert_eq!(a.length_fits(0), Some(false));
+        }
+        assert_eq!(Algorithm::Unknown(-999).length_fits(0), Some(false));
+        assert_eq!(Algorithm::Unknown(-999).length_fits(1), None);
+        assert_eq!(Algorithm::HssLms.length_fits(1), None);
+        for (algorithm, len) in [
+            (Algorithm::Esp256, 64),
+            (Algorithm::Esp384, 96),
+            (Algorithm::Esp512, 132),
+            (Algorithm::Ed25519, 64),
+            (Algorithm::Ed448, 114),
+            (Algorithm::MlDsa44, 2420),
+            (Algorithm::Hmac256, 32),
+            (Algorithm::Hmac256Tag64, 8),
+        ] {
+            assert_eq!(algorithm.length_fits(len), Some(true));
+            assert_eq!(algorithm.length_fits(len - 1), Some(false));
+            assert_eq!(algorithm.length_fits(len + 1), Some(false));
+        }
+        assert_eq!(Algorithm::Es256.length_fits(96), Some(true));
+        assert_eq!(Algorithm::Ps256.length_fits(255), Some(false));
+        assert_eq!(Algorithm::Ps256.length_fits(384), Some(true));
     }
 }

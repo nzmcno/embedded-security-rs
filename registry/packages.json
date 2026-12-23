@@ -1892,10 +1892,16 @@
       "validation": "NOT_RUN",
       "commit": "7cea5156a42bf7177e8f8a631f70c59baca5bd06ec085c571420a1d299baeb9d",
       "files": 32,
-      "tests": "32 unit, 52 integration (5 property), 1 fuzz target",
+      "tests": "34 unit, 58 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 32,
-        "tests": 52
+        "src": 34,
+        "tests": 58
+      },
+      "independent_review": {
+        "reviewer": "reviewer-57",
+        "definite_errors_fixed": "0 compile; 13 behaviour errors (empty signature accepted, shared sequence followed only once, invoke without a check, smaller gaps), digest bytes in Debug",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-57.md"
       }
     },
     {
@@ -1969,7 +1975,7 @@
       "files": 38,
       "tests": "62 unit, 48 integration (4 property), 1 fuzz target",
       "test_functions": {
-        "src": 62,
+        "src": 65,
         "tests": 48
       }
     },

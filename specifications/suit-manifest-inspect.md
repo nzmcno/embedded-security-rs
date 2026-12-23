@@ -158,7 +158,9 @@ encodings, duplicate keys, wrong parameter types, unknown commands.
   processor may use the last one, so the finding is High.
 - Execution order for the flow analysis: shared sequence, dependency-resolution,
   payload-fetch, candidate-verification, install, validate, load, invoke.
-  Uninstall is walked after them and does not change what is known about the update.
+  The shared sequence is repeated before each of the others (§5.3.2, §5.3.3).
+  Uninstall is walked after them and does not change what is known about the update,
+  but a fetch in it needs a check in it.
 - A parameter counts as `Seen` when at least one path sets it. A severed and
   absent sequence, an unknown or custom command, a processed dependency or an
   unknown component index turns `NotSeen` into `Unknown`.
@@ -166,11 +168,17 @@ encodings, duplicate keys, wrong parameter types, unknown commands.
   image-match, check-content or dependency-integrity on the component clears the
   mark. A check inside try-each, under soft failure or with strict order off
   does not clear it, because a failure need not stop the procedure; the answer
-  is then unknown. Copy and swap pass the mark on and also give unknown.
+  is then unknown. Copy and swap pass the mark on and also give unknown. After an
+  invoke of the component a check comes too late. A check in a repeated shared
+  sequence gives unknown.
+- A signature or MAC must have a length its algorithm can produce (RFC 9053 §2.1,
+  §3.1, §3.2; RFC 8032 for Ed25519 and Ed448; RFC 9964 for ML-DSA; at least 2048
+  bits for RSA, RFC 8230 §6.1 and RFC 8812 §2). Not judged: HSS-LMS, WalnutDSA,
+  unknown algorithms. Length 0 is always wrong.
 
 ## Findings
 
-There are 62 codes. Severities are this crate's own judgement, not taken from a
+There are 65 codes. Severities are this crate's own judgement, not taken from a
 standard.
 
 | Code | Severity | Condition | Basis |
@@ -186,6 +194,8 @@ standard.
 | `SUIT-MANIFEST-MISSING` | High | no key 3 | App. A |
 | `SUIT-AUTH-MISSING` | High | no key 2 | §8.3 |
 | `SUIT-AUTH-NO-BLOCK` | High | digest only, no block | §8.3 |
+| `SUIT-AUTH-NO-KNOWN-BLOCK` | High | blocks, but none with one of the four COSE tags | §8.3 |
+| `SUIT-AUTH-LENGTH` | High | signature or MAC empty, or its length does not fit the algorithm | RFC 9053, 9864, 9964 |
 | `SUIT-AUTH-MAC-ONLY` | Medium | every known block is a MAC | crate policy |
 | `SUIT-AUTH-BLOCK-UNKNOWN` | Medium | block without one of the four COSE tags | §8.3 |
 | `SUIT-AUTH-PAYLOAD-ATTACHED` | Medium | COSE payload not nil | §8.3 |
@@ -202,7 +212,7 @@ standard.
 | `SUIT-DIGEST-ALGORITHM-UNKNOWN` | Medium | digest of manifest or section, algorithm not in §10 list | §10 |
 | `SUIT-DIGEST-LENGTH` | High | digest length does not fit the algorithm | §10 |
 | `SUIT-DIGEST-MISMATCH` | High | computed digest differs (feature `sha2`) | §8.3, §8.4.12 |
-| `SUIT-DIGEST-NOT-CHECKED` | Info | digest not computed, with reason | crate policy |
+| `SUIT-DIGEST-NOT-CHECKED` | Info; Medium for a digest with extension elements | digest not compared, with reason | crate policy |
 | `SUIT-IMAGE-DIGEST-ALGORITHM-UNKNOWN` | Medium | same, for image digests | §10 |
 | `SUIT-MEMBER-UNAUTHENTICATED` | Medium | envelope member without a digest in the manifest | §8.6 |
 | `SUIT-MEMBER-ABSENT` | Medium; Info for text and CoSWID | digest in the manifest, member not in the envelope | §8.6 |
@@ -213,16 +223,17 @@ standard.
 | `SUIT-COMMON-MISSING` | High | no key 3 | §8.4.5 |
 | `SUIT-NO-COMPONENTS` | Medium | no component list, or an empty one | §8.4.5 |
 | `SUIT-UNKNOWN-MANIFEST-KEY` | Medium | unknown key in manifest, common part or dependency entry | §11.2 |
-| `SUIT-NO-VALIDATE` | Low | no validate sequence | §8.4.6 |
+| `SUIT-NO-VALIDATE` | Low | no validate sequence, or no integrity check in it | §8.4.6 |
 | `SUIT-DEPENDENCIES` | Info | dependencies declared; they are not inspected | trust-domains |
 | `SUIT-VENDOR-CHECK-MISSING`, `SUIT-CLASS-CHECK-MISSING` | Medium | condition in no visible sequence | §6.2 |
 | `SUIT-VENDOR-CHECK-PARTIAL`, `SUIT-CLASS-CHECK-PARTIAL` | Low | condition only on some paths or outside the shared sequence | §6.2 |
 | `SUIT-IMAGE-DIGEST-MISSING` | Medium | no digest set for a component | §6.2 |
 | `SUIT-IMAGE-SIZE-MISSING` | Low | no size set for a component | RFC 9124 |
 | `SUIT-COMPONENT-FACTS-UNKNOWN` | Info | digest or size cannot be told | crate policy |
-| `SUIT-FETCH-UNCHECKED` | High | fetched, no later check | RFC 9124 |
+| `SUIT-FETCH-UNCHECKED` | High | fetched, no later check, or only after the invoke | RFC 9124 |
 | `SUIT-FETCH-CHECK-UNKNOWN` | Medium | cannot be told without executing | crate policy |
-| `SUIT-COMPONENT-INDEX-RANGE` | Medium | index beyond the component list | §6.5 |
+| `SUIT-INVOKE-UNVERIFIED` | Medium | invoke, and no integrity check before it in validate, load or invoke | crate policy |
+| `SUIT-COMPONENT-INDEX-RANGE` | Medium | index beyond the component list, also as the source of a copy | §6.5 |
 | `SUIT-COMPONENT-INDEX-MISSING` | Medium | more than one component, sequence does not begin with set-component-index | §6.2 |
 | `SUIT-UNKNOWN-COMMAND` | Medium | code not known here | §6.1 |
 | `SUIT-CUSTOM-COMMAND` | Low | code below -256 | §8.4.11 |
@@ -236,11 +247,13 @@ standard.
 | `SUIT-SOFT-FAILURE` | Low | soft failure set to true in run-sequence | §8.4.8.15 |
 | `SUIT-SOFT-FAILURE-OUTSIDE` | Medium | soft failure set outside try-each and run-sequence | §8.4.8.15 |
 
-Two points where the draft is not consistent: §8.4.9 reserves labels from -256
+Points where the drafts are not consistent: §8.4.9 reserves labels from -256
 upward for IANA and §8.4.11 says "less than -256" for custom commands, while the
 IANA section starts private use at -256. This crate treats only codes below -256
 as custom; -256 is reported as unknown. Parameter 25 (fetch arguments) is in the
-CDDL but not in the IANA table; it is known here.
+CDDL but not in the IANA table; it is known here. The template in trust-domains-12
+§8.1 puts set-parameters into the shared sequence, which the CDDL does not allow;
+it gives `SUIT-SHARED-COMMAND`.
 
 ## Limits
 
@@ -259,7 +272,7 @@ need a second kind of "unknown" everywhere.
 
 - No panics, no `unsafe`, no heap, no recursion on input.
 - Every loop consumes input or ends at a constant.
-- `Findings` has room for the largest possible number of findings (87 of 88 places).
+- `Findings` has room for the largest possible number of findings (90 of 91 places).
 - `Debug` output does not contain URIs, content, invoke arguments, component
   identifiers, integrated payload names, key identifiers or signatures.
 

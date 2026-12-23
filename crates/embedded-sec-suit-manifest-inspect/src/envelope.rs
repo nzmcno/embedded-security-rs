@@ -126,9 +126,9 @@ pub struct ComponentSummary {
     pub digest: Evidence,
     /// An image size is set.
     pub size: Evidence,
-    /// The component is the target of a fetch.
+    /// The component is the target of a fetch, those in uninstall left out.
     pub fetched: Evidence,
-    /// Whether a fetch is followed by a check.
+    /// Whether a fetch, uninstall included, is followed by a check.
     pub fetch_check: FetchCheck,
 }
 
@@ -139,7 +139,8 @@ pub enum FetchCheck {
     /// No fetch or unchecked copy was seen that still waits for a check.
     /// Read together with [`ComponentSummary::fetched`].
     NothingOpen,
-    /// Fetched, and no check follows in any visible sequence.
+    /// Fetched, and no check follows in any visible sequence, or only after
+    /// the component was invoked.
     Missing,
     /// Cannot be told without executing the manifest.
     Unknown,
@@ -296,11 +297,27 @@ impl<'a> Envelope<'a> {
         }
     }
 
+    fn repeat_shared(&mut self) -> Result<(), Error> {
+        let Some(blob) = self.content(Section::Shared) else {
+            return Ok(());
+        };
+        // Noted by the first walk.
+        let mut ignored = EncodingNotes::default();
+        let commands = Commands::open(blob, Part::Section(Section::Shared), &mut ignored)?;
+        self.flow.repeat_shared(commands, &mut ignored)
+    }
+
     fn read_sections(&mut self) -> Result<(), Error> {
+        // The first walk of the shared sequence serves the sequence after it.
+        let mut shared_is_due = false;
         for section in Section::ALL {
             let part = Part::Section(section);
             match self.content(section) {
                 Some(blob) if section.is_sequence() => {
+                    if shared_is_due {
+                        self.repeat_shared()?;
+                    }
+                    shared_is_due = section != Section::Shared;
                     let commands = Commands::open(blob, part, &mut self.notes)?;
                     self.flow.walk(section, commands, &mut self.notes)?;
                 }
@@ -411,7 +428,10 @@ impl<'a> Manifest<'a> {
                     this.reference_uri = Some(uri);
                 }
                 Some(5) => this.component_id = Some(component_identifier(value)?),
-                Some(6) => this.has_set_version = true,
+                Some(6) => {
+                    value.blob().ok_or(value.unexpected("byte string"))?;
+                    this.has_set_version = true;
+                }
                 number => match number.and_then(Section::from_key) {
                     Some(section) => this.read_section(section, value)?,
                     None => this.unknown_keys.add(key.offset()),
