@@ -85,7 +85,7 @@ kinds! {
     BeforeSection "SMB-BEFORE-SECTION" "setting stands before the first section and was judged as global";
     CommentInValue "SMB-COMMENT-IN-VALUE" "comment behind a value, it is part of the value";
     NameUnknown "SMB-NAME-UNKNOWN" "setting is not known, a typing error switches off what it should do";
-    NameSpelling "SMB-NAME-SPELLING" "letter case or blanks differ from the documented name, it may be ignored";
+    NameSpelling "SMB-NAME-SPELLING" "blanks differ from the documented name, so the setting does nothing";
     NameOfSamba "SMB-NAME-OF-SAMBA" "setting of Samba that ksmbd does not have, it does nothing";
     NameRemoved "SMB-NAME-REMOVED" "setting that newer versions no longer have, it was not judged";
     NameTooNew "SMB-NAME-TOO-NEW" "setting does not exist in this version, it does nothing";
@@ -95,6 +95,7 @@ kinds! {
     Repeated "SMB-REPEATED" "setting has two values, only one of them counts";
     ReadWriteConflict "SMB-READ-WRITE-CONFLICT" "read only and writable contradict each other, only one of them counts";
     WrongSection "SMB-WRONG-SECTION" "setting does not work in the section of a share";
+    GlobalLate "SMB-GLOBAL-LATE" "share begins before a default in the global section, which does not count for it";
     NoEffect "SMB-NO-EFFECT" "setting has no effect without another one";
     NotSeen "SMB-NOT-SEEN" "more configuration comes from here, it can change every result";
     IncludeByClient "SMB-INCLUDE-BY-CLIENT" "the client chooses which file is included";
@@ -139,11 +140,11 @@ kinds! {
     HostsDenyOnly "SMB-HOSTS-DENY-ONLY" "some hosts are refused, all others get in";
     HostsUnclear "SMB-HOSTS-UNCLEAR" "hosts in neither list, or behind EXCEPT, may get in";
     HostsIpv4Only "SMB-HOSTS-IPV4-ONLY" "list refuses all of IPv4, nothing is said about IPv6";
-    HostsIgnored "SMB-HOSTS-IGNORED" "list of the share does nothing next to the global list";
+    HostsTwice "SMB-HOSTS-TWICE" "a client has to pass the global list and that of the share";
 
     GuestWrite "SMB-GUEST-WRITE" "everybody in reach can write without a password";
     GuestRead "SMB-GUEST-READ" "everybody in reach can read without a password";
-    GuestUnmapped "SMB-GUEST-UNMAPPED" "share is open for guests, and only map to guest keeps unknown names out";
+    GuestUnmapped "SMB-GUEST-UNMAPPED" "share is open without a password, map to guest only keeps unknown names out";
     GuestRestricted "SMB-GUEST-RESTRICTED" "share is open for guests, and a list of users may keep them out";
     GuestHomes "SMB-GUEST-HOMES" "home directories are open without a password";
     GuestPrint "SMB-GUEST-PRINT" "everybody in reach can print without a password";

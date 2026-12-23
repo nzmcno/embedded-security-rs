@@ -27,9 +27,12 @@ pub(crate) fn flag(value: Text<'_>) -> Option<bool> {
 
 /// The dialect that a value means as the lowest and as the highest one.
 pub(crate) fn protocol(value: Text<'_>) -> Option<(Dialect, Dialect)> {
-    const NAMES: [(&str, Dialect, Dialect); 13] = [
+    const NAMES: [(&str, Dialect, Dialect); 15] = [
+        // Not documented. As the lowest one, it allows everything.
+        ("default", 0, SMB3_11),
         ("core", 1, 1),
         ("coreplus", 2, 2),
+        ("core+", 2, 2),
         ("lanman1", 3, 3),
         ("lanman2", 4, 4),
         ("nt1", NT1, NT1),
@@ -46,7 +49,7 @@ pub(crate) fn protocol(value: Text<'_>) -> Option<(Dialect, Dialect)> {
     ];
     NAMES
         .iter()
-        .find(|(name, _, _)| value.is(name))
+        .find(|(name, _, _)| is_one_of(value, &[*name]))
         .map(|(_, lowest, highest)| (*lowest, *highest))
 }
 
@@ -63,7 +66,7 @@ pub(crate) fn allows_ntlmv1(value: Text<'_>) -> Option<bool> {
 
 /// Whether a value for encryption leaves the client no choice.
 pub(crate) fn requires_encryption(value: Text<'_>, is_samba: bool) -> bool {
-    value.is("mandatory") || (is_samba && value.is("required"))
+    is_one_of(value, &["mandatory"]) || (is_samba && is_one_of(value, &["required"]))
 }
 
 /// Whether a value for encryption refuses it.
@@ -124,6 +127,7 @@ pub(crate) fn is_valid(form: Form, value: Text<'_>, policy: &Policy<'_>) -> bool
     let is_samba = policy.is_samba();
     let one_of = |values: &[&str]| is_one_of(value, values);
     match form {
+        Form::Octal | Form::Number | Form::Anonymous if value.has_quotes() => false,
         Form::Flag => flag(value).is_some(),
         Form::Octal => value.octal().is_some_and(|mode| mode <= 0o7777),
         Form::Number => value.number().is_some(),
@@ -168,8 +172,9 @@ pub(crate) fn is_valid(form: Form, value: Text<'_>, policy: &Policy<'_>) -> bool
     }
 }
 
+/// A word in quotes is another word: neither program removes them here.
 fn is_one_of(value: Text<'_>, values: &[&str]) -> bool {
-    values.iter().any(|known| value.is(known))
+    !value.has_quotes() && values.iter().any(|known| value.is(known))
 }
 
 #[cfg(test)]
@@ -183,13 +188,13 @@ mod tests {
 
     #[test]
     fn flags() {
-        for yes in ["yes", "YES", "True", "1", "\"yes\""] {
+        for yes in ["yes", "YES", "True", "1"] {
             assert_eq!(flag(text(yes)), Some(true), "{yes}");
         }
         for no in ["no", "False", "0"] {
             assert_eq!(flag(text(no)), Some(false), "{no}");
         }
-        for bad in ["", "on", "off", "y", "yes # no", "2"] {
+        for bad in ["", "on", "off", "y", "yes # no", "2", "\"yes\"", "\"no\""] {
             assert_eq!(flag(text(bad)), None, "{bad}");
         }
     }
@@ -201,6 +206,8 @@ mod tests {
         assert!(lowest("NT1") <= Some(NT1) && lowest("smb2") > Some(NT1));
         assert!(highest("SMB2") < Some(SMB3_00) && highest("SMB3") > lowest("SMB3"));
         assert_eq!(highest("SMB3"), highest("SMB3_11"));
+        assert!(lowest("CORE+") < Some(NT1) && lowest("default") < Some(NT1));
+        assert_eq!(protocol(text("\"SMB3\"")), None);
         assert_eq!(protocol(text("SMB2_24")), None);
         assert_eq!(protocol(text("")), None);
     }
@@ -235,7 +242,9 @@ mod tests {
             (Form::Guests, "bad password", true, false),
             (Form::Ntlm, "yes", true, true),
             (Form::Ntlm, "ntlmv1", false, false),
+            (Form::Guests, "\"never\"", false, false),
             (Form::Octal, "0755", true, true),
+            (Form::Octal, "\"0755\"", false, false),
             (Form::Octal, "17777", false, false),
             (Form::Anonymous, "3", false, false),
             (Form::Ports, "445 139", true, true),

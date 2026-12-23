@@ -59,7 +59,8 @@ use reader::Section;
 /// includes them; the line itself still gives a finding if it stays.
 ///
 /// The work is limited: two walks over the text and one for each of at most 64
-/// shares. More shares give a finding.
+/// shares, or two for a share of Samba that begins before a default in `[global]`.
+/// More shares give a finding.
 #[must_use]
 pub fn audit<const FINDINGS: usize>(text: &[u8], policy: &Policy<'_>) -> Findings<FINDINGS> {
     let mut findings = Findings::<FINDINGS>::new();
@@ -75,11 +76,11 @@ pub fn audit<const FINDINGS: usize>(text: &[u8], policy: &Policy<'_>) -> Finding
         }
         None => text,
     };
-    let global = reader::collect(text, policy, Section::Global, None, &mut findings);
+    let global = reader::collect(text, policy, Section::Global, None, None, &mut findings);
     let shares = syntax::check(text, policy, &global, &mut findings);
     server::check(policy, &global, &mut findings);
-    let hosts = hosts::check_global(&global, &mut findings);
-    exposure::check(policy, &global, hosts.is_limited, &mut findings);
-    shares::check(text, policy, &global, &shares, hosts, &mut findings);
+    let has_host_limit = hosts::check_global(&global, &mut findings);
+    exposure::check(policy, &global, has_host_limit, &mut findings);
+    shares::check(text, policy, &global, &shares, has_host_limit, &mut findings);
     findings
 }

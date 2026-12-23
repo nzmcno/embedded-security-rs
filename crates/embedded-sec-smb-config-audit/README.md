@@ -62,27 +62,33 @@ Many settings have the same name. The rules differ, so a text for one is not saf
 |---|---|---|
 | Same setting twice in a section | the last one counts (book "Using Samba") | the first one with a value counts (manual page) |
 | `read only` and `writable` | opposite names of one setting, the last one counts | `read only` before `writable` before `writeable` before `write ok`, reliably since 3.5.3 |
-| Same section twice | not documented; judged as one, reported | one section |
+| Same section twice | one section (source code), reported | one section |
+| Defaults for shares in `[global]` | count only for shares that begin later (source code) | count for all shares. A `read only` there beats a `writable` in the share (source code) |
 | Comment behind a value | no, it is part of the value | yes, from `#` or `;` |
-| Backslash at the end of a line | joins the next line | not documented; reported |
-| Letter case and blanks in names | do not matter | not documented; reported if they differ |
-| `hosts allow`, `hosts deny`, `include`, `public`, `admin users` | yes | no, they do nothing |
-| Guests | need `guest ok` and `map to guest` | `guest ok` is enough, with an empty user name |
+| Backslash at the end of a line | joins the next line, also with blanks behind it | joins nothing; reported |
+| Names of settings | letter case and blanks do not matter | letter case does not matter, blanks do (source code). `readonly` does nothing; reported |
+| Names of shares | letter case does not matter, blanks do | the same |
+| `[globals]` | another name for `[global]` | a share with this name; reported |
+| Value in quotes, like `"yes"` | wrong for yes and no, numbers and fixed words; reported | the same |
+| `hosts allow`, `hosts deny`, `include`, `public`, `admin users` | yes | no, they do nothing. ksmbd-tools before 3.5.0 still used the two lists of hosts and `admin users` |
+| A client without a user name | gets into each share with `guest ok` or `guest only`, whatever `map to guest` says (source code) | gets into each share with `guest ok` |
+| A client with an unknown name | becomes a guest with `map to guest = bad user` | becomes a guest with `map to guest = bad user` |
+| Lists of users and guests | `valid users` counts | no list of users counts for guests (source code) |
 | SMB1 | allowed by default before 4.11 | not in the kernel |
 | `bind interfaces only` | works | works since 3.5.4 |
 
-The sources are listed in `../../specifications/smb-config-audit.md`.
+The sources are listed in `../../specifications/smb-config-audit.md`. "Source code" means that the reviewer read this there and found nothing, or something else, in the manual page.
 
 ## Before you change a file server
 
 1. Keep a copy of the old file, and a way to log in that does not need the file server.
-2. For Samba, run `testparm -s` on the new file before the restart. It shows unknown names and the values that count. It does not say whether the setup is safe.
+2. For Samba, run `testparm -s` on the new file before the restart. It shows unknown names and the values that count. It does not say whether the setup is safe. One wrong value for yes or no, a number or a fixed word can stop Samba from reading the rest of the file, or from starting. ksmbd refuses a file with a line that it does not understand, and one with a setting before the first section. In Samba, write `[global]` first and only once.
 3. **Interfaces:** set `interfaces` and `bind interfaces only = yes` together. In Samba, keep `lo` in the list, or local tools such as `smbpasswd` may fail. Name every network that needs the shares.
 4. **SMB1 off** (`server min protocol = SMB2` or higher) locks out very old devices: scanners, media players, Windows XP. Look for them first. If one has to stay, give it a server of its own that holds nothing else.
 5. **NTLMv1 off** can lock out the same devices.
 6. **Encryption required** (`server smb encrypt = required`, or `smb3 encryption = mandatory` in ksmbd) refuses every client without SMB3. Try each client first. In Samba, do not set it to `off` in `[global]` and `required` in a share: nobody gets into that share.
-7. **`hosts allow`** works in Samba only. A list in `[global]` counts for all shares, whatever they say. Include the address of the computer you work on. If you use `hosts deny`, set it to `ALL`; hosts in neither list may get in otherwise.
-8. **Turning off guests** (`guest ok = no`): create a user with a password for each person first, or nobody can connect.
+7. **`hosts allow`** works in Samba only. A list in `[global]` counts for the whole server. A share with a list of its own needs both: a client that is missing in one of them does not get in. Include the address of the computer you work on. If you use `hosts deny`, set it to `ALL`; hosts in neither list may get in otherwise.
+8. **Turning off guests:** set `guest ok = no`. In Samba, also remove `guest only`, which opens a share alone. `map to guest = never` is not enough. First create a user with a password for each person, or nobody can connect.
 9. `restrict anonymous = 2` can stop old programs from listing shares.
 10. A change of the text does nothing until the server reads it. Test from inside **and** from outside.
 
@@ -143,22 +149,23 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `SMB-CARRIAGE-RETURN` | Low | Windows line ends |
 | `SMB-LINE-UNCLEAR` | Medium | neither a section nor `name = value` |
 | `SMB-LINE-JOINED` | Medium | a line that ends with `\` swallows a setting, a section or a comment; or the `\` joins nothing |
-| `SMB-SECTION-UNCLEAR` | High | header without `]`, without a name or with text behind it; `[globals]` |
+| `SMB-SECTION-UNCLEAR` | High | header without `]`, without a name or with text behind it. ksmbd: blanks inside the brackets at the ends, `[globals]`. Samba stops reading at a header without `]` |
 | `SMB-SECTION-REPEATED` | Low; Info for ksmbd | the same section again |
 | `SMB-BEFORE-SECTION` | Medium | settings before the first header |
 | `SMB-COMMENT-IN-VALUE` | Medium | Samba: ` #` or ` ;` in a value. Not checked for commands |
 | `SMB-NAME-UNKNOWN` | Medium | in no table of this crate. A typing error, or newer than Samba 4.25 or ksmbd-tools 3.5.7 |
-| `SMB-NAME-SPELLING` | Medium | ksmbd: not written like in the manual page |
+| `SMB-NAME-SPELLING` | Medium | ksmbd: other blanks than in the manual page. Judged as missing |
 | `SMB-NAME-OF-SAMBA` | Medium; Info for settings that this crate does not judge | ksmbd: setting of Samba |
 | `SMB-NAME-REMOVED` | Medium; Info if the version still has it | 26 old names of Samba. Never judged |
 | `SMB-NAME-TOO-NEW` | Medium | the stated version does not have it. Judged as missing |
 | `SMB-NAME-NOT-EVERYWHERE` | Info | no version stated. Judged as if it works |
 | `SMB-MODULE-OPTION`, `SMB-MODULES` | Info | names with a colon; `vfs objects`. Not judged |
-| `SMB-VALUE-UNCLEAR` | Medium | not a documented value. Judged as the weaker one |
+| `SMB-VALUE-UNCLEAR` | Medium | not a documented value, or one in quotes. Judged as the weaker one. Samba also takes `on` and `off`, and fixed words without their blanks; they are reported all the same |
 | `SMB-REPEATED` | Low | another value for the same setting |
 | `SMB-READ-WRITE-CONFLICT` | Medium | `read only` and `writable` disagree |
 | `SMB-WRONG-SECTION` | Medium | global setting in a share; `smb3 encryption` in a share of ksmbd up to 3.5.7 |
-| `SMB-NO-EFFECT` | Low | `bind interfaces only` without `interfaces`; `guest only` without `guest ok`; `wide links` with unix extensions |
+| `SMB-GLOBAL-LATE` | Medium | Samba: a share begins before a default in `[global]` that it does not set itself. Once with the number of shares |
+| `SMB-NO-EFFECT` | Low | `bind interfaces only` without `interfaces`; `wide links` with unix extensions |
 | `SMB-NOT-SEEN` | High | `include`, `config file`, `copy`, `config backend = registry`, `registry shares` |
 | `SMB-INCLUDE-BY-CLIENT` | Medium | the path has a substitution that the client chooses, for example `%m` |
 | `SMB-TOO-MANY-SHARES` | High | more than 64 |
@@ -199,12 +206,12 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `SMB-LOOPBACK-MISSING` | Info | Samba: no `lo` or 127.0.0.1 |
 | `SMB-PORT`, `SMB-QUIC` | Info, Low | other port than usual; `quic` in `server smb transports` |
 | `SMB-NETBIOS`, `SMB-WINS` | Info, Low | `disable netbios` is not `yes`; `wins support = yes` |
-| `SMB-HOSTS-WIDE` | Medium | `ALL`, or a network larger than /8 (IPv4) or /16 (IPv6) in `hosts allow` |
+| `SMB-HOSTS-WIDE` | Medium | `ALL`, `FAIL`, an address with `*` or `?` in its first part, or a network larger than /8 (IPv4) or /16 (IPv6) in `hosts allow` |
 | `SMB-HOSTS-BY-NAME` | Low | host names, domains, netgroups |
 | `SMB-HOSTS-DENY-ONLY` | Low | only some hosts are refused |
 | `SMB-HOSTS-UNCLEAR` | Medium | both lists, and `hosts deny` is not `ALL` |
-| `SMB-HOSTS-IPV4-ONLY` | Medium | `hosts deny = 0.0.0.0/0`. What happens to IPv6 is not documented |
-| `SMB-HOSTS-IGNORED` | Medium | `hosts allow` in a share next to one in `[global]` |
+| `SMB-HOSTS-IPV4-ONLY` | Medium | `hosts deny = 0.0.0.0/0`. It does not fit IPv6 |
+| `SMB-HOSTS-TWICE` | Info | `hosts allow` in a share next to one in `[global]`. A client has to pass both |
 
 The first three are one step lower if `hosts allow` or `hosts deny` in `[global]` is a real limit, and at most Low with `with_firewall`.
 
@@ -212,13 +219,13 @@ The first three are one step lower if `hosts allow` or `hosts deny` in `[global]
 
 | Code | Severity | When |
 |---|---|---|
-| `SMB-GUEST-WRITE`, `SMB-GUEST-READ` | High, Medium | `guest ok`, and guests get in |
+| `SMB-GUEST-WRITE`, `SMB-GUEST-READ` | High, Medium | `guest ok` or `guest only` |
 | `SMB-GUEST-HOMES`, `SMB-GUEST-PRINT` | High, Low | the same for `[homes]`; for printers |
-| `SMB-GUEST-UNMAPPED` | Medium if writable, else Low | Samba: `guest ok` without `map to guest`. Whether a client without a name gets in was not found out |
-| `SMB-GUEST-RESTRICTED` | Medium if writable, else Low | `guest ok`, and a list of users does not allow the guest account |
+| `SMB-GUEST-UNMAPPED` | the same as with mapping: High if writable or `[homes]`, Low for printers, else Medium | Samba: `guest ok` or `guest only` without `map to guest`. Only unknown names stay out. A client without a name gets in |
+| `SMB-GUEST-RESTRICTED` | Medium if writable, else Low | Samba: `guest ok`, and `valid users` does not have the guest account or one of its usual groups |
 | `SMB-GUEST-ROOT` | High | the guest account is root |
 | `SMB-ANY-USER` | Info | no `valid users`, once with the number of shares |
-| `SMB-USERS-UNLIMITED` | Medium | `%U`, `%u`, `%G`, `%g`, or `%S` outside `[homes]`, in `valid users` |
+| `SMB-USERS-UNLIMITED` | Medium | Samba: `%U`, `%u`, `%G` or `%g` in `valid users` |
 | `SMB-HOMES-OPEN` | Low | `[homes]` without `valid users` |
 | `SMB-FORCE-ROOT` | Medium; High with guests; Low for the group | `force user`, `force group` |
 | `SMB-ADMIN-USERS` | Medium; High with guests | `admin users` |
@@ -247,13 +254,14 @@ What a command does is not judged. A path in it can also be a log file; have a l
 ## Limitations
 
 - **A result without High or Medium findings does not mean that the server is safe.** It covers only the text you supplied and only what is listed above.
-- The rules are taken from documentation. Neither program was tried. Where the documentation is silent, the assumption is in the table above or in the specification.
+- The rules are taken from documentation, and some from reading source code of single versions (Samba 4.6, 4.10, 4.25; ksmbd-tools 3.4.7, 3.5.7). Neither program was tried.
+- What a program does after a wrong line or value (stop reading, refuse the file, not start) is not worked out. The rest of the text is judged as if it counts.
 - Router systems often generate the file from settings of their own. Audit the generated file.
 - `copy` is not followed. The share is judged with its own lines only.
 - `[global]` settings that Samba reads from the command line are not visible.
 - Global settings in a share are reported only if this crate judges them.
-- A setting without a value in a share (`valid users =`) is assumed to remove the one from `[global]` in Samba.
-- `read list`, `username map`, `hosts deny` of a share next to a global `hosts allow`, and `restrict anonymous` do not make another finding milder.
+- A setting without a value in a share (`valid users =`) removes the one from `[global]` in Samba.
+- `invalid users`, `read list`, `username map` and `restrict anonymous` do not make another finding milder.
 - Exceptions behind `EXCEPT` are not evaluated. Many small networks in `hosts allow` that together cover everything are not recognised.
 - `interfaces` with wildcards is judged by the letters before the first wildcard. It can mean fewer interfaces than reported.
 - An unlisted public IPv4 address counts as outside. Every other unlisted address, also each IPv6 address, is unknown.
@@ -270,15 +278,15 @@ Estimates from the source for a 32-bit target, not measured.
 |---|---|
 | Heap | none |
 | `Findings<48>` | about 1.9 KB (40 bytes each) |
-| Other stack | about 4 KB: 1.1 KB for the settings of `[global]`, the same for one share, 0.8 KB for the list of shares |
+| Other stack | about 5 KB: 1.1 KB for the settings of `[global]`, the same for one share and for the defaults that count for it, 0.8 KB for the list of shares |
 | Flash | about 15 KB for the tables of names, plus code and messages |
-| Time | two walks over the text, and one for each share |
+| Time | two walks over the text, and one for each share; two for a share that begins before a default in `[global]` |
 
 The text has to be in memory as a whole.
 
 ## Reused and new
 
-No existing crate was found that judges `smb.conf` or `ksmbd.conf`. The crates found are clients, bindings and servers; see the specification. Everything here is new. Samba is under GPL-3.0, ksmbd-tools and the kernel under GPL-2.0: only facts from their documentation were used, and no text was copied. Their source code was not opened.
+No existing crate was found that judges `smb.conf` or `ksmbd.conf`. The crates found are clients, bindings and servers; see the specification. Everything here is new. Samba is under GPL-3.0, ksmbd-tools and the kernel under GPL-2.0: only facts were used, and no text or code was copied. The author read documentation only. The independent reviewer also read source code, to check the facts; `THIRD_PARTY_NOTICES.md` says which.
 
 ## Validation
 

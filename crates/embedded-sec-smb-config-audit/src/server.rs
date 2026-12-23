@@ -25,9 +25,9 @@ pub(crate) fn check(policy: &Policy<'_>, global: &Values<'_>, report: &mut dyn R
     }
 }
 
-/// Whether clients without a valid name or password can become guests.
-///
-/// In ksmbd, `guest ok` is enough: a client can leave its name empty.
+/// Whether clients with an unknown name can become guests. In both programs, a client
+/// without a name gets into shares with `guest ok` anyway. ksmbd has no word in its
+/// manual page that would tell the two apart, so it counts as yes there.
 pub(crate) fn lets_guests_in(policy: &Policy<'_>, global: &Values<'_>) -> bool {
     !policy.is_samba()
         || has_old_security(global)
@@ -57,9 +57,16 @@ fn has_old_security(global: &Values<'_>) -> bool {
 }
 
 fn is_domain_controller(global: &Values<'_>) -> bool {
+    // Samba also takes a short form, and ignores blanks here.
+    let is_controller = |role: Text<'_>| {
+        role.words().any(|word| word.is("controller"))
+            || ["dc", "domaincontroller", "activedirectorydomaincontroller"]
+                .iter()
+                .any(|name| role.is_name(name))
+    };
     let has_role = global
         .get(Key::ServerRole)
-        .is_some_and(|setting| setting.value.words().any(|word| word.is("controller")));
+        .is_some_and(|setting| is_controller(setting.value));
     has_role || global.flag(Key::DomainLogons, false, true)
 }
 
@@ -157,7 +164,7 @@ fn check_role(global: &Values<'_>, report: &mut dyn Report) {
         }
     }
     if let Some(guests) = global.get(Key::MapToGuest) {
-        if guests.value.is("bad password") {
+        if guests.value.is_name("badpassword") {
             report.add(guests.finding(Severity::Medium, FindingKind::GuestSilent));
         }
     }

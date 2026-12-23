@@ -1,8 +1,8 @@
 //! Judges each share together with the defaults from `[global]`.
 
 use crate::commands::{goes_up, is_chosen_by_client};
-use crate::finding::{Finding, FindingKind, Report, Severity, Tally};
-use crate::hosts::{self, GlobalHosts};
+use crate::finding::{Finding, FindingKind, Findings, Report, Severity, Tally};
+use crate::hosts;
 use crate::policy::Policy;
 use crate::reader::{collect, Section, Setting, Shares, Values};
 use crate::server::{is_root, lets_guests_in};
@@ -25,20 +25,26 @@ const VAR: &[&str] = &["lib", "log", "run", "etc", "cache"];
 struct Context<'a, 'p> {
     policy: &'a Policy<'p>,
     global: &'a Values<'a>,
-    hosts: GlobalHosts,
-    /// Whether `map to guest` lets clients in as guests.
+    /// Whether the lists of `[global]` keep hosts out.
+    has_host_limit: bool,
+    /// Whether `map to guest` lets clients with an unknown name in as guests.
     lets_guests_in: bool,
 }
 
 /// What is reported once for all shares.
 struct Tallies {
+    begins_early: Tally,
     any_user: Tally,
     not_encrypted: Tally,
 }
 
+/// Names and groups, besides the guest account, that a guest usually has.
+const GUESTS: &[&str] = &["nobody", "nogroup", "guest", "guests", "everyone", "s-1-1-0"];
+
 /// The settings of one share.
 struct Share<'a> {
     own: Values<'a>,
+    /// The settings of `[global]` that count for this share.
     global: &'a Values<'a>,
     header: u32,
     is_homes: bool,
@@ -76,35 +82,53 @@ pub(crate) fn check(
     policy: &Policy<'_>,
     global: &Values<'_>,
     shares: &Shares<'_>,
-    hosts: GlobalHosts,
+    has_host_limit: bool,
     report: &mut dyn Report,
 ) {
     let context = Context {
         policy,
         global,
-        hosts,
+        has_host_limit,
         lets_guests_in: lets_guests_in(policy, global),
     };
     let mut tallies = Tallies {
+        begins_early: Tally::NONE,
         any_user: Tally::NONE,
         not_encrypted: Tally::NONE,
     };
     let is_samba = policy.is_samba();
     for (name, header) in shares.iter() {
-        let own = collect(text, policy, Section::Share(name), Some(header), report);
+        let own = collect(text, policy, Section::Share(name), Some(header), None, report);
+        // Samba copies the defaults when a share begins. ksmbd adds them at the end.
+        let before_share;
+        let defaults = if is_samba && global.has_later_defaults(header, &own) {
+            tallies.begins_early.add(header);
+            // What is wrong in `[global]` was reported before.
+            let mut nothing = Findings::<0>::new();
+            let until = Some(header);
+            before_share = collect(text, policy, Section::Global, None, until, &mut nothing)
+                .with_server_settings(global);
+            &before_share
+        } else {
+            global
+        };
+        let is_named = |word: &[u8]| name.is_same_share(Text::new(word), is_samba);
         let mut share = Share {
             own,
-            global,
+            global: defaults,
             header,
-            is_homes: is_samba && name.is_name("homes"),
+            is_homes: is_samba && is_named(b"homes"),
             is_printer: false,
         };
         share.is_printer =
-            is_samba && (name.is_name("printers") || share.flag(Key::Printable, false, false));
+            is_samba && (is_named(b"printers") || share.flag(Key::Printable, false, false));
         // The connection for lists and printers; it has no files.
-        let is_ipc = name.is_name("ipc$");
+        let is_ipc = is_named(b"ipc$");
         check_share(&context, &share, is_ipc, &mut tallies, report);
     }
+    tallies
+        .begins_early
+        .report(Severity::Medium, FindingKind::GlobalLate, report);
     tallies
         .any_user
         .report(Severity::Info, FindingKind::AnyUser, report);
@@ -126,20 +150,20 @@ fn check_share(
     }
     let has_host_limit = hosts::check_share(
         &share.own,
-        context.global,
-        context.hosts,
+        share.global,
+        context.has_host_limit,
         share.header,
         report,
     );
     let is_writable = is_writable(context.policy, share, report);
     let has_guests = check_guests(context, share, is_writable, has_host_limit, report);
-    check_users(share, has_guests, tallies, report);
+    check_users(context, share, has_guests, tallies, report);
     check_encryption(context, share, tallies, report);
     if !share.is_printer && !is_ipc {
         check_links(context, share, is_writable, report);
     }
     if !is_ipc {
-        check_path(share, report);
+        check_path(context, share, report);
     }
     if let Some(script) = share.filled(Key::MagicScript) {
         let severity = if is_writable {
@@ -157,32 +181,23 @@ fn is_writable(policy: &Policy<'_>, share: &Share<'_>, report: &mut dyn Report) 
         return !share.flag(Key::ReadOnly, true, false);
     }
     // ksmbd has four settings instead of one with synonyms. The order is documented,
-    // and versions up to 3.5.2 did not keep to it.
-    let read_only = |values: &Values<'_>| {
-        let mut first = None;
-        let mut conflict = None;
-        for key in [Key::ReadOnly, Key::Writable, Key::Writeable, Key::WriteOk] {
-            let Some(setting) = values.get(key) else {
-                continue;
-            };
-            let is_read_only = setting.flag().unwrap_or(false);
-            match first {
-                None => first = Some((is_read_only, setting.line)),
-                Some((other, line)) if other != is_read_only => {
-                    conflict = conflict.or(Some((setting.line, line)));
-                }
-                Some(_) => {}
+    // and versions up to 3.5.2 did not keep to it. Each one that the share does not
+    // set comes from `[global]`, so `read only` there wins against `writable` here.
+    let mut first = None;
+    let mut conflict = None;
+    for key in [Key::ReadOnly, Key::Writable, Key::Writeable, Key::WriteOk] {
+        let Some(setting) = share.get(key) else {
+            continue;
+        };
+        let is_read_only = setting.flag().unwrap_or(false);
+        match first {
+            None => first = Some((is_read_only, setting.line)),
+            Some((other, line)) if other != is_read_only => {
+                conflict = conflict.or(Some((setting.line, line)));
             }
+            Some(_) => {}
         }
-        (first, conflict)
-    };
-    let (own, conflict) = read_only(&share.own);
-    let (inherited, inherited_conflict) = read_only(share.global);
-    let conflict = if own.is_some() {
-        conflict
-    } else {
-        inherited_conflict
-    };
+    }
     if let Some((line, related)) = conflict {
         let finding = Finding::new(Severity::Medium, FindingKind::ReadWriteConflict)
             .at(Some(line))
@@ -193,7 +208,7 @@ fn is_writable(policy: &Policy<'_>, share: &Share<'_>, report: &mut dyn Report) 
             return true;
         }
     }
-    !own.or(inherited).map_or(true, |(is_read_only, _)| is_read_only)
+    !first.map_or(true, |(is_read_only, _)| is_read_only)
 }
 
 /// Judges access without a password. Returns whether there may be some.
@@ -204,16 +219,16 @@ fn check_guests(
     has_host_limit: bool,
     report: &mut dyn Report,
 ) -> bool {
-    let guest_ok = share.get(Key::GuestOk);
-    let is_open = share.flag(Key::GuestOk, false, true);
-    if share.flag(Key::GuestOnly, false, false) && !is_open {
-        if let Some(only) = share.own.get(Key::GuestOnly) {
-            share.add(only, Severity::Low, FindingKind::NoEffect, report);
-        }
-    }
-    let Some(guest_ok) = guest_ok.filter(|_| is_open) else {
+    // The manual page of Samba says that `guest only` does nothing without
+    // `guest ok`. The server lets everybody in all the same.
+    let opened_by = [Key::GuestOk, Key::GuestOnly]
+        .into_iter()
+        .filter_map(|key| share.get(key))
+        .find(|setting| setting.flag() != Some(false));
+    let Some(opened_by) = opened_by else {
         return false;
     };
+    let is_samba = context.policy.is_samba();
 
     let account = share
         .filled(Key::GuestAccount)
@@ -227,13 +242,16 @@ fn check_guests(
     let lists_guest = |key| {
         share
             .filled(key)
-            .is_some_and(|list| list.value.words().any(|user| user.matches(account)))
+            .is_some_and(|list| list.value.words().any(|user| is_guest(user, account)))
     };
-    let is_restricted = lists_guest(Key::InvalidUsers)
-        || share.filled(Key::ValidUsers).is_some_and(|users| {
-            !lists_guest(Key::ValidUsers) && !fits_every_user(users.value, share.is_homes)
+    // ksmbd does not look at any list of users for a guest. In Samba, `invalid users`
+    // with the guest account does not count here, since a client without a name may
+    // not be that account.
+    let is_restricted = is_samba
+        && share.filled(Key::ValidUsers).is_some_and(|users| {
+            !lists_guest(Key::ValidUsers) && !fits_every_user(users.value)
         });
-    let is_writable = is_writable || lists_guest(Key::WriteList);
+    let is_writable = is_writable || (is_samba && lists_guest(Key::WriteList));
 
     let (severity, kind) = if is_restricted {
         let severity = if is_writable {
@@ -242,13 +260,6 @@ fn check_guests(
             Severity::Low
         };
         (severity, FindingKind::GuestRestricted)
-    } else if !context.lets_guests_in {
-        let severity = if is_writable {
-            Severity::Medium
-        } else {
-            Severity::Low
-        };
-        (severity, FindingKind::GuestUnmapped)
     } else if share.is_homes {
         (Severity::High, FindingKind::GuestHomes)
     } else if share.is_printer {
@@ -258,33 +269,55 @@ fn check_guests(
     } else {
         (Severity::Medium, FindingKind::GuestRead)
     };
+    // Without `map to guest`, clients without a name still get in, so this is no less
+    // serious.
+    let kind = if is_restricted || context.lets_guests_in {
+        kind
+    } else {
+        FindingKind::GuestUnmapped
+    };
     let severity = if has_host_limit {
         severity.lower()
     } else {
         severity
     };
-    share.add(guest_ok, severity, kind, report);
+    share.add(opened_by, severity, kind, report);
     true
 }
 
+/// The name of a user or group in lower case, without the domain and without the
+/// signs in front of a group.
+fn plain_name(name: Text<'_>) -> impl Iterator<Item = u8> + '_ {
+    name.without_domain()
+        .bytes()
+        .skip_while(|byte| matches!(byte, b'@' | b'+' | b'&'))
+        .map(|byte| byte.to_ascii_lowercase())
+}
+
+/// Whether an entry of a list of users is the guest account or probably one of its
+/// groups.
+fn is_guest(user: Text<'_>, account: Text<'_>) -> bool {
+    plain_name(user).eq(plain_name(account))
+        || GUESTS.iter().any(|guest| plain_name(user).eq(guest.bytes()))
+}
+
 /// Whether a list of users has a substitution that is the connecting user or one of
-/// its groups. In `[homes]`, `%S` is the owner; elsewhere it is the share.
-fn fits_every_user(list: Text<'_>, is_homes: bool) -> bool {
-    list.words().any(|user| {
-        user.substitutions()
-            .any(|letter| b"uUgG".contains(&letter) || (letter == b'S' && !is_homes))
-    })
+/// its groups. `%S` is the name of the share, in `[homes]` that of the owner.
+fn fits_every_user(list: Text<'_>) -> bool {
+    list.substitutions().any(|letter| b"uUgG".contains(&letter))
 }
 
 /// Judges who can connect and with which rights.
 fn check_users(
+    context: &Context<'_, '_>,
     share: &Share<'_>,
     has_guests: bool,
     tallies: &mut Tallies,
     report: &mut dyn Report,
 ) {
     match share.filled(Key::ValidUsers) {
-        Some(users) if fits_every_user(users.value, share.is_homes) => {
+        // ksmbd has no substitutions.
+        Some(users) if context.policy.is_samba() && fits_every_user(users.value) => {
             share.add(users, Severity::Medium, FindingKind::UsersUnlimited, report);
         }
         Some(_) => {}
@@ -380,7 +413,7 @@ fn check_links(
     }
 }
 
-fn check_path(share: &Share<'_>, report: &mut dyn Report) {
+fn check_path(context: &Context<'_, '_>, share: &Share<'_>, report: &mut dyn Report) {
     let Some(path) = share.filled(Key::Path) else {
         // Homes come from the list of users, printers use a spool directory.
         if !share.is_homes && !share.is_printer {
@@ -390,7 +423,7 @@ fn check_path(share: &Share<'_>, report: &mut dyn Report) {
         return;
     };
     // The root directory is put in front of the path.
-    let root = share
+    let root = context
         .global
         .filled(Key::RootDirectory)
         .map_or(Text::EMPTY, |setting| setting.value);
@@ -453,9 +486,19 @@ mod tests {
 
     #[test]
     fn users() {
-        assert!(fits_every_user(text("alice, %U"), true));
-        assert!(fits_every_user(text("EXAMPLE\\%S"), false));
-        assert!(!fits_every_user(text("%S"), true));
-        assert!(!fits_every_user(text("alice @staff %D"), false));
+        assert!(fits_every_user(text("alice, %U")));
+        assert!(!fits_every_user(text("%S")));
+        assert!(!fits_every_user(text("alice @staff %D")));
+    }
+
+    #[test]
+    fn guests() {
+        let account = text("EXAMPLE\\visitor");
+        for name in ["visitor", "Visitor", "@visitor", "\"+&nogroup\"", "Everyone", "S-1-1-0"] {
+            assert!(is_guest(text(name), account), "{name}");
+        }
+        for name in ["", "alice", "@staff", "nobody2"] {
+            assert!(!is_guest(text(name), account), "{name}");
+        }
     }
 }

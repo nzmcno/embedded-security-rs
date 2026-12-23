@@ -635,3 +635,13 @@ files in the notices. The licence review is therefore DONE, as a technical readi
 version of the lists stays in the history of the repository (commit 3f52bfa7). Open point 4 of the review: the
 finding for old releases stays High although `PairableTimeout` can limit the time, since the first minutes after a
 start are open in any case. Nothing was compiled or run.
+
+Review 78 (smb-config-audit): the coordinator read the whole difference of source, tests and README and saw no
+mistake in it. Sixteen errors were fixed; the heaviest ones rated shares for guests too low. The author had read
+documentation only; the reviewer opened source of Samba (GPL-3.0), ksmbd-tools and Linux (GPL-2.0) for facts and
+then changed code, and asked whether that is acceptable. Decision of the coordinator: yes for this review, since
+nothing was taken over; the rule in the package's `AGENTS.md` stays as it is for everybody who writes code. Basis:
+an own script found only names of settings in common with 3,110 downloaded files, as many as before the review,
+and the coordinator read the changed parts of `src/text.rs` and `src/hosts.rs` next to `lib/util/tini.c` and
+`lib/util/access.c` of Samba 4.25: another structure and other steps. This is a technical reading, not legal
+advice. The other changed files were not compared by reading. Nothing was compiled or run.

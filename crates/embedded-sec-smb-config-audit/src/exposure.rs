@@ -23,7 +23,7 @@ pub(crate) fn check(
     };
     let interfaces = global
         .get(Key::Interfaces)
-        .filter(|setting| setting.value.interfaces().next().is_some());
+        .filter(|setting| setting.value.words().next().is_some());
     let binds = global.flag(Key::BindInterfacesOnly, false, false);
     // Up to 3.5.3 the tools of ksmbd did not pass it on to the kernel.
     let bind_works = policy.is_samba() || !policy.may_be_before(3, 5, 4);
@@ -78,7 +78,7 @@ fn check_interfaces(
     let mut outside = 0_u32;
     let mut unknown = 0_u32;
     let mut has_loopback = false;
-    for entry in interfaces.value.interfaces() {
+    for entry in interfaces.value.words() {
         has_loopback |= is_loopback(entry);
         match policy.reach(entry) {
             Reach::Outside => outside = outside.saturating_add(1),

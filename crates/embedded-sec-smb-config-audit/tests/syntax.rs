@@ -36,6 +36,11 @@ fn lines() {
                 "read only = yes \\\nguest ok = yes",
                 &["medium SMB-VALUE-UNCLEAR 10", "medium SMB-LINE-JOINED 10"],
             ),
+            // Blanks behind the backslash change nothing.
+            (
+                "read only = yes \\ \t\nguest ok = yes",
+                &["medium SMB-VALUE-UNCLEAR 10", "medium SMB-LINE-JOINED 10"],
+            ),
             // Values may go on in the next line.
             ("invalid users = bob \\\n  carol", &[]),
             ("read only = yes\r", &["low SMB-CARRIAGE-RETURN 10"]),
@@ -64,6 +69,11 @@ fn repeated() {
                 &["medium SMB-READ-WRITE-CONFLICT 11"],
             ),
             ("[DATA]\nread only = yes", &["low SMB-SECTION-REPEATED 10"]),
+            // Another name because of the blank.
+            (
+                "[da ta]\nguest ok = yes",
+                &["medium SMB-GUEST-UNMAPPED 11", "low SMB-PATH-MISSING 10"],
+            ),
         ],
     );
 }
@@ -81,9 +91,10 @@ fn sections() {
             ],
         )],
     );
-    // Without the right header the settings are judged as global ones.
-    let text = format!("[globals]\n{QUIET}{SHARE}");
-    assert_eq!(list(&text, &POLICY), ["high SMB-SECTION-UNCLEAR 1"]);
+    // Another name for `[global]`.
+    let text = format!("[ Globals ]\n{QUIET}{SHARE}");
+    assert_eq!(list(&text, &POLICY), [""; 0]);
+    // Without a header the settings are global ones.
     let text = format!("{QUIET}{SHARE}");
     assert_eq!(list(&text, &POLICY), ["medium SMB-BEFORE-SECTION 1"]);
     assert_eq!(run(&text, &POLICY).iter().next().map(|finding| finding.count), Some(5));

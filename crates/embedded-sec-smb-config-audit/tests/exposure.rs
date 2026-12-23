@@ -101,6 +101,14 @@ fn hosts() {
                 &["medium SMB-HOSTS-WIDE 5", "high SMB-EVERYWHERE -"],
             ),
             (
+                "hosts allow = 192.168.1.;ALL",
+                &["medium SMB-HOSTS-WIDE 5", "high SMB-EVERYWHERE -"],
+            ),
+            (
+                "hosts allow = *",
+                &["medium SMB-HOSTS-WIDE 5", "high SMB-EVERYWHERE -"],
+            ),
+            (
                 "hosts allow = 0.0.0.0/1 128.0.0.0/1",
                 &["medium SMB-HOSTS-WIDE 5", "high SMB-EVERYWHERE -"],
             ),
@@ -137,8 +145,11 @@ fn hosts_of_a_share() {
         &share,
         &POLICY,
         &[
-            // The global list counts for all shares.
-            ("hosts allow = 192.168.1.", &["medium SMB-HOSTS-IGNORED 11"]),
+            // The global list counts, too.
+            (
+                "hosts allow = 192.168.1.",
+                &["info SMB-HOSTS-TWICE 11", "medium SMB-HOSTS-WIDE 11"],
+            ),
             ("", &["medium SMB-HOSTS-WIDE 11"]),
         ],
     );

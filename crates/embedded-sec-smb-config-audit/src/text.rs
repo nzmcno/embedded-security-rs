@@ -13,17 +13,27 @@ pub(crate) const fn is_blank(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\r' | 0x0B | 0x0C)
 }
 
-/// Length of a continuation at the start of `rest`: a backslash, the end of the
-/// line and the blanks of the next line.
+/// Length of a continuation at the start of `rest`: a backslash, perhaps blanks, and
+/// the end of the line. Blanks at the start of the next line belong to the text.
 ///
 /// [`Lines`] leaves a line end inside a line only after such a backslash.
 fn joint(rest: &[u8]) -> Option<usize> {
-    let after = match rest {
-        [b'\\', b'\n', after @ ..] | [b'\\', b'\r', b'\n', after @ ..] => after,
-        _ => return None,
+    let [b'\\', after @ ..] = rest else {
+        return None;
     };
     let blanks = after.iter().take_while(|byte| is_blank(**byte)).count();
-    Some(rest.len() - after.len() + blanks)
+    (after.get(blanks) == Some(&b'\n')).then(|| blanks.saturating_add(2))
+}
+
+/// Removes white space at the end of a line.
+fn trim_end(mut line: &[u8]) -> &[u8] {
+    while let [rest @ .., last] = line {
+        if !is_blank(*last) {
+            break;
+        }
+        line = rest;
+    }
+    line
 }
 
 /// Removes white space and continuations at both ends.
@@ -39,11 +49,12 @@ fn trim(mut text: &[u8]) -> &[u8] {
         }
     }
     loop {
-        text = match text {
-            [rest @ .., b'\\', b'\n'] | [rest @ .., b'\\', b'\r', b'\n'] => rest,
-            [rest @ .., last] if is_blank(*last) => rest,
-            _ => return text,
-        };
+        text = trim_end(text);
+        let line = text.strip_suffix(b"\n").map(trim_end);
+        match line.and_then(|line| line.strip_suffix(b"\\")) {
+            Some(rest) => text = rest,
+            None => return text,
+        }
     }
 }
 
@@ -51,11 +62,13 @@ fn trim(mut text: &[u8]) -> &[u8] {
 #[derive(Clone, Copy)]
 pub(crate) struct Text<'a>(&'a [u8]);
 
-/// Content of a text, byte by byte, without continuations.
+/// Content of a text, byte by byte, without continuations. Several blanks in a row
+/// are one.
 #[derive(Clone)]
 struct Bytes<'a> {
     rest: &'a [u8],
     keeps_quotes: bool,
+    after_blank: bool,
 }
 
 impl Iterator for Bytes<'_> {
@@ -69,9 +82,13 @@ impl Iterator for Bytes<'_> {
             }
             let (first, rest) = self.rest.split_first()?;
             self.rest = rest;
-            if self.keeps_quotes || *first != b'"' {
-                return Some(*first);
+            let is_blank = is_blank(*first);
+            let is_dropped = *first == b'"' && !self.keeps_quotes;
+            if is_dropped || (is_blank && self.after_blank) {
+                continue;
             }
+            self.after_blank = is_blank;
+            return Some(*first);
         }
     }
 }
@@ -88,18 +105,30 @@ impl<'a> Text<'a> {
         Bytes {
             rest: self.0,
             keeps_quotes: false,
+            after_blank: false,
         }
     }
 
-    /// The content as a name: without blanks and in lower case. Quotes stay, since
-    /// they do not belong around a name.
-    pub(crate) fn compact(self) -> impl Iterator<Item = u8> + 'a {
+    /// The content as a name: in lower case and with quotes, since they do not
+    /// belong around a name.
+    fn name(self) -> impl Iterator<Item = u8> + 'a {
         Bytes {
             rest: self.0,
             keeps_quotes: true,
+            after_blank: false,
         }
-        .filter(|byte| !is_blank(*byte))
         .map(|byte| byte.to_ascii_lowercase())
+    }
+
+    /// The content as a name without blanks.
+    pub(crate) fn compact(self) -> impl Iterator<Item = u8> + 'a {
+        self.name().filter(|byte| !is_blank(*byte))
+    }
+
+    /// Whether there are double quotes. Yes and no, numbers and fixed words do not
+    /// work with them.
+    pub(crate) fn has_quotes(self) -> bool {
+        self.0.contains(&b'"')
     }
 
     pub(crate) fn is_empty(self) -> bool {
@@ -118,9 +147,10 @@ impl<'a> Text<'a> {
         self.bytes().eq(word.bytes())
     }
 
-    /// Whether the text was written exactly like this, quotes included.
+    /// Whether the text was written like this, with the same blanks and quotes. Only
+    /// letter case may differ.
     pub(crate) fn is_written(self, word: &str) -> bool {
-        self.0 == word.as_bytes()
+        self.0.eq_ignore_ascii_case(word.as_bytes())
     }
 
     /// Whether both have the same content, without regard to letter case.
@@ -130,9 +160,14 @@ impl<'a> Text<'a> {
             .eq(other.bytes().map(|byte| byte.to_ascii_lowercase()))
     }
 
-    /// Whether both are the same name of a section.
-    pub(crate) fn is_same_name(self, other: Text<'_>) -> bool {
-        self.compact().eq(other.compact())
+    /// Whether both are the same name of a share. Letter case does not matter, blanks
+    /// do. Samba takes several blanks for one, ksmbd does not.
+    pub(crate) fn is_same_share(self, other: Text<'_>, is_samba: bool) -> bool {
+        if is_samba {
+            self.name().eq(other.name())
+        } else {
+            self.0.eq_ignore_ascii_case(other.0)
+        }
     }
 
     /// Whether this is the name `word`, given without blanks and in lower case.
@@ -253,17 +288,8 @@ impl<'a> Text<'a> {
         }
     }
 
-    /// The entries of a list between blanks and commas.
+    /// The entries of a list between blanks, commas and semicolons.
     pub(crate) fn words(self) -> Words<'a> {
-        Words {
-            rest: self.0,
-            separators: b",",
-            has_quotes: true,
-        }
-    }
-
-    /// The entries of `interfaces`, where semicolons separate, too.
-    pub(crate) fn interfaces(self) -> Words<'a> {
         Words {
             rest: self.0,
             separators: b",;",
@@ -379,8 +405,7 @@ impl<'a> Iterator for Lines<'a> {
                 return Some((number, text));
             };
             self.number = self.number.saturating_add(1);
-            let line = ahead.get(..len).unwrap_or_default();
-            let line = line.strip_suffix(b"\r").unwrap_or(line);
+            let line = trim_end(ahead.get(..len).unwrap_or_default());
             end = end.saturating_add(len);
             if !(joins && line.ends_with(b"\\")) {
                 self.rest = text.get(end.saturating_add(1)..);
@@ -404,7 +429,8 @@ pub(crate) enum Content<'a> {
     Nothing,
     Section {
         name: Text<'a>,
-        /// It has a name and a closing bracket, and nothing follows.
+        /// It has a name and a closing bracket, and nothing follows. In ksmbd, there
+        /// is no blank around the name, since that makes another name.
         is_clean: bool,
     },
     Setting {
@@ -416,7 +442,7 @@ pub(crate) enum Content<'a> {
 }
 
 impl<'a> Content<'a> {
-    /// `cuts_comments`: a comment can begin in the middle of a line.
+    /// `cuts_comments`: a comment can begin in the middle of a line, as in ksmbd.
     pub(crate) fn parse(raw: &'a [u8], cuts_comments: bool) -> Self {
         let is_mark = |byte: &u8| matches!(byte, b'#' | b';');
         let raw = match raw.iter().position(is_mark) {
@@ -430,9 +456,12 @@ impl<'a> Content<'a> {
                 Some(end) => {
                     let name = Text::new(inner.get(..end).unwrap_or_default());
                     let after = trim(inner.get(end.saturating_add(1)..).unwrap_or_default());
+                    let is_trimmed = name.0.len() == end;
                     Self::Section {
                         name,
-                        is_clean: after.is_empty() && !name.is_empty(),
+                        is_clean: after.is_empty()
+                            && !name.is_empty()
+                            && (is_trimmed || !cuts_comments),
                     }
                 }
                 None => Self::Section {
@@ -563,6 +592,8 @@ mod tests {
             ("a = \"b c\"", "a", "b c"),
             ("a = b \\\n   c", "a", "b c"),
             ("a = \\\n\tb \\\n", "a", "b"),
+            ("a = b\\ \t\n  c\\\nd", "a", "b cd"),
+            ("a = b \t c", "a", "b c"),
             ("a \\\n = b", "a ", "b"),
         ] {
             let expected = Some((String::from(name.trim_end()), String::from(value)));
@@ -596,6 +627,8 @@ mod tests {
         }
         let with_comment = Content::parse(b"[a] # b", true);
         assert!(matches!(with_comment, Content::Section { is_clean: true, .. }));
+        let with_blank = Content::parse(b"[ a]", true);
+        assert!(matches!(with_blank, Content::Section { is_clean: false, .. }));
     }
 
     #[test]
@@ -604,8 +637,11 @@ mod tests {
         assert!(name("Guest  OK").is_name("guestok"));
         assert!(name("guest \\\n ok").is_name("guestok"));
         assert!(!name("\"guest ok\"").is_name("guestok"));
-        assert!(name("My Share").is_same_name(name("myshare")));
-        assert!(name("a b").is_written("a b") && !name("A b").is_written("a b"));
+        assert!(name("My  Share").is_same_share(name("my share"), true));
+        assert!(!name("My  Share").is_same_share(name("my share"), false));
+        assert!(!name("My Share").is_same_share(name("myshare"), true));
+        assert!(name("A b").is_written("a b") && !name("a  b").is_written("a b"));
+        assert!(name("\"a\"").has_quotes() && !name("a").has_quotes());
         assert!(name("DOMAIN\\root").without_domain().is("root"));
         assert!(name("ro\\\not").without_domain().is("root"));
         assert!(name("+root").without_prefix(b'+').is("root"));
@@ -618,12 +654,12 @@ mod tests {
         assert_eq!(words("a, b\tc,,d"), ["a", "b", "c", "d"]);
         assert_eq!(words("\"a b\",c"), ["a b", "c"]);
         assert_eq!(words("\"a b"), ["a b"]);
-        assert_eq!(words("a, \\\n b\\\n  c d"), ["a", "bc", "d"]);
+        assert_eq!(words("a, \\\n b\\\n  c d\\\ne"), ["a", "b", "c", "de"]);
+        assert_eq!(words("a;b ;c"), ["a", "b", "c"]);
         assert_eq!(words(""), [""; 0]);
         assert_eq!(words(" , "), [""; 0]);
         let text = "eth0, 192.0.2.1/24; \"lo;speed=1,capability=RSS\"";
-        let found: Vec<_> = Text::new(text.as_bytes()).interfaces().map(content).collect();
-        assert_eq!(found, ["eth0", "192.0.2.1/24", "lo;speed=1,capability=RSS"]);
+        assert_eq!(words(text), ["eth0", "192.0.2.1/24", "lo;speed=1,capability=RSS"]);
         let command = Text::new(b"sh -c \"/a/b %s;'/c'>/d\"");
         let found: Vec<_> = command.command_parts().map(content).collect();
         assert_eq!(found, ["sh", "-c", "/a/b", "%s", "/c", "/d"]);

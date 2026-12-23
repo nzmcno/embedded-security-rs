@@ -14,6 +14,7 @@ fn protocols() {
             ("server min protocol = NT1", &["high SMB-SMB1 7"]),
             ("min protocol = LANMAN1", &["high SMB-SMB1 7"]),
             ("SERVER MINPROTOCOL = core", &["high SMB-SMB1 7"]),
+            ("server min protocol = default", &["high SMB-SMB1 7"]),
             ("server min protocol = SMB2_10", &[]),
             ("server min protocol = SMB3", &[]),
             ("max protocol = NT1", &["high SMB-SMB1-ONLY 7"]),
@@ -153,6 +154,10 @@ fn roles() {
             ),
             (
                 "server role = controller",
+                &["medium SMB-VALUE-UNCLEAR 7", "medium SMB-DOMAIN-CONTROLLER 7"],
+            ),
+            (
+                "server role = DC",
                 &["medium SMB-VALUE-UNCLEAR 7", "medium SMB-DOMAIN-CONTROLLER 7"],
             ),
             ("domain logons = yes", &["medium SMB-DOMAIN-CONTROLLER 7"]),

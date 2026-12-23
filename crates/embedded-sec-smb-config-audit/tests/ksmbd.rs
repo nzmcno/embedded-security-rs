@@ -32,7 +32,11 @@ fn names() {
             ("include = /etc/x.conf", &["medium SMB-NAME-OF-SAMBA 10"]),
             ("log level = 3", &["info SMB-NAME-OF-SAMBA 10"]),
             ("raed only = yes", &["medium SMB-NAME-UNKNOWN 10"]),
-            ("Read Only = yes", &["medium SMB-NAME-SPELLING 10"]),
+            // Letter case does not matter, blanks do.
+            ("Read Only = yes", &[]),
+            ("readonly = yes", &["medium SMB-NAME-SPELLING 10"]),
+            ("read  only = no", &["medium SMB-NAME-SPELLING 10"]),
+            ("guestok = yes", &["medium SMB-NAME-SPELLING 10"]),
             ("smb3 encryption = mandatory", &["medium SMB-WRONG-SECTION 10"]),
         ],
     );
@@ -55,9 +59,18 @@ fn values() {
                 "writable = yes\nread only = yes",
                 &["medium SMB-READ-WRITE-CONFLICT 10"],
             ),
+            // The list of users does not count for guests.
             (
                 "guest ok = yes\nwriteable = yes",
-                &["medium SMB-GUEST-RESTRICTED 10"],
+                &["high SMB-GUEST-WRITE 10"],
+            ),
+            (
+                "[ global ]",
+                &["high SMB-SECTION-UNCLEAR 10", "info SMB-SECTION-REPEATED 10"],
+            ),
+            (
+                "[globals]\npath = /srv/b\nvalid users = bob",
+                &["high SMB-SECTION-UNCLEAR 10"],
             ),
             ("follow symlinks = yes", &[]),
             // There is no continuation.
@@ -97,11 +110,35 @@ fn versions() {
     let last = |policy: &Policy<'_>| list(&text, policy).pop();
     assert_eq!(
         last(&ksmbd(3, 5, 2)).as_deref(),
-        Some("medium SMB-GUEST-RESTRICTED 12")
+        Some("high SMB-GUEST-WRITE 12")
     );
     assert_eq!(
         last(&ksmbd(3, 5, 7)).as_deref(),
-        Some("low SMB-GUEST-RESTRICTED 12")
+        Some("medium SMB-GUEST-READ 12")
+    );
+}
+
+/// `read only` counts before `writable`, also if it is a default from `[global]`.
+#[test]
+fn defaults_from_global() {
+    check(
+        "\
+[global]
+server signing = mandatory
+smb3 encryption = mandatory
+restrict anonymous = 2
+interfaces = br-lan
+bind interfaces only = yes
+",
+        "[data]\npath = /srv/a\nguest ok = yes\nwritable = no\n",
+        &ksmbd(3, 5, 7),
+        &[
+            ("", &["medium SMB-GUEST-READ 10"]),
+            (
+                "read only = no",
+                &["medium SMB-READ-WRITE-CONFLICT 11", "high SMB-GUEST-WRITE 10"],
+            ),
+        ],
     );
 }
 

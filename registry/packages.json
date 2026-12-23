@@ -2183,10 +2183,16 @@
       "validation": "NOT_RUN",
       "commit": "d0b5565fa1899242b6c0910b3755c2332957a0a598b2051087aa233535e59f64",
       "files": 39,
-      "tests": "44 unit, 47 integration (5 property), 1 fuzz target",
+      "tests": "46 unit, 49 integration (5 property), 1 fuzz target",
       "test_functions": {
-        "src": 44,
-        "tests": 47
+        "src": 46,
+        "tests": 49
+      },
+      "independent_review": {
+        "reviewer": "reviewer-78",
+        "definite_errors_fixed": "0 compile; 16 behaviour",
+        "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+        "report": "reports/reviewer-78.md"
       }
     },
     {

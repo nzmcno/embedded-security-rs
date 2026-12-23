@@ -72,7 +72,11 @@ pub(crate) fn check<'a>(
             Content::Nothing => {}
             Content::Unclear => tallies.unclear.add(number),
             Content::Section { name, is_clean } => {
-                if !is_clean || name.is_name("globals") {
+                // In ksmbd, these are names of shares.
+                let is_almost_global = !policy.is_samba()
+                    && line.section.is_share()
+                    && (name.is_name("global") || name.is_name("globals"));
+                if !is_clean || is_almost_global {
                     report.add(
                         Finding::new(Severity::High, FindingKind::SectionUnclear).at(Some(number)),
                     );
@@ -83,7 +87,7 @@ pub(crate) fn check<'a>(
                     }
                     has_global = true;
                 } else {
-                    match shares.add(name, number) {
+                    match shares.add(name, number, policy.is_samba()) {
                         Added::New => {}
                         Added::Again => tallies.repeated_section.add(number),
                         Added::Full => tallies.too_many.add(number),
@@ -103,7 +107,8 @@ pub(crate) fn check<'a>(
     if !has_settings {
         report.add(Finding::new(Severity::Low, FindingKind::NoSettings));
     }
-    // In ksmbd it is documented that sections with the same name are one.
+    // Both programs take sections with the same name as one. Only the manual page of
+    // ksmbd says so.
     let repeated = if policy.is_samba() {
         Severity::Low
     } else {
@@ -171,7 +176,7 @@ fn check_setting(
         value,
     };
     if !policy.is_samba() && !name.is_written(entry.name) {
-        report.add(setting.finding(Severity::Medium, FindingKind::NameSpelling));
+        return report.add(setting.finding(Severity::Medium, FindingKind::NameSpelling));
     }
     match status(entry, line.section, policy) {
         Status::Works => {}

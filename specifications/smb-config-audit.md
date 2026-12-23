@@ -12,7 +12,7 @@
 
 Routers with a USB port and small storage devices share files with Samba or with ksmbd, the file server in the Linux kernel. One text decides who can read and write: `smb.conf` or `ksmbd.conf`. Its weak points are hard to see, because several settings act together:
 
-- A guest share needs `guest ok` and, in Samba, `map to guest`. `read only` and `writable` contradict each other silently.
+- A share with `guest ok` is open without a password, in Samba also without `map to guest`. `read only` and `writable` contradict each other silently.
 - A missing `server min protocol` is good since Samba 4.11 and bad before.
 - `interfaces` alone limits nothing.
 - ksmbd takes the first of two equal settings, Samba the last. ksmbd does not know `hosts allow`.
@@ -43,7 +43,7 @@ Only descriptions were read. No license was checked, since none is used.
 
 ## Sources
 
-Documentation only, read on 2026-12-23. No source code of Samba, ksmbd or ksmbd-tools was opened.
+Read on 2026-12-23. The author read documentation only. The reviewer (reviewer-78) also read source code for facts, [SRC] and [KSRC]; nothing was copied.
 
 | Short | What | Address |
 |---|---|---|
@@ -57,27 +57,33 @@ Documentation only, read on 2026-12-23. No source code of Samba, ksmbd or ksmbd-
 | [KMAN] | manual page ksmbd.conf(5), branch master, compared with 3.5.7, 3.5.2 and 3.4.7 | https://github.com/cifsd-team/ksmbd-tools/blob/master/ksmbd.conf.5.in |
 | [KREL] | release notes of ksmbd-tools 3.4.2 to 3.5.7, README | https://github.com/cifsd-team/ksmbd-tools/releases |
 | [KERNEL] | kernel documentation of ksmbd | https://docs.kernel.org/filesystems/smb/ksmbd.html |
+| [SRC] | source code of Samba 4.10.0 and 4.25.0, parts of 4.6.0 (GPL-3.0) | https://github.com/samba-team/samba |
+| [KSRC] | source code of ksmbd-tools 3.4.7, 3.5.2, 3.5.3, 3.5.7 and master, and of `fs/smb/server` in Linux (GPL-2.0) | https://github.com/cifsd-team/ksmbd-tools |
 
 ## Facts used
 
 | Topic | Samba | ksmbd |
 |---|---|---|
 | Comments | lines that begin with `#` or `;` [MAN]. A comment does not continue [BOOK] | from `#` or `;` to the end of the line [KMAN] |
-| Continuation | `\` at the end of the line [MAN] | not documented |
-| Names | letter case and all blanks are irrelevant [MAN] | blanks around the name are allowed, nothing more is said [KMAN] |
-| Yes and no | yes/no, 1/0, true/false, any case [MAN] | not documented, yes/no used |
-| Quotes | ignored at both ends of a value [BOOK] | not documented |
+| Continuation | `\` at the end of the line [MAN], also with blanks behind it [SRC] | none [KSRC] |
+| Names of settings | letter case and all blanks are irrelevant [MAN] | letter case is irrelevant, blanks inside count [KSRC] |
+| Names of sections | letter case is irrelevant, blanks count, several are one. `[global]` and `[globals]` are the same, with any blanks [SRC] | letter case is irrelevant, blanks count, also at the ends. `[globals]` is a share [KSRC] |
+| Yes and no | yes/no, 1/0, true/false, any case [MAN]; also on/off [SRC] | yes, 1, true, enable; everything else is no [KSRC] |
+| Quotes | ignored at both ends of a value [BOOK], but only for texts. Yes and no, numbers and fixed words are wrong with them [SRC] | belong to the value [KSRC] |
+| Lists | separated by blanks, commas and semicolons [SRC] | |
+| Wrong value or line | a wrong value, or a header without `]`, ends the reading; `smbd` 4.25 does not start then [SRC] | a wrong line, or a setting before the first section, makes the whole file fail [KSRC] |
 | Same setting twice | the last one counts, also between `read only` and `writable` [BOOK] | the first one that is not empty; `read only` before `writable` before `writeable` before `write ok` [KMAN], reliably since 3.5.3 [KREL] |
-| Same section twice | not documented | one section [KMAN] |
-| Share settings in `[global]` | default for all shares [MAN] | the same [KMAN] |
-| `hosts allow` in `[global]` | applies to all shares, whatever they say themselves [MAN] | not implemented, commented out in [KMAN] |
+| Same section twice | one section [SRC] | one section [KMAN] |
+| Share settings in `[global]` | default for shares [MAN], but only for those that begin later [SRC] | default for all shares [KMAN], for each name alone: `read only` there counts before `writable` in the share [KSRC] |
+| `hosts allow` in `[global]` | applies to all shares, whatever they say themselves [MAN]. A client has to pass the list of the share, too [SRC] | not implemented, commented out in [KMAN]; used before 3.5.0 [KSRC] |
 | `hosts allow` against `hosts deny` | the allow list wins in a conflict [MAN] | |
+| Entries for everybody | `ALL`; `FAIL`, and `*` and `?` as wildcards [SRC]. `0.0.0.0/0` does not fit IPv6 [SRC] | |
 | SMB1 | off by default since 4.11 [REL]; before that the minimum is LANMAN1 [MAN410] | not in the kernel module [KERNEL]; minimum SMB2_10 |
 | NTLMv1 | off by default since 4.5 [REL], [MAN] | |
 | Signing | by default required for domain controllers only [MAN] | `auto` since 3.5.5, before `disabled` [KREL], [KMAN] |
-| Guests | with `map to guest = never`, guest shares do not work for unknown users [MAN] | a client with an empty name gets into a share with `guest ok` [KMAN] |
+| Guests | with `map to guest = never`, guest shares do not work for unknown users [MAN]. A client without a name gets in all the same, and `guest only` opens a share without `guest ok` [SRC] | a client with an empty name gets into a share with `guest ok` [KMAN]. No list of users is checked for it [KSRC] |
 | `bind interfaces only` | needed so that `interfaces` limits the server [MAN] | passed to the kernel since 3.5.4 [KREL] |
-| Links out of the share | `wide links`; switched off while unix extensions are on, unless `allow insecure wide links` [MAN] | `follow symlinks` since 3.5.4 and `allow insecure wide links` since 3.5.7 [KREL] |
+| Links out of the share | `wide links`; switched off while unix extensions are on, unless `allow insecure wide links` [MAN] | `follow symlinks` since 3.5.4 and `allow insecure wide links` since 3.5.7 [KREL]; the tag 3.5.7 does not have it [KSRC], open |
 | Encryption for one share | [MAN] | in [KMAN] of master, not in that of 3.5.7 |
 | `print command` with `%J` | client text without protection before 4.22.10, 4.23.8, 4.24.3 [ADV] | |
 | `check password script` with `%u` | the same versions [ADV] | |
@@ -114,7 +120,7 @@ Input: the text as bytes, the whole of it in memory. Output: codes, setting name
 |---|---|---|
 | Shares with different names | 64 | `SMB-TOO-MANY-SHARES`, High; the rest is not judged |
 | Findings | chosen by the caller | `dropped` |
-| Walks over the text | 2, and 1 for each judged share | bounded by the first limit |
+| Walks over the text | 2, and 1 for each judged share, or 2 if it begins before a default in `[global]` (Samba) | bounded by the first limit |
 
 ## Error model
 
@@ -126,7 +132,7 @@ None. `proptest` for tests, `libfuzzer-sys` in the fuzz package.
 
 ## Licensing rationale
 
-Samba is GPL-3.0, ksmbd-tools and the kernel are GPL-2.0. Only facts from documentation are used, in own words: names, defaults, effects.
+Samba is GPL-3.0, ksmbd-tools and the kernel are GPL-2.0. Only facts are used, in own words: names, defaults, effects. They come from documentation and, for the review, from reading source code. No code or text was copied.
 
 ## Threat model
 
@@ -138,7 +144,7 @@ See `examples/smb.conf` and `tests/` in the package.
 
 ## Acceptance cases
 
-1. `guest ok = yes`, `read only = no`, `map to guest = bad user`: High.
+1. `guest ok = yes`, `read only = no`: High, with and without `map to guest = bad user`.
 2. The same with `writable` after `read only = yes`: High in Samba. In ksmbd a contradiction.
 3. No `server min protocol`: nothing with 4.20, High with 4.10 and without a version.
 4. `interfaces = br-lan` without `bind interfaces only`: still open outside.

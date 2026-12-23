@@ -45,8 +45,18 @@ fn guests() {
             &["medium SMB-GUEST-READ 10", "medium SMB-USERS-UNLIMITED 11"],
         ),
         (
+            "guest ok = yes\nvalid users = @NoGroup",
+            &["medium SMB-GUEST-READ 10"],
+        ),
+        // A client without a name may be another user than `nobody`.
+        (
             "guest ok = yes\ninvalid users = nobody\nread only = no",
-            &["medium SMB-GUEST-RESTRICTED 10"],
+            &["high SMB-GUEST-WRITE 10"],
+        ),
+        // Quotes make the value a wrong one.
+        (
+            "guest ok = \"no\"",
+            &["medium SMB-VALUE-UNCLEAR 10", "medium SMB-GUEST-READ 10"],
         ),
         (
             "guest ok = yes\nhosts allow = 192.168.1.",
@@ -60,9 +70,11 @@ fn guests() {
             "guest ok = yes\nprintable = yes",
             &["low SMB-GUEST-PRINT 10"],
         ),
+        // Opens the share alone, against the manual page.
+        ("guest only = yes", &["medium SMB-GUEST-READ 10"]),
         (
-            "guest only = yes",
-            &["low SMB-NO-EFFECT 10", "info SMB-ANY-USER 8"],
+            "guest ok = no\nguest only = yes\nread only = no",
+            &["high SMB-GUEST-WRITE 11"],
         ),
         ("guest ok = yes\navailable = no", &["info SMB-SHARE-OFF 8"]),
         ("guest ok = yes\n-valid = no", &["info SMB-SHARE-OFF 8"]),
@@ -77,12 +89,48 @@ fn guests_without_mapping() {
         "",
         &POLICY,
         &[
-            ("guest ok = yes", &["low SMB-GUEST-UNMAPPED 9"]),
+            // Clients without a name get in all the same.
+            ("guest ok = yes", &["medium SMB-GUEST-UNMAPPED 9"]),
             (
                 "guest ok = yes\nread only = no",
-                &["medium SMB-GUEST-UNMAPPED 9"],
+                &["high SMB-GUEST-UNMAPPED 9"],
+            ),
+            (
+                "guest ok = yes\nvalid users = alice",
+                &["low SMB-GUEST-RESTRICTED 9"],
             ),
         ],
+    );
+}
+
+#[test]
+fn defaults_behind_a_share_do_not_count_for_it() {
+    let text = format!(
+        "[global]\n{QUIET}map to guest = bad user\n\
+         [a]\npath = /srv/a\nvalid users = alice\n\
+         [global]\nguest ok = yes\nread only = no\n[b]\npath = /srv/b\n"
+    );
+    assert_eq!(
+        list(&text, &POLICY),
+        [
+            "low SMB-SECTION-REPEATED 11",
+            "high SMB-GUEST-WRITE 12",
+            "medium SMB-GLOBAL-LATE 8"
+        ]
+    );
+    // The later line does not close the share.
+    let text = format!(
+        "[global]\n{QUIET}guest ok = yes\nmap to guest = bad user\n\
+         [a]\npath = /srv/a\n[global]\nguest ok = no\n"
+    );
+    assert_eq!(
+        list(&text, &POLICY),
+        [
+            "low SMB-REPEATED 12",
+            "low SMB-SECTION-REPEATED 11",
+            "medium SMB-GUEST-READ 7",
+            "medium SMB-GLOBAL-LATE 9"
+        ]
     );
 }
 
@@ -125,7 +173,9 @@ fn users() {
             ("", &["info SMB-ANY-USER 7"]),
             ("valid users =", &["info SMB-ANY-USER 7"]),
             ("valid users = @staff", &[]),
-            ("valid users = %S", &["medium SMB-USERS-UNLIMITED 9"]),
+            // Outside `[homes]` it is the name of the share.
+            ("valid users = %S", &[]),
+            ("valid users = %G", &["medium SMB-USERS-UNLIMITED 9"]),
             (
                 "valid users = alice\nadmin users = alice",
                 &["medium SMB-ADMIN-USERS 10"],

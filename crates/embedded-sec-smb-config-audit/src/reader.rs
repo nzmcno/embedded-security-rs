@@ -18,8 +18,13 @@ pub(crate) enum Section<'a> {
 
 impl<'a> Section<'a> {
     fn new(name: Text<'a>, is_samba: bool) -> Self {
-        // The book "Using Samba" writes `[globals]`, too.
-        if name.is_name("global") || (is_samba && name.is_name("globals")) {
+        // Samba takes `[globals]`, too, and ignores blanks in these two names only.
+        let is_global = if is_samba {
+            name.is_name("global") || name.is_name("globals")
+        } else {
+            name.is_written("global")
+        };
+        if is_global {
             Self::Global
         } else {
             Self::Share(name)
@@ -30,10 +35,10 @@ impl<'a> Section<'a> {
         matches!(self, Self::Share(_))
     }
 
-    fn is_same(self, other: Section<'_>) -> bool {
+    fn is_same(self, other: Section<'_>, is_samba: bool) -> bool {
         match (self, other) {
             (Self::Global, Section::Global) => true,
-            (Self::Share(name), Section::Share(other)) => name.is_same_name(other),
+            (Self::Share(name), Section::Share(other)) => name.is_same_share(other, is_samba),
             _ => false,
         }
     }
@@ -174,6 +179,33 @@ impl<'a> Values<'a> {
             .map_or(default, |setting| setting.flag().unwrap_or(worse))
     }
 
+    /// Whether these settings of `[global]` have defaults for shares behind the line
+    /// `header` that `own` does not replace. Samba gives them only to shares that
+    /// begin later. Encryption and hosts are checked for the whole server, too, so
+    /// these are left out.
+    pub(crate) fn has_later_defaults(&self, header: u32, own: &Values<'_>) -> bool {
+        let is_for_server = |setting: &Setting<'_>| {
+            let key = setting.entry.key;
+            setting.entry.is_global
+                || matches!(key, Key::Encrypt | Key::HostsAllow | Key::HostsDeny)
+        };
+        self.slots.iter().flatten().any(|setting| {
+            !is_for_server(setting)
+                && setting.line > header
+                && own.get(setting.entry.key).is_none()
+        })
+    }
+
+    /// Adds the settings for the whole server, which count wherever they stand.
+    pub(crate) fn with_server_settings(mut self, global: &Values<'a>) -> Self {
+        for (slot, setting) in self.slots.iter_mut().zip(&global.slots) {
+            if setting.is_some_and(|setting| setting.entry.is_global) {
+                *slot = *setting;
+            }
+        }
+        self
+    }
+
     /// Keeps the setting that counts: the last one in Samba, the first one with a
     /// value in ksmbd. Returns the earlier one if it says something else.
     fn store(&mut self, setting: Setting<'a>, is_samba: bool) -> Option<Setting<'a>> {
@@ -190,27 +222,36 @@ impl<'a> Values<'a> {
 }
 
 /// Collects the settings of one section. All headers with the same name count as
-/// one section. Settings that are judged line by line are left out.
+/// one section. Settings that are judged line by line are left out. With `until`,
+/// only the lines before it are read.
 pub(crate) fn collect<'a>(
     text: &'a [u8],
     policy: &Policy<'_>,
     wanted: Section<'_>,
     header: Option<u32>,
+    until: Option<u32>,
     report: &mut dyn Report,
 ) -> Values<'a> {
     let is_samba = policy.is_samba();
     let mut values = Values::new();
     for line in Walk::new(text, is_samba) {
+        if until.is_some_and(|until| line.number >= until) {
+            break;
+        }
         let Content::Setting { name, value } = line.content else {
             continue;
         };
-        if !line.section.is_same(wanted) {
+        if !line.section.is_same(wanted, is_samba) {
             continue;
         }
         let Found::Judged(entry) = find(name, policy.program()) else {
             continue;
         };
         if entry.form.is_command() || status(entry, line.section, policy) != Status::Works {
+            continue;
+        }
+        // Other blanks in the name make it an unknown one in ksmbd.
+        if !is_samba && !name.is_written(entry.name) {
             continue;
         }
         let setting = Setting {
@@ -254,8 +295,11 @@ impl<'a> Shares<'a> {
         }
     }
 
-    pub(crate) fn add(&mut self, name: Text<'a>, line: u32) -> Added {
-        if self.iter().any(|(known, _)| known.is_same_name(name)) {
+    pub(crate) fn add(&mut self, name: Text<'a>, line: u32, is_samba: bool) -> Added {
+        if self
+            .iter()
+            .any(|(known, _)| known.is_same_share(name, is_samba))
+        {
             return Added::Again;
         }
         match self.items.get_mut(self.len) {
@@ -293,7 +337,8 @@ mod tests {
         let text = b"[global]\npath = /a\n[GLOBAL]\npath =\npath = /b\n[x]\npath = /c\n";
         for (program, expected) in [(SAMBA, "/b"), (KSMBD, "/a")] {
             let mut findings = Findings::<8>::new();
-            let values = collect(text, &policy(program), Section::Global, None, &mut findings);
+            let policy = policy(program);
+            let values = collect(text, &policy, Section::Global, None, None, &mut findings);
             let path = values.get(Key::Path).map(|setting| setting.value.is(expected));
             assert_eq!(path, Some(true), "{expected}");
             let lines: std::vec::Vec<_> = findings
@@ -319,7 +364,7 @@ mod tests {
         let text = b"[x]\nread only = yes\nwriteable = no\nwrite ok = yes\n";
         let name = Section::Share(Text::new(b"X"));
         let mut findings = Findings::<8>::new();
-        let values = collect(text, &policy(SAMBA), name, Some(1), &mut findings);
+        let values = collect(text, &policy(SAMBA), name, Some(1), None, &mut findings);
         assert_eq!(values.get(Key::ReadOnly).and_then(|setting| setting.flag()), Some(false));
         assert!(!values.flag(Key::ReadOnly, true, true));
         assert!(values.flag(Key::Available, true, false));
@@ -328,6 +373,28 @@ mod tests {
         assert_eq!(found, [FindingKind::Repeated]);
         let first = findings.iter().next().map(|finding| (finding.line, finding.share));
         assert_eq!(first, Some((Some(4), Some(1))));
+    }
+
+    #[test]
+    fn global_settings_before_a_share() {
+        let text = b"[global]\npath = /a\nsecurity = user\n[x]\n[global]\npath = /b\nsecurity = ads\n";
+        let policy = policy(SAMBA);
+        let mut findings = Findings::<0>::new();
+        let mut read = |until| collect(text, &policy, Section::Global, None, until, &mut findings);
+        let global = read(None);
+        let early = read(Some(4)).with_server_settings(&global);
+        let value = |values: &Values<'_>, key, word| {
+            values.get(key).is_some_and(|setting| setting.value.is(word))
+        };
+        assert!(value(&global, Key::Path, "/b") && value(&early, Key::Path, "/a"));
+        assert!(value(&early, Key::Security, "ads"));
+        // Line 6 is a default for shares, line 7 is not.
+        assert!(global.has_later_defaults(5, &Values::new()));
+        assert!(!global.has_later_defaults(6, &Values::new()));
+        assert!(!global.has_later_defaults(4, &early));
+        let hosts = b"[global]\nhosts allow = 192.0.2.1\n";
+        let global = collect(hosts, &policy, Section::Global, None, None, &mut findings);
+        assert!(!global.has_later_defaults(1, &Values::new()));
     }
 
     #[test]
@@ -369,11 +436,12 @@ mod tests {
         let names: std::vec::Vec<_> = (0..=MAX_SHARES).map(|at| format!("share {at}")).collect();
         let mut shares = Shares::new();
         for (name, line) in names.iter().zip(1..) {
-            let added = shares.add(Text::new(name.as_bytes()), line);
+            let added = shares.add(Text::new(name.as_bytes()), line, true);
             let is_full = name.ends_with(" 64");
             assert_eq!(added, if is_full { Added::Full } else { Added::New }, "{name}");
         }
-        assert_eq!(shares.add(Text::new(b"Share3"), 1), Added::Again);
+        assert_eq!(shares.add(Text::new(b"Share  3"), 1, true), Added::Again);
+        assert_eq!(shares.add(Text::new(b"share3"), 1, true), Added::Full);
         assert_eq!(shares.iter().count(), MAX_SHARES);
     }
 }

@@ -10,46 +10,43 @@ use crate::text::Text;
 const MIN_PREFIX_V4: u32 = 8;
 const MIN_PREFIX_V6: u32 = 16;
 
-/// The lists of `[global]`.
-#[derive(Clone, Copy)]
-pub(crate) struct GlobalHosts {
-    /// Whether the lists keep some hosts out.
-    pub(crate) is_limited: bool,
-    /// Whether there is an allow list, which then counts for all shares.
-    has_allow: bool,
-}
-
-pub(crate) fn check_global(global: &Values<'_>, report: &mut dyn Report) -> GlobalHosts {
+/// Judges the lists of `[global]`, which count for every connection to the server.
+/// Returns whether they keep hosts out.
+pub(crate) fn check_global(global: &Values<'_>, report: &mut dyn Report) -> bool {
     let allow = global.filled(Key::HostsAllow);
     let deny = global.filled(Key::HostsDeny);
-    GlobalHosts {
-        is_limited: check(allow, deny, None, report),
-        has_allow: allow.is_some(),
-    }
+    check(allow, deny, None, report)
 }
 
+/// Judges the lists of a share. A client has to pass them after those of `[global]`.
 /// Returns whether hosts are kept out of the share.
+///
+/// `defaults` are the settings that the share takes from `[global]`, `is_limited` is
+/// the result of [`check_global`].
 pub(crate) fn check_share(
     own: &Values<'_>,
-    global: &Values<'_>,
-    hosts: GlobalHosts,
+    defaults: &Values<'_>,
+    is_limited: bool,
     header: u32,
     report: &mut dyn Report,
 ) -> bool {
-    let allow = own.filled(Key::HostsAllow);
-    let deny = own.filled(Key::HostsDeny);
-    if hosts.has_allow {
-        if let Some(allow) = allow {
-            let finding = allow.finding(Severity::Medium, FindingKind::HostsIgnored);
+    let own_allow = own.get(Key::HostsAllow);
+    let own_deny = own.get(Key::HostsDeny);
+    if own_allow.is_none() && own_deny.is_none() {
+        return is_limited;
+    }
+    let allow_everywhere = defaults.filled(Key::HostsAllow);
+    if let Some(allow) = own_allow.filter(|allow| !allow.value.is_empty()) {
+        if allow_everywhere.is_some() {
+            let finding = allow.finding(Severity::Info, FindingKind::HostsTwice);
             report.add(finding.share(header));
         }
-        hosts.is_limited
-    } else if allow.is_some() || deny.is_some() {
-        let deny = deny.or_else(|| global.filled(Key::HostsDeny));
-        check(allow, deny, Some(header), report)
-    } else {
-        hosts.is_limited
     }
+    // An empty list in the share removes the default, not the check for the server.
+    let is_filled = |setting: &Setting<'_>| !setting.value.is_empty();
+    let allow = own_allow.or(allow_everywhere).filter(is_filled);
+    let deny = own_deny.or(defaults.get(Key::HostsDeny)).filter(is_filled);
+    check(allow, deny, Some(header), report) || is_limited
 }
 
 /// What a deny list covers.
@@ -111,7 +108,8 @@ fn allowed(list: Text<'_>) -> (bool, bool) {
     let mut is_wide = false;
     let mut has_names = false;
     for word in list.words().take_while(|word| !word.is("except")) {
-        if word.is("all") {
+        // In a list, FAIL fits everybody like ALL.
+        if word.is("all") || word.is("fail") || is_wide_pattern(word) {
             is_wide = true;
         } else if let Some((address, prefix)) = word.network() {
             let shortest = if address.is_ipv4() {
@@ -135,7 +133,7 @@ fn denied(list: Text<'_>) -> Denied {
         if word.is("except") {
             return Denied::Some;
         }
-        has_all |= word.is("all");
+        has_all |= word.is("all") || word.is("fail");
         if let Some((address, 0)) = word.network() {
             has_ipv4 |= address.is_ipv4();
             has_ipv6 |= address.is_ipv6();
@@ -150,17 +148,36 @@ fn denied(list: Text<'_>) -> Denied {
     }
 }
 
-/// Whether the word is the beginning of an IPv4 address, for example `192.168.1.`.
+const fn is_wildcard(byte: u8) -> bool {
+    matches!(byte, b'*' | b'?')
+}
+
+/// Whether the word has a wildcard and fits very many IP addresses: it has no
+/// letters, and the wildcard stands before the first complete group.
+fn is_wide_pattern(word: Text<'_>) -> bool {
+    word.bytes()
+        .take_while(|byte| !matches!(byte, b'.' | b':'))
+        .any(is_wildcard)
+        && word
+            .bytes()
+            .all(|byte| is_wildcard(byte) || matches!(byte, b'.' | b':' | b'0'..=b'9'))
+}
+
+/// Whether the word is the beginning of an IPv4 address, for example `192.168.1.` or
+/// `192.168.1.*`.
 fn is_beginning(word: Text<'_>) -> bool {
     let mut last = b'.';
+    let mut has_wildcard = false;
     for byte in word.bytes() {
-        let fits = byte.is_ascii_digit() || (byte == b'.' && last != b'.');
+        let is_wild = is_wildcard(byte);
+        let fits = byte.is_ascii_digit() || is_wild || (byte == b'.' && last != b'.');
         if !fits {
             return false;
         }
+        has_wildcard |= is_wild;
         last = byte;
     }
-    last == b'.' && !word.is_empty()
+    (last == b'.' || has_wildcard) && !word.is_empty()
 }
 
 #[cfg(test)]
@@ -184,6 +201,14 @@ mod tests {
             ("0.0.0.0/0", true, false),
             ("::/0", true, false),
             ("192.168.1. EXCEPT ALL", false, false),
+            ("192.168.1.;ALL", true, false),
+            ("fail", true, false),
+            ("*", true, false),
+            ("1*.2.3.4", true, false),
+            ("*:*", true, false),
+            ("192.168.1.*", false, false),
+            ("*.example.org", false, true),
+            ("LOCAL", false, true),
             ("pc1", false, true),
             ("@net, .example.org", false, true),
             ("192.168.1", false, true),
@@ -198,6 +223,8 @@ mod tests {
         for (list, expected) in [
             ("ALL", Denied::Everybody),
             ("192.0.2.1 all", Denied::Everybody),
+            ("192.0.2.1;FAIL", Denied::Everybody),
+            ("*", Denied::Some),
             ("0.0.0.0/0 ::/0", Denied::Everybody),
             ("0.0.0.0/0", Denied::Ipv4),
             ("0.0.0.0/0.0.0.0", Denied::Ipv4),

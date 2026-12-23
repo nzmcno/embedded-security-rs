@@ -17,4 +17,6 @@ Documentation read on 2026-12-23, not copied. The addresses are in `../../specif
 
 Names of settings, documented values, defaults and effects are taken from there as facts. The messages of this crate are its own words.
 
-**Not read:** source code of Samba, ksmbd-tools and the kernel, and the example configurations of the projects.
+**Not read by the author:** source code of Samba, ksmbd-tools and the kernel, and the example configurations of the projects.
+
+**Read by the independent reviewer (reviewer-78) on 2026-12-23,** to check facts: parts of the source code of Samba 4.6.0, 4.10.0 and 4.25.0 (reading of the file, table of parameters, lists, hosts, interfaces, sessions and connections to shares), of ksmbd-tools 3.4.7, 3.5.2, 3.5.3, 3.5.7 and master (reading of the file, shares, users, connections to shares), and of `fs/smb/server` in Linux. No code, order of a table, comment or message was taken over. The changed code was written from the behaviour.
