@@ -1017,10 +1017,16 @@
       "validation": "NOT_RUN",
       "commit": "99da8a9fadafeeb402986816cc3a1f86e66e7cbb3ded6526a832f9fc7a6646ba",
       "files": 32,
-      "tests": "30 unit, 57 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "32 unit, 63 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 30,
-        "tests": 57
+        "src": 32,
+        "tests": 63
+      },
+      "independent_review": {
+        "reviewer": "reviewer-75",
+        "definite_errors_fixed": "0 compile errors found; 10 logic errors and 1 wrong expected test result fixed (remount that clears protections, bind mounts that took protections from later or absent mounts, bind mounts of removable or network content, values of switches by reader, old FUSE form, unknown FUSE programs, two password forms, price of long paths, severity on system directories)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-75.md"
       }
     },
     {

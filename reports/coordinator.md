@@ -527,3 +527,10 @@ The splitters of device-tree-audit, uboot-env-audit and avb-vbmeta-inspect were 
 built differently. Licence review of the present source: DONE. This is a technical reading, not legal
 advice. The coordinator checked the 44 rows of first releases against the table of options with an own
 script. Nothing was compiled or run.
+
+Review 75 (fstab-audit) found no compile error by reading and fixed ten logic errors, most of them cases
+in which a weak mount gave no finding: a `remount,bind,rw` that clears `nosuid`, bind mounts that were
+credited with the options of a later or absent mount, the old form `curlftpfs#HOST`. The reviewer made an
+own comparison with the two LGPL crates and found nothing copied or closely followed; with the
+coordinator's comparison the licence review is DONE. This is a technical reading, not legal advice. The
+coordinator read the whole change and traced the new tests by hand. Nothing was compiled or run.

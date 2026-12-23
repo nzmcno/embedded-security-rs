@@ -69,6 +69,7 @@ Read on 2026-12-23, not copied:
   `systemd-fstab-generator(8)` (systemd 263~rc3).
 - docs.kernel.org (7.4): tmpfs, proc, devpts, vfat, exfat, ntfs3, overlayfs, 9p,
   debugfs, ftrace, functionfs, ubifs, f2fs, xfs, cifs usage.
+- Read by reviewer-75: `ecryptfs(7)`, `curlftpfs(1)` and `s3fs(1)` on manpages.debian.org.
 - btrfs(5), mount.ceph(8), the help text of BusyBox `mount` on busybox.net.
 - Search results, not opened: the comment in Buildroot's skeleton `fstab` that
   tmpfs starts with mode 1777 and ramfs with 0755; BusyBox configuration text that
@@ -80,8 +81,10 @@ Read on 2026-12-23, not copied:
 **Source code seen.** While the candidates were compared, parts of
 `reforge-systemd-fstab` and `reforge-mount-options` were displayed. They are LGPL
 and adapted from systemd and util-linux. Nothing was taken from them; the rules
-below rest on the manual pages. The licence review is therefore **PENDING** until
-somebody has compared `src/text.rs` and `src/entry.rs` with them.
+below rest on the manual pages. On 2026-12-23 reviewer-75, who did not write the
+package, compared `src/text.rs`, `src/entry.rs` and `src/family.rs` with `src/lib.rs`
+of both crates and found nothing copied or closely followed. See
+`reports/reviewer-75.md`.
 
 Marked below with (G): general knowledge that no source above confirms.
 
@@ -119,13 +122,23 @@ Marked below with (G): general knowledge that no source above confirms.
   does not repeat (`mount(2)`), so applied options replace them here.
   `rbind` does not pass options on to the mounts below, unless `=recursive` is used,
   which is experimental.
-- `ro=vfs|fs|recursive` counts as `ro`; other values are unclear.
+- `ro=vfs|fs|recursive` counts as `ro`, `nosuid=recursive` as `nosuid`, only for
+  util-linux from 2.27 and systemd. `recursive` came with 2.39, the layers `vfs` and `fs`
+  with 2.41 and only for `ro` and `rw`. Other values and other readers: unclear, and the
+  switch does not count.
+- `remount`: the kernel resets the switches that are not repeated. The line is judged on
+  its own. Whether a reader applies it at start is not documented, so it does not
+  correct an earlier line.
+- The original of a bind mount: for readers that go by lines, the last earlier line that
+  covers the source, or `/`; for systemd, the longest mount point in any line (G: it
+  orders the bind mount after it). Options of a mount with `noauto` do not count.
 
 ## Where a mount belongs
 
 By mount point: root, system, configuration, boot, shared temporary, run-time,
 devices, data, removable, other. By type or source: optical media, network. By the
-caller: removable. `Place` in the finding says which of these it was, and so how
+caller: removable. A bind mount takes the place of its original if that is removable or
+remote. `Place` in the finding says which of these it was, and so how
 sure it is. `/mnt` and `/media` are "usually" for removable media.
 
 FAT and exFAT store neither setuid bits nor device nodes (G), so missing `nosuid`
@@ -153,6 +166,8 @@ and `nodev` are not reported for them.
   makes the kernel check rights. `mount.fuse3(8)` says nosuid and nodev are the
   default, "which can only be overridden by a privileged user". `fstab` is read by
   root, so the crate does not rely on it.
+- **`PROGRAM#SOURCE`** with the type `fuse` is an old form of `fuse.PROGRAM`. `fstab(5)`
+  calls it deprecated.
 - **sshfs**: takes options of ssh. `StrictHostKeyChecking=no` accepts changed keys.
 - **dm-verity**: `verity.*` options of mount since util-linux 2.35. `x-systemd.verity`,
   named in the task, is not in `systemd.mount(5)` of version 263 and counts as
@@ -200,7 +215,7 @@ nothing. Dev: `proptest = "1"`. Fuzz: `libfuzzer-sys = "0.4"`.
 ## Licensing rationale
 
 Own code from the behaviour described above. Names of options and types are facts.
-MIT OR Apache-2.0. Review PENDING, see "Source code seen".
+MIT OR Apache-2.0. For the comparison with two LGPL crates see "Source code seen".
 
 ## Threat model
 

@@ -116,7 +116,8 @@ pub enum FindingKind {
     /// Values that are missing or not understood.
     ValueUnclear,
 
-    /// The type is not known. Only general rules were applied.
+    /// The type, or the program behind FUSE, is not known. Only general rules were
+    /// applied.
     TypeUnknown,
     /// The type is `auto` or a list. Special rules of the type were not applied.
     TypeOpen,

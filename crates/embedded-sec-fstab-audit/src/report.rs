@@ -2,7 +2,7 @@
 
 use crate::entry::{
     has_password_in_source, mentions_secret, read, secret, Commas, Content, Entry, Flag, Flags,
-    Secret,
+    Opt, Secret,
 };
 use crate::family::{knowledge, Family, Knowledge};
 use crate::finding::{Finding, FindingKind, Severity};
@@ -16,6 +16,10 @@ use Severity::{High, Info, Low, Medium};
 
 /// Bytes that comparisons between lines may read, all together.
 const WORK: usize = 8_000_000;
+
+/// A path of this length doubles the price of a walk, since it can be read again for
+/// every line. Shorter ones are free.
+const LONG_PATH: usize = 64;
 
 /// Longer lines get a finding.
 const LONG_LINE: usize = 1024;
@@ -64,42 +68,86 @@ struct Audit<'a, 's> {
 
 /// What other lines say about an entry.
 #[derive(Default)]
-struct Around {
+struct Around<'a> {
     /// The last earlier line with the same mount point.
     repeated: Option<u32>,
     /// The first later line that mounts over a directory above.
     hidden_by: Option<u32>,
-    /// The mount that a bind mount shows, if its options are known.
-    base: Option<Flags>,
+    /// The mount that a bind mount shows.
+    original: Cover<'a>,
     is_upper_in_memory: bool,
 }
 
-/// The mount that covers a path best: the longest mount point, and of equal ones the
-/// last.
+/// The mount to which a path belongs.
 #[derive(Default)]
-struct Cover {
+struct Cover<'a> {
     depth: usize,
+    entry: Option<Entry<'a>>,
+    /// Its options, if they are known.
     flags: Option<Flags>,
     is_in_memory: bool,
 }
 
-impl Cover {
-    fn offer(&mut self, path: Text<'_>, other: &Entry<'_>) {
+impl<'a> Cover<'a> {
+    /// Takes the lines in reading order. A reader that goes by lines gets only those
+    /// that are mounted by then.
+    fn offer(&mut self, path: Text<'_>, other: &Entry<'a>, reader: Reader) {
         if !path.starts_with("/") || relation(path, other.target).is_none() {
             return;
         }
+        let new = Flags::read(other.options, knows_values(reader));
+        if other.options.has(&["remount"]) {
+            let is_same = self.entry.is_some_and(|entry| {
+                relation(entry.target, other.target) == Some(Relation::Same)
+            });
+            // Whether the reader applies the line is not certain.
+            if let Some(flags) = self.flags.as_mut().filter(|_| is_same) {
+                flags.weaken(new);
+            }
+            return;
+        }
         let depth = other.target.components().count();
-        if depth < self.depth {
+        // `/` is mounted before the file is read.
+        let may_be_absent = depth > 0 && is_noauto(other);
+        let is_behind = if reader == Reader::Systemd || may_be_absent {
+            depth < self.depth
+        } else {
+            // The last mount lies on top, also if its mount point is higher.
+            depth == 0 && self.depth > 0
+        };
+        if is_behind {
             return;
         }
         let family = Family::of(other);
+        // The options of a bind mount can come from yet another mount.
+        let is_known = family != Family::Bind && !may_be_absent;
         *self = Self {
             depth,
-            // The options of a bind mount can come from yet another mount.
-            flags: (family != Family::Bind).then(|| Flags::read(other.options)),
-            is_in_memory: family.is_in_memory(),
+            entry: Some(*other),
+            flags: is_known.then_some(new),
+            is_in_memory: family.is_in_memory() && !may_be_absent,
         };
     }
+}
+
+/// Whether the reader knows values such as `ro=vfs` and `nosuid=recursive`. They came
+/// with util-linux 2.39 and 2.41.
+const fn knows_values(reader: Reader) -> bool {
+    matches!(reader, Reader::UtilLinux | Reader::Systemd)
+}
+
+/// Whether the value of an option has a password behind something else.
+fn has_password_in_value(option: &Opt<'_>, family: Family) -> bool {
+    let separator = match family {
+        // `user%password`, as other programs for SMB write it.
+        Family::Smb | Family::Smb3 if option.name.is_any(&["username", "user"]) => b'%',
+        // `user:password` for curlftpfs.
+        Family::OtherNetwork if option.name.is_any(&["user", "proxy_user"]) => b':',
+        // `key=passphrase:passphrase_passwd=...` for eCryptfs.
+        _ => return option.name.is("key") && option.text().contains_ignoring_case("passwd="),
+    };
+    let (_, password) = option.text().split_once(separator);
+    password.is_some_and(|password| !password.is_empty())
 }
 
 fn is_noauto(entry: &Entry<'_>) -> bool {
@@ -145,9 +193,11 @@ impl<'a> Audit<'a, '_> {
         }
     }
 
-    /// All lines once more, or none if that is too much work.
-    fn walk(&mut self) -> Lines<'a> {
-        if self.pay(self.text.len().saturating_add(1)) {
+    /// All lines once more, or none if that is too much work. `compared` is the
+    /// length of the paths that are compared with every line.
+    fn walk(&mut self, compared: usize) -> Lines<'a> {
+        let price = (compared / LONG_PATH).saturating_add(1);
+        if self.pay(self.text.len().saturating_add(1).saturating_mul(price)) {
             Lines::new(self.text)
         } else {
             Lines::none()
@@ -206,7 +256,7 @@ impl<'a> Audit<'a, '_> {
         self.check_secrets(entry, family);
         self.check_names(entry, family);
 
-        let mut flags = Flags::read(entry.options);
+        let mut flags = Flags::read(entry.options, knows_values(self.context.reader));
         self.emit_counted(Medium, Kind::ValueUnclear, flags.unclear);
         self.emit_counted(Medium, Kind::OptionCancelled, flags.cancelled);
         if flags.has_late_defaults {
@@ -222,7 +272,7 @@ impl<'a> Audit<'a, '_> {
         let sink = &mut *self.sink;
         let mut emit = |severity, kind| sink(Finding::new(severity, kind, Some(line)));
         special::check(entry, &facts, &mut emit);
-        network::check(entry.options, family, &mut emit);
+        network::check(entry.options, &facts, &mut emit);
         if family == Family::Swap {
             return;
         }
@@ -230,10 +280,10 @@ impl<'a> Audit<'a, '_> {
         let around = self.look_around(entry, family);
         self.check_users(&mut flags, family);
         if family == Family::Bind {
-            self.check_bind(entry, &mut flags, around.base);
+            self.check_bind(entry, &mut flags, around.original.flags);
         }
         if family.has_files() {
-            let place = self.place(entry, family, purpose);
+            let place = self.place(entry, purpose, around.original.entry);
             self.check_flags(&flags, family, purpose, place);
             self.check_writable(entry, &flags, family, purpose, around.is_upper_in_memory);
         }
@@ -297,17 +347,7 @@ impl<'a> Audit<'a, '_> {
                 Some(Secret::Value) if option.has_text() => &mut values,
                 Some(Secret::Value) => &mut empty,
                 Some(Secret::File) if option.has_text() => &mut files,
-                // `user%password`, as other programs for SMB write it.
-                None if matches!(family, Family::Smb | Family::Smb3)
-                    && option.name.is_any(&["username", "user"])
-                    && option
-                        .text()
-                        .split_once(b'%')
-                        .1
-                        .is_some_and(|password| !password.is_empty()) =>
-                {
-                    &mut values
-                }
+                None if has_password_in_value(&option, family) => &mut values,
                 _ => continue,
             };
             *counter = counter.saturating_add(1);
@@ -339,51 +379,63 @@ impl<'a> Audit<'a, '_> {
     }
 
     /// Reads the other lines once and collects what belongs to this entry.
-    fn look_around(&mut self, entry: &Entry<'_>, family: Family) -> Around {
+    fn look_around(&mut self, entry: &Entry<'_>, family: Family) -> Around<'a> {
         let line = self.line;
         let mut around = Around::default();
-        let mut below_source = Cover::default();
         let mut below_upper = Cover::default();
+        let source = Some(entry.source).filter(|_| family == Family::Bind);
         let upper = entry
             .options
             .last(&["upperdir"])
-            .filter(|_| family == Family::Overlay);
+            .filter(|_| family == Family::Overlay)
+            .map(|option| option.text());
         let is_remount = entry.options.has(&["remount"]);
         // systemd mounts parents first, whatever the order of the lines is.
-        let can_be_hidden = self.context.reader != Reader::Systemd && !is_noauto(entry);
-        for (number, raw) in self.walk() {
+        let reader = self.context.reader;
+        let is_by_line = reader != Reader::Systemd;
+        let can_be_hidden = is_by_line && !is_noauto(entry);
+        let compared = [Some(entry.target), source, upper]
+            .iter()
+            .flatten()
+            .fold(0_usize, |sum, path| sum.saturating_add(path.raw_len()));
+        for (number, raw) in self.walk(compared) {
             if number == line {
                 continue;
             }
             let Content::Entry(other) = read(raw) else {
                 continue;
             };
-            if other.is_swap() || other.options.has(&["remount"]) {
+            if other.is_swap() {
                 continue;
             }
+            let is_change = other.options.has(&["remount"]);
+            let is_root = other.target.components().next().is_none();
             match relation(entry.target, other.target) {
-                _ if is_remount => {}
+                _ if is_remount || is_change => {}
                 Some(Relation::Same) if number < line => around.repeated = Some(number),
                 // `/` is mounted before the file is read.
                 Some(Relation::Below)
                     if can_be_hidden
                         && number > line
                         && around.hidden_by.is_none()
-                        && other.target.components().next().is_some()
+                        && !is_root
                         && !is_noauto(&other) =>
                 {
                     around.hidden_by = Some(number);
                 }
                 _ => {}
             }
-            if family == Family::Bind {
-                below_source.offer(entry.source, &other);
+            // What is mounted later is not what this line shows or uses.
+            if is_by_line && number > line && (is_change || !is_root) {
+                continue;
+            }
+            if let Some(source) = source {
+                around.original.offer(source, &other, reader);
             }
             if let Some(upper) = upper {
-                below_upper.offer(upper.text(), &other);
+                below_upper.offer(upper, &other, reader);
             }
         }
-        around.base = below_source.flags;
         around.is_upper_in_memory = below_upper.is_in_memory;
         around
     }
@@ -422,8 +474,9 @@ impl<'a> Audit<'a, '_> {
         let has_protections = [flags.suid, flags.dev, flags.exec, flags.write]
             .iter()
             .any(|flag| flag.is_off());
-        let is_applied = options.has(&["remount"])
-            || matches!(self.context.reader, Reader::UtilLinux | Reader::Systemd);
+        let is_remount = options.has(&["remount"]);
+        let is_applied =
+            is_remount || matches!(self.context.reader, Reader::UtilLinux | Reader::Systemd);
         if has_protections && !is_applied {
             self.emit(Medium, Kind::BindOptionsIgnored);
         }
@@ -434,8 +487,9 @@ impl<'a> Audit<'a, '_> {
         if has_protections && options.has(&["rbind"]) && !is_recursive {
             self.emit(Low, Kind::RbindIncomplete);
         }
-        // Options that are applied replace those of the original mount.
-        if has_protections && is_applied {
+        // Options that are applied replace those of the original mount. A remount does
+        // so even if it names no protection.
+        if is_remount || (has_protections && is_applied) {
             return;
         }
         if let Some(mut base) = base {
@@ -453,8 +507,25 @@ impl<'a> Audit<'a, '_> {
         }
     }
 
-    /// Finds out how a place is known best.
-    fn place(&mut self, entry: &Entry<'_>, family: Family, purpose: Place) -> Place {
+    /// Finds out how a place is known best. A bind mount of content from outside is
+    /// judged like that content.
+    fn place(&mut self, entry: &Entry<'_>, purpose: Place, original: Option<Entry<'_>>) -> Place {
+        let own = self.place_of_line(entry, purpose);
+        match original {
+            Some(original) if !own.is_foreign() => {
+                let shown = self.place_of_line(&original, by_path(original.target));
+                if shown.is_foreign() {
+                    shown
+                } else {
+                    own
+                }
+            }
+            _ => own,
+        }
+    }
+
+    fn place_of_line(&mut self, entry: &Entry<'_>, purpose: Place) -> Place {
+        let family = Family::of(entry);
         let source = entry.source;
         let hints = self.context.removable;
         let cost = hints
@@ -536,7 +607,7 @@ impl<'a> Audit<'a, '_> {
         }
         let mut unused = 0_u32;
         for hint in self.context.removable {
-            let is_used = self.walk().any(
+            let is_used = self.walk(0).any(
                 |(_, raw)| matches!(read(raw), Content::Entry(entry) if is_source(&entry, hint)),
             );
             if self.is_limited {

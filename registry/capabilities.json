@@ -3625,7 +3625,7 @@
       ],
       "gap": "No crate found judges mount options for security by mount point and type without std; existing ones read or edit the file",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-73",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-fstab-audit",
       "dependencies": [

@@ -3,15 +3,16 @@
 use crate::entry::Options;
 use crate::family::Family;
 use crate::finding::{FindingKind, Severity};
-use crate::special::Emit;
+use crate::place::Place;
+use crate::special::{Emit, Facts};
 
 use FindingKind as Kind;
-use Severity::{Info, Low, Medium};
+use Severity::{High, Info, Low, Medium};
 
-pub(crate) fn check(options: Options<'_>, family: Family, emit: Emit<'_>) {
-    match family {
-        Family::Nfs | Family::Nfs4 => nfs(options, family == Family::Nfs4, emit),
-        Family::Smb | Family::Smb3 => smb(options, family == Family::Smb3, emit),
+pub(crate) fn check(options: Options<'_>, facts: &Facts, emit: Emit<'_>) {
+    match facts.family {
+        Family::Nfs | Family::Nfs4 => nfs(options, facts, emit),
+        Family::Smb | Family::Smb3 => smb(options, facts.family == Family::Smb3, emit),
         Family::Sshfs => {
             ssh(options, &mut *emit);
             fuse(options, emit);
@@ -34,7 +35,7 @@ enum NfsSecurity {
     Encrypted,
 }
 
-fn nfs(options: Options<'_>, is_version_4: bool, emit: Emit<'_>) {
+fn nfs(options: Options<'_>, facts: &Facts, emit: Emit<'_>) {
     // Without `sec`, client and server agree on one, and it can be `sys`.
     let mut security = NfsSecurity::None;
     if let Some(option) = options.last(&["sec"]) {
@@ -63,13 +64,18 @@ fn nfs(options: Options<'_>, is_version_4: bool, emit: Emit<'_>) {
         }
     }
     match (security, has_tls) {
-        (NfsSecurity::None, false) => emit(Medium, Kind::NfsUnprotected),
+        (NfsSecurity::None, false) => {
+            // Whoever is on the way then supplies the programs of the device.
+            let has_programs = matches!(facts.purpose, Place::Root | Place::System);
+            let severity = if has_programs { High } else { Medium };
+            emit(severity, Kind::NfsUnprotected);
+        }
         (NfsSecurity::None, true) | (NfsSecurity::Kerberos, false) => {
             emit(Low, Kind::NfsPartlyProtected);
         }
         (NfsSecurity::Kerberos, true) | (NfsSecurity::Encrypted, _) => {}
     }
-    nfs_version(options, is_version_4, &mut *emit);
+    nfs_version(options, facts.family == Family::Nfs4, &mut *emit);
 
     let is_last = |names: &[&str], weak: &[&str]| {
         options

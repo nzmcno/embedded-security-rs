@@ -39,6 +39,14 @@ fn limits_of_tmpfs() {
 }
 
 #[test]
+fn rights_of_devtmpfs() {
+    check(
+        "dev /dev devtmpfs nosuid",
+        &[("", ""), (",mode=755", ""), (",mode=777", "medium MODE-OPEN 3")],
+    );
+}
+
+#[test]
 fn rights_of_tmpfs() {
     check(
         "tmpfs /srv tmpfs nosuid,nodev,noexec,size=16m",
@@ -205,6 +213,15 @@ fn integrity() {
         );
         assert_eq!(
             after(reader, &format!("{complete},verity.oncorruption=ignore")),
+            "high VERITY-IGNORED 3"
+        );
+        // Data without programs.
+        assert_eq!(
+            after(
+                reader,
+                "/dev/a /data ext4 ro,nosuid,nodev,noexec,verity.hashdevice=/dev/b,\
+                 verity.roothash=00,verity.oncorruption=ignore"
+            ),
             "medium VERITY-IGNORED 3"
         );
     }

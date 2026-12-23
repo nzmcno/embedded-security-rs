@@ -38,6 +38,11 @@ fn protection_of_nfs() {
         "192.0.2.1:/a /media/a nfs4",
         &[(",sec=krb5p", ""), ("", "medium NFS-UNPROTECTED 3")],
     );
+    // The programs of the device come from the network.
+    assert_eq!(
+        unknown("192.0.2.1:/a /usr nfs4 ro,nodev"),
+        "high NFS-UNPROTECTED 3"
+    );
 }
 
 #[test]
@@ -109,6 +114,19 @@ fn passwords() {
         &[(",vers=3,seal", "high CREDENTIAL-IN-SOURCE 3")],
     );
     check("LABEL=a:b@c /data ext4", &[("", "")]);
+    check(
+        "/data/a /data/a ecryptfs",
+        &[
+            (
+                ",key=passphrase:passphrase_passwd=b",
+                "high CREDENTIAL-IN-OPTIONS 3, low OPTION-UNKNOWN 3, medium TYPE-UNKNOWN 3",
+            ),
+            (
+                ",key=passphrase:passphrase_passwd_file=/b",
+                "low OPTION-UNKNOWN 3, medium TYPE-UNKNOWN 3",
+            ),
+        ],
+    );
 }
 
 #[test]
@@ -174,6 +192,23 @@ fn other_types() {
     check("share /media/a virtiofs", &[("", "info HOST-SHARE 3")]);
     check(
         "example /media/a fuse.example",
-        &[("", ""), (",allow_other", "medium ALLOW-OTHER 3")],
+        &[
+            ("", "low TYPE-UNKNOWN 3"),
+            (
+                ",allow_other",
+                "low TYPE-UNKNOWN 3, medium ALLOW-OTHER 3",
+            ),
+        ],
+    );
+    // The old form, with the program in the first field.
+    check(
+        "curlftpfs#192.0.2.1 /media/a fuse",
+        &[
+            ("", "medium NETWORK-NOT-JUDGED 3"),
+            (
+                ",user=a:b",
+                "high CREDENTIAL-IN-OPTIONS 3, medium NETWORK-NOT-JUDGED 3",
+            ),
+        ],
     );
 }

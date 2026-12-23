@@ -34,6 +34,7 @@ pub(crate) fn check(entry: &Entry<'_>, facts: &Facts, emit: Emit<'_>) {
             emit(Medium, Kind::SizeUnlimited);
             memory_mode(options, facts, false, emit);
         }
+        Family::Devtmpfs => memory_mode(options, facts, false, emit),
         Family::Devpts => terminals(options, emit),
         Family::Proc => processes(options, emit),
         Family::Debugfs => {
@@ -60,6 +61,8 @@ pub(crate) fn check(entry: &Entry<'_>, facts: &Facts, emit: Emit<'_>) {
             }
         }
         Family::Unknown => emit(Medium, Kind::TypeUnknown),
+        // The kernel part is known, the program behind it is not.
+        Family::Fuse => emit(Low, Kind::TypeUnknown),
         Family::Open if !options.has(&["remount"]) => emit(Low, Kind::TypeOpen),
         _ => {}
     }
@@ -294,13 +297,17 @@ fn masks(options: Options<'_>, facts: &Facts, emit: Emit<'_>) {
     } else if both.contains(&Mask::Missing) {
         emit(Low, Kind::MaskMissing);
     }
-    let is_for_system = matches!(
-        facts.purpose,
-        Place::Root | Place::System | Place::Configuration | Place::Boot
-    );
-    if is_for_system && (is_not_root(options, "uid") || is_not_root(options, "gid")) {
+    let is_not_root = is_not_root(options, "uid") || is_not_root(options, "gid");
+    if is_for_system(facts.purpose) && is_not_root {
         emit(Medium, Kind::OwnerNotRoot);
     }
+}
+
+const fn is_for_system(purpose: Place) -> bool {
+    matches!(
+        purpose,
+        Place::Root | Place::System | Place::Configuration | Place::Boot
+    )
 }
 
 fn integrity(entry: &Entry<'_>, facts: &Facts, emit: Emit<'_>) {
@@ -335,7 +342,12 @@ fn integrity(entry: &Entry<'_>, facts: &Facts, emit: Emit<'_>) {
         emit(Medium, Kind::VerityUncertain);
     }
     if is_ignored {
-        emit(Medium, Kind::VerityIgnored);
+        let severity = if is_for_system(facts.purpose) {
+            High
+        } else {
+            Medium
+        };
+        emit(severity, Kind::VerityIgnored);
     } else if is_complete && is_known_to_reader {
         emit(Info, Kind::IntegrityStated);
     }

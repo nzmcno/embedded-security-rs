@@ -156,3 +156,15 @@ fn comparisons_are_bounded() {
     assert_eq!(findings.contains(FindingKind::WorkLimit), Some(true));
     assert_eq!(findings.highest_severity(), Some(Severity::High));
 }
+
+#[test]
+fn long_paths_cost_more_work() {
+    // Swap needs no comparison, so there is one walk, over 144 KB. A path of 4001
+    // bytes makes it 63 times as expensive.
+    let swap = "/dev/zram0 none swap sw\n".repeat(6000);
+    for (length, is_limited) in [(10, false), (4000, true)] {
+        let text = format!("{swap}proc /{} proc hidepid=2\n", "a".repeat(length));
+        let findings: Findings<8> = audit(text.as_bytes(), &Context::default());
+        assert_eq!(findings.contains(FindingKind::WorkLimit), Some(is_limited));
+    }
+}

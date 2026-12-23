@@ -20,7 +20,9 @@ The rules follow the manual pages of util-linux 2.43, systemd 263 and the kernel
 - **`nosuid` also switches off file capabilities.**
 - **The last of two contrary options counts.** `nosuid,suid` allows setuid programs. Put `defaults` first.
 - **Options of a parent do not apply below.** With `/data` as `nosuid` and a second partition at `/data/b`, the second line needs its own `nosuid`.
-- **Options next to `bind` depend on the reader.** util-linux applies them since 2.27, in a second step. The kernel alone ignores them. For other readers, add a second line with `remount,bind,...` and check the result.
+- **Options next to `bind` depend on the reader.** util-linux applies them since 2.27, in a second step. The kernel alone ignores them. For other readers, add a second line with `remount,bind,...` and check the result. The crate still judges the first line on its own.
+- **A `remount` line replaces the switches.** `remount,bind,rw` takes away a `nosuid` that it does not repeat.
+- **A small BusyBox may know only `ro`, `rw` and `remount`.** Its help text lists `nosuid`, `nodev` and `noexec`, but they depend on the build. The crate counts them. Check with `mount` or `/proc/self/mountinfo` on the device.
 - **`user` brings `nosuid,nodev,noexec` with util-linux.** The help text of BusyBox does not say so. Write them out.
 - **An `fstab` is not the whole story.** An initramfs, units, scripts, the kernel command line and, with systemd, the credential `fstab.extra` can mount too. `/proc/self/mountinfo` on the running device shows the result.
 
@@ -79,7 +81,7 @@ Devices, paths, hosts, users and passwords do not appear in findings, `Debug` or
 
 ## Findings
 
-The severities are this crate's own. High: a secret in the text, a way to more rights, or a part of the input was not evaluated. Medium: clearly weaker than necessary, not effective as written, or not judged. Low: unusual or a little weaker, check that it is intended. Info: worth knowing.
+The severities are this crate's own. High: a secret in the text, a way to more rights, system files that are used although a check failed, or a part of the input was not evaluated. Medium: clearly weaker than necessary, not effective as written, or not judged. Low: unusual or a little weaker, check that it is intended. Info: worth knowing.
 
 ### Text
 
@@ -97,7 +99,7 @@ The severities are this crate's own. High: a secret in the text, a way to more r
 | `FSTAB-UNUSUAL-ESCAPE` | Medium | a backslash other than `\040`, `\011`, `\012`, `\134`, `\\` |
 | `FSTAB-OPTIONS-UNCLEAR` | Medium | open quotation mark, backslash before a comma; comma in quotation marks unless the reader is util-linux or systemd |
 | `FSTAB-PATH-UNCLEAR` | Medium | `..` in the mount point |
-| `FSTAB-VALUE-UNCLEAR` | Medium, count | an option that is judged has no value or one that is not understood |
+| `FSTAB-VALUE-UNCLEAR` | Medium, count | an option that is judged has no value or one that is not understood. Also `nosuid=recursive`, `ro=vfs` and the like, unless the reader is `UtilLinux` or `Systemd`; they do not count then |
 | `FSTAB-OPTION-NOT-JUDGED` | Medium, count | can matter and is not judged: `context` and relatives, `X-mount.idmap`, `X-mount.owner`, `X-mount.group`, `x-systemd.graceful-option`, `helper`, `userxattr`, `metacopy`, `redirect_dir`, `ssh_command`, `no_contain_symlinks` and a few more |
 | `FSTAB-OPTION-UNKNOWN` | Low, count | not known for this type, for example a typing error |
 | `FSTAB-OPTIONS-MISSING` | Low | no fourth field; judged like `defaults` |
@@ -107,9 +109,9 @@ The severities are this crate's own. High: a secret in the text, a way to more r
 
 | Code | Severity | When |
 |---|---|---|
-| `FSTAB-CREDENTIAL-IN-OPTIONS` | High, count | `password`, `pass`, `secret`, any name with `passw` or `passphrase`; for SMB also `username=NAME%PASSWORD` |
+| `FSTAB-CREDENTIAL-IN-OPTIONS` | High, count | `password`, `pass`, `secret`, any name with `passw` or `passphrase`; for SMB also `username=NAME%PASSWORD`, for curlftpfs and other network types `user=NAME:PASSWORD`, for eCryptfs `key=...passwd=PASSWORD` |
 | `FSTAB-CREDENTIAL-IN-SOURCE` | High | `NAME:PASSWORD@` before the host |
-| `FSTAB-CREDENTIAL-IN-COMMENT` | Medium | either of them in a comment or a malformed line |
+| `FSTAB-CREDENTIAL-IN-COMMENT` | Medium | a password option, or a source with `//` and a password, in a comment or a malformed line |
 | `FSTAB-PASSWORD-EMPTY` | Medium, count | such an option without a value |
 | `FSTAB-CREDENTIAL-FILE` | Info, count | `credentials`, `secretfile` and similar. Check who can read the file |
 
@@ -138,14 +140,14 @@ The severities are this crate's own. High: a secret in the text, a way to more r
 | `/media`, `/mnt`, `/run/media`, `/cdrom`, `/floppy` | Medium | Medium | Low |
 | anything else | Low | Low | Info |
 
-Directories below count like the ones named. A network source, a disc, or a source that the caller states as removable raises `nosuid` and `nodev` to Medium where the table asks for them, and `noexec` to Low. `/dev` stays as it is. Kernel interfaces, FAT and exFAT (for `nosuid` and `nodev`) are left out.
+Directories below count like the ones named. A network source, a disc, or a source that the caller states as removable, raises `nosuid` and `nodev` to Medium where the table asks for them, and `noexec` to Low. `/dev` stays as it is. A bind mount counts like the mount that it shows if that one is from outside or on a mount point for removable media. Kernel interfaces, FAT and exFAT (for `nosuid` and `nodev`) are left out.
 
 ### Writable, hidden or missing
 
 | Code | Severity | When |
 |---|---|---|
 | `FSTAB-SYSTEM-WRITABLE` | Medium; Low for `/etc`, `/boot` and in memory | no `ro` on `/`, on a directory with programs, on `/etc` or `/boot`. Not for squashfs, erofs, cramfs, romfs, discs |
-| `FSTAB-OVERLAY-WRITABLE` | the same; Low if the upper layer is on a tmpfs of this text | an overlay with `upperdir` there |
+| `FSTAB-OVERLAY-WRITABLE` | the same; Low if the upper layer is on a tmpfs of an earlier line, or of any line for systemd | an overlay with `upperdir` there |
 | `FSTAB-HIDDEN-BY-LATER` | Medium | a later line mounts over a directory above. Not for systemd, which orders by path |
 | `FSTAB-MOUNT-POINT-REPEATED` | Low | an earlier line has the same mount point |
 | `FSTAB-REMOUNT` | Info | the line changes a mount. The earlier line is still judged on its own |
@@ -156,14 +158,14 @@ Directories below count like the ones named. A network source, a disc, or a sour
 
 | Code | Severity | When |
 |---|---|---|
-| `FSTAB-TYPE-UNKNOWN` | Medium | only general rules were applied |
+| `FSTAB-TYPE-UNKNOWN` | Medium; Low for FUSE with a program that is not known | only general rules were applied |
 | `FSTAB-TYPE-OPEN` | Low | `auto` or a list |
 | `FSTAB-KERNEL-NOT-JUDGED` | Info | sysfs, cgroup, bpf, securityfs, functionfs and others |
 | `FSTAB-SIZE-UNLIMITED` | Medium | tmpfs with `size=0` or `nr_blocks=0`; ramfs |
 | `FSTAB-SIZE-BY-DEFAULT` | Low | tmpfs without a size: half of the memory, for each such mount |
 | `FSTAB-SIZE-LARGE` | Low | more than 50 percent. A size in bytes is not compared with the memory |
 | `FSTAB-INODES-UNLIMITED` | Low | `nr_inodes=0` |
-| `FSTAB-MODE-OPEN` | Medium | everybody can write, without the sticky bit |
+| `FSTAB-MODE-OPEN` | Medium | tmpfs, ramfs or devtmpfs: everybody can write, without the sticky bit |
 | `FSTAB-MODE-SHARED` | Medium on system, boot and run-time directories, else Low | mode 1777, stated or by default, outside the shared temporary directories |
 | `FSTAB-TERMINALS-OPEN` | Medium; Low for group write without `gid` | mode of devpts |
 | `FSTAB-PROCESSES-VISIBLE`, `FSTAB-PROCESSES-VISIBLE-TO-GROUP` | Info | proc without `hidepid`, or with an exempt group |
@@ -176,7 +178,7 @@ Directories below count like the ones named. A network source, a disc, or a sour
 | `FSTAB-OWNER-NOT-ROOT` | Medium | FAT, NTFS on a system or boot directory with another `uid` or `gid` |
 | `FSTAB-ERRORS-CONTINUE`, `FSTAB-ACL-OFF` | Low | `errors=continue`, `noacl` |
 | `FSTAB-VERITY-UNCERTAIN` | Medium | `verity.*` options without hash device or root hash, or a reader other than `UtilLinux` and `Systemd` |
-| `FSTAB-VERITY-IGNORED` | Medium | `verity.oncorruption=ignore` |
+| `FSTAB-VERITY-IGNORED` | High for `/`, programs, `/etc` and `/boot`, else Medium | `verity.oncorruption=ignore` |
 | `FSTAB-INTEGRITY-STATED` | Info | dm-verity, or `auth_key` of UBIFS. Whether hash and key are right was not checked |
 | `FSTAB-DEVICE-MAPPER`, `FSTAB-SWAP-PLAIN` | Info | encryption is not visible in the text |
 
@@ -184,7 +186,7 @@ Directories below count like the ones named. A network source, a disc, or a sour
 
 | Code | Severity | When |
 |---|---|---|
-| `FSTAB-NFS-UNPROTECTED` | Medium | `sec` missing, or `sys` or `none` in it, and no TLS |
+| `FSTAB-NFS-UNPROTECTED` | Medium; High for `/` and directories with programs | `sec` missing, or `sys` or `none` in it, and no TLS |
 | `FSTAB-NFS-PARTLY-PROTECTED` | Low | the same with TLS, or `krb5`, `krb5i` without TLS |
 | `FSTAB-NFS-VERSION` | Low | version 2 or 3, or none stated and the type is not `nfs4` |
 | `FSTAB-NFS-UNRELIABLE` | Low | `soft`, `softerr`, UDP, `nolock`, `local_lock` |
@@ -198,7 +200,7 @@ Directories below count like the ones named. A network source, a disc, or a sour
 | `FSTAB-ALLOW-OTHER` | Medium; Low with `default_permissions` | FUSE |
 | `FSTAB-9P-UNPROTECTED` | Medium | 9P over TCP, which is the default, or RDMA |
 | `FSTAB-9P-SHARED-ACCESS` | Low | `access=any` |
-| `FSTAB-NETWORK-NOT-JUDGED` | Medium | Ceph, GlusterFS, WebDAV, S3 and others |
+| `FSTAB-NETWORK-NOT-JUDGED` | Medium | Ceph, GlusterFS, WebDAV, S3 and others, also in the old form `s3fs#SOURCE` with the type `fuse` |
 | `FSTAB-HOST-SHARE` | Info | virtiofs, vboxsf and similar |
 
 Typical tables, from `tests/typical.rs`:
@@ -211,22 +213,25 @@ Typical tables, from `tests/typical.rs`:
 
 ## Resource use (estimates, not measurements)
 
-About 1 KB of stack and 24 bytes per finding, more if the compiler copies the result. About 15 KB of tables in flash on a 32-bit target. No heap, no recursion. Every entry is compared with all lines. These walks together read at most 8 MB; then `FSTAB-WORK-LIMIT` appears. A file of 4 KB can use about 1900 walks. Each byte is looked at many times, so on a microcontroller the full limit can take seconds or longer. Do not run the audit in a task with a deadline.
+About 1 KB of stack and 24 bytes per finding, more if the compiler copies the result. About 15 KB of tables in flash on a 32-bit target. No heap, no recursion. Every entry is compared with all lines. These walks together read at most 8 MB, and one with paths of 64 bytes or more counts several times; then `FSTAB-WORK-LIMIT` appears. A file of 4 KB can use about 1900 walks. Each byte is looked at many times, so on a microcontroller the full limit can take seconds or longer. Do not run the audit in a task with a deadline.
 
 ## Limitations
 
-**It judges the text, not the device.** Not visible to it: other places that mount, rights and content of the files, credentials files, `/etc/crypttab`, whether a device exists, defaults stored in a superblock (`errors`, `acl`), kernel version, and build options of BusyBox. A small BusyBox may know only `ro`, `rw` and `remount`; the crate still counts `nosuid` there.
+**It judges the text, not the device.** Not visible to it: other places that mount, rights and content of the files, credentials files, `/etc/crypttab`, whether a device exists, defaults stored in a superblock (`errors`, `acl`), kernel version, and build options of BusyBox.
 
 **It can report too much:**
 
 - A directory name is a hint. `/mnt` can be a fixed disk.
 - With protections in a `bind` line that are applied, options of the original mount no longer count, since `mount(2)` replaces them. Newer versions of mount may keep them.
 - `mount.fuse3(8)` says that `nosuid` and `nodev` are the default for FUSE. The crate still asks for them.
-- A line that a later `remount` line corrects is judged as if it stood alone: a writable `/` before `remount,ro`, or a `bind` line before `remount,bind,nosuid`.
+- A line that a later `remount` line corrects is judged as if it stood alone: a writable `/` before `remount,ro`, or a `bind` line before `remount,bind,nosuid`. Whether a reader applies such a line at start is not documented. The other direction is reported: a `remount` line that takes a protection away has its own findings.
+- A bind mount of FAT or of a read-only image is judged like one of a disk.
+- With `bind` alone, the options of the original count only if it is certain that it is mounted by then: not for a later line, `noauto`, or another bind mount. For systemd the order of lines does not matter.
 
 **It can miss:**
 
-- A bind mount of a removable or network source is judged by its mount point only.
+- `nosuid`, `nodev` and `noexec` that a small BusyBox does not know count as protections.
+- A bind mount of a bind mount is judged by its own mount point; that the first original was removable or remote is not seen. The line of that original has its own findings.
 - An `x-systemd.*` option for a reader other than systemd has no effect. That is not reported.
 - With `sharecache`, the default, a second NFS mount of the same export takes the options of the first.
 - Values of options that have no rule, such as `uid=` outside of system directories.
@@ -239,7 +244,7 @@ UTF-16 without a byte order mark gives `FSTAB-NUL`, not `FSTAB-UTF16`.
 
 ## Reused crates vs. new code
 
-No runtime dependencies. `fstab`, `mount-fstab`, `linuxutils-mount` and `filesystem-table` read or edit the file with `std`; `mount-fstab` also checks a few rules. None judges options by mount point without `std`. See `../../specifications/fstab-audit.md`, also for the open licence review.
+No runtime dependencies. `fstab`, `mount-fstab`, `linuxutils-mount` and `filesystem-table` read or edit the file with `std`; `mount-fstab` also checks a few rules. None judges options by mount point without `std`. See `../../specifications/fstab-audit.md`, also for the licence review.
 
 ## License
 

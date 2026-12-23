@@ -148,10 +148,17 @@ impl Family {
         if entry.options.has(&["bind", "rbind"]) {
             return Self::Bind;
         }
-        let is_sshfs = entry.source.starts_with("sshfs#");
         let kind = entry.kind;
-        if is_sshfs && kind.is_any(&["fuse", "fuseblk"]) {
-            return Self::Sshfs;
+        if kind.is_any(&["fuse", "fuseblk"]) {
+            // `sshfs#HOST:` with the type `fuse` is an old form of `fuse.sshfs`.
+            let (program, source) = entry.source.split_once(b'#');
+            return TYPES
+                .iter()
+                .find(|(name, _)| {
+                    let known = name.strip_prefix("fuse.");
+                    source.is_some() && known.is_some_and(|known| program.is(known))
+                })
+                .map_or(Self::Fuse, |(_, family)| *family);
         }
         if kind.bytes().any(|byte| byte == b',') {
             return Self::Open;
@@ -496,6 +503,10 @@ mod tests {
             ("a /b fuse.example", Family::Fuse),
             ("sshfs#a@b: /b fuse", Family::Sshfs),
             ("a@b: /b fuse.sshfs", Family::Sshfs),
+            ("s3fs#a /b fuse", Family::OtherNetwork),
+            ("a#b /c fuse", Family::Fuse),
+            ("sshfs /b fuse", Family::Fuse),
+            ("sshfs#a /b ext4", Family::Disk),
             ("a /b EXT4", Family::Unknown),
             ("a /b ext\\064", Family::Disk),
         ] {

@@ -31,7 +31,8 @@ pub enum Place {
     /// `/var`.
     Data,
     /// The mount point is, or is below, a directory that is usually for removable
-    /// media, such as `/media` or `/mnt`. Not certain.
+    /// media, such as `/media` or `/mnt`. Not certain. For a bind mount, this and the
+    /// next three can also come from the mount that it shows.
     RemovableByPath,
     /// The type or the source is that of an optical disc or a floppy disk.
     RemovableByType,
@@ -41,6 +42,16 @@ pub enum Place {
     Network,
     /// Another mount point. What it is for is not known.
     Other,
+}
+
+impl Place {
+    /// Whether the content can come from outside of the device.
+    pub(crate) const fn is_foreign(self) -> bool {
+        matches!(
+            self,
+            Self::RemovableByPath | Self::RemovableByType | Self::RemovableStated | Self::Network
+        )
+    }
 }
 
 impl fmt::Display for Place {
@@ -150,10 +161,7 @@ pub(crate) struct Demands {
 pub(crate) const fn demands(purpose: Place, place: Place) -> Demands {
     use Severity::{Info, Low, Medium};
 
-    let is_foreign = matches!(
-        place,
-        Place::RemovableByPath | Place::RemovableByType | Place::RemovableStated | Place::Network
-    );
+    let is_foreign = place.is_foreign();
     let (suid, dev, exec) = match purpose {
         // Programs with setuid and device nodes are normal here.
         Place::Root => (None, None, None),

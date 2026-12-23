@@ -180,7 +180,11 @@ fn overlays() {
     assert_eq!(unknown(overlay), "medium OVERLAY-WRITABLE 3");
     // Changes in memory are gone after a restart.
     let run = "tmpfs /run tmpfs size=1m,mode=755,nosuid,nodev,noexec";
-    assert_eq!(unknown(&format!("{overlay}\n{run}")), "low OVERLAY-WRITABLE 3");
+    assert_eq!(unknown(&format!("{run}\n{overlay}")), "low OVERLAY-WRITABLE 4");
+    // Here the upper layer is not on the tmpfs, which comes later.
+    let late = format!("{overlay}\n{run}");
+    assert_eq!(unknown(&late), "medium OVERLAY-WRITABLE 3");
+    assert_eq!(after(Reader::Systemd, &late), "low OVERLAY-WRITABLE 3");
     assert_eq!(
         unknown("o /etc overlay lowerdir=/etc,upperdir=/data/u,workdir=/data/w,nosuid,nodev"),
         "low OVERLAY-WRITABLE 3"
@@ -229,6 +233,119 @@ fn a_bind_mount_keeps_the_options_of_the_original() {
         after(Reader::BusyBox, &lines),
         "medium BIND-OPTIONS-IGNORED 4"
     );
+}
+
+/// The three findings for a data directory without protections.
+fn open_data(line: u32) -> String {
+    format!("medium SUID-ALLOWED {line}, low DEV-ALLOWED {line}, low EXEC-ALLOWED {line}")
+}
+
+#[test]
+fn a_remount_clears_what_it_does_not_repeat() {
+    let data = "/dev/a /data ext4 nosuid,nodev,noexec";
+    for reader in READERS {
+        for line in [
+            "/data /data none remount,bind",
+            "/data /data none remount,bind,rw",
+            "/dev/a /data ext4 remount,rw",
+        ] {
+            assert_eq!(
+                after(reader, &format!("{data}\n{line}")),
+                format!("{}, info REMOUNT 4", open_data(4)),
+                "{reader:?} {line}"
+            );
+        }
+        // A bind mount shows the options as they are after the remount.
+        let lines = format!(
+            "{data}\nnone /data none remount,suid,nodev,noexec\n/data/a /srv/a none bind"
+        );
+        assert_eq!(
+            after(reader, &lines),
+            "medium SUID-ALLOWED 4, info REMOUNT 4, medium SUID-ALLOWED 5",
+            "{reader:?}"
+        );
+    }
+}
+
+#[test]
+fn a_bind_mount_shows_what_is_mounted_by_then() {
+    let data = "/dev/a /data ext4 nosuid,nodev,noexec";
+    let bind = "/data/a /srv/a none bind";
+    let late = format!("{bind}\n{data}");
+    for reader in [
+        Reader::Unknown,
+        Reader::UtilLinux,
+        Reader::UtilLinuxBefore2_27,
+        Reader::BusyBox,
+    ] {
+        assert_eq!(after(reader, &late), open_data(3), "{reader:?}");
+    }
+    assert_eq!(after(Reader::Systemd, &late), "");
+    // What `noauto` leaves out does not protect.
+    assert_eq!(unknown(&format!("{data},noauto\n{bind}")), open_data(4));
+    // The later parent lies on top of the protected child.
+    let hidden = format!("/dev/b /data/a ext4 nosuid,nodev,noexec\n/dev/a /data ext4 rw\n{bind}");
+    assert_eq!(
+        unknown(&hidden),
+        format!("medium HIDDEN-BY-LATER 3>4, {}, {}", open_data(4), open_data(5))
+    );
+    // The options of a bind mount of a bind mount are not followed.
+    assert_eq!(
+        unknown(&format!("{data}\n{bind}\n/srv/a /srv/b none bind")),
+        open_data(5)
+    );
+}
+
+#[test]
+fn a_bind_mount_of_content_from_outside() {
+    let hints: [&[u8]; 1] = [b"/dev/b"];
+    let context = Context::new(Reader::UtilLinux).with_removable(&hints);
+    for (original, place) in [
+        ("/dev/a /srv/a ext4 nosuid,nodev,noexec", Place::System),
+        ("/dev/b /srv/a ext4 nosuid,nodev,noexec", Place::RemovableStated),
+        ("/dev/sr0 /srv/a udf nosuid,nodev,noexec", Place::RemovableByType),
+        (
+            "192.0.2.1:/a /srv/a nfs4 sec=krb5p,nosuid,nodev,noexec",
+            Place::Network,
+        ),
+    ] {
+        // `ro` replaces the options of the original, so `nodev` is missing.
+        let text = format!("{QUIET}{original}\n/srv/a/b /opt/a none bind,ro\n");
+        let findings = audit_text(text.as_bytes(), &context);
+        let kind = FindingKind::DevAllowed(place);
+        assert_eq!(findings.contains(kind), Some(true), "{original}");
+    }
+    assert_eq!(
+        after(
+            Reader::UtilLinux,
+            "/dev/a /media/a ext4 nosuid,nodev,noexec\n/media/a/b /opt/a none bind,ro"
+        ),
+        "medium DEV-ALLOWED 4"
+    );
+}
+
+#[test]
+fn switches_with_a_value_depend_on_the_reader() {
+    let line = "/dev/a /data ext4 nosuid=recursive,nodev=recursive,noexec=recursive";
+    for reader in [Reader::UtilLinux, Reader::Systemd] {
+        assert_eq!(after(reader, line), "");
+        assert_eq!(after(reader, "/dev/a /usr ext4 ro=vfs,nodev"), "");
+        // Only `ro` and `rw` have a layer.
+        assert_eq!(
+            after(reader, "/dev/a /data ext4 nosuid=vfs,nodev,noexec"),
+            "medium VALUE-UNCLEAR 3, medium SUID-ALLOWED 3"
+        );
+    }
+    for reader in [
+        Reader::Unknown,
+        Reader::UtilLinuxBefore2_27,
+        Reader::BusyBox,
+    ] {
+        assert_eq!(
+            after(reader, line),
+            format!("medium VALUE-UNCLEAR 3*3, {}", open_data(3))
+        );
+    }
 }
 
 #[test]

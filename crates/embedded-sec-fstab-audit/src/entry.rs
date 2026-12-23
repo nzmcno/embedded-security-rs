@@ -199,15 +199,31 @@ pub(crate) struct Flags {
 }
 
 impl Flags {
-    pub fn read(options: Options<'_>) -> Self {
+    /// `knows_values` says whether the reader knows values such as `ro=vfs` and
+    /// `nosuid=recursive`. Without it, a switch with a value counts as unclear.
+    pub fn read(options: Options<'_>, knows_values: bool) -> Self {
         let mut flags = Self::default();
         for option in options.iter() {
-            flags.apply(&option);
+            flags.apply(&option, knows_values);
         }
         flags
     }
 
-    fn apply(&mut self, option: &Opt<'_>) {
+    /// Keeps a protection only if `other` has it as well.
+    pub fn weaken(&mut self, other: Self) {
+        for (flag, state) in [
+            (&mut self.suid, other.suid),
+            (&mut self.dev, other.dev),
+            (&mut self.exec, other.exec),
+            (&mut self.write, other.write),
+        ] {
+            if flag.is_off() && state != Flag::Off {
+                *flag = state;
+            }
+        }
+    }
+
+    fn apply(&mut self, option: &Opt<'_>, knows_values: bool) {
         let name = option.name;
         let (flag, state) = if name.is("suid") {
             (&mut self.suid, Flag::On)
@@ -229,9 +245,12 @@ impl Flags {
             self.apply_other(option);
             return;
         };
-        let is_clear = option
-            .value
-            .map_or(true, |value| value.is_any(&["recursive", "vfs", "fs"]));
+        // Only `ro` and `rw` have a layer.
+        let has_layer = name.is_any(&["ro", "rw"]);
+        let is_clear = option.value.map_or(true, |value| {
+            knows_values
+                && (value.is("recursive") || (has_layer && value.is_any(&["vfs", "fs"])))
+        });
         if !is_clear {
             self.unclear = self.unclear.saturating_add(1);
             return;
@@ -352,7 +371,7 @@ mod tests {
     use super::*;
 
     fn flags(options: &str) -> Flags {
-        Flags::read(Options::new(options.as_bytes()))
+        Flags::read(Options::new(options.as_bytes()), true)
     }
 
     fn entry(line: &str) -> Entry<'_> {
@@ -419,8 +438,28 @@ mod tests {
         assert_eq!(cancelled.cancelled, 2);
         assert_eq!(flags("ro=vfs").write, Flag::Off);
         assert_eq!((flags("ro=x").write, flags("ro=x").unclear), (Flag::Unset, 1));
+        assert_eq!(flags("nosuid=recursive").suid, Flag::Off);
+        assert_eq!((flags("nosuid=vfs").suid, flags("nosuid=vfs").unclear), (Flag::Unset, 1));
         // The case of letters counts.
         assert_eq!(flags("NOSUID"), Flags::default());
+    }
+
+    #[test]
+    fn values_of_switches_need_a_reader_that_knows_them() {
+        let old = Flags::read(Options::new(b"ro=vfs,nosuid=recursive,nodev"), false);
+        assert_eq!((old.write, old.suid, old.dev), (Flag::Unset, Flag::Unset, Flag::Off));
+        assert_eq!(old.unclear, 2);
+    }
+
+    #[test]
+    fn the_weaker_of_two_counts() {
+        let mut first = flags("nosuid,nodev,user,ro");
+        first.weaken(flags("nosuid,dev,rw"));
+        assert_eq!((first.suid, first.dev), (Flag::Off, Flag::On));
+        assert_eq!((first.exec, first.write), (Flag::Unset, Flag::On));
+        let mut open = flags("suid");
+        open.weaken(flags("nosuid"));
+        assert_eq!(open.suid, Flag::On);
     }
 
     #[test]

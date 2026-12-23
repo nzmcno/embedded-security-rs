@@ -58,11 +58,13 @@ pub enum Reader {
     #[default]
     Unknown,
     /// `mount` of util-linux 2.27 or later, without systemd. Options for dm-verity
-    /// need 2.35 and a build with libcryptsetup; that is not checked.
+    /// need 2.35 and a build with libcryptsetup, `nosuid=recursive` and the like
+    /// 2.39, `ro=vfs` 2.41; that is not checked.
     UtilLinux,
     /// `mount` of util-linux before 2.27, without systemd.
     UtilLinuxBefore2_27,
-    /// `mount` of BusyBox. Its abilities depend on its build.
+    /// `mount` of BusyBox. Its abilities depend on its build. `nosuid`, `nodev` and
+    /// `noexec` count, although a small build may not know them.
     BusyBox,
     /// systemd, which calls `mount` of util-linux 2.27 or later.
     Systemd,
