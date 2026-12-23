@@ -1,0 +1,183 @@
+# embedded-sec-uboot-env-audit
+
+> **Experimental source.** Code and tests authored but not compiled or executed. ESP32 compatibility is a design target, not a verified claim. Not ready for production use.
+
+Hardening check for the U-Boot environment of **your own** device. The environment is a stored list of
+`name=value` settings that U-Boot reads at run time. It decides whether the console can stop the boot, where
+the kernel comes from, whether images are checked, and which arguments the kernel gets.
+
+Input is the raw block from your flash image, or the text that `printenv` or `fw_printenv` prints. Output is
+a list of findings with stable codes. The crate does not run commands, does not write environments and does
+not show values.
+
+Read this before using the results:
+
+1. **No finding does not mean safe.** The environment is one part of the boot configuration. See "What no
+   environment can show".
+2. **"Not judged" is a result.** `Report::is_incomplete()` is true if a part could not be judged. Look at
+   these findings before the others.
+3. **The CRC shows damage, not tampering.** Whoever can write the block can compute a fitting CRC.
+
+| Property | Value |
+|---|---|
+| Target class | PORTABLE_NO_STD |
+| Compatibility | DESIGNED_NOT_VERIFIED |
+| Validation | NOT_RUN |
+| License | MIT OR Apache-2.0 |
+| Dependencies | none |
+| Cargo features | none |
+| MSRV | 1.81 (edition 2021) |
+
+## Example
+
+```rust,ignore
+use embedded_sec_uboot_env_audit::{
+    audit_image, audit_text, inspect_image, Context, DeviceStage, Layout, LinuxAccess,
+};
+
+// Facts that the environment cannot show. Leave out what you did not check.
+let context = Context::new()
+    .with_stage(DeviceStage::Production)
+    .with_linux_access(LinuxAccess::ReadWrite);
+
+// Printed text.
+let report = audit_text(listing, &context);
+for finding in report.findings().iter() {
+    println!("{finding}");
+}
+
+// Two raw copies. Size and redundancy come from the U-Boot configuration.
+let layout = Layout::new().with_size(0x4000).with_redundant(true);
+let image = inspect_image(first_copy, Some(second_copy), &layout)?;
+let report = audit_image(&image, &context);
+```
+
+See `examples/audit_environment.rs`.
+
+## Input
+
+**Raw block.** Each slice must begin at the start of a copy; the crate does not search a flash dump. State the
+layout if you know it (`CONFIG_ENV_SIZE`, `CONFIG_ENV_REDUNDANT`, or `/etc/fw_env.config`). If you do not state
+the size, every multiple of 256 bytes and the whole input are tried. If nothing fits then, damage and a wrong
+assumption look the same, and the crate says so.
+
+| First copy | Second copy | Audited |
+|---|---|---|
+| valid | valid | the newer one by its flag byte; both if the flags do not decide |
+| valid | broken or erased | the valid one, and the other way round |
+| broken or erased | broken or erased | none: U-Boot uses its compiled-in environment |
+| valid | missing or not verifiable | the valid one, with a note that the other may be in use |
+
+**Text.** Use `printenv -a` at the U-Boot prompt: without `-a` it hides names that begin with a dot. A line
+begins a variable if it starts with a plausible name and `=`. Other lines continue the value before them. That
+is a guess, and such values get a finding. Where you can, prefer the raw block.
+
+## Context
+
+`Context` takes the facts below. What is not stated never counts as safe.
+
+| Fact | Effect if stated |
+|---|---|
+| Stage: development or production | Severity of console and network settings |
+| Access from Linux | Whether the running system can change the boot configuration. State `ReadOnly` only if hardware or the kernel enforces it |
+| Keyed autoboot | Whether any key stops the boot |
+| Boot delay in the device tree | Replaces `bootdelay` |
+| Legacy images accepted | Severity of `bootm` without a FIT configuration |
+| Signature required | Loads from network, USB and serial become Medium instead of High |
+| Writeable list enforced | A note that some findings may not apply |
+| Stored environment used | `false` gives a finding: the audit says nothing about the real boot |
+
+## Findings
+
+The full table with conditions is in `../../specifications/uboot-env-audit.md`. Severities are this crate's own.
+
+| Codes | Subject |
+|---|---|
+| UEA-001 to 011 | CRC, layout, choice between two copies |
+| UEA-012 to 021 | Damaged or doubtful entries, duplicate names, unread text |
+| UEA-022 to 026 | Context, access lists |
+| UEA-027 to 032 | `bootdelay`, strings that stop the boot |
+| UEA-033 to 041 | Image checks, unsigned formats, menus |
+| UEA-042 to 056 | Boot from network, USB, serial line; device modes; scripts; changed or missing boot commands |
+| UEA-057 to 061 | Consoles, network settings, stored secrets |
+| UEA-062 to 074 | Kernel arguments |
+| UEA-075 to 077 | Parts that were not judged, cycles, limits |
+
+Findings from boot commands say how the command is reached: `direct`, `fallback` (a boot command comes before
+it), `conditional` or `possible`. Conditions are never evaluated.
+
+## What is shown
+
+Names of variables, lengths, counts, the flag byte (in `EnvCopy`), names from the crate's own tables, and **one
+value: the number in `bootdelay`**. A name is withheld if it may be the end of a Base64 value. A secret that somebody
+stored as the *name* of a variable would be shown.
+
+## What no environment can show
+
+- The compiled-in environment and build options. A variable that is missing here has a compiled-in value or
+  none; the crate cannot tell.
+- Whether U-Boot reads the block at all (`CONFIG_ENV_IS_NOWHERE`), and which variables it accepts.
+- Compiled-in access lists for variables.
+- Whether a signature key is marked as required.
+- What scripts, `extlinux.conf`, imported files and boot menus do, and kernel arguments from the device tree
+  or the kernel configuration.
+- What happens when every boot command fails. As far as we know, U-Boot then stays at its prompt, whatever
+  `bootdelay` says. Check this on your device.
+
+## Limitations
+
+Boot commands:
+
+- Only commands that `preboot`, `bootcmd`, `altbootcmd`, `menucmd`, `button_cmd_N` or `bootmenu_N` reach are
+  judged. A variable with network commands that nothing runs gives no finding.
+- The crate splits commands; it is not a shell. U-Boot has two shells that treat quotes, `#` and references
+  differently. The crate counts everything that one of them might run. Behind a `#` only known commands count.
+- `run name_${x}` follows every variable that begins with `name_`.
+- Values that commands store by themselves (`part uuid`, `fdt get value`, `hash`) are not tracked. A stored
+  variable that such a command overwrites is judged by its stored value.
+- A name built from a variable (`setenv ${x} ...`), an interface from a variable (`load ${devtype} ...`) and
+  vendor commands are reported as unresolved.
+- Load interfaces other than `usb` and `mmc` give no finding, nor do raw reads such as `mmc read` or `sf read`.
+- `dhcp` counts as a network boot even if `autoload` is off.
+- Commands that write flash, memory or fuses (`mw`, `nand write`, `fuse`) are known but not judged.
+- `env select` is not judged.
+
+Kernel arguments:
+
+- Only parameters in the table in `src/kernel.rs` are judged. Unknown parameters give no finding. Android
+  parameters are not covered.
+- A value put together from text and a variable (`root=/dev/${x}`) is unresolved, not computed.
+- An integrity check that is set up in another variable, in the initramfs or in the kernel is not seen, so
+  `UEA-066` and `UEA-067` can be wrong.
+
+Settings:
+
+- Secrets are recognised by name, by a PEM header or by a URL with a password. A secret under a harmless name
+  is not found, and a harmless value under a name such as `key` is reported.
+- If a name occurs twice, every occurrence is judged. Which one U-Boot uses was not found in its
+  documentation.
+- The flag values 1 (active) and 0 (obsolete) of NOR flash were not found in documentation either. State the
+  flag scheme if you know it.
+
+Before you change a setting because of a finding: a device with `bootdelay=-2`, or with a boot command that
+does not work, may only be recoverable by writing its flash directly. Try the change on a development unit first.
+
+## Resource use (estimates, not measurements)
+
+- `Report`: about 3.6 KiB on a 64-bit host, about half on 32 bit. No heap.
+- Stack: 2.3 KiB of tables on a 64-bit host, plus call frames. At the deepest nesting of `run` perhaps 15 KiB.
+- Limits: 64 findings, 8 levels of `run`, 48 followed variables, 32 variables set by scripts, 512 lookups, 512
+  variables in the duplicate check, 4 levels and 4096 words of kernel arguments. Each limit gives a finding
+  when it is reached. If the list of findings is full, severe findings replace less severe ones and
+  `FindingList::dropped` counts the lost ones.
+- A lookup reads the whole environment, so large environments are slow on a microcontroller. The CRC is
+  computed bit by bit.
+
+## Reused crates vs. new code
+
+All code is new. `fw_env` 0.1.0 reads a single copy and needs std; `libubootenv` binds a C library; neither
+gives findings. See the specification for the comparison.
+
+## License
+
+Licensed under either of MIT or Apache-2.0 at your option.

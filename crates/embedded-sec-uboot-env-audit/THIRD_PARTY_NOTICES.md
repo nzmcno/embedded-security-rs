@@ -1,0 +1,38 @@
+# Third-party notices
+
+| Dependency | Kind | Version req | SPDX | Source | License checked |
+|---|---|---|---|---|---|
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23 for 1.12.0 (both texts included), as recorded in tasks/AGENT_BRIEF.md |
+| libfuzzer-sys | fuzz only (`fuzz/`) | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | 2026-12-23 for 0.4.13 (no NCSA text file included), as recorded in tasks/AGENT_BRIEF.md |
+
+No runtime dependencies.
+
+## Sources consulted (2026-12-23)
+
+No code, comment or text was copied. Names of variables, commands and parameters are interface facts. **No C
+source file of U-Boot or libubootenv was opened.** Some facts come from web search summaries, which can
+themselves rest on that source; the specification marks them as not confirmed.
+
+U-Boot (GPL-2.0), documentation only:
+
+- https://docs.u-boot.org : usage/environment, usage/cmdline, develop/environment, develop/bootstd/index,
+  usage/cmd (env, source, bootm, bootd, bootflow, bootz, booti, bootefi and the command index),
+  usage/fit/signature, usage/fit/verified-boot
+- From the source tree: README, doc/README.autoboot, doc/README.silent, doc/README.update,
+  doc/usage/netconsole.rst, printenv.rst, bootmenu.rst, pxe.rst, doc/develop/distro.rst,
+  bootstd/overview.rst, tools/env/README, tools/env/fw_env.config, Licenses/README, and the help texts in
+  env/Kconfig, boot/Kconfig, common/Kconfig, cmd/Kconfig
+- DENX "DULG" manual, pages UBootEnvVariables and UBootCommandLineInterface (archived copy of 2020)
+
+Other projects:
+
+- libubootenv README.md and docs/fw_env_config.md (LGPL-2.1), documentation only
+- snapd package documentation: https://pkg.go.dev/github.com/snapcore/snapd/bootloader/ubootenv
+- Linux kernel documentation (GPL-2.0): admin-guide/kernel-parameters, device-mapper/dm-init
+- Manual pages: systemd kernel-command-line(7), dracut.cmdline(7), Debian initramfs-tools(7)
+- CRC-32/ISO-HDLC: published parameters and check value
+
+Crates inspected for the gap analysis only: `fw_env` 0.1.0 (MIT, source and LICENSE read), `libubootenv` 0.1.2
+and `libubootenv-sys` 0.1.1 (GPL-2.0-or-later, Cargo.toml and README), `uboot-shell` 0.2.12 (MIT, Cargo.toml
+and README), `linux-kernel-cmdline` 0.1.1 (MIT OR Apache-2.0), `fat-toolkit-bootloader` 2.1.0 (FSL-1.1-ALv2,
+README and a text search in one file).
