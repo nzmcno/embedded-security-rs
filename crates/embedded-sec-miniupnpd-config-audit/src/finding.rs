@@ -85,9 +85,9 @@ kinds! {
     SameInterface "UPD-SAME-INTERFACE" "interface is both inside and outside, so the internet can ask for ports; name the inner interface only";
     ListenPublic "UPD-LISTEN-PUBLIC" "service listens on a public address, or does not start; name the inner interface";
     ListenWide "UPD-LISTEN-WIDE" "mask takes public addresses for devices at home; use the mask of the inner network";
-    ListenAddress "UPD-LISTEN-ADDRESS" "with an address, the web port is open on every interface and only the sender is compared; write the name of the interface";
+    ListenAddress "UPD-LISTEN-ADDRESS" "with an address, the web port is open on every interface and only the sender is compared, and a build with IPv6 may not start; write the name of the interface";
     ListenSeveral "UPD-LISTEN-SEVERAL" "with several entries, the web port is open on every interface and only the sender is compared; refuse it from outside in the firewall";
-    ListenInvalid "UPD-LISTEN-INVALID" "interface, address or mask cannot be read; correct it";
+    ListenInvalid "UPD-LISTEN-INVALID" "interface, address or mask cannot be read, the service may not start; correct it";
 
     ExtIpInvalid "UPD-EXT-IP-INVALID" "outer address is not an IPv4 address, the service may not start; correct or delete it";
     ExtIpPrivate "UPD-EXT-IP-PRIVATE" "outer address is not public, the service may not start; delete the line";
@@ -118,12 +118,12 @@ kinds! {
     RuleNoEffect "UPD-RULE-NO-EFFECT" "rules before this one decide everything it could; delete or move it";
     DenyNoEffect "UPD-DENY-NO-EFFECT" "rule denies nothing, a rule before it already allows this; move it to the front";
     DenyPartly "UPD-DENY-PARTLY" "a rule before this one already allows a part of what it denies; move it to the front";
-    RuleUnreadable "UPD-RULE-UNREADABLE" "rule cannot be read, it was not counted and the service may not start; correct or delete it";
+    RuleUnreadable "UPD-RULE-UNREADABLE" "rule cannot be read, the service may not start or leaves it out; correct or delete it";
     RuleMaskMissing "UPD-RULE-MASK-MISSING" "without a mask, the rule is for this one address and not for a network; add the mask, such as /24, or /0 for all";
     RuleMaskOdd "UPD-RULE-MASK-ODD" "mask has holes, so the rule is for scattered addresses; use a mask such as /24";
     RuleHostBits "UPD-RULE-HOST-BITS" "address is that of a device, but the mask makes the rule hold for its whole network; write /32 or the address of the network";
     RuleOctal "UPD-RULE-OCTAL" "a number in the address begins with 0 and is read as octal; delete the zeros";
-    RuleText "UPD-RULE-TEXT" "rule depends on a text that the asking program chooses, which protects nothing; delete the text";
+    RuleText "UPD-RULE-TEXT" "text behind a rule protects nothing, the asking program chooses it and versions before 2.3.10 ignore it; delete the text";
 }
 
 impl fmt::Display for FindingKind {
@@ -181,7 +181,7 @@ impl Finding {
 }
 
 impl fmt::Display for Finding {
-    /// For example `[medium] UPD-SECURE-MODE-OFF: line 4: secure_mode: programs can…`.
+    /// For example `[high] UPD-SECURE-MODE-OFF: line 4: secure_mode: programs can…`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[{}] {}: ", self.severity, self.kind.code())?;
         if let Some(line) = self.line {

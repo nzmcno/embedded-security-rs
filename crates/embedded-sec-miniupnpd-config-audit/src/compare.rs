@@ -162,13 +162,13 @@ fn cut_ports(ports: Ports, by: Ports) -> (Ports, [Option<Ports>; 2]) {
 mod tests {
     use super::*;
     use crate::net::Net;
-    use crate::rules::{parse, RuleSet};
+    use crate::rules::{parse, Reading, RuleSet};
     use std::vec::Vec;
 
     fn set(rules: &[&str]) -> RuleSet {
         let mut set = RuleSet::new();
         for (index, rule) in rules.iter().enumerate() {
-            let Some(parsed) = parse(rule.as_bytes(), 1) else {
+            let Some(parsed) = parse(rule.as_bytes(), 1, Reading::Current) else {
                 panic!("rule {index} is valid");
             };
             set.push(parsed.rule);

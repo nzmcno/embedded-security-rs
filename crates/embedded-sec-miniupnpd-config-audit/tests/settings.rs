@@ -71,6 +71,10 @@ fn versions() {
     );
     assert_eq!(
         list(&text, &version(2, 3, 10)),
+        ["medium UPD-VERSION-UPNP -", "info UPD-IPV6-NO-RULES -"]
+    );
+    assert_eq!(
+        list(&text, &version(2, 3, 11)),
         ["info UPD-IPV6-NO-RULES -"]
     );
     check_settings(
@@ -147,6 +151,11 @@ fn interfaces() {
                 "listening_ip=eth1/33",
                 &["medium UPD-LISTEN-INVALID 6", "low UPD-LISTEN-SEVERAL 2"],
             ),
+            // No number is 0.
+            (
+                "listening_ip=eth1/",
+                &["high UPD-LISTEN-WIDE 6", "low UPD-LISTEN-SEVERAL 2"],
+            ),
         ],
     );
     // Perhaps they are on the command line.
@@ -201,6 +210,12 @@ fn leases() {
             ),
             ("max_lifetime=60", &["medium UPD-LIFETIME-ORDER 6"]),
             ("min_lifetime=300\nmax_lifetime=600", &[]),
+            // A negative number becomes a huge one.
+            (
+                "min_lifetime=-1",
+                &["low UPD-VALUE-INVALID 6", "medium UPD-LIFETIME-ORDER 6"],
+            ),
+            ("max_lifetime=-1", &["low UPD-VALUE-INVALID 6"]),
             // The last line counts here.
             (
                 "clean_ruleset_interval=0",

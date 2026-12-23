@@ -2,8 +2,8 @@
 
 use crate::finding::{Finding, FindingKind, Report, Severity, Tally};
 use crate::names::Name;
-use crate::rules::{self, Parsed, RuleSet};
-use crate::setup::Setup;
+use crate::rules::{self, Parsed, Reading, RuleSet};
+use crate::setup::{Setup, Version};
 use crate::text::{misleading_lines, number, trim_end, trim_start, Piece, Pieces};
 
 /// What a line is.
@@ -62,7 +62,7 @@ pub(crate) fn check(text: &[u8], setup: &Setup<'_>, rules: &mut RuleSet, report:
         let medium = |kind| Finding::new(Severity::Medium, kind).at(line);
         match Line::of(piece.text) {
             Line::Nothing => {}
-            Line::Rule => check_rule(piece, rules, report),
+            Line::Rule => check_rule(piece, setup.version(), rules, report),
             Line::Dscp => build.add(piece.line),
             Line::Unclear => report.add(medium(FindingKind::LineInvalid)),
             Line::Setting { name, value } => match Name::find(name) {
@@ -98,14 +98,28 @@ pub(crate) fn check(text: &[u8], setup: &Setup<'_>, rules: &mut RuleSet, report:
     build.report(Severity::Info, FindingKind::OptionBuild, report);
 }
 
-fn check_rule(piece: Piece<'_>, rules: &mut RuleSet, report: &mut dyn Report) {
+fn check_rule(
+    piece: Piece<'_>,
+    version: Option<Version>,
+    rules: &mut RuleSet,
+    report: &mut dyn Report,
+) {
     let line = Some(piece.line);
-    let Some(parsed) = rules::parse(piece.text, piece.line) else {
+    let read = |reading| rules::parse(piece.text, piece.line, reading);
+    let Some(parsed) = read(Reading::of(version)) else {
         report.add(Finding::new(Severity::Medium, FindingKind::RuleUnreadable).at(line));
+        // An old version may accept it. The worst case is that it opens something.
+        if version.is_none() {
+            let old = [Reading::Short, Reading::Old].into_iter().find_map(read);
+            if let Some(old) = old.filter(|old| old.rule.is_allow) {
+                rules.push(old.rule);
+            }
+        }
         return;
     };
     let Parsed {
         rule,
+        has_filter,
         lacks_mask,
         has_odd_mask,
         has_host_bits,
@@ -122,7 +136,7 @@ fn check_rule(piece: Piece<'_>, rules: &mut RuleSet, report: &mut dyn Report) {
         (has_odd_mask, Severity::Medium, FindingKind::RuleMaskOdd),
         (has_host_bits, Severity::Low, FindingKind::RuleHostBits),
         (has_leading_zero, Severity::Low, FindingKind::RuleOctal),
-        (rule.has_text, Severity::Low, FindingKind::RuleText),
+        (has_filter, Severity::Low, FindingKind::RuleText),
     ] {
         if applies {
             report.add(Finding::new(severity, kind).at(line));

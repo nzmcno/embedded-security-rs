@@ -12,7 +12,7 @@ Read on 2026-12-23 for facts, not copied. The addresses are in `../../specificat
 | Project | License | What was read |
 |---|---|---|
 | miniupnpd 2.3.14 | BSD-3-Clause, `LICENSE` of the repository and header of each file; `pcpserver.c` has its own text of the same license | `options.c`, `upnppermissions.c`, `miniupnpd.c`, `upnpredirect.c`, `upnpsoap.c`, `upnppinhole.c`, `natpmp.c`, `pcpserver.c`, `getifaddr.c`, `minissdp.c` and others outside the directories for firewalls; `configure`, `miniupnpd.conf`, manual page, README, `Changelog.txt` |
-| miniupnpd, 22 tags from 1.8 to 2.3.13 | BSD-3-Clause | `options.c`, `upnppermissions.c`, `miniupnpd.c`, `configure`, `miniupnpd.conf`, searched and compared, not read completely |
+| miniupnpd, 22 tags from 1.8 to 2.3.13 | BSD-3-Clause | `options.c`, `upnppermissions.c`, `miniupnpd.c`, `configure`, `miniupnpd.conf`, searched and compared, not read completely; in the review also `upnpsoap.c`, `pcpserver.c`, `upnppinhole.c`, `upnpredirect.c`, `natpmp.c`, `minissdp.c`, `getifaddr.c` and `upnphttp.c` of 12 of these tags |
 | National Vulnerability Database | public domain, a work of the US government | entries for "miniupnpd" |
 | Debian security tracker | facts only | page of CVE-2026-5720 |
 

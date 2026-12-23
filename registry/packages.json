@@ -1533,10 +1533,16 @@
       "validation": "NOT_RUN",
       "commit": "0e90c21ca84dd1ea7df33e0b82a94979b1b12e108e636bf9db09b989d4069553",
       "files": 34,
-      "tests": "37 unit, 35 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "40 unit, 37 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 37,
-        "tests": 35
+        "src": 40,
+        "tests": 37
+      },
+      "independent_review": {
+        "reviewer": "reviewer-94",
+        "definite_errors_fixed": "0 compile errors; rules are read as the stated version reads them, 0/0 counts as everything, an empty listening_ip mask and secure_mode off are High, version limit for UPnP is 2.3.11; two false alarms removed",
+        "compile_confidence_estimate": "about 88 % (estimate)",
+        "report": "reports/reviewer-94.md"
       }
     },
     {
@@ -1905,10 +1911,16 @@
       "validation": "NOT_RUN",
       "commit": "ec0765cd9ad13d2d30f24c68f8ec029f78e688a5aadfed53fbb7a3b7afda8d82",
       "files": 40,
-      "tests": "28 unit, 51 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "28 unit, 54 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 28,
-        "tests": 51
+        "tests": 54
+      },
+      "independent_review": {
+        "reviewer": "reviewer-93",
+        "definite_errors_fixed": "0 compile errors; opkg switches with 0 in OpenWrt, quoted values and names, apt settings for one program or host, apk allow-untrusted with a value and hooks behind env or timeout were judged too mildly; the repair table and two expected test values were wrong",
+        "compile_confidence_estimate": "about 87 % (estimate)",
+        "report": "reports/reviewer-93.md"
       }
     },
     {

@@ -133,7 +133,8 @@ fn old_versions(setup: &Setup<'_>, has_upnp: bool, has_pmp: bool, report: &mut d
         report.add(Finding::new(Severity::Info, FindingKind::VersionUnknown));
         return;
     }
-    if has_upnp && setup.may_be_before(2, 3, 10) {
+    // The change log of 2.3.11 names a heap overflow in the UPnP code for IPv6.
+    if has_upnp && setup.may_be_before(2, 3, 11) {
         let severity = if setup.may_be_before(2, 0, 0) {
             Severity::High
         } else {
@@ -158,7 +159,7 @@ fn secure_mode(settings: Settings<'_>, report: &mut dyn Report) -> bool {
         None => yes.is_some() && no.is_none(),
     };
     if !is_on {
-        let finding = Finding::new(Severity::Medium, FindingKind::SecureModeOff)
+        let finding = Finding::new(Severity::High, FindingKind::SecureModeOff)
             .setting(Name::SecureMode.text())
             .at(no.map(|setting| setting.line));
         report.add(finding);
@@ -225,7 +226,7 @@ fn interfaces(settings: Settings<'_>, setup: &Setup<'_>, report: &mut dyn Report
         if let Some((severity, kind)) = listening_problem(listening.value, setup) {
             report.add(listening.finding(severity, kind));
         }
-        if is_address(place(listening.value).0) {
+        if net::short_address(place(listening.value).0).is_some() {
             report.add(listening.finding(Severity::Low, FindingKind::ListenAddress));
         }
     }
@@ -234,18 +235,18 @@ fn interfaces(settings: Settings<'_>, setup: &Setup<'_>, report: &mut dyn Report
     }
 }
 
-/// The first word of `listening_ip`: a name or an address, and what stands behind a
-/// `/`.
+/// The start of `listening_ip`: a name or an address, and everything behind a `/`.
 fn place(value: &[u8]) -> (&[u8], Option<&[u8]>) {
-    let word = words(value).next().unwrap_or(&[]);
-    let mut parts = word.splitn(2, |byte| *byte == b'/');
-    (parts.next().unwrap_or(&[]), parts.next())
+    let is_of_place = |byte: &&u8| **byte != b'/' && !is_blank(**byte);
+    let size = value.iter().take_while(is_of_place).count();
+    // Not more than the value has.
+    let (place, rest) = value.split_at(size);
+    (place, rest.strip_prefix(b"/"))
 }
 
-/// Only digits and three dots. Everything else is a name for the program.
+/// The program takes everything that begins with a digit for an address.
 fn is_address(text: &[u8]) -> bool {
-    text.iter().all(|byte| byte.is_ascii_digit() || *byte == b'.')
-        && text.iter().filter(|byte| **byte == b'.').count() == 3
+    text.first().is_some_and(u8::is_ascii_digit)
 }
 
 fn listening_problem(value: &[u8], setup: &Setup<'_>) -> Option<(Severity, FindingKind)> {
@@ -254,7 +255,7 @@ fn listening_problem(value: &[u8], setup: &Setup<'_>) -> Option<(Severity, Findi
 
     let (place, mask) = place(value);
     let mask = match mask {
-        Some(text) => match net::mask(text) {
+        Some(text) => match net::loose_mask(text) {
             Some(mask) => Some(mask),
             None => return INVALID,
         },
@@ -274,7 +275,7 @@ fn listening_problem(value: &[u8], setup: &Setup<'_>) -> Option<(Severity, Findi
             None
         };
     }
-    let Some(address) = net::address(place) else {
+    let Some(address) = net::short_address(place) else {
         return INVALID;
     };
     if !Net::new(address.value, u32::MAX).is_reserved() {
@@ -331,8 +332,13 @@ fn outer_address(settings: Settings<'_>, report: &mut dyn Report) {
 fn lifetimes(settings: Settings<'_>, setup: &Setup<'_>, report: &mut dyn Report) {
     let min = settings.last(Name::MinLifetime);
     let max = settings.last(Name::MaxLifetime);
-    let value = |setting: Option<Setting<'_>>, default: i64| {
-        setting.map_or(default, |setting| number(setting.value).value)
+    let value = |setting: Option<Setting<'_>>, default: i64| match setting {
+        // The program has no sign here, so a negative number becomes a huge one.
+        Some(setting) => match number(setting.value).value {
+            ..=-1 => i64::MAX,
+            value => value,
+        },
+        None => default,
     };
     let shortest = value(min, 120);
     let longest = value(max, 86400).min(86400);
@@ -500,6 +506,8 @@ mod tests {
             "br-lan",
             "br-lan eth1 eth2",
             "br-lan/24",
+            "br-lan/24x",
+            "10.1",
             "192.168.1.1",
             "10.0.0.1/8",
             "127.0.0.1",
@@ -509,10 +517,10 @@ mod tests {
         let invalid = Some((Severity::Medium, FindingKind::ListenInvalid));
         for value in [
             "",
-            "192.168.1.1/",
             "192.168.1.1/33",
-            "br-lan/x",
+            "br-lan/-1",
             "192.168.1.256",
+            "3g-wan",
             "interface-for-lan",
         ] {
             assert_eq!(problem(value), invalid, "{value}");
@@ -520,6 +528,10 @@ mod tests {
         for (value, severity) in [
             ("192.168.1.1/0", Severity::High),
             ("br-lan/0.0.0.0", Severity::High),
+            // Without a number, the mask is empty.
+            ("192.168.1.1/", Severity::High),
+            ("br-lan/ eth1", Severity::High),
+            ("br-lan/x", Severity::High),
             ("192.168.1.1/8", Severity::Medium),
             ("br-lan/7", Severity::Medium),
         ] {
@@ -535,7 +547,9 @@ mod tests {
     fn devices() {
         assert_eq!(device(b"eth0:1/24"), b"eth0");
         assert_eq!(device(b"eth0.2"), b"eth0.2");
-        assert!(is_address(b"1.2.3.999") && !is_address(b"1.2.3") && !is_address(b"eth0.1.2.3"));
+        assert!(is_address(b"1.2.3.999") && is_address(b"3g") && !is_address(b"eth0.1.2.3"));
+        assert_eq!(place(b"eth0/24 eth1"), (&b"eth0"[..], Some(&b"24 eth1"[..])));
+        assert_eq!(place(b"eth0 eth1/24"), (&b"eth0"[..], None));
     }
 
     #[test]

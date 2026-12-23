@@ -16,8 +16,9 @@ text ──> lines.rs    each line alone, collects the rules        text.rs, rul
 - **Masks are not turned into prefixes.** The program accepts masks with holes. One bit at a time can be split for any mask.
 - **The limits are on the safe side.** What was visited is right even if the limit is reached. What was not visited gives `UPD-RULES-TOO-COMPLEX`, and then no rule is called useless.
 - **The usual last rule is looked for first,** without cutting. So a long but simple list is not called open because of a limit.
-- **Severity depends on who can be harmed.** If programs can open ports only for their own device, a missing end is Medium: a program that is already on a device could also connect outwards. If they can open ports for other devices, it is High.
-- **Text filters protect nothing.** The asking program sends the text. Whether the filter works also depends on version and build. An `allow` with a text counts as open, a `deny` with a text does not count.
+- **Severity depends on who can be harmed.** If programs can open ports only for their own device, a missing end is Medium: a program that is already on a device could also connect outwards. If they can open ports for other devices, it is High. So `secure_mode` that is off, or may be, is High, too, also behind sound rules: these limit the ports, not who asks for whom.
+- **Text filters protect nothing.** The asking program sends the text. Whether the filter works also depends on version and build. An `allow` with a text counts as open, a `deny` with a text does not count. If a version before 2.3.10 is stated, the text is left out, as the program does it.
+- **Rules are read as the stated version reads them.** Before 2.3.10, an empty mask was `/0`, so `allow 1024-65535 192.168.1.0/ 1024-65535` opened everything. Without a version, a rule that only old versions accept counts if it allows something, and not if it denies something.
 - **`UPD-DENY-PARTLY` leaves out the usual order.** An `allow` that lies completely inside a later `deny` is an exception that somebody wanted.
 - **IPv6 is one note.** The rules do not reach it, and the file has only one switch for it.
 

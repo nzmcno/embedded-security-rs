@@ -81,7 +81,7 @@ fn long_line() {
             &[
                 "medium UPD-LINE-LONG 6",
                 "low UPD-VALUE-REPEATED 6 <3",
-                "medium UPD-SECURE-MODE-OFF 6",
+                "high UPD-SECURE-MODE-OFF 6",
             ],
         )],
     );
@@ -104,7 +104,7 @@ fn line_ends() {
         [
             "low UPD-VALUE-INVALID 6",
             "medium UPD-VERSION-UPNP -",
-            "medium UPD-SECURE-MODE-OFF -",
+            "high UPD-SECURE-MODE-OFF -",
             "info UPD-IPV6-NO-RULES -",
         ]
     );

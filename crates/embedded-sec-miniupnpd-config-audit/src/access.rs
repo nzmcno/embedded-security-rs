@@ -244,7 +244,14 @@ fn addresses(
     let net = rule.block.net;
     let line = Some(rule.line);
     if !home.is_empty() && !nets(home).any(|home| home.overlaps(net)) {
-        report.add(Finding::new(Severity::Low, FindingKind::AllowOther).at(line));
+        // Other programs can open these ports, unless each can only ask for its own
+        // device.
+        let severity = if is_own_only {
+            Severity::Low
+        } else {
+            Severity::Medium
+        };
+        report.add(Finding::new(severity, FindingKind::AllowOther).at(line));
         return;
     }
     let is_narrow = if home.is_empty() {

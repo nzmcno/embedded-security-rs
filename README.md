@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-120 packages authored with 8688 test functions; validation NOT_RUN for all.
+120 packages authored with 8696 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -101,7 +101,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-matter-onboarding-audit`](crates/embedded-sec-matter-onboarding-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-32 |
 | [`embedded-sec-mcuboot-inspect`](crates/embedded-sec-mcuboot-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-49 |
 | [`embedded-sec-mender-config-audit`](crates/embedded-sec-mender-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-92 |
-| [`embedded-sec-miniupnpd-config-audit`](crates/embedded-sec-miniupnpd-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-miniupnpd-config-audit`](crates/embedded-sec-miniupnpd-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-94 |
 | [`embedded-sec-mosquitto-config-audit`](crates/embedded-sec-mosquitto-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-62 |
 | [`embedded-sec-mud-policy`](crates/embedded-sec-mud-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-42 |
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-29 |
@@ -111,7 +111,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-openvpn-config-audit`](crates/embedded-sec-openvpn-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-74 |
 | [`embedded-sec-openwrt-config-audit`](crates/embedded-sec-openwrt-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-66 |
 | [`embedded-sec-otadata-inspect`](crates/embedded-sec-otadata-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-31 |
-| [`embedded-sec-package-source-audit`](crates/embedded-sec-package-source-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-package-source-audit`](crates/embedded-sec-package-source-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-93 |
 | [`embedded-sec-pam-config-audit`](crates/embedded-sec-pam-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-88 |
 | [`embedded-sec-radius-observation`](crates/embedded-sec-radius-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-48 |
 | [`embedded-sec-rauc-config-audit`](crates/embedded-sec-rauc-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-69 |

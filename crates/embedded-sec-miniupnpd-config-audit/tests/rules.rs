@@ -26,7 +26,7 @@ fn no_rules() {
         list("ext_ifname=wan0\nlistening_ip=br-lan\n", &version(2, 3, 3)),
         [
             "medium UPD-VERSION-UPNP -",
-            "medium UPD-SECURE-MODE-OFF -",
+            "high UPD-SECURE-MODE-OFF -",
             "info UPD-IPV6-NO-RULES -",
             "low UPD-CLEAN-OFF -",
             "low UPD-UUID-EXAMPLE -",
@@ -196,6 +196,66 @@ fn spelling() {
     );
 }
 
+/// `0/0` is everything in all versions.
+#[test]
+fn short_addresses() {
+    check_rules(
+        &setup(),
+        &[
+            (
+                "allow 0-65535 0/0 0-65535\ndeny 0-65535 0.0.0.0/0 0-65535",
+                &["medium UPD-ALLOW-EVERYTHING 6", "medium UPD-DENY-NO-EFFECT 7 <6"],
+            ),
+            ("deny 0-65535 0/0 0-65535", &[]),
+        ],
+    );
+}
+
+#[test]
+fn old_versions_read_rules_differently() {
+    check_rules(
+        &version(2, 3, 9),
+        &[
+            // The empty mask is /0.
+            (
+                "allow 0-65535 192.168.1.0/ 0-65535",
+                &[
+                    "low UPD-RULE-HOST-BITS 6",
+                    "medium UPD-VERSION-UPNP -",
+                    "medium UPD-ALLOW-EVERYTHING 6",
+                ],
+            ),
+            // The text is ignored, so the rule holds for everybody.
+            (
+                "deny 0-65535 0.0.0.0/0 0-65535 \"x\"",
+                &["low UPD-RULE-TEXT 6", "medium UPD-VERSION-UPNP -"],
+            ),
+        ],
+    );
+    // If the version is not stated, only an `allow` counts.
+    check_rules(
+        &Setup::unknown(),
+        &[
+            (
+                "allow 0-65535 192.168.1.0/ 0-65535",
+                &[
+                    "medium UPD-RULE-UNREADABLE 6",
+                    "info UPD-VERSION-UNKNOWN -",
+                    "medium UPD-ALLOW-EVERYTHING 6",
+                ],
+            ),
+            (
+                "deny 0-65535 0.0.0.0/ 0-65535",
+                &[
+                    "medium UPD-RULE-UNREADABLE 6",
+                    "info UPD-VERSION-UNKNOWN -",
+                    "medium UPD-RULES-NONE -",
+                ],
+            ),
+        ],
+    );
+}
+
 #[test]
 fn home_networks() {
     let home = [network([192, 168, 1, 1], 24)];
@@ -214,6 +274,16 @@ fn home_networks() {
             (
                 "allow 2000 192.168.2.0/24 2000\ndeny 0-65535 0.0.0.0/0 0-65535",
                 &["low UPD-ALLOW-OTHER 6"],
+            ),
+            // Here, programs can open ports for these addresses.
+            (
+                "secure_mode=no\n\
+                 allow 2000 192.168.2.0/24 2000\ndeny 0-65535 0.0.0.0/0 0-65535",
+                &[
+                    "low UPD-VALUE-REPEATED 6 <3",
+                    "high UPD-SECURE-MODE-OFF 6",
+                    "medium UPD-ALLOW-OTHER 7",
+                ],
             ),
             // Nobody else can ask for ports, so this is everything.
             (

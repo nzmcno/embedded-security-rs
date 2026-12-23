@@ -817,3 +817,15 @@ source of rsync (GPL-3.0-or-later) was not opened; only its manual, release note
 manual leaves open: unknown names, wrong values, `;` lines, repeated settings and modules, and letter case. The coordinator ran its text
 scans, compared the codes with tests and README, and read the whole source, the tests, the example, the fuzz target and the README; no
 compile error was seen. The specification was not read. Nothing was compiled or run. reviewer-96 reviews it next.
+
+reviewer-93 reviewed package-source-audit as a whole. No compile error was found. Several weak settings had been judged too mildly:
+opkg switches with `0` in OpenWrt, `trusted="yes"`, settings of apt for one program or host, `allow-untrusted=true` of apk, and hooks
+behind `env` or `timeout`. The repair table gave advice that does not fit OpenWrt; it is corrected. Two expected test values had
+followed errors of the crate. The report names lines of GPL code that web searches showed by accident; none were used.
+
+reviewer-94 reviewed miniupnpd-config-audit as a whole. No compile error was found. Rules are now read as the stated version reads
+them, `0/0` counts as everything, an empty mask of `listening_ip` is High, and so is `secure_mode` that is off. The package has 58
+codes, not 59 as reports/agent-95.md says.
+
+For both reviews the coordinator ran its text scans, compared the codes with tests and README, and read the difference of the source,
+the tests and the documents (of the example and docs/validation.md of package-source-audit only the figures). Nothing was compiled or run.

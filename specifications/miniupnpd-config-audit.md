@@ -69,20 +69,22 @@ Not read: the init script of OpenWrt (GPL-2.0) and its documentation (the page a
 | Names | letter case counts. A line that begins with `allow` or `deny` is a rule | [SRC] |
 | Errors in the text | an unknown name, a line without `=` or a wrong rule: since 2.2.3 the service does not start; before, it leaves the line out | [OLD] |
 | Rules | `allow` or `deny`, outer ports, address with optional mask, inner ports, optional text filter. First fit decides, no fit means accepted | [SRC] |
-| Mask | `/n` or `/a.b.c.d`, may have holes. None: one address. Address bits outside the mask do not count | [SRC] |
-| Address | four numbers; a leading zero means octal | [SRC], inet_aton |
+| Text filter | works only since 2.3.10; before, everything behind the inner ports is ignored | [OLD] |
+| Mask | `/n` or `/a.b.c.d`, may have holes. None: one address. Address bits outside the mask do not count. Up to 2.3.9, a `/` without a number is `/0` | [SRC], [OLD] |
+| Address | since 2.3.11 four numbers, or one number from 0 to 32 that is read like a mask, so `0` is 0.0.0.0. Before, one to four numbers as in `inet_aton`. A leading zero means octal | [SRC], [OLD], inet_aton |
 | Reach of the rules | UPnP for IPv4, NAT-PMP, PCP for IPv4. Not IPv6 | [SRC] |
 | `secure_mode` | UPnP: a program can open ports only for its own address. Default on since 2.3.4 | [OLD] |
 | NAT-PMP, PCP | always for the own address, unless `pcp_allow_thirdparty=yes`. With it, the sender is not checked against the home network either | [SRC] |
 | Yes and no | exact. `secure_mode`: `no` counts since 2.3.4, `yes` before, one such line is enough. `enable_upnp`: all but `yes` switches off. `enable_natpmp`: `yes` or a number that is not 0 | [OLD] |
 | Other repeated settings | the last one counts; `listening_ip` adds up | [SRC] |
-| `listening_ip` | name of an interface or address with mask, `/24` if missing. The web port is bound to one interface only if there is one `listening_ip` with a name. Senders are compared with address and mask. A public address is refused since 2.2.2 | [OLD] |
-| Lifetimes | `min_lifetime` 120, `max_lifetime` 86400, never more. The service stops if the lower is not below the upper. Up to 2.3.4, `min_lifetime` above 120 counts as 120 | [OLD] |
+| `listening_ip` | name of an interface or address with mask, `/24` if missing. The web port is bound to one interface only if there is one `listening_ip` with a name. Senders are compared with address and mask. A public address is refused since 2.2.2. A `/` without a number is `/0`, so every sender counts as at home. Builds with IPv6 refuse an address instead of a name since 1.9, and since 2.3.11 only without `ipv6_disable=yes` | [OLD] |
+| Lifetimes | `min_lifetime` 120, `max_lifetime` 86400, never more. The service stops if the lower is not below the upper. Up to 2.3.4, `min_lifetime` above 120 counts as 120; since 2.3.5, less than 120 counts as 120. A negative number counts as a huge one | [OLD] |
 | Leases | one with an end is closed at its end. One without an end is closed only if `clean_ruleset_interval` is not 0 (the default), there was no traffic between two checks, and there are more than `clean_ruleset_threshold` (20) | [SRC] |
 | `uuid` | zeros if missing, and in the example of the project | [SRC], [MAN] |
 | `ext_ip` | public IPv4 address, else no start (since 2.2.0), unless `ext_allow_private_ipv4=yes`; not together with STUN | [OLD] |
 | Names by version and by build option | 52 names, see `src/names.rs` | [OLD] |
 | CVE-2026-5720 | UPnP, versions before 2.3.10; distributions correct older ones | [NVD], [DEB] |
+| Later corrections without a CVE that was found | 2.3.11: heap overflow in the UPnP code for IPv6 pinholes. 2.3.12: deleting ranges of ports in secure mode | `Changelog.txt` in [MAN] |
 | CVE-2019-12107 to -12110 (UPnP), CVE-2019-12111 (PCP) | through 2.1 | [NVD] |
 | CVE-2017-1000494, CVE-2013-2600 and others | before 2.0 | [NVD] |
 
@@ -111,7 +113,7 @@ Input: the text as bytes, the whole of it in memory. Output: codes, names from t
 1. No text from the input in findings, `Debug` or `Display`.
 2. No panic, no recursion, no allocation, no arithmetic that can overflow.
 3. What is not stated in `Setup` is judged like the worst case and never counts as a protection.
-4. A rule that cannot be read, a rule with a text filter and a rule beyond the limit never count as a protection.
+4. A rule that cannot be read, a rule with a text filter (unless a version before 2.3.10 is stated, which ignores the text) and a rule beyond the limit never count as a protection.
 5. If rules cannot be compared completely, this is a finding, and nothing is claimed from the missing part.
 6. A full list of findings is visible in `dropped`, `contains` and `highest_severity`.
 

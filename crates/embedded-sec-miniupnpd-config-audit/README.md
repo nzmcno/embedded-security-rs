@@ -66,7 +66,7 @@ These points decide most findings:
 
 - **A request that fits no rule is accepted.** Without a last `deny` for everything, the rules before it limit nothing.
 - **The first rule that fits decides.** Put the exceptions first.
-- **An address without `/n` is one address.** `0.0.0.0` alone is not "all".
+- **An address without `/n` is one address.** `0.0.0.0` alone is not "all". `0/0` is.
 - **`secure_mode`** lets a program open ports only for its own device, over UPnP. It is on by default since 2.3.4 and off before. Write `secure_mode=yes`, which is right in every version.
 - **A comment needs its own line.** In `secure_mode=yes # on`, the comment belongs to the value, and the setting does nothing before 2.3.4.
 - **A wrong line stops the service since 2.2.3.** Before, the line was left out, and the service ran without it.
@@ -138,11 +138,11 @@ Findings hold codes, names of settings from the table of this crate, line number
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `UPD-VERSION-UPNP` | Medium; High before 2.0 | UPnP is on, and the version is older than 2.3.10 (CVE-2026-5720 and older ones) |
+| `UPD-VERSION-UPNP` | Medium; High before 2.0 | UPnP is on, and the version is older than 2.3.11 (before 2.3.10 CVE-2026-5720 and older ones; the change log of 2.3.11 names a corrected heap overflow in the part for IPv6) |
 | `UPD-VERSION-PCP` | Medium | NAT-PMP with PCP is on, and the version is older than 2.2.0 (CVE-2019-12111) |
 | `UPD-NOTHING-ENABLED` | Info | all protocols are off |
 | `UPD-PROTOCOLS-BOTH` | Info | UPnP and NAT-PMP with PCP are on |
-| `UPD-SECURE-MODE-OFF` | Medium | `secure_mode` is off, or may be |
+| `UPD-SECURE-MODE-OFF` | High | UPnP is on, and `secure_mode` is off, or may be |
 | `UPD-THIRD-PARTY` | High; Low if NAT-PMP with PCP is off | `pcp_allow_thirdparty=yes` |
 | `UPD-IPV6-NO-RULES` | Info | IPv6 is not surely off |
 
@@ -153,8 +153,8 @@ Findings hold codes, names of settings from the table of this crate, line number
 | `UPD-INTERFACE-MISSING` | Info | `ext_ifname` or `listening_ip` is missing, perhaps on the command line |
 | `UPD-SAME-INTERFACE` | High | one interface is inside and outside |
 | `UPD-LISTEN-PUBLIC` | High; Medium from 2.2.2 on, which refuses it | public address in `listening_ip` |
-| `UPD-LISTEN-WIDE` | Medium; High with an empty mask | mask includes public addresses |
-| `UPD-LISTEN-ADDRESS` | Low | address instead of the name of an interface |
+| `UPD-LISTEN-WIDE` | Medium; High with an empty mask | mask includes public addresses. `/0` and a `/` without a number are an empty mask |
+| `UPD-LISTEN-ADDRESS` | Low | address instead of the name of an interface. Builds with IPv6 refuse it, since 2.3.11 only without `ipv6_disable=yes` |
 | `UPD-LISTEN-SEVERAL` | Low | several `listening_ip` |
 | `UPD-LISTEN-INVALID` | Medium | cannot be read |
 | `UPD-EXT-IP-INVALID`, `UPD-EXT-IP-PRIVATE` | Medium | `ext_ip` is no public IPv4 address |
@@ -187,24 +187,24 @@ Findings hold codes, names of settings from the table of this crate, line number
 | `UPD-ALLOW-INNER-LOW` | Medium; Low for one address | inner ports below 1024 |
 | `UPD-ALLOW-INNER-ADMIN` | Info | inner port 3389, 5900, 8080 or 8443 |
 | `UPD-ALLOW-WIDE` | Medium; Info if only for themselves | addresses outside the home networks, or outside private ones if none is stated |
-| `UPD-ALLOW-OTHER` | Low | only addresses that are not at home |
+| `UPD-ALLOW-OTHER` | Medium; Low if only for themselves | only addresses that are not at home |
 | `UPD-DENY-NO-EFFECT` | Medium | a rule before already allows all of it |
 | `UPD-DENY-PARTLY` | Low | a rule before, which is not just an exception, allows a part |
 | `UPD-RULE-NO-EFFECT` | Low | rules before decide everything |
-| `UPD-RULE-UNREADABLE` | Medium | not counted |
+| `UPD-RULE-UNREADABLE` | Medium | the version does not accept the rule, so it does not count. If no version is stated, an `allow` that versions before 2.3.11 accept still counts |
 | `UPD-RULE-MASK-MISSING` | Medium for `deny`, Low for `allow` | address ends with `.0` and has no mask |
 | `UPD-RULE-MASK-ODD` | Medium | mask with holes, such as `0.0.0.255` |
 | `UPD-RULE-HOST-BITS` | Low | address of a device with the mask of a network |
 | `UPD-RULE-OCTAL` | Low | `010` is 8 |
-| `UPD-RULE-TEXT` | Low | rule with a text filter. The asking program chooses the text. As an `allow` it counts as if everybody sends the text, as a `deny` it does not count |
+| `UPD-RULE-TEXT` | Low | rule with a text filter. The asking program chooses the text. As an `allow` it counts as if everybody sends the text, as a `deny` it does not count. Versions before 2.3.10 ignore the text; if such a version is stated, the rule counts for everybody |
 
 ## Limitations
 
 - **Command line options are not seen.** They count more than the file: `-S0` switches `secure_mode` off since 2.3.4, `-S` switches it on before, `-A` adds rules behind those of the file, `-N` switches NAT-PMP on, `-i` and `-a` name interfaces. Look at the start script, too.
 - The crate does not know the state of the router: whether the service runs, which ports are open, what the firewall does, which networks interfaces have.
 - What a build knows is not in the text. `UPD-OPTION-BUILD` names only the first line.
-- The two findings about versions are no list of all weaknesses. Distributions correct weaknesses without a new number. CVE-2026-107159, which concerns only strict builds before 2.3.12, is not reported.
-- Versions 1.8 to 2.3.14 were compared. Older ones are judged like 1.8. Before 2.3.10, the program accepted some rules that this crate calls unreadable.
+- The two findings about versions are no list of all weaknesses. Distributions correct weaknesses without a new number. CVE-2026-107159, which concerns only strict builds before 2.3.12, is not reported. The change log of 2.3.12 also names a correction for deleting ranges of ports in secure mode, which is not reported either.
+- Versions 1.8 to 2.3.14 were compared. Older ones are judged like 1.8. Rules are read in three ways: as up to 2.3.9, as in 2.3.10, and as since 2.3.11. Without a stated version, the newest way counts, and the older ones only for an `allow` that it refuses.
 - Names of interfaces are compared as they are. Two names for one interface, a bridge that contains the outer one, and another uplink are not found.
 - `deny` rules for addresses that no device has are not reported.
 - `UPD-DENY-PARTLY` also comes if an earlier `allow` is meant as an exception but reaches beyond the `deny`.

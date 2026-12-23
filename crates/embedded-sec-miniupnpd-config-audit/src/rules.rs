@@ -1,6 +1,7 @@
 //! Reads `allow` and `deny` rules.
 
 use crate::net::{self, Net};
+use crate::setup::Version;
 use crate::text::{is_blank, trim_start};
 
 /// Rules that are kept.
@@ -93,9 +94,63 @@ pub(crate) struct Rule {
     pub(crate) line: u32,
 }
 
+/// How a version reads rules.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reading {
+    /// Up to 2.3.9: blanks may be missing, an empty mask is `/0`, and everything
+    /// behind the inner ports is ignored, also a text.
+    Old,
+    /// 2.3.10: addresses may have fewer than four numbers.
+    Short,
+    /// Since 2.3.11: four numbers, or a number of bits for addresses, too.
+    Current,
+}
+
+impl Reading {
+    /// An unknown version is taken for a current one.
+    pub(crate) fn of(version: Option<Version>) -> Self {
+        match version {
+            Some(version) if version < Version::new(2, 3, 10) => Self::Old,
+            Some(version) if version < Version::new(2, 3, 11) => Self::Short,
+            _ => Self::Current,
+        }
+    }
+
+    fn address(self, text: &[u8]) -> Option<net::Address> {
+        if self != Self::Current {
+            return net::short_address(text);
+        }
+        if net::dots(text) > 0 {
+            return net::address(text);
+        }
+        // `0` is 0.0.0.0, and `24` is 255.255.255.0.
+        Some(net::Address {
+            value: net::mask(text)?,
+            has_leading_zero: false,
+        })
+    }
+
+    fn mask(self, text: &[u8]) -> Option<u32> {
+        match self {
+            Self::Old => net::loose_mask(text),
+            Self::Short => {
+                let mask = net::short_address(text)?.value;
+                if net::dots(text) > 0 {
+                    Some(mask)
+                } else {
+                    net::prefix_mask(mask)
+                }
+            }
+            Self::Current => net::mask(text),
+        }
+    }
+}
+
 /// A rule and what is remarkable in its spelling.
 pub(crate) struct Parsed {
     pub(crate) rule: Rule,
+    /// A text stands behind the rule, whether the version reads it or not.
+    pub(crate) has_filter: bool,
     /// No mask, although the address looks like that of a network.
     pub(crate) lacks_mask: bool,
     pub(crate) has_odd_mask: bool,
@@ -106,25 +161,39 @@ pub(crate) struct Parsed {
 
 /// Reads a line that begins with `allow` or `deny`. `None` if the program does not
 /// accept it.
-pub(crate) fn parse(text: &[u8], line: u32) -> Option<Parsed> {
+pub(crate) fn parse(text: &[u8], line: u32, reading: Reading) -> Option<Parsed> {
+    let is_old = reading == Reading::Old;
     let (is_allow, rest) = match text.strip_prefix(b"allow") {
         Some(rest) => (true, rest),
         None => (false, text.strip_prefix(b"deny")?),
     };
-    let (outer, rest) = ports(blanks(rest)?)?;
+    let (outer, rest) = if is_old {
+        let (outer, rest) = old_ports(trim_start(rest))?;
+        // One character is skipped, whatever it is.
+        (outer, trim_start(rest.get(1..)?))
+    } else {
+        let (outer, rest) = ports(blanks(rest)?)?;
+        (outer, blanks(rest)?)
+    };
 
-    let (address, rest) = span(blanks(rest)?, is_of_address);
-    let address = net::address(address)?;
+    let (address, rest) = span(rest, is_of_address);
+    let address = reading.address(address)?;
     let (mask, rest) = match rest.strip_prefix(b"/") {
         Some(rest) => {
             let (mask, rest) = span(rest, is_of_address);
-            (Some(net::mask(mask)?), rest)
+            (Some(reading.mask(mask)?), rest)
         }
         None => (None, rest),
     };
 
-    let (inner, rest) = ports(blanks(rest)?)?;
-    let has_text = has_text(rest)?;
+    let rest = blanks(rest)?;
+    let (inner, has_filter) = if is_old {
+        let (inner, rest) = old_ports(rest)?;
+        (inner, has_text(rest).unwrap_or(true))
+    } else {
+        let (inner, rest) = ports(rest)?;
+        (inner, has_text(rest)?)
+    };
 
     let bits = mask.unwrap_or(u32::MAX);
     Some(Parsed {
@@ -135,9 +204,10 @@ pub(crate) fn parse(text: &[u8], line: u32) -> Option<Parsed> {
                 net: Net::new(address.value, bits),
                 inner,
             },
-            has_text,
+            has_text: has_filter && !is_old,
             line,
         },
+        has_filter,
         lacks_mask: mask.is_none() && address.value & 0xFF == 0,
         has_odd_mask: !net::is_prefix(bits),
         has_host_bits: address.value & !bits != 0,
@@ -174,6 +244,22 @@ fn ports(text: &[u8]) -> Option<(Ports, &[u8])> {
     (low <= high).then_some((Ports { low, high }, rest))
 }
 
+/// The same up to 2.3.9: the upper port may be missing and is 0 then, and a single
+/// port needs a blank or the end behind it.
+fn old_ports(text: &[u8]) -> Option<(Ports, &[u8])> {
+    let (low, rest) = port(text)?;
+    let (high, rest) = match rest.strip_prefix(b"-") {
+        Some(rest) => port(rest).or_else(|| lacks_port(rest).then_some((0, rest)))?,
+        None if rest.is_empty() || blanks(rest).is_some() => (low, rest),
+        None => return None,
+    };
+    (low <= high).then_some((Ports { low, high }, rest))
+}
+
+fn lacks_port(text: &[u8]) -> bool {
+    !text.first().is_some_and(u8::is_ascii_digit)
+}
+
 fn port(text: &[u8]) -> Option<(u16, &[u8])> {
     let (digits, rest) = span(text, |byte| byte.is_ascii_digit());
     let mut port = 0_u16;
@@ -191,13 +277,17 @@ fn port(text: &[u8]) -> Option<(u16, &[u8])> {
 /// Whether a text stands behind the inner ports. `None` if something is there that
 /// does not belong to a rule.
 fn has_text(rest: &[u8]) -> Option<bool> {
-    let is_end = |rest: &[u8]| matches!(rest, [] | [b'#', ..]);
+    let is_end = |rest: &[u8]| matches!(rest, [] | [b'#' | b'\r', ..]);
     if is_end(rest) {
         return Some(false);
     }
-    let rest = blanks(rest)?;
-    // Two quotes with nothing between them are no text.
-    Some(!is_end(rest) && !rest.starts_with(b"\"\"") && !rest.starts_with(b"''"))
+    // A quote with nothing behind it, or two with nothing between them, are no text.
+    Some(match blanks(rest)? {
+        [quote @ (b'"' | b'\''), rest @ ..] => {
+            !matches!(rest, [] | [b'\r', ..]) && rest.first() != Some(quote)
+        }
+        rest => !is_end(rest),
+    })
 }
 
 /// The rules that could be read, in their order.
@@ -242,7 +332,13 @@ mod tests {
     use super::*;
 
     fn read(text: &str) -> Option<Parsed> {
-        parse(text.as_bytes(), 1)
+        parse(text.as_bytes(), 1, Reading::Current)
+    }
+
+    /// Address, mask and inner ports in one version.
+    fn read_by(text: &str, reading: Reading) -> Option<(Net, u16, u16)> {
+        let block = parse(text.as_bytes(), 1, reading)?.rule.block;
+        Some((block.net, block.inner.low, block.inner.high))
     }
 
     #[test]
@@ -260,6 +356,8 @@ mod tests {
             "deny 0-65535 0.0.0.0/0 0-65535",
             "deny  1  10.0.0.1/255.0.0.0  2#x",
             "allow 1 10.0.0.1 2 \"\"",
+            "allow 1 10.0.0.1 2 \"",
+            "allow 1 10.0.0.1 2\rx",
         ] {
             assert!(read(text).is_some_and(|parsed| !parsed.rule.has_text), "{text}");
         }
@@ -283,6 +381,52 @@ mod tests {
         ] {
             assert!(read(text).is_none(), "{text}");
         }
+    }
+
+    #[test]
+    fn readings() {
+        let of = |minor, patch| Reading::of(Some(Version::new(2, minor, patch)));
+        assert!(of(1, 0) == Reading::Old && of(3, 9) == Reading::Old);
+        assert!(of(3, 10) == Reading::Short && of(3, 11) == Reading::Current);
+        assert!(Reading::of(None) == Reading::Current);
+
+        let all = Some((Net::ALL, 0, 9));
+        let home = Some((Net::new(0xC0A8_0100, 0xFFFF_FF00), 0, 9));
+        let ten = Some((Net::new(0x0A00_0001, u32::MAX), 0, 9));
+        let five = Some((Net::new(0x0A00_0001, u32::MAX), 5, 5));
+        // Up to 2.3.9, 2.3.10, and since then.
+        for (text, expected) in [
+            // An address without dots.
+            ("allow 1 0/0 0-9", [all, all, all]),
+            // An empty mask.
+            ("allow 1 192.168.1.0/ 0-9", [all, None, None]),
+            ("allow 1 192.168.1.0/24 0-9", [home, home, home]),
+            ("allow 1 10.1 0-9", [ten, ten, None]),
+            ("allow1 10.0.0.1 0-9", [ten, None, None]),
+            ("allow 1-2x10.0.0.1 0-9x", [ten, None, None]),
+            ("allow 1 10.0.0.1/33 0-9", [None, None, None]),
+            ("allow 1 10.0.0.1 5#x", [None, five, five]),
+        ] {
+            let readings = [Reading::Old, Reading::Short, Reading::Current];
+            for (reading, expected) in readings.into_iter().zip(expected) {
+                assert!(read_by(text, reading) == expected, "{text}");
+            }
+        }
+        // The upper port is missing.
+        assert!(read_by("allow 1 10.0.0.1 0-", Reading::Old).is_some_and(|rule| rule.2 == 0));
+        assert!(read_by("allow 1 10.0.0.1 1-", Reading::Old).is_none());
+    }
+
+    #[test]
+    fn old_versions_ignore_texts() {
+        let filter = |text: &str, reading| {
+            parse(text.as_bytes(), 1, reading)
+                .map(|parsed| (parsed.has_filter, parsed.rule.has_text))
+        };
+        let text = "deny 1 10.0.0.1 1 \"x\"";
+        assert_eq!(filter(text, Reading::Old), Some((true, false)));
+        assert_eq!(filter(text, Reading::Short), Some((true, true)));
+        assert_eq!(filter("deny 1 10.0.0.1 1 # x", Reading::Old), Some((false, false)));
     }
 
     #[test]
