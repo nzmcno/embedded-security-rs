@@ -33,16 +33,41 @@ enum When {
     Lists(&'static [&'static str]),
     /// The value is none of these. Without `=` it does not match.
     Except(&'static [&'static str]),
+    /// The value is one of the first words. The second words are harmless. Nothing else has a
+    /// documented meaning.
+    Words(&'static [&'static str], &'static [&'static str]),
+    /// The value is a number below this one. Anything but a number has no documented meaning.
+    Below(u32),
+    /// Always, but the documentation does not settle what these values do.
+    Unsettled(&'static [&'static str]),
 }
 
 struct Rule {
     name: &'static str,
     when: When,
     effect: ArgumentEffect,
+    /// `None` for the usual severity of the effect.
+    severity: Option<Severity>,
 }
 
 const fn rule(name: &'static str, when: When, effect: ArgumentEffect) -> Rule {
-    Rule { name, when, effect }
+    Rule {
+        name,
+        when,
+        effect,
+        severity: None,
+    }
+}
+
+/// A part of a protection is off, or one that few devices rely on: Low. `docs/design.md` has the
+/// reasons.
+const fn slightly_weaker(name: &'static str, when: When) -> Rule {
+    Rule {
+        name,
+        when,
+        effect: WEAKER,
+        severity: Some(Severity::Low),
+    }
 }
 
 const SHELL: ArgumentEffect = ArgumentEffect::MaintenanceShell;
@@ -131,13 +156,46 @@ const RULES: &[Rule] = &[
     rule("riscv_nousercfi", When::Starts(&["all", "bcfi", "fcfi"]), WEAKER),
     // Protects the bus to the TPM.
     rule("tpm.disable_pcr_integrity", When::NotOff, WEAKER),
+    // For s390. No value but 0 is documented, in the list of `mitigations=off`.
+    rule("nobp", When::Words(&["0"], &[]), WEAKER),
+    rule("kvm-intel.vmentry_l1d_flush", When::Words(&["never"], &["cond", "always"]), WEAKER),
+    // A guest can then stop the host, no more than that.
+    slightly_weaker("kvm.nx_huge_pages", When::Words(&["off"], &["auto", "force"])),
+    // `dev-tools/kasan`: a protection in the mode with hardware tags.
+    rule("kasan", OFF_WORD, WEAKER),
+    slightly_weaker("init_on_free", When::Off),
+    // In pages. The default is 256.
+    rule("stack_guard_gap", When::Below(256), WEAKER),
+    // Since 6.12. `always` is the default up to 7.0, `ptrace` in 7.4.
+    slightly_weaker("proc_mem.force_override", When::Words(&["always"], &["ptrace", "never"])),
+    // Works up to 6.1. Later kernels have lost the function.
+    rule("checkreqprot", When::Words(&["1"], &["0"]), WEAKER),
+    // They imply `no_hash_pointers`, says the documentation since 6.18. `-` switches the debugging
+    // off, and nothing is said about the hashing then. `slub_debug` is the old name.
+    rule("slab_debug", When::Unsettled(&["-"]), WEAKER),
+    rule("slub_debug", When::Unsettled(&["-"]), WEAKER),
+    slightly_weaker("debug_boot_weak_hash", When::Present),
+    // Without the IOMMU, a device reaches all memory. `soft` goes around it with a buffer.
+    rule("iommu", When::Lists(&["off", "pt", "soft"]), WEAKER),
+    rule("iommu.passthrough", When::Words(&["1", "on"], &["0", "off"]), WEAKER),
+    slightly_weaker("iommu.strict", When::Words(&["0"], &["1"])),
+    rule("intel_iommu", When::Lists(&["off"]), WEAKER),
+    rule("amd_iommu", When::Lists(&["off"]), WEAKER),
+    // Trusted keys: traces with secrets, and no test for a key of zeros.
+    rule("trusted.debug", When::NotOff, WEAKER),
+    rule("trusted.dcp_skip_zk_test", When::NotOff, WEAKER),
     // Access control and integrity.
     // Documented values of the next three: 0 and 1. The default of `enforcing` is 0, permissive.
     rule("selinux", When::Zero, NO_ACCESS_CONTROL),
     rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
     rule("apparmor", When::Zero, NO_ACCESS_CONTROL),
+    // The same as a module parameter, from the project's page about its interfaces.
+    rule("apparmor.enabled", When::Off, NO_ACCESS_CONTROL),
     rule("ipe.enforce", When::Off, NO_ACCESS_CONTROL),
-    rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
+    // `LSM/LoadPin`. `enabled` is the name in 5.10.
+    rule("loadpin.enforce", When::Off, NO_ACCESS_CONTROL),
+    rule("loadpin.enabled", When::Off, NO_ACCESS_CONTROL),
+    slightly_weaker("loadpin.exclude", When::Except(&[""])),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
     rule("evm", When::Starts(&["fix"]), NO_ACCESS_CONTROL),
     // systemd-veritysetup-generator(8).
@@ -145,10 +203,16 @@ const RULES: &[Rule] = &[
     rule("rd.systemd.verity", When::Off, NO_ACCESS_CONTROL),
     // Debugging.
     rule("kgdboc", When::Present, ArgumentEffect::Debugger),
+    rule("kgdboc.kgdboc", When::Present, ArgumentEffect::Debugger),
     rule("kgdboc_earlycon", When::Present, ArgumentEffect::Debugger),
     rule("ekgdboc", When::Present, ArgumentEffect::Debugger),
     rule("kgdbdbgp", When::Present, ArgumentEffect::Debugger),
     rule("kgdbwait", When::Present, ArgumentEffect::Debugger),
+    // The debugger of PowerPC.
+    rule("xmon", When::NotOff, ArgumentEffect::Debugger),
+    // Memory over FireWire, `core-api/debugging-via-ohci1394`.
+    rule("ohci1394_dma", When::Starts(&["early"]), ArgumentEffect::Debugger),
+    rule("firewire_ohci.remote_dma", When::NotOff, ArgumentEffect::Debugger),
     // Every function, whatever `kernel.sysrq` says.
     rule("sysrq_always_enabled", When::Present, ArgumentEffect::SysRq),
     // Network root.
@@ -164,8 +228,10 @@ const RULES: &[Rule] = &[
     rule("earlycon", When::Present, ArgumentEffect::Console),
     rule("earlyprintk", When::Present, ArgumentEffect::Console),
     rule("netconsole", When::Present, ArgumentEffect::Console),
+    rule("netconsole.netconsole", When::Present, ArgumentEffect::Console),
     rule("debug", When::Present, ArgumentEffect::Verbose),
     rule("ignore_loglevel", When::Present, ArgumentEffect::Verbose),
+    rule("printk.ignore_loglevel", When::NotOff, ArgumentEffect::Verbose),
     rule("initcall_debug", When::Present, ArgumentEffect::Verbose),
     rule("loglevel", HIGH_LOG_LEVELS, ArgumentEffect::Verbose),
     // Judging these needs more than the command line.
@@ -177,11 +243,29 @@ const RULES: &[Rule] = &[
     // User space can add keys. What that means depends on what it does before it closes the
     // keyring.
     rule("dm_verity.keyring_unsealed", When::NotOff, ArgumentEffect::NotJudged),
+    rule("bpf.keyring_unsealed", When::NotOff, ArgumentEffect::NotJudged),
     // Documented in 7.0, not in 7.4. The effect depends on the CPU feature that is named.
     rule("clearcpuid", When::Present, ArgumentEffect::NotJudged),
+    // The effect depends on the function that is named.
+    rule("initcall_blacklist", When::Present, ArgumentEffect::NotJudged),
+    // Both can only ask for signatures. If the build asks for them, "off" changes nothing.
+    rule("module.sig_enforce", When::Off, ArgumentEffect::NotJudged),
+    rule("dm_verity.require_signatures", When::Off, ArgumentEffect::NotJudged),
     // Can set up a verified root file system.
     rule("dm_mod.create", When::Present, ArgumentEffect::NotJudged),
     rule("dm", When::Present, ArgumentEffect::NotJudged),
+];
+
+/// Values that leave a part of the protection on, or let some devices around it. Each is compared
+/// with the parts of a list with commas. The names are in [`RULES`] as well.
+const PARTIAL: [(&str, &[&str]); 6] = [
+    ("spectre_bhi", &["vmexit"]),
+    ("spec_rstack_overflow", &["microcode", "ibpb-vmexit"]),
+    ("tsa", &["user", "vm"]),
+    ("indirect_target_selection", &["vmexit"]),
+    // For arm64.
+    ("rodata", &["noalias"]),
+    ("intel_iommu", &["igfx_off", "tboot_noforce"]),
 ];
 
 const SYSRQ: &str = "sysctl.kernel.sysrq";
@@ -203,7 +287,8 @@ const SYSRQ_STRONG_BITS: u32 = 8 | 64;
 /// Sync, remount read-only, restart: for a clean end of a system that hangs.
 const SYSRQ_RESTART_BITS: u32 = 16 | 32 | 128;
 
-/// Usual severity of an effect. Settings of `/proc/sys` have their own, see [`judge_setting`].
+/// Usual severity of an effect. Settings of `/proc/sys` have their own, see [`judge_setting`], and
+/// so have some rules and the values in [`PARTIAL`].
 const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
     let is_development = matches!(stage, DeviceStage::Development);
     match effect {
@@ -229,6 +314,7 @@ const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
         ArgumentEffect::ProtectionOff
         | ArgumentEffect::ValueUnclear
         | ArgumentEffect::RootWritable
+        | ArgumentEffect::QuoteOpen
         | ArgumentEffect::TooLong => Severity::Medium,
         ArgumentEffect::InitReplaced | ArgumentEffect::RootIntegrityNotSeen => Severity::Low,
         ArgumentEffect::Console | ArgumentEffect::ConsoleByDefault => match stage {
@@ -255,7 +341,7 @@ impl<F: FnMut(ArgumentFinding)> Output<F> {
         (self.sink)((severity(effect, self.stage), name, effect));
     }
 
-    /// With a severity that depends on the value.
+    /// With a severity that depends on the parameter or on its value.
     fn report_as(&mut self, name: &'static str, effect: ArgumentEffect, by_value: Severity) {
         // In development, SysRq is expected with any function.
         let is_expected =
@@ -365,8 +451,11 @@ pub(crate) fn judge_arguments(
                 && value.is_some_and(is_maintenance_unit)
             {
                 output.report(Some(rule.name), SHELL);
-            } else if let Some(effect) = effect_of(rule, value) {
-                output.report(Some(rule.name), effect);
+            } else if let Some((effect, own)) = effect_of(rule, value) {
+                match own {
+                    Some(severity) => output.report_as(rule.name, effect, severity),
+                    None => output.report(Some(rule.name), effect),
+                }
                 network_root |= effect == ArgumentEffect::NetworkRoot;
             }
             Some(rule.name)
@@ -389,6 +478,10 @@ pub(crate) fn judge_arguments(
     }
     if is_alone && !names_console {
         output.report(Some("console"), ArgumentEffect::ConsoleByDefault);
+    }
+    // `Word::read` turns around at each quote, so an odd number leaves the last one open.
+    if Unescaped(text.iter()).fold(false, |open, byte| open ^ (byte == b'"')) {
+        output.report(None, ArgumentEffect::QuoteOpen);
     }
     true
 }
@@ -494,36 +587,68 @@ fn setting_number(value: &[u8]) -> Option<u32> {
     kernel_number(value).filter(|&number| !is_octal || number < 8)
 }
 
-/// Effect of a parameter of the table, or `None` if the value is harmless.
-fn effect_of(rule: &Rule, value: Option<&[u8]>) -> Option<ArgumentEffect> {
-    if let (When::Zero, Some(value)) = (rule.when, value) {
-        return match kernel_number(value) {
-            Some(0) => Some(rule.effect),
-            Some(1) => None,
-            _ => Some(ArgumentEffect::ValueUnclear),
-        };
+/// Effect of a parameter of the table with its severity, if that is not the usual one, or `None` if
+/// the value is harmless.
+fn effect_of(rule: &Rule, value: Option<&[u8]>) -> Option<(ArgumentEffect, Option<Severity>)> {
+    match matches(rule.when, value) {
+        None => Some((ArgumentEffect::ValueUnclear, None)),
+        Some(true) => Some((rule.effect, rule.severity)),
+        Some(false) => value
+            .is_some_and(|value| is_partial(rule.name, value))
+            .then_some((WEAKER, Some(Severity::Low))),
     }
-    matches(rule.when, value).then_some(rule.effect)
 }
 
-fn matches(when: When, value: Option<&[u8]>) -> bool {
-    match (when, value) {
-        (When::Present, _) | (When::NotOff, None) => true,
+/// `None` if the documentation does not say what the value does.
+fn matches(when: When, value: Option<&[u8]>) -> Option<bool> {
+    Some(match (when, value) {
+        (When::Present, _) | (When::NotOff | When::Unsettled(_), None) => true,
         (When::NotOff, Some(value)) => !is_no(value),
         (_, None) => false,
         (When::Off, Some(value)) => is_no(value),
-        // For anything but 0, see `effect_of`.
-        (When::Zero, Some(value)) => kernel_number(value) == Some(0),
+        (When::Zero, Some(value)) => match kernel_number(value) {
+            Some(0) => true,
+            Some(1) => false,
+            _ => return None,
+        },
         (When::Starts(list), Some(value)) => {
             list.iter().any(|start| value.starts_with(start.as_bytes()))
         }
-        (When::Lists(list), Some(value)) => value
-            .split(|&byte| byte == b',')
-            .any(|part| list.iter().any(|word| word.as_bytes() == part)),
-        (When::Except(list), Some(value)) => {
-            !list.iter().any(|allowed| allowed.as_bytes() == value)
+        (When::Lists(list), Some(value)) => has_part(value, list),
+        (When::Except(list), Some(value)) => !is_one_of(value, list),
+        (When::Words(weak, harmless), Some(value)) => {
+            let is_weak = is_one_of(value, weak);
+            if !is_weak && !is_one_of(value, harmless) {
+                return None;
+            }
+            is_weak
         }
-    }
+        (When::Below(limit), Some(value)) => kernel_number(value)? < limit,
+        (When::Unsettled(list), Some(value)) => {
+            if is_one_of(value, list) {
+                return None;
+            }
+            true
+        }
+    })
+}
+
+/// Whether the value is one of [`PARTIAL`]. `name` is the one of a rule.
+fn is_partial(name: &str, value: &[u8]) -> bool {
+    PARTIAL
+        .iter()
+        .any(|(known, words)| *known == name && has_part(value, words))
+}
+
+fn is_one_of(value: &[u8], words: &[&str]) -> bool {
+    words.iter().any(|word| word.as_bytes() == value)
+}
+
+/// Whether a list with commas has one of the words.
+fn has_part(value: &[u8], words: &[&str]) -> bool {
+    value
+        .split(|&byte| byte == b',')
+        .any(|part| is_one_of(part, words))
 }
 
 /// Words that init understands behind `--`.
@@ -806,7 +931,7 @@ mod tests {
 
     #[test]
     fn protections() {
-        use ArgumentEffect::{AccessControlOff, ProtectionOff};
+        use ArgumentEffect::{AccessControlOff, NotJudged, ProtectionOff};
         assert!(found("quiet mitigations=auto pti=on selinux=1 debugfs=off").is_empty());
         assert_eq!(found("debugfs=on"), [(Some("debugfs"), ProtectionOff)]);
         assert_eq!(
@@ -815,7 +940,7 @@ mod tests {
                 (Some("nokaslr"), ProtectionOff),
                 (Some("mitigations"), ProtectionOff),
                 (Some("selinux"), AccessControlOff),
-                (Some("module.sig_enforce"), AccessControlOff),
+                (Some("module.sig_enforce"), NotJudged),
             ]
         );
         assert_eq!(found("\\\"nokaslr\\\""), [(Some("nokaslr"), ProtectionOff)]);
@@ -905,6 +1030,180 @@ mod tests {
         judge_arguments(text.as_bytes(), false, stage, |finding| all.push(finding));
         assert!(all.len() < 2, "{text}");
         all.pop()
+    }
+
+    /// The only finding of `name=value` in production.
+    fn of(name: &str, value: &str) -> Option<ArgumentFinding> {
+        only(&std::format!("{name}={value}"), DeviceStage::Production)
+    }
+
+    const fn weaker(name: &'static str, severity: Severity) -> Option<ArgumentFinding> {
+        Some((severity, Some(name), WEAKER))
+    }
+
+    const fn unclear(name: &'static str) -> Option<ArgumentFinding> {
+        Some((Severity::Medium, Some(name), ArgumentEffect::ValueUnclear))
+    }
+
+    #[test]
+    fn words_that_weaken_and_words_that_do_not() {
+        use Severity::{Low, Medium};
+        // Name, weak value, harmless value.
+        for (name, weak, harmless, severity) in [
+            ("kvm-intel.vmentry_l1d_flush", "never", "cond", Medium),
+            ("kvm-intel.vmentry_l1d_flush", "never", "always", Medium),
+            ("kvm.nx_huge_pages", "off", "auto", Low),
+            ("kvm.nx_huge_pages", "off", "force", Low),
+            ("proc_mem.force_override", "always", "ptrace", Low),
+            ("proc_mem.force_override", "always", "never", Low),
+            ("checkreqprot", "1", "0", Medium),
+            ("iommu.passthrough", "1", "0", Medium),
+            ("iommu.passthrough", "on", "off", Medium),
+            ("iommu.strict", "0", "1", Low),
+        ] {
+            assert_eq!(of(name, weak), weaker(name, severity), "{name}");
+            assert_eq!(of(name, harmless), None, "{name}");
+            for value in ["", "2", "maybe", "offx"] {
+                assert_eq!(of(name, value), unclear(name), "{name}={value}");
+            }
+            assert!(found(name).is_empty(), "{name}");
+        }
+        assert_eq!(of("nobp", "0"), weaker("nobp", Medium));
+        assert_eq!(of("nobp", "1"), unclear("nobp"));
+    }
+
+    #[test]
+    fn memory_and_its_debugging() {
+        use Severity::{Low, Medium};
+        let gap = "stack_guard_gap";
+        for value in ["0", "255", "0xff"] {
+            assert_eq!(of(gap, value), weaker(gap, Medium), "{value}");
+        }
+        for value in ["256", "0x100", "1024"] {
+            assert_eq!(of(gap, value), None, "{value}");
+        }
+        assert_eq!(of(gap, "1M"), unclear(gap));
+
+        for name in ["slab_debug", "slub_debug"] {
+            assert_eq!(only(name, DeviceStage::Production), weaker(name, Medium));
+            for value in ["FZ", "", "P,dentry"] {
+                assert_eq!(of(name, value), weaker(name, Medium), "{name}={value}");
+            }
+            assert_eq!(of(name, "-"), unclear(name));
+        }
+
+        assert_eq!(of("init_on_free", "0"), weaker("init_on_free", Low));
+        assert_eq!(of("init_on_free", "1"), None);
+        assert_eq!(of("kasan", "off"), weaker("kasan", Medium));
+        assert_eq!(of("kasan", "on"), None);
+        let hash = "debug_boot_weak_hash";
+        assert_eq!(only(hash, DeviceStage::Production), weaker(hash, Low));
+    }
+
+    #[test]
+    fn iommu_and_trusted_keys() {
+        use Severity::Medium;
+        for value in ["off", "pt", "soft", "force,pt"] {
+            assert_eq!(of("iommu", value), weaker("iommu", Medium), "{value}");
+        }
+        for value in ["force", "nopt", "nobypass", ""] {
+            assert_eq!(of("iommu", value), None, "{value}");
+        }
+        for name in ["intel_iommu", "amd_iommu"] {
+            assert_eq!(of(name, "off"), weaker(name, Medium));
+            assert_eq!(of(name, "on"), None);
+        }
+        for name in ["trusted.debug", "trusted.dcp_skip_zk_test"] {
+            assert_eq!(of(name, "1"), weaker(name, Medium));
+            assert_eq!(only(name, DeviceStage::Production), weaker(name, Medium));
+            assert_eq!(of(name, "0"), None);
+        }
+    }
+
+    #[test]
+    fn a_part_of_a_protection() {
+        use Severity::{Low, Medium};
+        for (name, value) in [
+            ("spectre_bhi", "vmexit"),
+            ("spec_rstack_overflow", "microcode"),
+            ("spec_rstack_overflow", "ibpb-vmexit"),
+            ("tsa", "user"),
+            ("tsa", "vm"),
+            ("indirect_target_selection", "vmexit"),
+            ("rodata", "noalias"),
+            ("intel_iommu", "igfx_off"),
+            ("intel_iommu", "on,tboot_noforce"),
+        ] {
+            assert_eq!(of(name, value), weaker(name, Low), "{name}={value}");
+        }
+        assert_eq!(of("intel_iommu", "igfx_off,off"), weaker("intel_iommu", Medium));
+        for (name, value) in [
+            ("spectre_bhi", "on"),
+            ("spec_rstack_overflow", "safe-ret"),
+            ("spec_rstack_overflow", "ibpb"),
+            ("tsa", "on"),
+            ("indirect_target_selection", "stuff"),
+            ("rodata", "on"),
+            ("spectre_v2_user", "prctl"),
+            ("l1tf", "flush"),
+        ] {
+            assert_eq!(of(name, value), None, "{name}={value}");
+        }
+        for (name, _) in PARTIAL {
+            assert!(RULES.iter().any(|rule| rule.name == name), "{name}");
+        }
+    }
+
+    #[test]
+    fn loadpin_and_requests_for_signatures() {
+        use Severity::{High, Info, Low};
+        let not_judged = |name| Some((Info, Some(name), ArgumentEffect::NotJudged));
+        for name in ["loadpin.enforce", "loadpin.enabled"] {
+            assert_eq!(of(name, "0"), Some((High, Some(name), NO_ACCESS_CONTROL)));
+            assert_eq!(of(name, "1"), None);
+        }
+        let exclude = "loadpin.exclude";
+        assert_eq!(of(exclude, "kernel-module"), weaker(exclude, Low));
+        assert_eq!(of(exclude, ""), None);
+
+        for name in ["module.sig_enforce", "dm_verity.require_signatures"] {
+            assert_eq!(of(name, "0"), not_judged(name));
+            assert_eq!(of(name, "1"), None);
+            assert!(found(name).is_empty());
+        }
+        let keyring = "bpf.keyring_unsealed";
+        assert_eq!(of(keyring, "1"), not_judged(keyring));
+        assert_eq!(of(keyring, "0"), None);
+        let skipped = "initcall_blacklist";
+        assert_eq!(of(skipped, "some_init"), not_judged(skipped));
+    }
+
+    #[test]
+    fn names_with_the_module_in_front() {
+        use ArgumentEffect::{Console, Debugger, Verbose};
+        for (short, long, value, effect) in [
+            ("apparmor", "apparmor.enabled", "0", NO_ACCESS_CONTROL),
+            ("kgdboc", "kgdboc.kgdboc", "ttyS0", Debugger),
+            ("netconsole", "netconsole.netconsole", "@/,@192.0.2.1/", Console),
+            ("ignore_loglevel", "printk.ignore_loglevel", "1", Verbose),
+        ] {
+            assert_eq!(found(&std::format!("{short}={value}")), [(Some(short), effect)]);
+            assert_eq!(found(&std::format!("{long}={value}")), [(Some(long), effect)]);
+        }
+        assert_eq!(of("apparmor.enabled", "N"), of("apparmor.enabled", "0"));
+        assert_eq!(of("apparmor.enabled", "Y"), None);
+        assert_eq!(of("printk.ignore_loglevel", "0"), None);
+    }
+
+    #[test]
+    fn quotes_that_are_not_closed() {
+        let open = (None::<&'static str>, ArgumentEffect::QuoteOpen);
+        assert_eq!(found("note=\\\"a selinux=0"), [open]);
+        // The third one opens again. A single quote is an ordinary character.
+        assert_eq!(found("a=\\\"b\\\"\\\"c"), [open]);
+        for text in ["", "a='b", "a=\\\"b\\\"", "\\\"a=b c\\\" d"] {
+            assert!(found(text).is_empty(), "{text}");
+        }
     }
 
     #[test]
@@ -1056,9 +1355,14 @@ mod tests {
             ("ekgdboc=kbd", "ekgdboc"),
             ("kgdbdbgp=0", "kgdbdbgp"),
             ("kgdbwait", "kgdbwait"),
+            ("xmon", "xmon"),
+            ("xmon=ro", "xmon"),
+            ("ohci1394_dma=early", "ohci1394_dma"),
+            ("firewire_ohci.remote_dma=1", "firewire_ohci.remote_dma"),
         ] {
             assert_eq!(found(text), [(Some(name), ArgumentEffect::Debugger)], "{text}");
         }
+        assert!(found("xmon=off firewire_ohci.remote_dma=0").is_empty());
     }
 
     #[test]

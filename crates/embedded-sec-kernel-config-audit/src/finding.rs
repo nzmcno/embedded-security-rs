@@ -151,7 +151,7 @@ pub enum ArgumentEffect {
     InitReplaced,
     /// Starts a rescue mode or a shell.
     MaintenanceShell,
-    /// Switches a protection off.
+    /// Switches a protection off, or a part of it.
     ProtectionOff,
     /// Switches access control, a signature check or an integrity check off.
     AccessControlOff,
@@ -181,6 +181,9 @@ pub enum ArgumentEffect {
     SysRq,
     /// The value has no documented meaning, such as `selinux=no`. The kernel may keep its default.
     ValueUnclear,
+    /// Its double quote is not closed. The kernel takes everything behind it as a part of this
+    /// argument, so protections that stand there have no effect.
+    QuoteOpen,
 }
 
 impl fmt::Display for ArgumentEffect {
@@ -203,6 +206,7 @@ impl fmt::Display for ArgumentEffect {
             Self::TooLong => "is too long, only its beginning was judged",
             Self::SysRq => "enables the SysRq key",
             Self::ValueUnclear => "has a value without a documented meaning",
+            Self::QuoteOpen => "has a quote that is not closed, the kernel adds the rest to it",
         })
     }
 }

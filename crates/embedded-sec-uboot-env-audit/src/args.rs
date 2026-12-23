@@ -95,6 +95,10 @@ impl<'a> Auditor<'a, '_> {
         if scan.bytes > SHORT_COMMAND_LINE {
             self.argument(&scan, FindingKind::KernelArgumentsLong, Severity::Low);
         }
+        // Another part can close the quote of a part. Quotes in a script belong to its shell.
+        if whole && mode == Mode::Arguments && has_open_quote(text) {
+            self.argument(&scan, FindingKind::KernelQuoteOpen, Severity::Medium);
+        }
         if whole && scan.bytes > 0 && !scan.console && !scan.open {
             let severity = self.console_severity();
             self.argument(&scan, FindingKind::KernelConsoleDefault, severity);
@@ -382,6 +386,11 @@ impl<'a> Auditor<'a, '_> {
         };
         self.argument(scan, kind, severity);
     }
+}
+
+/// `true` if the number of double quotes is odd. The kernel knows no other quotes.
+fn has_open_quote(text: &[u8]) -> bool {
+    text.iter().fold(false, |open, &byte| open ^ (byte == b'"'))
 }
 
 /// Position of the first blank outside double quotes, or the length of the text.

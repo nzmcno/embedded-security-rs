@@ -43,11 +43,64 @@ The table of kernel arguments, `selinux=`, `sysctl.*=`, the weak options of dm-v
 | `dm-mod.create=`, `dm=` | also "not judged" | only an integrity hint and its weak options | The table is not read any further, and a finding here says so |
 | Length | an argument of more than 512 bytes | the whole list from 1024 bytes, and in the environment words of more than 64 bytes | A fixed buffer for a word; the limit of the whole line is not known |
 | No console named | only if the built-in text is the only one | also in other cases | The boot loader can name one |
+| Quote that is never closed | `KCA-ARG`, not looked for behind 1024 arguments | a code of its own | All arguments have one code here, and the limit is a finding |
+| `systemd.unit=`, `rd.systemd.unit=` | rows of the table | judged in code | How the crates are divided; the results are the same |
+
+A quote that is never closed is Medium, as in `embedded-sec-avb-vbmeta-inspect`. Everything behind it belongs to one argument, so a protection that stands there has no effect. If the boot loader adds its arguments behind the built-in text, they are swallowed too.
+
+## Decisions about single kernel parameters
+
+The same in all three crates. Facts are from the kernel documentation of v5.10, v5.15, v6.1, v6.6, v6.12, v6.18, v7.0 and v7.4. The severities are our own judgement:
+
+- High: access control is off, or a debugger can change memory (Info in development).
+- Medium: a protection is off, or a value has no documented meaning.
+- Low: a part of the protection stays, or the argument only brings back the usual default of a kernel that was built more strictly.
+- Info, not judged: the effect depends on something that the argument does not show.
+
+| Argument | Severity | Reason |
+|---|---|---|
+| `init_on_free=0` | Low | Off is the usual default. The argument undoes `INIT_ON_FREE_DEFAULT_ON` |
+| `proc_mem.force_override=always` | Low | Since 6.12. `always` was the default of the build up to 7.0, and the writer needs the right to trace the process |
+| `iommu.passthrough=1`, `iommu=off`, `pt` or `soft`, `intel_iommu=off`, `amd_iommu=off` | Medium | Devices reach all of the memory. `iommu=` exists on x86 only |
+| `iommu.strict=0` | Low | A device can use an old mapping for a short time. This is the default on x86 and S390 |
+| `kvm.nx_huge_pages=off` | Low | x86. A guest can stop the host, but not read its memory |
+| `kvm-intel.vmentry_l1d_flush=never` | Medium | A guest can read data of the host |
+| `checkreqprot=1` | Medium | SELinux checks what the program asked for and not what the kernel does. Newer kernels (since 2023) ignore it |
+| `nobp=0` | Medium | S390. Only 0 is documented, so `nobp=1` is unclear |
+| `slab_debug`, `slub_debug` | Medium | From 6.18 on, documented to switch off the hashing of pointers. Older documents do not say it, so the finding can be too strict there |
+| `kasan=off` | Medium | With memory tagging it is a protection for production, on by default |
+| `stack_guard_gap=` below 256 | Medium | 256 pages is the default |
+| `debug_boot_weak_hash` | Low | Pointers are still hashed, but with a weaker key early in the boot |
+| `trusted.debug`, `trusted.dcp_skip_zk_test` | Medium | Trusted keys are printed, or a check for a test key is skipped |
+| `apparmor.enabled=0`, `loadpin.enforce=0`, `loadpin.enabled=0` | High | Access control is off. The name for LoadPin was `enabled` in 5.10 |
+| `loadpin.exclude=` | Low | LoadPin stays on for the other kinds of files |
+| `xmon`, `ohci1394_dma=early`, `firewire_ohci.remote_dma`, `kgdboc.kgdboc=` | High | They give access to memory like a debugger |
+| `initcall_blacklist=` | Info | The effect depends on the function that it names |
+| `bpf.keyring_unsealed` | Info | 7.4. It depends on what user space does with the keyring, as for dm-verity |
+| `dm_verity.require_signatures=0` | Info | 7.4. Off is the default, and a build that demands signatures cannot be changed by it |
+| `module.sig_enforce=0` | Info, was High | Only switching on is documented. With `MODULE_SIG_FORCE` the check always stays on; without it, off is the default, and `KCA-OFF` reports the option |
+
+**A part of a protection is Low:** `spectre_bhi=vmexit`, `spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`, `indirect_target_selection=vmexit`, `rodata=noalias`, `intel_iommu=igfx_off` or `tboot_noforce`. Such a value can be enough for a device without guests, but the default covers more. Values that are the default or protect as well give nothing, such as `spectre_v2_user=prctl`. `mitigations=auto` with exceptions stays Medium, because it covers all vulnerabilities.
+
+**Long names:** a parameter of a built-in module can be written as `module.parameter=`; the general rule is in `kernel-parameters.rst`. So `kgdboc.kgdboc=`, `netconsole.netconsole=`, `printk.ignore_loglevel` and `apparmor.enabled=` have the result of the short form. One difference: `apparmor.enabled=N` is off, `apparmor=N` is unclear. The AppArmor wiki describes Y and N for the long form, and the kernel documentation 0 and 1 for the short one.
+
+**Left out:**
+
+- Not weaker, or the usual default: `lockdown=`, `slab_merge`, `mem_encrypt=off`, `riscv_isa_fallback`, `swiotlb=noforce`.
+- The documentation does not say what is lost, or it depends on the firmware or the device: `intremap=off`, `nointremap`, `pci=disable_acs_redir=`, `dis_ucode_ldr`, `random.trust_cpu`, `random.trust_bootloader`, `usbcore.authorized_default`.
+- Small effect or a special use: `nopku`, `init_pkru`, `no_file_caps`, `ima=off` (for kernels that write a crash dump), `tsx=on`, `bdev_allow_write_mounted`, `efi=no_disable_early_pci_dma`, `coresight_cpu_debug.enable`, `kunit.enable`, `sev=nosnp`.
+- For `/dev/mem`, only `iomem=relaxed` is documented. It was in the table before.
+
+**Open points:**
+
+- `hash_pointers=always` cancels the effect of `slab_debug` on pointers. This is not taken into account, because every argument is judged by itself.
+- Since 7.0 the documentation also lists `d` and `D` as a first letter that means off. A word such as `kpti=disable` can switch a protection off there, and gives no finding here.
+- Version and architecture of the configuration are known here, but the arguments are judged without them, as in the other two crates.
 
 ## Invariants
 
 - No panic on any input: no indexing, no unchecked arithmetic on input.
-- One pass over the text, one walk over the command line. Each line is compared with 92 names at most.
+- One pass over the text, two walks over the command line; the second only counts quotes. Each line is compared with 92 names at most.
 - `len + dropped` is the number of findings.
 - `DeviceStage` changes severities, never which findings there are.
 - A finding that says "not judged" has `is_unknown() == true`.

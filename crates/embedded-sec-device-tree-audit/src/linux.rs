@@ -3,8 +3,8 @@
 use crate::audit::{Auditor, Paid};
 use crate::finding::{FindingKind, Place, Severity};
 use crate::kernel::{
-    has_secret_value, is_for_user_space, is_integrity_hint, is_secret, is_shell_path, judge,
-    judge_init_word, same_name, weak_verity, Argument, Arguments, Effect,
+    has_open_quote, has_secret_value, is_for_user_space, is_integrity_hint, is_secret, is_shell_path,
+    judge, judge_init_word, same_name, weak_verity, Argument, Arguments, Effect,
 };
 use crate::text::{contains_ignore_case, Text};
 use crate::tree::{Node, Step};
@@ -87,6 +87,9 @@ impl<'a> Auditor<'a> {
         }
         if list.len() >= SHORT_COMMAND_LINE {
             self.add(FindingKind::KernelArgumentsLong, place);
+        }
+        if has_open_quote(list) {
+            self.add(FindingKind::KernelQuoteOpen, place);
         }
         // In the whole list, because the running system shows words for init as well.
         if has_secret_value(list) {

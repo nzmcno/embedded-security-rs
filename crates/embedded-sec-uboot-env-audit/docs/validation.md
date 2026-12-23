@@ -29,7 +29,7 @@ In a separate environment, with synthetic values only:
 
 ## Authored tests
 
-76 unit tests, 67 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
+83 unit tests, 69 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
 
 - Unit (`src/`): CRC check value and split updates; flag schemes; size search; entries, end marker, text rules;
   name redaction; lexer; tables without duplicates; kernel parameter values; list capacity.
@@ -42,7 +42,8 @@ In a separate environment, with synthetic values only:
   cycles; depth, visit, set and lookup limits at the limit and one above; escaped line ends; parentheses.
 - `tests/arguments.rs`: each kind of argument; hardened arguments; stages; SysRq and settings of `/proc/sys`; arguments after `--`; references; circles; word limit;
   parentheses; root hash from a variable; `systemd.verity`; lookup limit; weak dm-verity options, also from
-  variables; blanks in stored values; lists without a console, empty lists, long lists; many equal names.
+  variables; blanks in stored values; lists without a console, empty lists, long lists; many equal names; values that
+  weaken a part of a protection; quotes that are not closed.
 - `tests/disclosure.rs`: a marker in every value never appears in `Debug` or `Display`.
 - `tests/robustness.rs` (proptest): arbitrary text, command-like text, arbitrary images, valid blocks with arbitrary
   content.
@@ -94,3 +95,7 @@ Second review, of the rules for kernel arguments and SysRq only:
   changed, on purpose: `kernel_numbers` (the function returns the number now) and `units_and_sysctl`
   (renamed to `units`; `sysctl.kernel.sysrq=1` is judged). **Not compiled or run**; reviewed by reviewer-77. See
   `../../../reports/agent-77.md`.
+- agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of parameters, values that keep a part of a
+  protection, `module.sig_enforce=0` from High to Info, new code `UEA-082`. Seven unit tests and two integration tests added;
+  `newest_numbers` and `hardened_arguments_have_no_finding` have more cases. **Written after both reviews. Not compiled, not
+  run, not reviewed independently.** See `../../../reports/agent-84.md`.

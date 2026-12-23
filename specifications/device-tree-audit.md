@@ -193,7 +193,7 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-038 | Root file system writable, no integrity check visible | Medium | |
 | DTA-039 | No integrity check of the root file system visible | Low | |
 | DTA-040 | Root file system on the network | High | |
-| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High; `sysctl.*=`: see below | |
+| DTA-041 | Kernel protection switched off or weakened, or dm-verity weakened | Medium; access control and integrity High; a part of a protection Low, see below; `sysctl.*=`: see below | |
 | DTA-042 | Kernel debugger | High; development Info | |
 | DTA-043 | Kernel console | Stage | |
 | DTA-044 | Kernel prints more than usual | Info | |
@@ -208,6 +208,16 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-053 | Kernel arguments, but no console named: Linux takes the first one that registers | Stage | |
 | DTA-054 | SysRq key enabled | `sysrq_always_enabled`: Medium; `sysctl.kernel.sysrq=`: see below; development Info | |
 | DTA-055 | Value of a kernel parameter has no documented meaning | Medium | yes |
+| DTA-056 | A double quote in the kernel arguments is never closed | Medium | |
+
+Low in DTA-041: `init_on_free=0`, `proc_mem.force_override=always`, `iommu.strict=0`, `kvm.nx_huge_pages=off`,
+`debug_boot_weak_hash`, `loadpin.exclude=`, and these values, which keep a part of the protection: `spectre_bhi=vmexit`,
+`spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`, `indirect_target_selection=vmexit`, `rodata=noalias`,
+`intel_iommu=igfx_off` or `tboot_noforce`. For these parameters a value that is not documented gives DTA-055: `nobp`,
+`kvm-intel.vmentry_l1d_flush`, `kvm.nx_huge_pages`, `proc_mem.force_override`, `checkreqprot`, `iommu.passthrough`, `iommu.strict`,
+`stack_guard_gap`. DTA-042 also covers `xmon`, `ohci1394_dma=early` and `firewire_ohci.remote_dma`. DTA-045 also covers
+`bpf.keyring_unsealed`, `initcall_blacklist`, `module.sig_enforce=0` and `dm_verity.require_signatures=0`. Reasons for each
+parameter are in the design notes of the crate.
 
 `selinux=`, `enforcing=` and `apparmor=` with the number 0 give DTA-041, with the number 1 nothing. Numbers can be decimal,
 hexadecimal (`0x`) or octal (leading 0). Anything else (`2`, `no`, `on`, no value behind `=`) gives DTA-055, because only

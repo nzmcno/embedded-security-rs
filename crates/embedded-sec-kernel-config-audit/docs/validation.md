@@ -37,7 +37,7 @@ No hardware is needed. With a kernel source tree:
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes, configurations and command lines; a weak last line is always found.
 - `fuzz/fuzz_targets/config_text.rs`: report and visitor agree.
 
-42 unit tests, 47 integration tests (4 of them property tests), 1 fuzz target. Counted by `#[test]`, not run.
+49 unit tests, 49 integration tests (4 of them property tests), 1 fuzz target. Counted by `#[test]`, not run.
 
 ## Static review
 
@@ -91,3 +91,8 @@ Open: see `reports/reviewer-77.md`.
   purpose: `weak_options_of_dm_verity` (the finding names the option). `secrets` and `sysrq_masks` have more cases.
   `Word::read`, `Word::parts` and `without_last_quote` were not touched. **Not compiled or run**; reviewed by
   reviewer-77. See `../../../reports/agent-77.md`.
+- agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of arguments, values that keep a part of a
+  protection, new effect `QuoteOpen`. Seven unit tests and two integration tests added. Changed on purpose: `protections`
+  (`module.sig-enforce=0` is "not judged", it was High); the test of the debuggers has more cases. `Word::read`,
+  `Word::parts` and `without_last_quote` were not touched. **Written after both reviews. Not compiled, not run, not
+  reviewed independently.** See `../../../reports/agent-84.md`.

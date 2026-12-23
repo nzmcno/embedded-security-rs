@@ -275,15 +275,23 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-066 | RootWritable | Medium | | `rw` without a later `ro` (with a value, both do not count), no integrity hint, root not on the network |
 | UEA-067 | RootIntegrityNotSeen | Low | | `root=` without `rw`, no integrity hint, root not on the network |
 | UEA-068 | RootOnNetwork | High | | `nfsroot`, `cifsroot`, `root=` with nfs or cifs |
-| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IPE, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High; `sysctl.*=`: see below | | Table in `kernel.rs`; weak options of dm-verity and settings of `/proc/sys`, see below |
-| UEA-070 | KernelDebugger | High; development: Info | | `kgdboc`, `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `kgdbwait` |
-| UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole` |
-| UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
-| UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `clearcpuid`, `dm_verity.keyring_unsealed`, other `systemd.unit`, `sysctl.*` for settings that are not listed below or without `=` |
+| UEA-069 | ProtectionOff | Medium; a part of a protection, see below: Low; SELinux, AppArmor, LoadPin, IPE, IMA, EVM, systemd's verity set-up, `ignore_corruption` of dm-verity: High; `sysctl.*=`: see below | | Table in `kernel.rs`; weak options of dm-verity and settings of `/proc/sys`, see below |
+| UEA-070 | KernelDebugger | High; development: Info | | `kgdboc`, `kgdboc.kgdboc`, `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `kgdbwait`, `xmon`, `ohci1394_dma=early`, `firewire_ohci.remote_dma` |
+| UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole`, `netconsole.netconsole` |
+| UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `printk.ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
+| UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `clearcpuid`, `dm_verity.keyring_unsealed`, `bpf.keyring_unsealed`, `initcall_blacklist`, `module.sig_enforce=0`, `dm_verity.require_signatures=0`, other `systemd.unit`, `sysctl.*` for settings that are not listed below or without `=` |
 | UEA-074 | KernelArgumentsNotSeen | Low | U | No list of arguments stored or set by a followed script, or only empty ones |
 | UEA-079 | KernelConsoleDefault | production: Medium; development: Info; not stated: Low | | `bootargs` has arguments but no `console=`, and every part of it is known. An empty value or `null` counts as named |
 | UEA-080 | KernelArgumentsLong | Low | | List of about 1024 bytes or more, with the lists that it refers to |
 | UEA-081 | KernelSysRq | `sysrq_always_enabled`: Medium; `sysctl.kernel.sysrq=`: see below; development: Info | | SysRq functions enabled |
+| UEA-082 | KernelQuoteOpen | Medium | | A double quote in the stored `bootargs` is never closed. Not for scripts or other variables |
+
+Low in UEA-069: `init_on_free=0`, `proc_mem.force_override=always`, `iommu.strict=0`, `kvm.nx_huge_pages=off`,
+`debug_boot_weak_hash`, `loadpin.exclude=`, and these values, which keep a part of the protection: `spectre_bhi=vmexit`,
+`spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`, `indirect_target_selection=vmexit`, `rodata=noalias`,
+`intel_iommu=igfx_off` or `tboot_noforce`. For these parameters a value that is not documented is unresolved: `nobp`,
+`kvm-intel.vmentry_l1d_flush`, `kvm.nx_huge_pages`, `proc_mem.force_override`, `checkreqprot`, `iommu.passthrough`, `iommu.strict`,
+`stack_guard_gap`. Reasons for each parameter are in the design notes of the crate.
 
 An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with a verity target. For
 `roothash=${x}` and `dm=${x}` the value of `x` counts; if it is not known, the argument is unresolved and no hint.

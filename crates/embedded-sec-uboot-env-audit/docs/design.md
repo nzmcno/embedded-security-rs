@@ -70,6 +70,10 @@ Searching flash dumps, writing environments, a full shell, evaluating conditions
     `/proc/cmdline`. So `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot` and `rw` are judged there too, and so are
     names that look like a secret. `ro` and `roothash=` do not count there: they would hide a finding, and without an
     initramfs nothing reads them.
+17. **A quote in `bootargs` that is never closed gives `UEA-082`, Medium.** Everything behind it belongs to one argument,
+    so a protection that stands there has no effect. `embedded-sec-avb-vbmeta-inspect` has the same severity. Only the
+    stored `bootargs` is judged. In a variable that holds a part of the list, another part can close the quote, and in a
+    script the shell of U-Boot removes quotes first.
 
 ## Compared with `embedded-sec-device-tree-audit`
 
@@ -86,14 +90,74 @@ here, change it there too. The remaining differences have a reason:
 | No console named | only for `bootargs` with every part known | also looks at `stdout-path` | `stdout-path` is in the device tree |
 | Secret in a URL | `UEA-061` on the variable | on the argument | The value of every variable is searched here |
 | `bootstopkey...`, `bootdelaykey...` | not a secret by name, they have their own findings | a secret by name | They are variables of U-Boot, not kernel parameters |
-
-Neither crate reports a quote that is never closed. The README says so.
+| Quote that is never closed | only in the stored `bootargs` | in the whole property | Parts of a list and scripts, see decision 17 |
 
 `embedded-sec-kernel-config-audit` has the same table for the built-in command line. Its design notes list what differs
 there.
 
 `clearcpuid=` and `dm_verity.keyring_unsealed=` are "not judged" in all three crates. The first depends on the CPU feature
 that it names, the second on what user space does before it closes the keyring.
+
+## Decisions about single kernel parameters
+
+The same in all three crates. Facts are from the kernel documentation of v5.10, v5.15, v6.1, v6.6, v6.12, v6.18, v7.0 and
+v7.4. The severities are our own judgement:
+
+- High: access control is off, or a debugger can change memory (Info in development).
+- Medium: a protection is off, or a value has no documented meaning.
+- Low: a part of the protection stays, or the argument only brings back the usual default of a kernel that was built
+  more strictly.
+- Info, not judged: the effect depends on something that the argument does not show.
+
+| Argument | Severity | Reason |
+|---|---|---|
+| `init_on_free=0` | Low | Off is the usual default. The argument undoes `INIT_ON_FREE_DEFAULT_ON` |
+| `proc_mem.force_override=always` | Low | Since 6.12. `always` was the default of the build up to 7.0, and the writer needs the right to trace the process |
+| `iommu.passthrough=1`, `iommu=off`, `pt` or `soft`, `intel_iommu=off`, `amd_iommu=off` | Medium | Devices reach all of the memory. `iommu=` exists on x86 only |
+| `iommu.strict=0` | Low | A device can use an old mapping for a short time. This is the default on x86 and S390 |
+| `kvm.nx_huge_pages=off` | Low | x86. A guest can stop the host, but not read its memory |
+| `kvm-intel.vmentry_l1d_flush=never` | Medium | A guest can read data of the host |
+| `checkreqprot=1` | Medium | SELinux checks what the program asked for and not what the kernel does. Newer kernels (since 2023) ignore it |
+| `nobp=0` | Medium | S390. Only 0 is documented, so `nobp=1` is unclear |
+| `slab_debug`, `slub_debug` | Medium | From 6.18 on, documented to switch off the hashing of pointers. Older documents do not say it, so the finding can be too strict there |
+| `kasan=off` | Medium | With memory tagging it is a protection for production, on by default |
+| `stack_guard_gap=` below 256 | Medium | 256 pages is the default |
+| `debug_boot_weak_hash` | Low | Pointers are still hashed, but with a weaker key early in the boot |
+| `trusted.debug`, `trusted.dcp_skip_zk_test` | Medium | Trusted keys are printed, or a check for a test key is skipped |
+| `apparmor.enabled=0`, `loadpin.enforce=0`, `loadpin.enabled=0` | High | Access control is off. The name for LoadPin was `enabled` in 5.10 |
+| `loadpin.exclude=` | Low | LoadPin stays on for the other kinds of files |
+| `xmon`, `ohci1394_dma=early`, `firewire_ohci.remote_dma`, `kgdboc.kgdboc=` | High | They give access to memory like a debugger |
+| `initcall_blacklist=` | Info | The effect depends on the function that it names |
+| `bpf.keyring_unsealed` | Info | 7.4. It depends on what user space does with the keyring, as for dm-verity |
+| `dm_verity.require_signatures=0` | Info | 7.4. Off is the default, and a build that demands signatures cannot be changed by it |
+| `module.sig_enforce=0` | Info, was High | Only switching on is documented. With `MODULE_SIG_FORCE` the check always stays on; without it, off is the default |
+
+**A part of a protection is Low:** `spectre_bhi=vmexit`, `spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`,
+`indirect_target_selection=vmexit`, `rodata=noalias`, `intel_iommu=igfx_off` or `tboot_noforce`. Such a value can be enough
+for a device without guests, but the default covers more. Values that are the default or protect as well give nothing, such
+as `spectre_v2_user=prctl`. `mitigations=auto` with exceptions stays Medium, because it covers all vulnerabilities.
+
+**Long names:** a parameter of a built-in module can be written as `module.parameter=`; the general rule is in
+`kernel-parameters.rst`. So `kgdboc.kgdboc=`, `netconsole.netconsole=`, `printk.ignore_loglevel` and `apparmor.enabled=` have
+the result of the short form. One difference: `apparmor.enabled=N` is off, `apparmor=N` is unclear. The AppArmor wiki
+describes Y and N for the long form, and the kernel documentation 0 and 1 for the short one.
+
+**Left out:**
+
+- Not weaker, or the usual default: `lockdown=`, `slab_merge`, `mem_encrypt=off`, `riscv_isa_fallback`, `swiotlb=noforce`.
+- The documentation does not say what is lost, or it depends on the firmware or the device: `intremap=off`, `nointremap`,
+  `pci=disable_acs_redir=`, `dis_ucode_ldr`, `random.trust_cpu`, `random.trust_bootloader`, `usbcore.authorized_default`.
+- Small effect or a special use: `nopku`, `init_pkru`, `no_file_caps`, `ima=off` (for kernels that write a crash dump),
+  `tsx=on`, `bdev_allow_write_mounted`, `efi=no_disable_early_pci_dma`, `coresight_cpu_debug.enable`, `kunit.enable`,
+  `sev=nosnp`.
+- For `/dev/mem`, only `iomem=relaxed` is documented. It was in the table before.
+
+**Open points:**
+
+- `hash_pointers=always` cancels the effect of `slab_debug` on pointers. This is not taken into account, because every
+  argument is judged by itself.
+- Since 7.0 the documentation also lists `d` and `D` as a first letter that means off. A word such as `kpti=disable` can
+  switch a protection off there, and gives no finding here.
 
 ## Left out on purpose
 

@@ -151,7 +151,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-038 | Root file system writable, no integrity check visible | Medium |
 | DTA-039 | No integrity check of the root file system visible | Low |
 | DTA-040 | Root file system from the network | High |
-| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High; `sysctl.*=` Low to High |
+| DTA-041 | Kernel protection switched off or weakened, or dm-verity weakened | Medium; access control and integrity High; if a part of the protection stays, Low; `sysctl.*=` Low to High |
 | DTA-042 | Kernel debugger | High; development Info |
 | DTA-043 | Kernel console | Stage |
 | DTA-044 | Kernel prints more than usual | Info |
@@ -166,6 +166,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-053 | Kernel arguments, but no console named: Linux takes the first one that registers | Stage |
 | DTA-054 | SysRq key enabled | Every function, dumps or signals Medium; only sync, read-only and restart Info; others Low; development Info |
 | DTA-055 | Value of a kernel parameter has no documented meaning, such as `selinux=no` | Medium |
+| DTA-056 | A quote in the kernel arguments is never closed: the kernel takes the rest as one argument | Medium |
 
 Kernel arguments, the boot command and seeds are never printed. `Property::value` returns raw bytes, so take care there.
 
@@ -213,9 +214,13 @@ Kernel arguments, the boot command and seeds are never printed. `Property::value
   again; `embedded-sec-sysctl-config-audit` looks at those files. `sysrq_always_enabled` overrides `kernel.sysrq`.
 - `clearcpuid=` (it can switch off a protection of the CPU, such as `smap`) and `dm_verity.keyring_unsealed=1` (user
   space can add keys until it closes the keyring) give `DTA-045`, because their effect depends on more than the argument.
+  So do `bpf.keyring_unsealed` and `initcall_blacklist=`, and `module.sig_enforce=0` and `dm_verity.require_signatures=0`,
+  which bring back the default but cannot undo a stricter build.
+- The version and the architecture of the kernel are not known here. `slab_debug` is reported because newer kernels then
+  print addresses; `checkreqprot=1` has no effect on newer ones. The design notes list what each parameter means.
 - `DTA-033` begins at 1024 bytes. The kernel documentation says that the limit is between 256 and 4096 characters,
   depending on the architecture. Check the value for yours.
-- A quote that is never closed gives no finding. The text behind it is judged as one argument, as the kernel does.
+- The text behind a quote that is never closed (`DTA-056`) is judged as one argument, as the kernel does.
 - Secrets are found by names, by a password in a URL and by the end of a PEM line. Other secrets are not seen.
 - Debug nodes are found by known names in `compatible`. A vendor's own debug hardware, and the debug module of RISC-V,
   are not known. Fuses and debug authentication decide about access from outside, not the tree.

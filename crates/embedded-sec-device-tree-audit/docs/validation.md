@@ -44,7 +44,7 @@ measure stack use, which is the main risk (two copies of about 3.4 KiB).
   of findings, 50,000 nested nodes, hostile names, trees in an image; five properties with random input.
 - `fuzz/fuzz_targets/audit_tree.rs`.
 
-56 unit tests and 58 integration tests (control 20, linux 22, robustness 16; 5 of them are properties), one fuzz target.
+64 unit tests and 60 integration tests (control 20, linux 24, robustness 16; 5 of them are properties), one fuzz target.
 Counted by `#[test]`, not run. Every finding code occurs in the integration tests.
 
 ## Static review (independent)
@@ -100,3 +100,7 @@ Three tests added. Changed on purpose: `off_has_many_spellings`, `selinux_and_ap
   - `codes_follow_the_order_of_the_kinds`: 55 kinds instead of 53.
 
   **Not compiled or run**; reviewed by reviewer-77. See `../../../reports/agent-77.md`.
+- agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of parameters, values that keep a part of a
+  protection, `module.sig_enforce=0` from High to Info, new code `DTA-056`. Eight unit tests and two integration tests added;
+  `codes_follow_the_order_of_the_kinds` expects 56 kinds instead of 55, on purpose. **Written after both reviews. Not
+  compiled, not run, not reviewed independently.** See `../../../reports/agent-84.md`.

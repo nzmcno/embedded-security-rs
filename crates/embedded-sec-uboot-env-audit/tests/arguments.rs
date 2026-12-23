@@ -100,6 +100,82 @@ fn arguments_and_their_findings() {
 }
 
 #[test]
+fn parameters_that_weaken_a_part() {
+    use FindingKind as K;
+    use Severity::{High, Info, Low, Medium};
+    let unknown = K::Unresolved(UnresolvedReason::KernelArgument);
+    let unclear = K::Unresolved(UnresolvedReason::ValueUnclear);
+    for (arguments, kind, expected) in [
+        ("init_on_free=0", K::ProtectionOff("init_on_free"), Low),
+        (
+            "proc_mem.force_override=always",
+            K::ProtectionOff("proc_mem.force_override"),
+            Low,
+        ),
+        ("proc_mem.force_override=x", unclear, Medium),
+        ("iommu.passthrough=1", K::ProtectionOff("iommu.passthrough"), Medium),
+        ("iommu.passthrough=${x}", unknown, Medium),
+        ("iommu.strict=0", K::ProtectionOff("iommu.strict"), Low),
+        ("iommu=pt", K::ProtectionOff("iommu"), Medium),
+        ("kvm.nx_huge_pages=off", K::ProtectionOff("kvm.nx_huge_pages"), Low),
+        ("checkreqprot=1", K::ProtectionOff("checkreqprot"), Medium),
+        ("nobp=0", K::ProtectionOff("nobp"), Medium),
+        ("slub_debug", K::ProtectionOff("slub_debug"), Medium),
+        ("slab_debug=-", unclear, Medium),
+        ("stack_guard_gap=1", K::ProtectionOff("stack_guard_gap"), Medium),
+        ("tsa=user", K::ProtectionOff("tsa"), Low),
+        ("tsa=off", K::ProtectionOff("tsa"), Medium),
+        ("spectre-bhi=vmexit", K::ProtectionOff("spectre_bhi"), Low),
+        ("rodata=noalias", K::ProtectionOff("rodata"), Low),
+        ("loadpin.enforce=0", K::ProtectionOff("loadpin.enforce"), High),
+        ("apparmor.enabled=0", K::ProtectionOff("apparmor.enabled"), High),
+        ("kgdboc.kgdboc=ttyS0", K::KernelDebugger("kgdboc.kgdboc"), High),
+        ("xmon=on", K::KernelDebugger("xmon"), High),
+        (
+            "module.sig_enforce=0",
+            K::KernelParameterNotJudged("module.sig_enforce"),
+            Info,
+        ),
+        (
+            "dm_verity.require_signatures=0",
+            K::KernelParameterNotJudged("dm_verity.require_signatures"),
+            Info,
+        ),
+        (
+            "bpf.keyring_unsealed=1",
+            K::KernelParameterNotJudged("bpf.keyring_unsealed"),
+            Info,
+        ),
+        (
+            "initcall_blacklist=some_init",
+            K::KernelParameterNotJudged("initcall_blacklist"),
+            Info,
+        ),
+    ] {
+        let text = format!("bootargs={arguments}\n");
+        assert_eq!(severity(&audit(&text), kind), Some(expected), "{arguments}");
+    }
+}
+
+#[test]
+fn quotes_that_are_not_closed() {
+    let kind = FindingKind::KernelQuoteOpen;
+    let selinux = FindingKind::ProtectionOff("selinux");
+    let report = audit("bootargs=console=null note=\"a selinux=0\n");
+    assert_eq!(severity(&report, kind), Some(Severity::Medium));
+    assert!(!has(&report, selinux) && !kind.is_unknown());
+
+    let report = audit("bootargs=console=null note=\"a\" selinux=0\n");
+    assert!(!has(&report, kind) && has(&report, selinux));
+    // The third one opens again. A single quote is an ordinary character.
+    assert!(has(&audit("bootargs=a=\"b\"\"c\n"), kind));
+    assert!(!has(&audit("bootargs=a='b\n"), kind));
+    // A part of a list, and the quotes of a script.
+    assert!(!has(&audit("extraargs=a=\"b\n"), kind));
+    assert!(!has(&audit("bootcmd=setenv bootargs a=\\\"b\n"), kind));
+}
+
+#[test]
 fn hardened_arguments_have_no_finding() {
     for arguments in [
         "console=null root=/dev/dm-0 roothash=00ff ro quiet",
@@ -107,6 +183,8 @@ fn hardened_arguments_have_no_finding() {
         "mitigations=auto pti=on console=null l1tf=full selinux=1 enforcing=1 debugfs=off",
         "console=null sysctl.kernel.sysrq=0 sysctl.kernel.randomize_va_space=2",
         "console=null sysctl/fs/protected_symlinks=1 sysctl.fs.suid_dumpable=0",
+        "console=null init_on_free=1 iommu.passthrough=0 iommu.strict=1 checkreqprot=0 tsa=on",
+        "console=null proc_mem.force_override=never module.sig_enforce=1 loadpin.enforce=1",
     ] {
         let text = format!("bootdelay=-2\nbootcmd=reset\nbootargs={arguments}\n");
         assert_eq!(

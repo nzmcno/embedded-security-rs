@@ -352,6 +352,9 @@ pub enum FindingKind {
     /// The arguments have about 1024 bytes or more. Kernels for some architectures cut them there,
     /// and what is behind the cut has no effect.
     KernelArgumentsLong,
+    /// The last double quote in the stored `bootargs` is not closed. The kernel takes everything
+    /// behind it as a part of one argument, so protections that stand there have no effect.
+    KernelQuoteOpen,
 
     /// A part of the boot commands or kernel arguments could not be judged.
     Unresolved(UnresolvedReason),
@@ -447,6 +450,7 @@ impl FindingKind {
             Self::KernelConsoleDefault => 79,
             Self::KernelArgumentsLong => 80,
             Self::KernelSysRq(_) => 81,
+            Self::KernelQuoteOpen => 82,
         }
     }
 
@@ -644,6 +648,9 @@ impl fmt::Display for FindingKind {
                 f.write_str("no kernel console named, so Linux chooses one by itself")
             }
             Self::KernelArgumentsLong => f.write_str("kernel arguments may be cut by the kernel"),
+            Self::KernelQuoteOpen => {
+                f.write_str("quote is not closed, the kernel takes the rest as one argument")
+            }
             Self::Unresolved(reason) => write!(f, "not judged: {reason}"),
             Self::RunCycle => f.write_str("command chain runs itself again"),
             Self::LimitReached(limit) => write!(f, "limit reached: {limit}"),
@@ -851,6 +858,7 @@ mod tests {
         assert_eq!(FindingKind::KernelConsoleDefault.number(), 79);
         assert_eq!(FindingKind::KernelArgumentsLong.number(), 80);
         assert_eq!(FindingKind::KernelSysRq("x").number(), 81);
+        assert_eq!(FindingKind::KernelQuoteOpen.number(), 82);
         // Unchanged since SysRq has a number of its own.
         assert_eq!(FindingKind::KernelDebugger("x").number(), 70);
     }

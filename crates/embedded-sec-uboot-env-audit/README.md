@@ -100,7 +100,7 @@ The full table with conditions is in `../../specifications/uboot-env-audit.md`. 
 | UEA-033 to 041 | Image checks, unsigned formats, menus |
 | UEA-042 to 056 | Boot from network, USB, serial line; device modes; scripts; changed or missing boot commands |
 | UEA-057 to 061 | Consoles, network settings, stored secrets |
-| UEA-062 to 074, 079 to 081 | Kernel arguments. SysRq is `UEA-081`, a debugger `UEA-070` |
+| UEA-062 to 074, 079 to 082 | Kernel arguments. SysRq is `UEA-081`, a debugger `UEA-070`, a quote that is never closed `UEA-082` |
 | UEA-075 to 078 | Parts that were not judged, cycles, limits, values with backslashes |
 
 Findings from boot commands say how the command is reached: `direct`, `fallback` (a boot command comes before
@@ -164,6 +164,10 @@ Kernel arguments:
   again; `embedded-sec-sysctl-config-audit` looks at those files. `sysrq_always_enabled` overrides `kernel.sysrq`.
 - `clearcpuid=` (it can switch off a protection of the CPU, such as `smap`) and `dm_verity.keyring_unsealed=1` (user
   space can add keys until it closes the keyring) give `UEA-073`, because their effect depends on more than the argument.
+  So do `bpf.keyring_unsealed` and `initcall_blacklist=`, and `module.sig_enforce=0` and `dm_verity.require_signatures=0`,
+  which bring back the default but cannot undo a stricter build.
+- The version and the architecture of the kernel are not known here. `slab_debug` is reported because newer kernels then
+  print addresses; `checkreqprot=1` has no effect on newer ones. The design notes list what each parameter means.
 - A value put together from text and a variable (`root=/dev/${x}`) is unresolved, not computed.
 - An integrity check that is set up in another variable, in the initramfs or in the kernel is not seen, so
   `UEA-066` and `UEA-067` can be wrong.
@@ -175,7 +179,8 @@ Kernel arguments:
 - `UEA-080` begins at 1024 bytes, counted before U-Boot replaces the references and with one blank for each word.
   Repeated blanks are not counted, so a list with many of them can be longer than it seems. The kernel documentation says that
   the limit is between 256 and 4096 characters, depending on the architecture. Check the value for yours.
-- A quote that is never closed gives no finding. The text behind it is judged as one argument, as the kernel does.
+- A quote that is never closed gives `UEA-082` only in the stored `bootargs`, not in a script or in a variable that holds a
+  part of the list. The text behind it is judged as one argument, as the kernel does.
 
 Settings:
 

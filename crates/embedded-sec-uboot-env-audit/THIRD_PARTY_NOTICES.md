@@ -43,6 +43,13 @@ Other projects:
 - Read by reviewer-77, for facts: the kernel documentation of v5.10, v6.12, v7.0 and v7.4; Linux `init/main.c`,
   `init/do_mounts.c`, `lib/cmdline.c`, `arch/x86/kernel/alternative.c` and `security/apparmor/lsm.c` (GPL-2.0); systemd v257 `proc-cmdline.c`
   (LGPL-2.1-or-later); `dracut-lib.sh` of dracut and `init` of initramfs-tools 0.140 (both GPL-2.0-or-later)
+- Read by agent-84, for facts, no C source: Linux documentation (GPL-2.0), kernel-parameters of v5.10, v5.15, v6.1, v6.6,
+  v6.12, v6.18, v7.0 and v7.4; in some of these versions also device-mapper/verity, module-signing, LSM/apparmor, LSM/LoadPin,
+  LSM/ipe, printk-formats, mm/slub, admin-guide/mm/slab, kgdb, kasan, netconsole, debugging-via-ohci1394, x86 boot-options and
+  iommu, keys/trusted-encrypted, core-api/kernel-api, the ABI notes on checkreqprot, and hw-vuln pages (multihit, spectre,
+  vmscape, indirect-target-selection, srso, attack_vector_controls); Kconfig help texts of security, hardening, init,
+  kernel/module, drivers/md, drivers/iommu, KASAN and powerpc debugging. The AppArmor wiki, pages AppArmorInterfaces and
+  Kernel_interfaces (license not checked, nothing copied)
 - CRC-32/ISO-HDLC: published parameters and check value
 
 Crates inspected for the gap analysis only: `fw_env` 0.1.0 (MIT, source and LICENSE read), `libubootenv` 0.1.2

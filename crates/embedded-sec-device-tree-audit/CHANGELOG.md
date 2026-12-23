@@ -3,7 +3,7 @@
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.
-- `audit`: findings `DTA-001` to `DTA-055` for U-Boot control trees and Linux device trees.
+- `audit`: findings `DTA-001` to `DTA-056` for U-Boot control trees and Linux device trees.
 - After the review by reviewer-67: `DTA-053`, weak options of dm-verity in `DTA-041`, `rng-seed` of zeros is Medium,
   `/config` with a unit address and `required` without NUL are uncertain, long values count in the budget for regions.
 - Kernel arguments, aligned with `embedded-sec-uboot-env-audit` and `embedded-sec-sysctl-config-audit`. Not compiled or
@@ -26,5 +26,18 @@
     systemd, dracut and initramfs-tools read the whole line. `-- init=/bin/sh` gave no finding.
   - `cfi=` is a list: `cfi=warn` and `cfi=kcfi,off` are reported. `apparmor=` takes 0 or 1, like `selinux=`.
   - New in the table: `noexec=off`, `arm64.nogcs`, `ipe.enforce=0`.
+- Kernel arguments, gaps named by that review. The same in the two related crates. Not compiled, run or reviewed.
+  - New: `DTA-056` (`KernelQuoteOpen`), a quote in `bootargs` that is never closed. Medium.
+  - `module.sig_enforce=0` is Info ("not judged"); it was High. No way to switch the check off is documented.
+  - New, Medium: `nobp=0`, `kvm-intel.vmentry_l1d_flush=never`, `kasan=off`, `stack_guard_gap` below 256, `checkreqprot=1`,
+    `slab_debug`, `slub_debug`, `iommu` with `off`, `pt` or `soft`, `iommu.passthrough=1`, `intel_iommu=off`, `amd_iommu=off`,
+    `trusted.debug`, `trusted.dcp_skip_zk_test`.
+  - New, Low: `init_on_free=0`, `proc_mem.force_override=always`, `iommu.strict=0`, `kvm.nx_huge_pages=off`,
+    `debug_boot_weak_hash`, `loadpin.exclude`; and values that keep a part of a protection, such as `tsa=user` and
+    `spectre_bhi=vmexit`.
+  - New, High: `apparmor.enabled=0`, `loadpin.enforce=0`, `loadpin.enabled=0`; as debuggers `kgdboc.kgdboc`, `xmon`,
+    `ohci1394_dma=early`, `firewire_ohci.remote_dma`.
+  - New, others: `netconsole.netconsole` (console), `printk.ignore_loglevel` (messages); not judged:
+    `bpf.keyring_unsealed`, `initcall_blacklist`, `dm_verity.require_signatures=0`.
 - `find_trees`: places of device trees in a larger file.
 - `Tree`, `Node`, `Property`: bounded reader for versions 16 and 17 with the lookup rules of libfdt.

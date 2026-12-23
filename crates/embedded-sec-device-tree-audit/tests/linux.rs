@@ -146,6 +146,57 @@ fn debugfs_tpm_and_parameters_that_need_more() {
 }
 
 #[test]
+fn parameters_that_weaken_a_part() {
+    for (arguments, expected) in [
+        ("init_on_free=0", ("DTA-041", Severity::Low)),
+        ("proc_mem.force_override=always", ("DTA-041", Severity::Low)),
+        ("proc_mem.force_override=x", ("DTA-055", Severity::Medium)),
+        ("iommu.passthrough=1", ("DTA-041", Severity::Medium)),
+        ("iommu.strict=0", ("DTA-041", Severity::Low)),
+        ("iommu=pt", ("DTA-041", Severity::Medium)),
+        ("kvm.nx_huge_pages=off", ("DTA-041", Severity::Low)),
+        ("checkreqprot=1", ("DTA-041", Severity::Medium)),
+        ("nobp=0", ("DTA-041", Severity::Medium)),
+        ("slub_debug", ("DTA-041", Severity::Medium)),
+        ("slab_debug=-", ("DTA-055", Severity::Medium)),
+        ("stack_guard_gap=1", ("DTA-041", Severity::Medium)),
+        ("tsa=user", ("DTA-041", Severity::Low)),
+        ("tsa=off", ("DTA-041", Severity::Medium)),
+        ("spectre-bhi=vmexit", ("DTA-041", Severity::Low)),
+        ("rodata=noalias", ("DTA-041", Severity::Low)),
+        ("loadpin.enforce=0", ("DTA-041", Severity::High)),
+        ("apparmor.enabled=0", ("DTA-041", Severity::High)),
+        ("kgdboc.kgdboc=ttyS0", ("DTA-042", Severity::High)),
+        ("xmon=on", ("DTA-042", Severity::High)),
+        ("module.sig_enforce=0", ("DTA-045", Severity::Info)),
+        ("dm_verity.require_signatures=0", ("DTA-045", Severity::Info)),
+        ("bpf.keyring_unsealed=1", ("DTA-045", Severity::Info)),
+        ("initcall_blacklist=some_init", ("DTA-045", Severity::Info)),
+    ] {
+        let dtb = with_arguments(arguments).dtb();
+        let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+        assert_eq!(found(&report), [expected], "{arguments}");
+    }
+    let good = "init_on_free=1 iommu.passthrough=0 iommu.strict=1 checkreqprot=0 tsa=on \
+                proc_mem.force_override=never module.sig_enforce=1 loadpin.enforce=1";
+    assert_eq!(argument_codes(good), Vec::<&str>::new());
+}
+
+#[test]
+fn quotes_that_are_not_closed() {
+    // `selinux=0` belongs to the note, as in the kernel.
+    let dtb = with_arguments("note=\"a selinux=0").dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(found(&report), [("DTA-056", Severity::Medium)]);
+    assert!(!FindingKind::KernelQuoteOpen.is_unknown());
+
+    assert_eq!(argument_codes("note=\"a\" selinux=0"), ["DTA-041"]);
+    // The third one opens again. A single quote is an ordinary character.
+    assert_eq!(argument_codes("a=\"b\"\"c"), ["DTA-056"]);
+    assert_eq!(argument_codes("a='b"), Vec::<&str>::new());
+}
+
+#[test]
 fn sysrq_is_not_a_debugger() {
     let severity = |arguments: &str, stage| {
         let dtb = with_arguments(arguments).dtb();

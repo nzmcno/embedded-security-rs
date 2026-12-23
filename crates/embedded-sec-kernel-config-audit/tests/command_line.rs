@@ -140,6 +140,60 @@ fn weak_integrity_check_of_the_root_file_system() {
 }
 
 #[test]
+fn parameters_that_weaken_a_part() {
+    for (argument, expected) in [
+        ("init_on_free=0", "low"),
+        ("proc_mem.force_override=always", "low"),
+        ("proc_mem.force_override=x", "medium"),
+        ("iommu.passthrough=1", "medium"),
+        ("iommu.strict=0", "low"),
+        ("iommu=pt", "medium"),
+        ("kvm.nx_huge_pages=off", "low"),
+        ("checkreqprot=1", "medium"),
+        ("nobp=0", "medium"),
+        ("slub_debug", "medium"),
+        ("slab_debug=-", "medium"),
+        ("stack_guard_gap=1", "medium"),
+        ("tsa=user", "low"),
+        ("tsa=off", "medium"),
+        ("spectre-bhi=vmexit", "low"),
+        ("rodata=noalias", "low"),
+        ("loadpin.enforce=0", "high"),
+        ("apparmor.enabled=0", "high"),
+        ("kgdboc.kgdboc=ttyS0", "high"),
+        ("xmon=on", "high"),
+        ("module.sig_enforce=0", "info"),
+        ("dm_verity.require_signatures=0", "info"),
+        ("bpf.keyring_unsealed=1", "info"),
+        ("initcall_blacklist=some_init", "info"),
+    ] {
+        let line = format!("CONFIG_CMDLINE=\"console=null {argument}\"");
+        let expected = format!("{expected} ARG CMDLINE");
+        assert_eq!(changed(&[("CMDLINE", &line)]), [expected], "{argument}");
+    }
+    let line = "CONFIG_CMDLINE=\"console=null init_on_free=1 iommu.passthrough=0 iommu.strict=1 \
+                checkreqprot=0 tsa=on proc_mem.force_override=never module.sig_enforce=1 \
+                loadpin.enforce=1\"";
+    assert!(changed(&[("CMDLINE", line)]).is_empty());
+}
+
+#[test]
+fn quotes_that_are_not_closed() {
+    let line = |list: &str| format!("CONFIG_CMDLINE=\"console=null {list}\"");
+    let open = line("note=\\\"a selinux=0");
+    assert_eq!(changed(&[("CMDLINE", &open)]), ["medium ARG CMDLINE"]);
+    let kind = FindingKind::Argument {
+        name: None,
+        effect: ArgumentEffect::QuoteOpen,
+    };
+    assert!(common::kinds(&with(&[("CMDLINE", &open)]), &Context::new()).contains(&kind));
+    assert!(!kind.is_unknown());
+
+    let closed = line("note=\\\"a\\\" selinux=0");
+    assert_eq!(changed(&[("CMDLINE", &closed)]), ["high ARG CMDLINE"]);
+}
+
+#[test]
 fn sysrq_settings_and_unclear_values() {
     for (argument, expected) in [
         ("sysrq_always_enabled", "medium ARG CMDLINE"),

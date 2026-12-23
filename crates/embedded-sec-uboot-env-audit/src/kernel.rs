@@ -45,6 +45,13 @@ enum When {
     Lists(&'static [&'static str]),
     /// The value is none of these.
     Except(&'static [&'static str]),
+    /// The value is one of the first words. The second words are harmless. Nothing else has a
+    /// documented meaning.
+    Words(&'static [&'static str], &'static [&'static str]),
+    /// The value is a number below this one. Anything but a number has no documented meaning.
+    Below(u32),
+    /// Always, but the documentation does not settle what these values do.
+    Unsettled(&'static [&'static str]),
 }
 
 struct Rule {
@@ -65,6 +72,9 @@ const OFF_WORD: When = When::Starts(&["off"]);
 const HIGH_LOG_LEVELS: &[&str] = &["7", "8", "9", "10", "11", "12", "13", "14", "15"];
 
 const WEAKER: Effect = Effect::ProtectionOff(Severity::Medium);
+/// A part of a protection is off, or one that few devices rely on. `docs/design.md` has the
+/// reasons.
+const SLIGHTLY_WEAKER: Effect = Effect::ProtectionOff(Severity::Low);
 const NO_ACCESS_CONTROL: Effect = Effect::ProtectionOff(Severity::High);
 
 const RULES: &[Rule] = &[
@@ -140,13 +150,50 @@ const RULES: &[Rule] = &[
     // Every function, also if the kernel was built with a stricter default.
     rule("debugfs", When::Starts(&["on"]), WEAKER),
     rule("audit", When::Off, WEAKER),
+    // For s390. No value but 0 is documented, in the list of `mitigations=off`.
+    rule("nobp", When::Words(&["0"], &[]), WEAKER),
+    rule("kvm-intel.vmentry_l1d_flush", When::Words(&["never"], &["cond", "always"]), WEAKER),
+    // A guest can then stop the host, no more than that.
+    rule("kvm.nx_huge_pages", When::Words(&["off"], &["auto", "force"]), SLIGHTLY_WEAKER),
+    // `dev-tools/kasan`: a protection in the mode with hardware tags.
+    rule("kasan", OFF_WORD, WEAKER),
+    rule("init_on_free", When::Off, SLIGHTLY_WEAKER),
+    // In pages. The default is 256.
+    rule("stack_guard_gap", When::Below(256), WEAKER),
+    // Since 6.12. `always` is the default up to 7.0, `ptrace` in 7.4.
+    rule(
+        "proc_mem.force_override",
+        When::Words(&["always"], &["ptrace", "never"]),
+        SLIGHTLY_WEAKER,
+    ),
+    // Works up to 6.1. Later kernels have lost the function.
+    rule("checkreqprot", When::Words(&["1"], &["0"]), WEAKER),
+    // They imply `no_hash_pointers`, says the documentation since 6.18. `-` switches the debugging
+    // off, and nothing is said about the hashing then. `slub_debug` is the old name.
+    rule("slab_debug", When::Unsettled(&["-"]), WEAKER),
+    rule("slub_debug", When::Unsettled(&["-"]), WEAKER),
+    rule("debug_boot_weak_hash", When::Present, SLIGHTLY_WEAKER),
+    // Without the IOMMU, a device reaches all memory. `soft` goes around it with a buffer.
+    rule("iommu", When::Lists(&["off", "pt", "soft"]), WEAKER),
+    rule("iommu.passthrough", When::Words(&["1", "on"], &["0", "off"]), WEAKER),
+    rule("iommu.strict", When::Words(&["0"], &["1"]), SLIGHTLY_WEAKER),
+    rule("intel_iommu", When::Lists(&["off"]), WEAKER),
+    rule("amd_iommu", When::Lists(&["off"]), WEAKER),
+    // Trusted keys: traces with secrets, and no test for a key of zeros.
+    rule("trusted.debug", When::NotOff, WEAKER),
+    rule("trusted.dcp_skip_zk_test", When::NotOff, WEAKER),
     // Access control and integrity.
     // Documented values of the next three: 0 and 1. The default of `enforcing` is 0, permissive.
     rule("selinux", When::Zero, NO_ACCESS_CONTROL),
     rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
     rule("apparmor", When::Zero, NO_ACCESS_CONTROL),
+    // The same as a module parameter, from the project's page about its interfaces.
+    rule("apparmor.enabled", When::Off, NO_ACCESS_CONTROL),
     rule("ipe.enforce", When::Off, NO_ACCESS_CONTROL),
-    rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
+    // `LSM/LoadPin`. `enabled` is the name in 5.10.
+    rule("loadpin.enforce", When::Off, NO_ACCESS_CONTROL),
+    rule("loadpin.enabled", When::Off, NO_ACCESS_CONTROL),
+    rule("loadpin.exclude", When::Except(&[""]), SLIGHTLY_WEAKER),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
     rule("evm", When::Starts(&["fix"]), NO_ACCESS_CONTROL),
     // systemd-veritysetup-generator(8). Without it `roothash=` has no effect.
@@ -154,10 +201,16 @@ const RULES: &[Rule] = &[
     rule("rd.systemd.verity", When::Off, NO_ACCESS_CONTROL),
     // Debugging.
     rule("kgdboc", When::Present, Effect::Debugger),
+    rule("kgdboc.kgdboc", When::Present, Effect::Debugger),
     rule("kgdboc_earlycon", When::Present, Effect::Debugger),
     rule("ekgdboc", When::Present, Effect::Debugger),
     rule("kgdbdbgp", When::Present, Effect::Debugger),
     rule("kgdbwait", When::Present, Effect::Debugger),
+    // The debugger of PowerPC.
+    rule("xmon", When::NotOff, Effect::Debugger),
+    // Memory over FireWire, `core-api/debugging-via-ohci1394`.
+    rule("ohci1394_dma", When::Starts(&["early"]), Effect::Debugger),
+    rule("firewire_ohci.remote_dma", When::NotOff, Effect::Debugger),
     // Every function, whatever `kernel.sysrq` says.
     rule("sysrq_always_enabled", When::Present, Effect::SysRq(Severity::Medium)),
     // Network root.
@@ -169,8 +222,10 @@ const RULES: &[Rule] = &[
     rule("earlycon", When::Present, Effect::Console),
     rule("earlyprintk", When::Present, Effect::Console),
     rule("netconsole", When::Present, Effect::Console),
+    rule("netconsole.netconsole", When::Present, Effect::Console),
     rule("debug", When::Present, Effect::Verbose),
     rule("ignore_loglevel", When::Present, Effect::Verbose),
+    rule("printk.ignore_loglevel", When::NotOff, Effect::Verbose),
     rule("initcall_debug", When::Present, Effect::Verbose),
     rule("loglevel", When::Starts(HIGH_LOG_LEVELS), Effect::Verbose),
     // Judging these needs more than the command line.
@@ -180,8 +235,26 @@ const RULES: &[Rule] = &[
     // User space can add keys. What that means depends on what it does before it closes the
     // keyring.
     rule("dm_verity.keyring_unsealed", When::NotOff, Effect::NotJudged),
+    rule("bpf.keyring_unsealed", When::NotOff, Effect::NotJudged),
     // Documented in 7.0, not in 7.4. The effect depends on the CPU feature that is named.
     rule("clearcpuid", When::Present, Effect::NotJudged),
+    // The effect depends on the function that is named.
+    rule("initcall_blacklist", When::Present, Effect::NotJudged),
+    // Both can only ask for signatures. If the build asks for them, "off" changes nothing.
+    rule("module.sig_enforce", When::Off, Effect::NotJudged),
+    rule("dm_verity.require_signatures", When::Off, Effect::NotJudged),
+];
+
+/// Values that leave a part of the protection on, or let some devices around it. Each is compared
+/// with the parts of a list with commas. The names are in [`RULES`] as well.
+const PARTIAL: [(&str, &[&str]); 6] = [
+    ("spectre_bhi", &["vmexit"]),
+    ("spec_rstack_overflow", &["microcode", "ibpb-vmexit"]),
+    ("tsa", &["user", "vm"]),
+    ("indirect_target_selection", &["vmexit"]),
+    // For arm64.
+    ("rodata", &["noalias"]),
+    ("intel_iommu", &["igfx_off", "tboot_noforce"]),
 ];
 
 const SYSRQ: &str = "sysctl.kernel.sysrq";
@@ -240,12 +313,18 @@ pub(crate) fn judge(name: &[u8], value: ArgValue<'_>) -> Verdict {
     };
     let matches = match (rule.when, value) {
         (When::Present, _) => true,
-        (When::NotOff | When::Except(_), ArgValue::Unknown) => true,
-        (When::NotOff, ArgValue::Missing) => true,
+        (When::NotOff | When::Except(_) | When::Unsettled(_), ArgValue::Unknown) => true,
+        (When::NotOff | When::Unsettled(_), ArgValue::Missing) => true,
         (When::NotOff, ArgValue::Known(value)) => !is_no(value),
-        (When::Off | When::Zero | When::Starts(_) | When::Lists(_), ArgValue::Unknown) => {
-            return Verdict::ValueUnknown;
-        }
+        (
+            When::Off
+            | When::Zero
+            | When::Starts(_)
+            | When::Lists(_)
+            | When::Words(..)
+            | When::Below(_),
+            ArgValue::Unknown,
+        ) => return Verdict::ValueUnknown,
         (_, ArgValue::Missing) => false,
         (When::Off, ArgValue::Known(value)) => is_no(value),
         (When::Zero, ArgValue::Known(value)) => match kernel_number(value) {
@@ -256,18 +335,52 @@ pub(crate) fn judge(name: &[u8], value: ArgValue<'_>) -> Verdict {
         (When::Starts(list), ArgValue::Known(value)) => list
             .iter()
             .any(|start| value.starts_with(start.as_bytes())),
-        (When::Lists(list), ArgValue::Known(value)) => value
-            .split(|&byte| byte == b',')
-            .any(|part| list.iter().any(|word| word.as_bytes() == part)),
-        (When::Except(list), ArgValue::Known(value)) => {
-            !list.iter().any(|allowed| allowed.as_bytes() == value)
+        (When::Lists(list), ArgValue::Known(value)) => has_part(value, list),
+        (When::Except(list), ArgValue::Known(value)) => !is_one_of(value, list),
+        (When::Words(weak, harmless), ArgValue::Known(value)) => {
+            let is_weak = is_one_of(value, weak);
+            if !is_weak && !is_one_of(value, harmless) {
+                return Verdict::ValueUnclear;
+            }
+            is_weak
+        }
+        (When::Below(limit), ArgValue::Known(value)) => match kernel_number(value) {
+            Some(number) => number < limit,
+            None => return Verdict::ValueUnclear,
+        },
+        (When::Unsettled(list), ArgValue::Known(value)) => {
+            if is_one_of(value, list) {
+                return Verdict::ValueUnclear;
+            }
+            true
         }
     };
     if matches {
         Verdict::Match(rule.name, rule.effect)
+    } else if is_partial(rule.name, value) {
+        Verdict::Match(rule.name, SLIGHTLY_WEAKER)
     } else {
         Verdict::Nothing
     }
+}
+
+/// `true` if the value is one of [`PARTIAL`]. `name` is the one of a rule.
+fn is_partial(name: &str, value: ArgValue<'_>) -> bool {
+    let ArgValue::Known(value) = value else {
+        return false;
+    };
+    PARTIAL
+        .iter()
+        .any(|(known, words)| *known == name && has_part(value, words))
+}
+
+fn is_one_of(value: &[u8], words: &[&str]) -> bool {
+    words.iter().any(|word| word.as_bytes() == value)
+}
+
+/// `true` if a list with commas has one of the words.
+fn has_part(value: &[u8], words: &[&str]) -> bool {
+    value.split(|&byte| byte == b',').any(|part| is_one_of(part, words))
 }
 
 fn judge_unit(name: &'static str, value: ArgValue<'_>) -> Verdict {
@@ -558,6 +671,172 @@ mod tests {
         assert_eq!(known("dm-verity.keyring_unsealed", "1"), not_judged(keyring));
         assert_eq!(known(keyring, "0"), Verdict::Nothing);
         assert_eq!(known("clearcpuid", "smap"), not_judged("clearcpuid"));
+    }
+
+    #[test]
+    fn words_that_weaken_and_words_that_do_not() {
+        // Name, weak value, harmless value.
+        for (name, weak, harmless, effect) in [
+            ("kvm-intel.vmentry_l1d_flush", "never", "cond", WEAKER),
+            ("kvm-intel.vmentry_l1d_flush", "never", "always", WEAKER),
+            ("kvm.nx_huge_pages", "off", "auto", SLIGHTLY_WEAKER),
+            ("kvm.nx_huge_pages", "off", "force", SLIGHTLY_WEAKER),
+            ("proc_mem.force_override", "always", "ptrace", SLIGHTLY_WEAKER),
+            ("proc_mem.force_override", "always", "never", SLIGHTLY_WEAKER),
+            ("checkreqprot", "1", "0", WEAKER),
+            ("iommu.passthrough", "1", "0", WEAKER),
+            ("iommu.passthrough", "on", "off", WEAKER),
+            ("iommu.strict", "0", "1", SLIGHTLY_WEAKER),
+        ] {
+            assert_eq!(known(name, weak), Verdict::Match(name, effect), "{name}");
+            assert_eq!(known(name, harmless), Verdict::Nothing, "{name}");
+            for value in ["", "2", "maybe", "offx"] {
+                assert_eq!(known(name, value), Verdict::ValueUnclear, "{name}={value}");
+            }
+            assert_eq!(bare(name), Verdict::Nothing, "{name}");
+            let unknown = judge(name.as_bytes(), ArgValue::Unknown);
+            assert_eq!(unknown, Verdict::ValueUnknown, "{name}");
+        }
+        assert_eq!(known("nobp", "0"), Verdict::Match("nobp", WEAKER));
+        assert_eq!(known("nobp", "1"), Verdict::ValueUnclear);
+    }
+
+    #[test]
+    fn memory_and_its_debugging() {
+        let gap = Verdict::Match("stack_guard_gap", WEAKER);
+        for value in ["0", "255", "0xff"] {
+            assert_eq!(known("stack_guard_gap", value), gap, "{value}");
+        }
+        for value in ["256", "0x100", "1024"] {
+            assert_eq!(known("stack_guard_gap", value), Verdict::Nothing, "{value}");
+        }
+        assert_eq!(known("stack_guard_gap", "1M"), Verdict::ValueUnclear);
+        assert_eq!(judge(b"stack_guard_gap", ArgValue::Unknown), Verdict::ValueUnknown);
+
+        for name in ["slab_debug", "slub_debug"] {
+            let weaker = Verdict::Match(name, WEAKER);
+            assert_eq!(bare(name), weaker);
+            assert_eq!(judge(name.as_bytes(), ArgValue::Unknown), weaker);
+            for value in ["FZ", "", "P,dentry"] {
+                assert_eq!(known(name, value), weaker, "{name}={value}");
+            }
+            assert_eq!(known(name, "-"), Verdict::ValueUnclear);
+        }
+
+        let free = Verdict::Match("init_on_free", SLIGHTLY_WEAKER);
+        assert_eq!(known("init_on_free", "0"), free);
+        assert_eq!(known("init_on_free", "1"), Verdict::Nothing);
+        assert_eq!(known("kasan", "off"), Verdict::Match("kasan", WEAKER));
+        assert_eq!(known("kasan", "on"), Verdict::Nothing);
+        let hash = Verdict::Match("debug_boot_weak_hash", SLIGHTLY_WEAKER);
+        assert_eq!(bare("debug_boot_weak_hash"), hash);
+    }
+
+    #[test]
+    fn iommu_and_trusted_keys() {
+        for value in ["off", "pt", "soft", "force,pt"] {
+            assert_eq!(known("iommu", value), Verdict::Match("iommu", WEAKER), "{value}");
+        }
+        for value in ["force", "nopt", "nobypass", ""] {
+            assert_eq!(known("iommu", value), Verdict::Nothing, "{value}");
+        }
+        for name in ["intel_iommu", "amd_iommu"] {
+            assert_eq!(known(name, "off"), Verdict::Match(name, WEAKER));
+            assert_eq!(known(name, "on"), Verdict::Nothing);
+        }
+        for name in ["trusted.debug", "trusted.dcp_skip_zk_test"] {
+            assert_eq!(known(name, "1"), Verdict::Match(name, WEAKER));
+            assert_eq!(bare(name), Verdict::Match(name, WEAKER));
+            assert_eq!(known(name, "0"), Verdict::Nothing);
+        }
+    }
+
+    #[test]
+    fn a_part_of_a_protection() {
+        for (name, value) in [
+            ("spectre_bhi", "vmexit"),
+            ("spec_rstack_overflow", "microcode"),
+            ("spec_rstack_overflow", "ibpb-vmexit"),
+            ("tsa", "user"),
+            ("tsa", "vm"),
+            ("indirect_target_selection", "vmexit"),
+            ("rodata", "noalias"),
+            ("intel_iommu", "igfx_off"),
+            ("intel_iommu", "on,tboot_noforce"),
+        ] {
+            let expected = Verdict::Match(name, SLIGHTLY_WEAKER);
+            assert_eq!(known(name, value), expected, "{name}={value}");
+        }
+        assert_eq!(known("intel_iommu", "igfx_off,off"), Verdict::Match("intel_iommu", WEAKER));
+        for (name, value) in [
+            ("spectre_bhi", "on"),
+            ("spec_rstack_overflow", "safe-ret"),
+            ("spec_rstack_overflow", "ibpb"),
+            ("tsa", "on"),
+            ("indirect_target_selection", "stuff"),
+            ("rodata", "on"),
+            ("spectre_v2_user", "prctl"),
+            ("l1tf", "flush"),
+        ] {
+            assert_eq!(known(name, value), Verdict::Nothing, "{name}={value}");
+        }
+        for (name, _) in PARTIAL {
+            assert!(RULES.iter().any(|rule| rule.name == name), "{name}");
+        }
+    }
+
+    #[test]
+    fn loadpin_and_requests_for_signatures() {
+        for name in ["loadpin.enforce", "loadpin.enabled"] {
+            assert_eq!(known(name, "0"), Verdict::Match(name, NO_ACCESS_CONTROL));
+            assert_eq!(known(name, "1"), Verdict::Nothing);
+        }
+        let exclude = Verdict::Match("loadpin.exclude", SLIGHTLY_WEAKER);
+        assert_eq!(known("loadpin.exclude", "kernel-module"), exclude);
+        assert_eq!(known("loadpin.exclude", ""), Verdict::Nothing);
+
+        for name in ["module.sig_enforce", "dm_verity.require_signatures"] {
+            assert_eq!(known(name, "0"), Verdict::Match(name, Effect::NotJudged));
+            assert_eq!(known(name, "1"), Verdict::Nothing);
+            assert_eq!(bare(name), Verdict::Nothing);
+        }
+        let keyring = "bpf.keyring_unsealed";
+        assert_eq!(known(keyring, "1"), Verdict::Match(keyring, Effect::NotJudged));
+        assert_eq!(known(keyring, "0"), Verdict::Nothing);
+        let skipped = Verdict::Match("initcall_blacklist", Effect::NotJudged);
+        assert_eq!(known("initcall_blacklist", "some_init"), skipped);
+    }
+
+    #[test]
+    fn names_with_the_module_in_front() {
+        for (short, long, value, effect) in [
+            ("apparmor", "apparmor.enabled", "0", NO_ACCESS_CONTROL),
+            ("kgdboc", "kgdboc.kgdboc", "ttyS0", Effect::Debugger),
+            ("netconsole", "netconsole.netconsole", "@/,@192.0.2.1/", Effect::Console),
+            ("ignore_loglevel", "printk.ignore_loglevel", "1", Effect::Verbose),
+        ] {
+            assert_eq!(known(short, value), Verdict::Match(short, effect));
+            assert_eq!(known(long, value), Verdict::Match(long, effect));
+        }
+        assert_eq!(known("apparmor.enabled", "N"), known("apparmor.enabled", "0"));
+        assert_eq!(known("apparmor.enabled", "Y"), Verdict::Nothing);
+        assert_eq!(known("printk.ignore_loglevel", "0"), Verdict::Nothing);
+    }
+
+    #[test]
+    fn debuggers() {
+        for (name, value) in [
+            ("xmon", "early"),
+            ("xmon", "ro"),
+            ("ohci1394_dma", "early"),
+            ("firewire_ohci.remote_dma", "1"),
+        ] {
+            assert_eq!(known(name, value), Verdict::Match(name, Effect::Debugger), "{name}");
+        }
+        assert_eq!(bare("xmon"), Verdict::Match("xmon", Effect::Debugger));
+        for (name, value) in [("xmon", "off"), ("firewire_ohci.remote_dma", "0")] {
+            assert_eq!(known(name, value), Verdict::Nothing, "{name}");
+        }
     }
 
     #[test]
