@@ -22,6 +22,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6i | Wave 9 gaps (agents 65–69): device-tree-audit, kernel-config-audit, snmpd-config-audit, rauc-config-audit, systemd-unit-audit | PUSHED_UNVERIFIED, reviews 67–69 done, reviews 70 and 71 running |
 | 6j | Wave 10 gaps (agents 70–71): dnsmasq-config-audit, sysctl-config-audit | PUSHED_UNVERIFIED, reviews 72 and 73 running |
 | 6k | Wave 11 gaps (agents 72–73): openvpn-config-audit, fstab-audit | IN PROGRESS |
+| 6l | Wave 12 gap (agent 75): lighttpd-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

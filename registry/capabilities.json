@@ -3604,6 +3604,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "lighttpd-config-audit",
+      "package": "embedded-sec-lighttpd-config-audit",
+      "priority": "P2",
+      "scope": "Audit of a lighttpd.conf text from the owner's device: listeners without TLS, TLS versions and ciphers, authentication and its password file, directory listing, CGI and FastCGI handlers, WebDAV, proxying, status pages, user rights, conditions that switch a protection off for some requests",
+      "source": "wave-12 gap: a crates.io search found linters for nginx but nothing that reads or judges lighttpd.conf; companion to http-policy and tls-policy",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-75",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

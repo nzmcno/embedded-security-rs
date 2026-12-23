@@ -442,3 +442,7 @@ author wrote and ran a small Python helper that turns downloaded HTML into text,
 for crates.io data, in a scratch folder; no project code was run. Open question on severities:
 `sysrq=1` is High here and in uboot-env-audit, at most Medium in kernel-config-audit, where it is
 only the default at boot. It is decided after the maintenance of uboot-env-audit (agent-74).
+
+Wave 12 (claimed 2026-12-23): lighttpd-config-audit (agent-75). A crates.io keyword search found
+linters and a parser for nginx, but nothing that reads or judges `lighttpd.conf`, which many
+embedded devices use for their web interface. Not claimed yet: sudoers, smb.conf, SWUpdate.

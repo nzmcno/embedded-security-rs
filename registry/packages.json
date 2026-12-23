@@ -2236,7 +2236,7 @@
       "files": 33,
       "tests": "41 unit, 60 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 41,
+        "src": 42,
         "tests": 60
       }
     },
@@ -2311,7 +2311,7 @@
       "files": 38,
       "tests": "65 unit, 57 integration (4 property), 1 fuzz target",
       "test_functions": {
-        "src": 65,
+        "src": 68,
         "tests": 57
       },
       "independent_review": {
