@@ -4324,6 +4324,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "bacnet-observation",
+      "package": "embedded-sec-bacnet-observation",
+      "priority": "P2",
+      "scope": "Read-only metadata of BACnet/IP datagrams that the owner captured in the own building network: kind of message, network layer and service, and typed findings against a policy: writes and commands from unexpected senders, restarts and communication control, writes that reach many devices, broadcast distribution and foreign device registrations, routers that appear, floods of discovery",
+      "source": "wave-23 gap: modbus-observation covers Modbus only; the BACnet crates found are stacks, routers, clients and codecs, none was seen that judges observed traffic",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-102",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "knx-observation",
+      "package": "embedded-sec-knx-observation",
+      "priority": "P2",
+      "scope": "Read-only metadata of KNXnet/IP datagrams and cEMI frames that the owner captured in the own building network: discovery, tunnelling and routing, group communication and device management, and typed findings against a policy: programming and memory writes, restarts, writes to protected group addresses, tunnels from unexpected senders, traffic without KNX IP Secure or Data Secure, multicast from other networks",
+      "source": "wave-23 gap: no package of the repository covers KNX; the crates found are clients, device stacks and codecs, none was seen that judges observed traffic",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-103",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
