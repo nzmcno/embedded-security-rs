@@ -2391,17 +2391,27 @@
       "priority": "P2",
       "scope": "Failed-authentication throttling and lockout state machine with caller-persisted state that survives power cycles; no credential handling",
       "source": "wave-4 gap: no package limits online guessing against a device's own login or pairing surface",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/trussed-auth-backend",
+        "https://crates.io/crates/throttle-machines",
+        "https://crates.io/crates/reliakit-ratelimit",
+        "https://crates.io/crates/governor",
+        "https://crates.io/crates/leaky-bucket",
+        "https://crates.io/crates/failsafe",
+        "https://crates.io/crates/latchkey",
+        "https://pages.nist.gov/800-63-4/sp800-63b.html",
+        "https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf"
+      ],
+      "gap": "No crate found combines no_std, growing delays, a count-before-check order that survives power cuts, and a persisted format.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-44",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-auth-throttle",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "843fbbe33cadd69b0e655e56077311496b97057cc87287f2cff1d89599ea3ecd"
     }
   ]
 }

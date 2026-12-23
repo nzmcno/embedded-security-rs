@@ -105,6 +105,20 @@
       }
     },
     {
+      "name": "embedded-sec-auth-throttle",
+      "capability": "auth-throttle",
+      "path": "crates/embedded-sec-auth-throttle",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-auth-throttle",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "843fbbe33cadd69b0e655e56077311496b97057cc87287f2cff1d89599ea3ecd",
+      "files": 26,
+      "tests": "17 unit, 57 integration (incl. log-based reference model and permit-bound property), 5 doc tests, 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-binary-regions",
       "capability": "binary-regions",
       "path": "crates/embedded-sec-binary-regions",
