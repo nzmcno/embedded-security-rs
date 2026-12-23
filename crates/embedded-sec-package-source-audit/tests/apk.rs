@@ -86,6 +86,20 @@ fn configuration() {
         ("allow-untrusted", "0:1 high NO-SIGNATURE-CHECK"),
         ("allow-untrusted=yes", "0:1 high NO-SIGNATURE-CHECK"),
         ("allow-untrusted=no", "0:1 medium VALUE-UNCLEAR"),
+        // The manual describes no value, so another one does not switch it off.
+        (
+            "allow-untrusted=true",
+            "0:1 medium VALUE-UNCLEAR, 0:1 high NO-SIGNATURE-CHECK",
+        ),
+        (
+            "allow-untrusted 0",
+            "0:1 medium VALUE-UNCLEAR, 0:1 high NO-SIGNATURE-CHECK",
+        ),
+        (
+            "no-check-certificate=1",
+            "0:1 medium VALUE-UNCLEAR, 0:1 low CERTIFICATE",
+        ),
+        ("no-check-certificate=no", "0:1 medium VALUE-UNCLEAR"),
         ("allow_untrusted", "0:1 medium OPTION-MISSPELT"),
         (
             "--allow-untrusted",

@@ -138,7 +138,9 @@ proptest! {
     #[test]
     fn spelling_does_not_matter(
         name in prop::sample::select(vec!["Trusted", "trusted", "TRUSTED"]),
-        value in prop::sample::select(vec!["yes", "Yes", "true", "1", "on", "with", "enable"]),
+        value in prop::sample::select(vec![
+            "yes", "Yes", "true", "1", "on", "with", "enable", "\"yes\"", "'True'",
+        ]),
         blank in prop::sample::select(vec!["", " ", "\t", "\n "]),
     ) {
         let text = format!(

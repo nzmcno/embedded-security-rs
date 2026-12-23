@@ -94,8 +94,10 @@ lines were seen by accident: the start of a patch to opkg in a mail of the OpenW
 entries of the option table of opkg that a web search quoted, and small changes to packaging
 files of OpenWrt and to a Python file of OpenEmbedded next to commit messages. One name
 rests on them: `no_check_certificate` as an option in the file. The commit message has only
-the argument. `force_signature` was found in no source that was read; it is judged by its
-name.
+the argument. For `force_signature` there is the message of an OpenWrt commit of 2015, which
+says that the command line can switch off the check of signatures; the name is not in it.
+Both are judged as if they worked in the file, except for the Yocto variant, whose manuals
+have neither.
 
 ## Facts
 
@@ -109,11 +111,15 @@ name.
 - `check_pkg_signature` (Yocto only) covers each package.
 - **OpenWrt: a switch counts if it is present.** `option check_signature 0` does not switch
   the check off, says the message of the commit that dropped the `1` from the default file.
-  The manual of the Yocto variant writes `1` and gives 0 as default.
+  It calls this a switch without an argument. So `option force_checksum 0` accepts wrong
+  checksums. The manual of the Yocto variant writes `1` and gives 0 as default.
+- OpenWrt can take another script for the check of signatures, since 2020. The message of the
+  commit does not name the option.
 - `signature_type` (Yocto): `gpg` or `gpg-asc`. `openssl` was removed after 0.4.5. OpenWrt
   uses usign and has no such option in what was read.
 - One feed without check. Yocto, since 0.3.4: `src/gz NAME URL [trusted=yes]`. For OpenWrt a
-  patch proposed `src/gz/trusted`; whether it was accepted is not known.
+  patch proposed `src/gz/trusted` in 2020. No message of a commit up to the end of 2025
+  mentions it, so it was probably not accepted.
 - Certificates: `ssl_dont_verify_peer` (Yocto, curl), `no_check_certificate` (OpenWrt; the
   commit names the argument `--no-check-certificate`).
 - `force_checksum`: "don't fail on checksum mismatches". The manual writes it with a hyphen.
@@ -139,10 +145,14 @@ name.
 - `AllowUnauthenticated` skips the question before a package without a check is installed.
   `Acquire::AllowInsecureRepositories` turns the refusal of such lists into a warning. Up to
   Debian 9 `apt-get` only warned anyway.
+- aptitude has `Aptitude::CmdLine::Ignore-Trust-Violations` for the same purpose, and
+  `DSelect::Options` holds arguments for `apt-get`.
+- `RootDir` goes in front of all paths, also absolute ones. `Dir` only in front of relative ones.
 
 ### apk
 
-- Signatures are always checked, except with `--allow-untrusted`.
+- Signatures are always checked, except with `--allow-untrusted`. The manual describes no value
+  for this option.
 - **Since apk-tools 3 there is a file for this:** `/etc/apk/config`, or `/lib/apk/config` if
   the first does not exist, holds long options, one for each line. So `allow-untrusted` and
   `no-check-certificate` can be set for every call.
@@ -157,7 +167,8 @@ name.
 - Values for yes and no in apt: `yes true with on enable 1` and `no false without off disable
   0`. The manual uses only yes, no, true and false. The task gave the list; a mail of a
   Debian list confirms a part.
-- Whether `Yes` counts like `yes` in apt. Here it does if it lowers a protection.
+- Whether `Yes`, and `"yes"` in a source, count like `yes` in apt. Here they do if they lower a
+  protection.
 - The effect of a field that appears twice in a stanza. Every one is judged.
 - NUL bytes, single carriage returns, byte order marks, lines with only blanks.
 

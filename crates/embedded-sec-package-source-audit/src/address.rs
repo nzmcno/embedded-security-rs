@@ -245,6 +245,7 @@ pub(crate) struct Sources {
     is_full: bool,
     worst: Option<Severity>,
     has_unchecked_tls: bool,
+    has_disc: bool,
 }
 
 impl Sources {
@@ -254,6 +255,7 @@ impl Sources {
             is_full: false,
             worst: None,
             has_unchecked_tls: false,
+            has_disc: false,
         }
     }
 
@@ -270,6 +272,15 @@ impl Sources {
     pub(crate) fn note(&mut self, exposure: Severity, is_unchecked_tls: bool) {
         self.worst = self.worst.max(Some(exposure));
         self.has_unchecked_tls |= is_unchecked_tls;
+    }
+
+    /// Whether a source is a disc.
+    pub(crate) const fn has_disc(&self) -> bool {
+        self.has_disc
+    }
+
+    pub(crate) fn note_disc(&mut self, address: &Address<'_>) {
+        self.has_disc |= matches!(address.way, Way::Disc);
     }
 
     /// Notes which source it is, and reports if it was seen with another check.

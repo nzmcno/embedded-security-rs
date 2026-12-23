@@ -84,13 +84,27 @@ impl Apk {
     fn option(&mut self, name: &[u8], value: Option<&[u8]>, line: u32, report: &mut Report<'_>) {
         let path = value.unwrap_or_default();
         match (name, value) {
-            // The manual gives no value; `yes` is taken at its word.
-            (b"allow-untrusted", None | Some(b"yes")) => self.untrusted = Some(report.place(line)),
+            // The manual gives no value for the first, and with `no-` none is needed. Only
+            // `no` can mean that they are off; every other value counts as on.
+            (b"allow-untrusted" | b"no-check-certificate", Some(b"no")) => {
+                report.add(line, Severity::Medium, FindingKind::ValueUnclear);
+            }
+            (b"allow-untrusted" | b"no-check-certificate", _) => {
+                if value.is_some_and(|value| value != b"yes") {
+                    report.add(line, Severity::Medium, FindingKind::ValueUnclear);
+                }
+                let place = Some(report.place(line));
+                if name == b"allow-untrusted" {
+                    self.untrusted = place;
+                } else {
+                    self.certificate_off = place;
+                }
+            }
             (b"check-certificate", None | Some(b"yes")) => {}
-            (b"no-check-certificate", None) | (b"check-certificate", Some(b"no")) => {
+            (b"check-certificate", Some(b"no")) => {
                 self.certificate_off = Some(report.place(line));
             }
-            (b"allow-untrusted" | b"check-certificate" | b"no-check-certificate", Some(_)) => {
+            (b"check-certificate", Some(_)) => {
                 report.add(line, Severity::Medium, FindingKind::ValueUnclear);
             }
             (b"keys-dir", _) => {

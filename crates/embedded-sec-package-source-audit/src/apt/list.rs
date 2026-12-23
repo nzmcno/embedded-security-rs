@@ -64,6 +64,7 @@ fn judge(
     address.judge_way(line, report);
     let exposure = address.exposure();
     sources.note(exposure, entry.is_trusted() && address.is_tls());
+    sources.note_disc(&address);
     entry.finish(line, exposure, is_unasked, sources, report);
     is_readable && entry.is_complete()
 }

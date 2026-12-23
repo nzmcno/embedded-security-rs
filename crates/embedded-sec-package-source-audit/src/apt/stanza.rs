@@ -91,6 +91,7 @@ fn judge(
                     address.judge_way(number, report);
                     exposure = exposure.max(Some(address.exposure()));
                     has_tls |= address.is_tls();
+                    sources.note_disc(&address);
                 }
             }
         } else if is("Suites") {

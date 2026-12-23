@@ -17,6 +17,15 @@ fn switches() {
             "0:1 high UNAUTHENTICATED",
         ),
         ("APT::Get::Force-Yes \"1\";", "0:1 high UNAUTHENTICATED"),
+        (
+            "Aptitude::CmdLine::Ignore-Trust-Violations \"true\";",
+            "0:1 high UNAUTHENTICATED",
+        ),
+        (
+            "DSelect::Options \"-f --allow-unauthenticated\";",
+            "0:1 high UNAUTHENTICATED",
+        ),
+        ("DSelect::Options \"-f\";", ""),
         ("APT::Get::AllowUnauthenticated \"false\";", ""),
         (
             "APT::Get::AllowUnauthenticated \"maybe\";",
@@ -120,6 +129,51 @@ fn sources_decide_how_serious_it_is() {
             "deb [signed-by=/k.gpg allow-insecure=yes] https://example.org/a ./"
         ),
         ["1:1 high INSECURE-ALLOWED", "0:1 high UNAUTHENTICATED"]
+    );
+}
+
+#[test]
+fn a_disc_that_is_trusted() {
+    assert_eq!(
+        check_with(
+            "APT::Authentication::TrustCDROM \"true\";",
+            "deb [signed-by=/k.gpg] cdrom:[Disc 1]/ s m"
+        ),
+        ["1:1 info LOCAL-SOURCE", "0:1 medium DISC-TRUSTED"]
+    );
+}
+
+#[test]
+fn for_one_program_or_host() {
+    let insecure = "Binary::apt::Acquire::AllowInsecureRepositories \"true\";";
+    let host = "Acquire::https::example.org::Verify-Peer \"false\";";
+    let program = "Binary::apt::Acquire::https::Verify-Peer \"false\";";
+    let unasked = "\nAPT::Get::AllowUnauthenticated \"true\";";
+    assert_eq!(check_apt_conf(insecure), ["0:1 medium INSECURE-ALLOWED"]);
+    assert_eq!(check_apt_conf(program), ["0:1 low CERTIFICATE"]);
+    assert_eq!(
+        check_apt_conf("Binary::apt::Acquire::Check-Date \"maybe\";"),
+        ["0:1 medium VALUE-UNCLEAR"]
+    );
+    // As serious as the same setting for all of them.
+    assert_eq!(
+        check_apt_conf(&format!("{insecure}{unasked}")),
+        ["0:1 high INSECURE-ALLOWED", "0:2 high UNAUTHENTICATED"]
+    );
+    assert_eq!(
+        check_apt_conf(&format!("{program}{unasked}")),
+        ["0:1 high CERTIFICATE", "0:2 high UNAUTHENTICATED"]
+    );
+    assert_eq!(
+        check_with(host, "deb [trusted=yes] https://example.org/a ./"),
+        ["1:1 high SOURCE-TRUSTED", "0:1 high CERTIFICATE"]
+    );
+    assert_eq!(
+        check_with(
+            "Binary::apt::APT::Get::AllowUnauthenticated \"true\";",
+            "deb [signed-by=/k.gpg] file:/srv/a ./"
+        ),
+        ["1:1 info LOCAL-SOURCE", "0:1 low UNAUTHENTICATED"]
     );
 }
 
@@ -234,6 +288,20 @@ fn other_options() {
         ),
         ("Dir \"/\";", ""),
         ("Dir \"/srv\";", "0:1 low PLACES-CHANGED"),
+        ("RootDir \"/\";", ""),
+        (
+            "RootDir \"/tmp/own\";",
+            "0:1 low PLACES-CHANGED, 0:1 high WRITABLE-PLACE",
+        ),
+        ("Dir::Bin::Methods \"/opt/own\";", "0:1 medium VERIFIER-CHANGED"),
+        (
+            "APT::Key::Assert-Pubkey-Algo \">=rsa1024\";",
+            "0:1 low VERIFIER-CHANGED",
+        ),
+        (
+            "Acquire::https::example.org::SSLKey \"/home/own/a.pem\";",
+            "0:1 low USER-PLACE",
+        ),
         ("Dir::Cache \"/tmp/cache\";", "0:1 medium WRITABLE-PLACE"),
         ("Dir::Cache::pkgcache \"\";", ""),
         (

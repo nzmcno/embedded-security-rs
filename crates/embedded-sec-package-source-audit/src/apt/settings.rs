@@ -16,11 +16,22 @@ struct Switch {
     kind: FindingKind,
 }
 
+impl Switch {
+    fn state(&self, is_item: bool, value: &[u8]) -> State {
+        if is_item {
+            // A switch is no list.
+            State::Unclear
+        } else {
+            state(value, self.weak)
+        }
+    }
+}
+
 const fn switch(path: &'static [&'static str], weak: bool, kind: FindingKind) -> Switch {
     Switch { path, weak, kind }
 }
 
-const COUNT: usize = 11;
+const COUNT: usize = 12;
 
 static SWITCHES: [Switch; COUNT] = [
     switch(
@@ -31,6 +42,12 @@ static SWITCHES: [Switch; COUNT] = [
     // An old option that includes the first one.
     switch(
         &["APT", "Get", "Force-Yes"],
+        true,
+        FindingKind::UnauthenticatedAllowed,
+    ),
+    // The same for aptitude, says its manual.
+    switch(
+        &["Aptitude", "CmdLine", "Ignore-Trust-Violations"],
         true,
         FindingKind::UnauthenticatedAllowed,
     ),
@@ -102,7 +119,7 @@ struct Setting {
 /// The values that count in the end.
 pub(super) struct Settings {
     values: [Option<Setting>; COUNT],
-    /// Allowed for one program, below `Binary::`.
+    /// Allowed for one program: below `Binary::`, or as an argument of `DSelect`.
     is_unauthenticated_for_one: bool,
 }
 
@@ -139,13 +156,16 @@ impl Settings {
                 is_item,
                 value,
                 line,
-            } => match path {
-                // These count only for one program, and for it more than others.
-                [binary, _, path @ ..] if is(binary, "Binary") => {
-                    self.value(path, is_item, value, true, line, report);
+            } => {
+                if is_unauthenticated_for_one(path, is_item, value) {
+                    self.is_unauthenticated_for_one = true;
                 }
-                _ => self.value(path, is_item, value, false, line, report),
-            },
+                let (path, is_scoped) = without_scope(path);
+                // Those for one program or host are judged after the sources.
+                if scoped_switch(path, is_scoped).is_none() {
+                    self.value(path, is_item, value, line, report);
+                }
+            }
             Event::Clear { name, line } => self.clear(name, line, report),
             Event::Include { line } => {
                 report.add(line, Severity::Medium, FindingKind::IncludeNotFollowed);
@@ -162,7 +182,6 @@ impl Settings {
         path: &[&[u8]],
         is_item: bool,
         value: &[u8],
-        is_scoped: bool,
         line: u32,
         report: &mut Report<'_>,
     ) {
@@ -171,24 +190,48 @@ impl Settings {
             .zip(&mut self.values)
             .find(|(switch, _)| is_path(path, switch.path));
         if let Some((switch, slot)) = found {
-            let state = if is_item {
-                // A switch is no list.
-                State::Unclear
-            } else {
-                state(value, switch.weak)
-            };
-            if is_scoped {
-                self.is_unauthenticated_for_one |= state == State::Weak
-                    && switch.kind == FindingKind::UnauthenticatedAllowed;
-                judge_scoped(switch, state, line, report);
-                return;
-            }
+            let state = switch.state(is_item, value);
             let place = report.place(line);
             replace(slot, Some(Setting { state, place }), place, report);
-        } else if let Some(switch) = host_switch(path) {
-            judge_scoped(switch, state(value, switch.weak), line, report);
         } else {
             judge_other(path, value, line, report);
+        }
+    }
+
+    /// Judges a switch that counts for one program or host, where it stands. Later
+    /// settings are not compared.
+    pub(super) fn judge_scoped(
+        &self,
+        event: Event<'_, '_>,
+        sources: &Sources,
+        is_complete: bool,
+        report: &mut Report<'_>,
+    ) {
+        let Event::Value {
+            path,
+            is_item,
+            value,
+            line,
+        } = event
+        else {
+            return;
+        };
+        if is_argument_for_unauthenticated(path, value) {
+            let kind = FindingKind::UnauthenticatedAllowed;
+            report.add(line, self.severity(kind, sources, is_complete), kind);
+            return;
+        }
+        let (path, is_scoped) = without_scope(path);
+        let Some(switch) = scoped_switch(path, is_scoped) else {
+            return;
+        };
+        match switch.state(is_item, value) {
+            State::Safe => {}
+            State::Unclear => report.add(line, Severity::Medium, FindingKind::ValueUnclear),
+            State::Weak => {
+                let severity = self.severity(switch.kind, sources, is_complete);
+                report.add(line, severity, switch.kind);
+            }
         }
     }
 
@@ -210,26 +253,31 @@ impl Settings {
         }
     }
 
+    /// How serious a weak switch is with these sources.
+    fn severity(&self, kind: FindingKind, sources: &Sources, is_complete: bool) -> Severity {
+        let is_unasked = self.is_unauthenticated_allowed();
+        let most = match kind {
+            FindingKind::UnauthenticatedAllowed => Severity::High,
+            // apt still asks before it installs something.
+            FindingKind::InsecureAllowed if is_unasked => Severity::High,
+            FindingKind::CertificateNotChecked if is_unasked || sources.has_unchecked_tls() => {
+                Severity::High
+            }
+            FindingKind::InsecureAllowed
+            | FindingKind::WeakAllowed
+            | FindingKind::DowngradeAllowed => Severity::Medium,
+            // As serious as `trusted=yes` for a disc.
+            FindingKind::DiscTrusted if sources.has_disc() => Severity::Medium,
+            _ => Severity::Low,
+        };
+        sources.limit(most, is_complete)
+    }
+
     /// Reports what counts in the end.
     pub(super) fn finish(&self, sources: &Sources, is_complete: bool, report: &mut Report<'_>) {
-        let is_unasked = self.is_unauthenticated_allowed();
-        let high = sources.limit(Severity::High, is_complete);
         for (switch, place) in self.weak() {
-            let most = match switch.kind {
-                FindingKind::UnauthenticatedAllowed => Severity::High,
-                // apt still asks before it installs something.
-                FindingKind::InsecureAllowed if is_unasked => Severity::High,
-                FindingKind::CertificateNotChecked
-                    if is_unasked || sources.has_unchecked_tls() =>
-                {
-                    Severity::High
-                }
-                FindingKind::InsecureAllowed
-                | FindingKind::WeakAllowed
-                | FindingKind::DowngradeAllowed => Severity::Medium,
-                _ => Severity::Low,
-            };
-            report.add_at(place, most.min(high), switch.kind, None);
+            let severity = self.severity(switch.kind, sources, is_complete);
+            report.add_at(place, severity, switch.kind, None);
         }
         for setting in self.values.iter().flatten() {
             if setting.state == State::Unclear {
@@ -242,6 +290,46 @@ impl Settings {
             }
         }
     }
+}
+
+/// The name without `Binary::NAME` in front, and whether that was there. Such a setting
+/// counts for one program, and for it more than others.
+fn without_scope<'e, 'a>(path: &'e [&'a [u8]]) -> (&'e [&'a [u8]], bool) {
+    match path {
+        [binary, _, rest @ ..] if is(binary, "Binary") => (rest, true),
+        _ => (path, false),
+    }
+}
+
+/// The switch that this name sets for one program or host.
+fn scoped_switch(path: &[&[u8]], is_scoped: bool) -> Option<&'static Switch> {
+    if is_scoped {
+        let found = SWITCHES.iter().find(|switch| is_path(path, switch.path));
+        if found.is_some() {
+            return found;
+        }
+    }
+    host_switch(path)
+}
+
+/// Whether this lets one program install packages without a signature.
+fn is_unauthenticated_for_one(path: &[&[u8]], is_item: bool, value: &[u8]) -> bool {
+    let (inner, is_scoped) = without_scope(path);
+    let is_weak = scoped_switch(inner, is_scoped).is_some_and(|switch| {
+        switch.kind == FindingKind::UnauthenticatedAllowed
+            && switch.state(is_item, value) == State::Weak
+    });
+    is_weak || is_argument_for_unauthenticated(path, value)
+}
+
+/// `DSelect::Options` and `DSelect::UpdateOptions` hold arguments for `apt-get`.
+fn is_argument_for_unauthenticated(path: &[&[u8]], value: &[u8]) -> bool {
+    let is_arguments = starts(path, &["DSelect"])
+        && path
+            .get(1)
+            .is_some_and(|name| is_one_of(name, &["Options", "UpdateOptions"]));
+    is_arguments
+        && words(value).any(|word| word == b"--allow-unauthenticated" || word == b"--force-yes")
 }
 
 /// `Acquire::https::HOST::Verify-Peer` and `Verify-Host` count for one server.
@@ -279,29 +367,17 @@ fn replace(
     *slot = new;
 }
 
-/// A switch that counts for one program or host. Later settings are not compared.
-fn judge_scoped(switch: &Switch, state: State, line: u32, report: &mut Report<'_>) {
-    let (severity, kind) = match (state, switch.kind) {
-        (State::Safe, _) => return,
-        (State::Unclear, _) => (Severity::Medium, FindingKind::ValueUnclear),
-        (State::Weak, FindingKind::UnauthenticatedAllowed) => (Severity::High, switch.kind),
-        (
-            State::Weak,
-            FindingKind::InsecureAllowed
-            | FindingKind::WeakAllowed
-            | FindingKind::DowngradeAllowed,
-        ) => (Severity::Medium, switch.kind),
-        (State::Weak, _) => (Severity::Low, switch.kind),
-    };
-    report.add(line, severity, kind);
-}
-
 fn judge_other(path: &[&[u8]], value: &[u8], line: u32, report: &mut Report<'_>) {
     let [area, rest @ ..] = path else {
         return;
     };
     if is(area, "Dir") {
         judge_place(rest, value, line, report);
+        return;
+    }
+    // Goes in front of all paths, also absolute ones.
+    if is_path(path, &["RootDir"]) {
+        judge_place(&[], value, line, report);
         return;
     }
     if is_hook(path) {
@@ -328,6 +404,9 @@ fn judge_other(path: &[&[u8]], value: &[u8], line: u32, report: &mut Report<'_>)
     } else if is_path(path, &["APT", "Key", "gpgvcommand"]) {
         report.add(line, Severity::Medium, FindingKind::VerifierChanged);
         place::judge(value, line, Severity::High, report);
+    } else if is_path(path, &["APT", "Key", "Assert-Pubkey-Algo"]) {
+        // Which kinds of keys count. The value is not judged.
+        report.add(line, Severity::Low, FindingKind::VerifierChanged);
     } else if is_path(path, &["APT", "Sandbox", "User"]) {
         if value == b"root" || value == b"0" {
             report.add(line, Severity::Low, FindingKind::DownloadAsRoot);
@@ -382,9 +461,10 @@ fn judge_place(rest: &[&[u8]], value: &[u8], line: u32, report: &mut Report<'_>)
         return;
     }
     if is(area, "Bin") {
+        // One of the methods in the directory `methods` checks signatures.
         let is_verifier = rest
             .get(1)
-            .is_some_and(|name| is_one_of(name, &["gpg", "gpgv", "sqv", "apt-key"]));
+            .is_some_and(|name| is_one_of(name, &["gpg", "gpgv", "sqv", "apt-key", "methods"]));
         if is_verifier {
             report.add(line, Severity::Medium, FindingKind::VerifierChanged);
         }
@@ -418,10 +498,11 @@ fn judge_acquire(rest: &[&[u8]], value: &[u8], line: u32, report: &mut Report<'_
         }
         _ => {}
     }
-    let is_authority = rest
-        .last()
-        .is_some_and(|name| is_one_of(name, &["CAInfo", "CAPath", "CRLFile"]));
-    if is_authority {
+    // Certificates and the own key.
+    let is_file = rest.last().is_some_and(|name| {
+        is_one_of(name, &["CAInfo", "CAPath", "CRLFile", "SSLCert", "SSLKey"])
+    });
+    if is_file {
         place::judge(value, line, Severity::Medium, report);
     }
 }

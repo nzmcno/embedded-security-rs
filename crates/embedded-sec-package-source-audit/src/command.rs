@@ -4,11 +4,20 @@ use crate::finding::{FindingKind, Report, Severity};
 use crate::place::{spot, Spot};
 use crate::text::words;
 
-/// Words before the name of a program.
-const BEFORE: [&[u8]; 17] = [
+/// Words of the shell before the name of a program.
+const BEFORE: [&[u8]; 12] = [
     b"if", b"then", b"elif", b"else", b"while", b"until", b"do", b"!", b"{", b"exec", b"command",
-    b"env", b"nice", b"nohup", b"sudo", b"time", b"eval",
+    b"eval",
 ];
+
+/// Programs that start the program named after them.
+const STARTERS: [&[u8]; 12] = [
+    b"env", b"nice", b"nohup", b"sudo", b"doas", b"time", b"timeout", b"ionice", b"chrt",
+    b"setsid", b"stdbuf", b"xargs",
+];
+
+/// Options of those with a value that is no number.
+const WITH_VALUE: [&[u8]; 6] = [b"-u", b"-g", b"-s", b"-k", b"--user", b"--group"];
 
 /// Programs that run the file named after them.
 const RUNNERS: [&[u8]; 13] = [
@@ -20,14 +29,22 @@ const RUNNERS: [&[u8]; 13] = [
 pub(crate) fn judge(command: &[u8], line: u32, report: &mut Report<'_>) {
     let mut worst = Spot::Usual;
     for part in command.split(|byte| b";&|()`\"'".contains(byte)) {
-        // Whether the next word can be a program or a script.
-        let mut is_program = true;
+        // Whether a program that starts others came before.
+        let mut is_started = false;
+        let mut is_value = false;
         for word in words(part) {
-            if !is_program {
-                break;
+            let is_path = word.starts_with(b"/");
+            if core::mem::take(&mut is_value) && !is_path {
+                continue;
             }
-            let is_assignment = !word.starts_with(b"/") && word.contains(&b'=');
-            if BEFORE.contains(&word) || is_assignment || word.starts_with(b"-") {
+            if word.starts_with(b"-") {
+                is_value = is_started && WITH_VALUE.contains(&word);
+                continue;
+            }
+            // A priority or a time, such as `10` or `5s`.
+            let is_number = is_started && word.first().is_some_and(u8::is_ascii_digit);
+            let is_assignment = !is_path && word.contains(&b'=');
+            if BEFORE.contains(&word) || is_assignment || is_number {
                 continue;
             }
             let place = spot(word);
@@ -35,7 +52,12 @@ pub(crate) fn judge(command: &[u8], line: u32, report: &mut Report<'_>) {
                 worst = place;
             }
             let base = word.rsplit(|byte| *byte == b'/').next().unwrap_or(word);
-            is_program = RUNNERS.contains(&base);
+            if STARTERS.contains(&base) {
+                is_started = true;
+            } else if !RUNNERS.contains(&base) {
+                // What follows are arguments.
+                break;
+            }
         }
     }
     match worst {
@@ -63,6 +85,13 @@ mod tests {
             ("python3 /home/a/b.py", "PKG-USER-PLACE"),
             ("touch /tmp/a", "PKG-HOOK"),
             ("", "PKG-HOOK"),
+            // Programs that start others.
+            ("/usr/bin/env A=1 /tmp/a", "PKG-WRITABLE-PLACE"),
+            ("nice -n 5 /tmp/a", "PKG-WRITABLE-PLACE"),
+            ("timeout -k 5s 10 ionice -c 3 sh /tmp/a", "PKG-WRITABLE-PLACE"),
+            ("/usr/bin/sudo -u own /tmp/a", "PKG-WRITABLE-PLACE"),
+            ("sudo -n touch /tmp/a", "PKG-HOOK"),
+            ("timeout 10 touch /tmp/a", "PKG-HOOK"),
         ] {
             let mut code = "";
             let mut sink = |finding: Finding| code = finding.kind.code();

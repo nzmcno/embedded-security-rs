@@ -1,5 +1,7 @@
 //! Names that resemble known ones, and values for yes and no.
 
+use crate::text::unquote;
+
 /// Longest name that is compared.
 const MAX_NAME: usize = 40;
 /// Shorter names resemble too many others.
@@ -70,11 +72,12 @@ const NO: [&[u8]; 6] = [b"no", b"false", b"without", b"off", b"disable", b"0"];
 
 /// Judges a value of apt. `weak` is the answer that lowers a protection.
 ///
-/// In capital letters only the weak answer counts, because the manual does not say
-/// whether case matters.
+/// In capital letters or quotation marks only the weak answer counts, because the manual
+/// does not say whether these matter.
 pub(crate) fn state(value: &[u8], weak: bool) -> State {
     let (weak_words, safe_words) = if weak { (YES, NO) } else { (NO, YES) };
-    if weak_words.iter().any(|word| value.eq_ignore_ascii_case(word)) {
+    let plain = unquote(value);
+    if weak_words.iter().any(|word| plain.eq_ignore_ascii_case(word)) {
         State::Weak
     } else if safe_words.contains(&value) {
         State::Safe
@@ -121,6 +124,8 @@ mod tests {
             ("0", false, State::Weak),
             ("TRUE", false, State::Unclear),
             ("enable", false, State::Safe),
+            ("\"yes\"", true, State::Weak),
+            ("'no'", true, State::Unclear),
             ("", true, State::Unclear),
             ("ja", true, State::Unclear),
         ] {

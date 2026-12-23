@@ -6,9 +6,9 @@ use common::check_one;
 use embedded_sec_package_source_audit::Format::{AptList, AptSources};
 
 /// Lines around a key, divided so that tools do not take them for a real one.
-const BEGIN: &str = concat!("-----BEGIN PGP ", "PUBLIC KEY BLOCK-----");
-const END: &str = concat!("-----END PGP ", "PUBLIC KEY BLOCK-----");
-const BEGIN_PRIVATE: &str = concat!("-----BEGIN PGP ", "PRIVATE KEY BLOCK-----");
+const BEGIN: &str = concat!("-----BEGIN ", "PGP PUBLIC KEY BLOCK-----");
+const END: &str = concat!("-----END ", "PGP PUBLIC KEY BLOCK-----");
+const BEGIN_PRIVATE: &str = concat!("-----BEGIN ", "PGP PRIVATE KEY BLOCK-----");
 
 #[test]
 fn options_in_one_line() {
@@ -19,6 +19,8 @@ fn options_in_one_line() {
         ("trusted=yes", "0:1 high SOURCE-TRUSTED"),
         ("trusted=Yes", "0:1 high SOURCE-TRUSTED"),
         ("trusted=enable", "0:1 high SOURCE-TRUSTED"),
+        ("trusted=\"yes\"", "0:1 high SOURCE-TRUSTED"),
+        ("trusted='no'", "0:1 medium VALUE-UNCLEAR"),
         ("trusted=no", ""),
         ("trusted=maybe", "0:1 medium VALUE-UNCLEAR"),
         ("Trusted=yes", "0:1 medium OPTION-MISSPELT"),
@@ -74,6 +76,10 @@ fn addresses_and_places() {
         (
             "deb [trusted=yes] http://example.org/a ./",
             "0:1 low PLAIN-TRANSPORT, 0:1 high SOURCE-TRUSTED",
+        ),
+        (
+            "deb [trusted=yes] \"https://example.org/a\" ./",
+            "0:1 medium LINE-BROKEN, 0:1 high SOURCE-TRUSTED",
         ),
         (
             "deb [trusted=yes] file:/srv/a ./",
@@ -172,6 +178,8 @@ fn fields() {
         ("Trusted: no\n yes", "0:7 high SOURCE-TRUSTED"),
         ("Trusted: no\nTrusted: yes", "0:7 high SOURCE-TRUSTED"),
         ("Trusted: maybe", "0:6 medium VALUE-UNCLEAR"),
+        ("Trusted: \"yes\"", "0:6 high SOURCE-TRUSTED"),
+        ("Enabled: \"no\"", "0:6 low VALUE-UNCLEAR"),
         ("# Trusted: yes", ""),
         ("Allow-Insecure: yes", "0:6 medium INSECURE-ALLOWED"),
         ("Check-Valid-Until: no", "0:6 low EXPIRY"),

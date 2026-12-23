@@ -5,7 +5,7 @@ use crate::finding::{FindingKind, Place, Report, Severity};
 use crate::input::{Files, Format, OpkgVariant};
 use crate::names::{resembles, state, State};
 use crate::place;
-use crate::text::{split_word, trim, unquote, Lines};
+use crate::text::{contains, split_word, trim, unquote, Lines};
 
 /// Options that decide about a check.
 const DECISIVE: [&str; 9] = [
@@ -21,7 +21,7 @@ const DECISIVE: [&str; 9] = [
 ];
 
 /// Other options of the manual. They are not judged.
-const OTHER: [&str; 30] = [
+const OTHER: [&str; 31] = [
     "autoremove",
     "cache_local_files",
     "combine",
@@ -32,6 +32,8 @@ const OTHER: [&str; 30] = [
     "download_only",
     "follow_location",
     "ftp_explicit_ssl",
+    // Only in the opkg of OpenWrt.
+    "http_timeout",
     "ignore_maintainer",
     "ignore_uid",
     "no_install_recommends",
@@ -77,12 +79,15 @@ struct Opkg {
     /// Stays empty unless the variant is that of Yocto.
     package: Switch,
     certificate_off: Option<Place>,
+    /// A wrong signature or checksum is accepted, so a signed list protects nothing.
+    is_forced: bool,
 }
 
 impl Opkg {
-    /// Whether signatures of lists or of packages are certainly checked.
+    /// Whether signatures of lists or of packages are certainly checked, and count.
     const fn is_checked(&self) -> bool {
-        (self.list.on.is_some() && !self.list.is_doubtful()) || self.are_packages_checked()
+        let is_list_checked = self.list.on.is_some() && !self.list.is_doubtful();
+        (is_list_checked && !self.is_forced) || self.are_packages_checked()
     }
 
     const fn are_packages_checked(&self) -> bool {
@@ -125,15 +130,25 @@ impl Opkg {
         }
     }
 
-    /// Whether an option that lowers a protection has to be taken as on.
-    fn is_on(&self, value: &[u8], line: u32, report: &mut Report<'_>) -> bool {
+    /// Whether an option that lowers a protection has to be taken as on. `severity` is how
+    /// serious that is.
+    fn is_on(
+        &self,
+        value: &[u8],
+        severity: Severity,
+        line: u32,
+        report: &mut Report<'_>,
+    ) -> bool {
         if value != b"0" {
             return true;
         }
-        if self.variant != OpkgVariant::Yocto {
-            report.add(line, Severity::Medium, FindingKind::SwitchWithValue);
+        if self.variant == OpkgVariant::Yocto {
+            return false;
         }
-        false
+        // It is on in OpenWrt, although it looks as if it were off.
+        let severity = severity.min(Severity::Medium);
+        report.add(line, severity, FindingKind::SwitchWithValue);
+        true
     }
 
     fn option(&mut self, name: &[u8], value: &[u8], line: u32, report: &mut Report<'_>) {
@@ -156,30 +171,38 @@ impl Opkg {
                 b"TrustAny" => report.add(line, Severity::Low, FindingKind::AnyTrustLevel),
                 _ => report.add(line, Severity::Medium, FindingKind::ValueUnclear),
             },
+            // OpenWrt added these two as arguments. The manual of Yocto has neither.
+            b"no_check_certificate" | b"force_signature" | b"force-signature"
+                if self.variant == OpkgVariant::Yocto =>
+            {
+                report.add(line, Severity::Low, FindingKind::OptionUnknown);
+            }
             b"ssl_dont_verify_peer" | b"no_check_certificate" => {
-                if self.is_on(value, line, report) {
+                if self.is_on(value, Severity::Medium, line, report) {
                     self.certificate_off = Some(report.place(line));
                 }
             }
             // The manual writes this one with a hyphen.
             b"force_checksum" | b"force-checksum" => {
-                if self.is_on(value, line, report) {
+                if self.is_on(value, Severity::High, line, report) {
+                    self.is_forced = true;
                     report.add(line, Severity::High, FindingKind::ChecksumIgnored);
                 }
             }
             b"force_signature" | b"force-signature" => {
-                if self.is_on(value, line, report) {
+                if self.is_on(value, Severity::High, line, report) {
+                    self.is_forced = true;
                     report.add(line, Severity::High, FindingKind::InsecureAllowed);
                 }
             }
             b"force_downgrade" | b"force_overwrite" => {
-                if self.is_on(value, line, report) {
+                if self.is_on(value, Severity::Low, line, report) {
                     report.add(line, Severity::Low, FindingKind::ForceOption);
                 }
             }
             b"force_depends" | b"force_maintainer" | b"force_postinstall" | b"force_reinstall"
             | b"force_space" => {
-                if self.is_on(value, line, report) {
+                if self.is_on(value, Severity::Info, line, report) {
                     report.add(line, Severity::Info, FindingKind::ForceOption);
                 }
             }
@@ -201,7 +224,25 @@ impl Opkg {
                 place::judge(value, line, Severity::Low, report);
             }
             _ if OTHER.iter().any(|other| other.as_bytes() == name) => {}
+            // OpenWrt can take another script for the check. What was read does not name
+            // the option.
+            _ if contains(name, b"verif") && !resembles(name, DECISIVE) => {
+                report.add(line, Severity::Medium, FindingKind::VerifierChanged);
+                place::judge(value, line, Severity::High, report);
+            }
             _ => judge_unknown(name, line, report),
+        }
+    }
+
+    /// `option NAME VALUE`. The manual shows no quotation marks around names, so with them
+    /// an option counts only if it lowers a protection.
+    fn named(&mut self, name: &[u8], value: &[u8], line: u32, report: &mut Report<'_>) {
+        let plain = unquote(name);
+        let is_protection = matches!(plain, b"check_signature" | b"check_pkg_signature");
+        if is_protection && plain.len() != name.len() {
+            report.add(line, Severity::Medium, FindingKind::OptionMisspelt);
+        } else {
+            self.option(plain, value, line, report);
         }
     }
 
@@ -229,7 +270,7 @@ impl Opkg {
             match kind {
                 _ if is_source => {}
                 b"option" if !name.is_empty() => {
-                    self.option(name, unquote(value), number, report);
+                    self.named(name, unquote(value), number, report);
                 }
                 // The older form of `option lists_dir`, and places for packages.
                 b"dest" | b"lists_dir" if !value.is_empty() => {
@@ -340,6 +381,7 @@ pub(crate) fn judge(
         list: Switch::default(),
         package: Switch::default(),
         certificate_off: None,
+        is_forced: false,
     };
     for (index, text) in files.sorted(Format::OpkgConf) {
         report.open(index);

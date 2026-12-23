@@ -100,6 +100,7 @@ fn sources_without_a_check() {
         ("src/gz a https://example.org/a [trusted=yes]", &[trusted][..]),
         ("src/gz a https://example.org/a [trusted=Yes]", &[trusted]),
         ("src/gz a https://example.org/a [ trusted=yes ]", &[trusted]),
+        ("src/gz a https://example.org/a [trusted=\"yes\"]", &[trusted]),
         ("src/gz/trusted a https://example.org/a", &[trusted]),
         ("src/gz a https://example.org/a [trusted=no]", &[]),
         (
@@ -181,7 +182,7 @@ fn certificates() {
     );
     assert_eq!(
         check(OpenWrt, "option check_signature\noption no_check_certificate 0"),
-        ["0:2 medium SWITCH-VALUE"]
+        ["0:2 medium SWITCH-VALUE", "0:2 low CERTIFICATE"]
     );
     assert_eq!(
         check(
@@ -191,6 +192,33 @@ fn certificates() {
         ),
         ["0:3 high SOURCE-TRUSTED", "0:2 high CERTIFICATE"]
     );
+}
+
+#[test]
+fn zero_does_not_switch_off_in_openwrt() {
+    for variant in [OpenWrt, Unknown] {
+        for (lines, expected) in [
+            (
+                "option force_checksum 0",
+                "0:2 medium SWITCH-VALUE, 0:2 high CHECKSUM-IGNORED",
+            ),
+            (
+                "option force_signature 0",
+                "0:2 medium SWITCH-VALUE, 0:2 high INSECURE-ALLOWED",
+            ),
+            ("option force_signature", "0:2 high INSECURE-ALLOWED"),
+            ("option force_space 0", "0:2 info SWITCH-VALUE, 0:2 info FORCE"),
+            // A signed list does not help if wrong checksums are accepted.
+            (
+                "option force_checksum\noption no_check_certificate",
+                "0:2 high CHECKSUM-IGNORED, 0:3 high CERTIFICATE",
+            ),
+        ] {
+            let text = format!("option check_signature 1\n{lines}\n{SOURCE}");
+            let found = check_opkg(variant, AllFiles, &text).join(", ");
+            assert_eq!(found, expected, "{variant:?} {lines}");
+        }
+    }
 }
 
 #[test]
@@ -205,7 +233,17 @@ fn other_options() {
         ("option force_checksum 1", "0:2 high CHECKSUM-IGNORED"),
         ("option force-checksum", "0:2 high CHECKSUM-IGNORED"),
         ("option force_checksum 0", ""),
-        ("option force_signature 1", "0:2 high INSECURE-ALLOWED"),
+        // Quotation marks around a name do not hide it, and do not make it a protection.
+        ("option 'force_checksum' 1", "0:2 high CHECKSUM-IGNORED"),
+        ("option \"check_signature\" 1", "0:2 medium OPTION-MISSPELT"),
+        // These belong to the opkg of OpenWrt.
+        ("option force_signature 1", "0:2 low OPTION-UNKNOWN"),
+        ("option no_check_certificate 1", "0:2 low OPTION-UNKNOWN"),
+        ("option http_timeout 30", ""),
+        (
+            "option own_verifier /tmp/own",
+            "0:2 medium VERIFIER-CHANGED, 0:2 high WRITABLE-PLACE",
+        ),
         ("option force_overwrite 1", "0:2 low FORCE"),
         ("option force_space 1", "0:2 info FORCE"),
         ("option gpg_dir /etc/opkg/gpg", ""),

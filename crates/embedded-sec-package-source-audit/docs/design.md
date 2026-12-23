@@ -27,10 +27,13 @@
 - **https without signatures stays High.** The server, everybody who can write to it, and every certificate authority are then trusted fully.
 - **http with signatures is Low, not Medium.** It is the usual form of large distributions. What is left is that others see what is fetched, and that they can hold back updates.
 - **`AllowInsecureRepositories` alone is Medium.** apt still asks before it installs such a package. With `AllowUnauthenticated` nothing asks.
-- **Two variants of opkg.** A commit message of OpenWrt says that the value of `check_signature` is not read. The same line means the opposite in Yocto. If the variant is unknown, the worse one counts.
+- **Two variants of opkg.** A commit message of OpenWrt says that `check_signature` is a switch without an argument, and that `0` does not switch it off. The same line means the opposite in Yocto. The other switches are read in the same way, so `force_checksum 0` is as serious as `force_checksum 1` in OpenWrt. If the variant is unknown, the worse one counts.
+- **`force_signature` and `no_check_certificate` stay, but not for Yocto.** Messages of commits show that the opkg of OpenWrt has an argument for each: `--no-check-certificate` since 2017, and since 2015 one that switches off the check of signatures, without its name. Options in the file have mostly the same names as arguments. A finding too many is better here than a check that is silently off. The two manuals of the Yocto variant were made complete in 0.4.4 and have neither.
+- **An accepted wrong checksum counts like a missing signature** when the certificate of the server is judged, because the signature of the list no longer covers the packages.
+- **Settings for one program or host** are judged in a second pass, after the sources, so that they are as serious as the same setting for all.
 - **All values of opkg are kept, only the last one of apt.** For apt the manual gives the order. For opkg nothing was found, so a good value does not hide a bad one.
 - **A replaced weak setting is Info.** It does no harm now, but it does as soon as the later file is removed.
-- **Unclear values are findings of their own** and never count as protection. In capital letters only the weak answer counts, because the manuals do not say whether case matters.
+- **Unclear values are findings of their own** and never count as protection. In capital letters or quotation marks only the weak answer counts, because the manuals do not say whether these matter.
 - **Similar names.** apt does not report a misspelt option, so the crate does. Names are compared without case, `-` and `_`, and with one different, missing, additional or exchanged letter.
 - **`apt.conf` is read without recursion**, with the parts of the open names in an array of 16. Damaged statements are reported and judged as far as they can be read.
 - **Sources are compared by hashes**, so that no text has to be kept. A collision only adds a finding.

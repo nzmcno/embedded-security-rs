@@ -18,7 +18,7 @@ Facts are from manuals, change logs and commit messages. No source code of apt, 
 - **A signature proves the package, https only the server.** With checked signatures, plain http lets others see what is fetched and hold back updates, but not change a package. Without them, everybody who can write to the server can run programs as root on the device, also with https.
 - **A signed list protects the packages too**, because it holds their checksums. That needs `force_checksum` to be off.
 - **opkg checks nothing by default.** `check_signature` has to be switched on, in OpenWrt and in Yocto.
-- **The two variants of opkg read switches differently.** In OpenWrt a switch counts if it is present: `option check_signature 0` leaves the check on, and `option force_checksum 0` may switch the checksum off. Remove the line instead. In Yocto the value counts: write `1`.
+- **The two variants of opkg read switches differently.** In OpenWrt a switch counts if it is present: `option check_signature 0` leaves the check on, and `option force_checksum 0` switches the checksum off, so it is judged like `option force_checksum`. Remove the line instead. In Yocto the value counts: write `1`.
 - **apt ignores options it does not know, without a message.** `signedby=` instead of `signed-by=` does nothing: every key of the shared keyring may sign the source then.
 - **`trusted=yes` switches off the check for one source.** A key is a better answer: `signed-by=/etc/apt/keyrings/own.gpg`.
 - **`/etc/apt/apt.conf` is read after the files in `apt.conf.d`**, so it wins. A setting below `Binary::apt::` counts for `apt` whatever the others say.
@@ -28,13 +28,17 @@ Facts are from manuals, change logs and commit messages. No source code of apt, 
 
 | Instead of | Write |
 |---|---|
-| opkg without a check | OpenWrt: `option check_signature`. Yocto: `option check_signature 1` and `option signature_type gpg-asc`, and `INHERIT += "sign_package_feed"` in the build. Install the key first, or updates stop |
-| `[trusted=yes]` | sign the repository, install its key, `[signed-by=/etc/apt/keyrings/own.gpg]` |
+| opkg without a check, OpenWrt | put the key of every feed into `/etc/opkg/keys` with `opkg-key add FILE`, then `option check_signature` |
+| opkg without a check, Yocto | in the build `INHERIT += "sign_package_feed"`, `PACKAGE_FEED_GPG_NAME` and `PACKAGE_FEED_GPG_PASSPHRASE_FILE`. On the device install the key with `opkg-key add FILE`, then `option check_signature 1` and `option signature_type gpg-asc` (with `PACKAGE_FEED_GPG_SIGNATURE_TYPE = "BIN"`: `gpg`). opkg has to be built with GPG |
+| `[trusted=yes]`, apt | sign the repository, install its key, `[signed-by=/etc/apt/keyrings/own.gpg]`. The key file has to be readable for everybody, because apt reads it as the user `_apt` |
 | `AllowUnauthenticated`, `AllowInsecureRepositories` | remove them, after every source has a key |
-| `Verify-Peer "false"`, `ssl_dont_verify_peer`, `no-check-certificate` | install the certificate of your own authority: `Acquire::https::CAInfo`, `ssl_ca_file` |
-| a password in an address | apt: `/etc/apt/auth.conf.d/own.conf`, readable only for root |
+| `allow-untrusted`, apk | sign the index and the packages, put the public key into `/etc/apk/keys`, then remove the line. For packages of apk 2 the name of the file has to be that of the key |
+| `Verify-Peer "false"` | `Acquire::https::CAInfo` with the certificate of your own authority |
+| `ssl_dont_verify_peer`, opkg of Yocto with curl | `option ssl_ca_file` with that certificate |
+| `no-check-certificate` of apk | that certificate in `/etc/apk/ca.pem`. This file is then used instead of the store of the system, so it needs the authorities of all your servers |
+| a password in an address | apt: `/etc/apt/auth.conf.d/own.conf`, readable only for root. For plain http the entry needs the scheme, `machine http://example.org`, but then the password is sent without encryption |
 
-Change one thing at a time, on a device that you can reach in another way.
+**Order matters.** Install the key and the signed lists first, switch the check on afterwards. In the other order updates stop. Change one thing at a time, on a device that you can reach in another way, and try an update after each step.
 
 ## Features
 
@@ -96,15 +100,15 @@ The severities are this crate's own. High: others can put a package on the devic
 | `PKG-SIGNATURE-NOT-SEEN` | Medium, at most the exposure | opkg: no check in the files, and not all files were given |
 | `PKG-LIST-NOT-CHECKED` | Medium; Low if not all files were given | opkg of Yocto: only `check_pkg_signature` is on |
 | `PKG-SOURCE-TRUSTED` | exposure. opkg: at most Medium with `check_pkg_signature`, Low if the check is off for all sources anyway | `trusted=yes` and the like, `src/gz/trusted` |
-| `PKG-UNAUTHENTICATED` | exposure | apt: `APT::Get::AllowUnauthenticated`, `APT::Get::Force-Yes` |
-| `PKG-INSECURE-ALLOWED` | Medium, since apt still asks; High together with the one above. opkg: High | apt: `AllowInsecureRepositories`, `allow-insecure`. opkg: `force_signature` |
+| `PKG-UNAUTHENTICATED` | exposure | apt: `APT::Get::AllowUnauthenticated`, `APT::Get::Force-Yes`, `Aptitude::CmdLine::Ignore-Trust-Violations`, the arguments `--allow-unauthenticated` and `--force-yes` in `DSelect::Options` and `UpdateOptions` |
+| `PKG-INSECURE-ALLOWED` | Medium, since apt still asks; High together with the one above. opkg: High | apt: `AllowInsecureRepositories`, `allow-insecure`. opkg, except that of Yocto: `force_signature` |
 | `PKG-WEAK-ALLOWED`, `PKG-DOWNGRADE-ALLOWED` | Medium | apt: `AllowWeakRepositories`, `AllowDowngradeToInsecureRepositories` and the options of a source |
 | `PKG-WEAK-HASH` | Medium | apt: `Acquire::ForceHash` with MD5 or SHA-1, `APT::Hashes::...::Untrusted "no"` for them |
 | `PKG-CHECKSUM-IGNORED` | High | opkg: `force_checksum` |
-| `PKG-VERIFIER-CHANGED` | Medium | apt: `Acquire::gpgv::Options`, `APT::Key::gpgvcommand`, `Dir::Bin::gpg` and similar |
+| `PKG-VERIFIER-CHANGED` | Medium; Low for `Assert-Pubkey-Algo` | apt: `Acquire::gpgv::Options`, `APT::Key::gpgvcommand`, `Dir::Bin::gpg` and similar, `Dir::Bin::Methods`, `APT::Key::Assert-Pubkey-Algo`. opkg: an unknown option with `verif` in its name |
 | `PKG-SIGNATURE-TYPE` | Medium | opkg: `signature_type openssl`, removed after 0.4.5 |
 | `PKG-ANY-TRUST-LEVEL` | Low | opkg: `gpg_trust_level TrustAny` |
-| `PKG-DISC-TRUSTED` | Low | apt: `APT::Authentication::TrustCDROM` |
+| `PKG-DISC-TRUSTED` | Low; Medium if a source is a disc | apt: `APT::Authentication::TrustCDROM` |
 | `PKG-PACKAGE-SIGNATURE` | Low; Info for `--no-debsig`, which is usual | apt: `--force-bad-verify` in `DPkg::Options` |
 | `PKG-SHARED-KEYRING` | Info, once for each file | apt: no `signed-by` |
 | `PKG-FINGERPRINT` | Low | apt: `signed-by` with a fingerprint; the manual of apt 3.3.9 names only paths and keys |
@@ -116,7 +120,7 @@ The severities are this crate's own. High: others can put a package on the devic
 | Code | Severity | When |
 |---|---|---|
 | `PKG-PLAIN-TRANSPORT` | Low, once for each file | http, ftp, rsh. Not for `.onion` |
-| `PKG-CERTIFICATE` | Low; exposure if signatures are not checked either | `Verify-Peer`, `Verify-Host`, `ssl_dont_verify_peer`, `no_check_certificate`, `check-certificate=no` |
+| `PKG-CERTIFICATE` | Low; exposure if signatures or, for opkg, checksums are not checked either | `Verify-Peer`, `Verify-Host`, `ssl_dont_verify_peer`, `no_check_certificate` (not for Yocto), `no-check-certificate`, `check-certificate=no` |
 | `PKG-CREDENTIALS` | Medium; Low for a name without a password, which can be a token; High for a private key | in addresses and proxies, `http_auth`, `proxy_passwd`, `ssl_key_passwd` |
 | `PKG-MIRROR-LIST`, `PKG-LOCAL-SOURCE` | Info | `mirror:`, `mirror+...`; `file:`, `copy:`, `cdrom:`, a path |
 | `PKG-SOURCE-DISABLED` | Info | `Enabled: no`. Not judged, apart from passwords |
@@ -135,17 +139,17 @@ The severities are this crate's own. High: others can put a package on the devic
 | `PKG-HOOK` | Info | `DPkg::Pre-Invoke`, `Post-Invoke`, `Pre-Install-Pkgs`, the hooks of `APT::Update`, `Proxy-Auto-Detect`, `uvol-manager`. **What the program does was not checked** |
 | `PKG-FORCE` | Info or Low; Medium for `--force-all` | other `force` options. `--force-confold` and similar are usual and give nothing |
 | `PKG-DOWNLOAD-AS-ROOT` | Low | `APT::Sandbox::User "root"` |
-| `PKG-PLACES-CHANGED` | Low | `Dir`, `Dir::Etc`, `keys-dir`, `repositories-file`, `repository-config`, `root` |
+| `PKG-PLACES-CHANGED` | Low | `RootDir`, `Dir`, `Dir::Etc`, `keys-dir`, `repositories-file`, `repository-config`, `root` |
 
 ### Text that may not do what it seems to do
 
 | Code | Severity | When |
 |---|---|---|
 | `PKG-LINE-BROKEN` | Medium | a line, stanza or statement that cannot be read, or lacks a part |
-| `PKG-VALUE-UNCLEAR` | Medium; High for a value such as `yes` for `check_signature`; Low for `Enabled` | not a documented value, an unknown scheme, or a key in the text without content or end. It does not count as protection |
+| `PKG-VALUE-UNCLEAR` | Medium; High for a value such as `yes` for `check_signature`; Low for `Enabled` | not a documented value, the value `no` for `allow-untrusted`, an unknown scheme, or a key in the text without content or end. It does not count as protection |
 | `PKG-OPTION-MISSPELT` | Medium; Low in `apt.conf` | resembles an option that is judged |
 | `PKG-OPTION-UNKNOWN` | Low | not in the manual. Not reported for `apt.conf`, which has hundreds |
-| `PKG-SWITCH-VALUE` | Low if it leaves a protection on, Medium if it can lower one | opkg: a switch with `0` or another value |
+| `PKG-SWITCH-VALUE` | Low if it leaves a protection on, at most Medium if it lowers one | opkg, except that of Yocto: a switch with a value that has no effect, such as `0`. What the switch does is reported as well |
 | `PKG-SETTING-REPLACED` | Info | `apt.conf`: a weak setting that a later one replaces or clears |
 | `PKG-INCLUDE` | Medium | `#include`; the other file is not known |
 
@@ -195,9 +199,12 @@ About 4 KB of stack besides the result. About 40 bytes per finding. About 30 KB 
 
 **Not documented, so assumed:**
 
-- apt: which words mean yes and no, and whether case counts. `Yes` counts where it lowers a protection, but not where it would keep one.
-- opkg: which of two equal options counts, and the order of files. Every one is judged. Whether the opkg of OpenWrt knows `[trusted=yes]`, `src/gz/trusted` and `no_check_certificate` as an option. They are judged as if it did.
-- `force_signature` of opkg was found in no source that was read, so it may not exist. It is judged by its name.
+- apt: which words mean yes and no, and whether case and quotation marks in a source count. `Yes` and `"yes"` count where they lower a protection, but not where they would keep one. So `"False"` and `Enabled: No` give `PKG-VALUE-UNCLEAR`, although apt probably understands them. Write them in lower case.
+- opkg: which of two equal options counts, and the order of files. Every one is judged.
+- opkg of OpenWrt: `[trusted=yes]` is only documented for Yocto. `src/gz/trusted` was proposed in 2020, but no commit up to the end of 2025 adds it. Both are judged as if they worked.
+- opkg of OpenWrt: messages of commits describe arguments that switch off the check of signatures (2015) and of certificates (`--no-check-certificate`, 2017). Whether `force_signature` and `no_check_certificate` work in the file is not documented. They are judged as if they did. For Yocto they are unknown options, because its manuals have neither.
+- opkg of OpenWrt can take another script for the check (2020). The message of the commit does not name the option, so every unknown option with `verif` in its name is reported.
+- apk: what `allow-untrusted` does with a value. Only `no` is taken as a try to switch it off.
 - That `#` and `//` begin a comment also behind a statement in `apt.conf`.
 - What the programs do with NUL bytes, carriage returns and byte order marks.
 
@@ -212,7 +219,8 @@ About 4 KB of stack besides the result. About 40 bytes per finding. About 30 KB 
 - A password behind `?` in an address, or a token in its path. In a `*.list` file, everything behind `#`.
 - opkg has no date after which a list is refused. There is no finding for this.
 - In an apk file, variables such as `${mirror}` are not replaced. A line that begins with one counts as a source from the network.
-- What a hook does, and programs behind quotes within a word, redirections or variables.
+- What a hook does, and programs behind quotes within a word, redirections, variables, or programs that start others and are not known here, such as `flock` or `chroot`.
+- Paths in `Acquire::gpgv::Options`, and whether a value of `Assert-Pubkey-Algo` is weaker than usual.
 - Lists in the text, such as `#clear` for a hook that you need.
 - A weak switch whose name you wrote in another scope of `apt.conf`: it gives only `PKG-OPTION-MISSPELT`.
 - A wrong format, if the first line does not show it. The lines then give `PKG-LINE-BROKEN` or unknown options.

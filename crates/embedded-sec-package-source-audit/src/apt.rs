@@ -30,6 +30,12 @@ pub(crate) fn judge(files: &Files<'_, '_>, is_complete: bool, report: &mut Repor
     }
 
     // How serious these are depends on the sources.
+    for (index, text) in files.sorted(Format::AptConf) {
+        report.open(index);
+        conf::read(text, &mut |event| {
+            settings.judge_scoped(event, &sources, is_complete, report);
+        });
+    }
     settings.finish(&sources, is_complete, report);
     sources.finish(is_complete, report);
 }

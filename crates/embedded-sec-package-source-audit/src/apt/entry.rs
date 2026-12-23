@@ -4,7 +4,7 @@ use crate::address::{combine, hash, read, Address, Sources};
 use crate::finding::{FindingKind, Report, Severity};
 use crate::names::{resembles, state, State};
 use crate::place;
-use crate::text::{contains, is_blank, trim};
+use crate::text::{contains, is_blank, trim, unquote};
 
 /// An option that is judged.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -158,7 +158,13 @@ impl Entry {
         line: u32,
         report: &mut Report<'_>,
     ) -> Option<Address<'a>> {
-        let address = read(text, line, report)?;
+        // The manual shows no quotation marks here. If apt takes them away, the source is
+        // in use, so it is judged.
+        let plain = unquote(text);
+        if plain.len() != text.len() {
+            report.add(line, Severity::Medium, FindingKind::LineBroken);
+        }
+        let address = read(plain, line, report)?;
         self.is_cut |= !self.addresses.add(address.hash());
         Some(address)
     }
