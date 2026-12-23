@@ -63,6 +63,9 @@ impl Context {
     ///
     /// Without it the input is taken to be the whole partition. Do not set it for a dump
     /// received over UART or for a bare ELF file.
+    ///
+    /// A size that is too small can hide data: if the input ends there too, nothing shows that
+    /// the partition goes on.
     #[must_use]
     pub const fn with_partition_size(mut self, bytes: u32) -> Self {
         self.partition_size = Some(bytes);

@@ -80,13 +80,33 @@ fn erased_part_of_a_partition_proves_nothing() {
 }
 
 #[test]
-fn input_behind_the_partition_is_ignored() {
+fn input_behind_the_partition() {
     let mut flash = vec![0xFF; 8192];
-    flash[4096..].fill(0);
     let context = Context::new().with_partition_size(4096);
     let report = inspect(&flash, &context).unwrap();
     assert_eq!(report.posture, Posture::NoDump);
     assert_eq!(codes(&report), ["INPUT_BEYOND_PARTITION", "NO_DUMP"]);
+
+    // Data there may belong to the partition if the stated size is wrong.
+    flash[8191] = 0;
+    let report = inspect(&flash, &context).unwrap();
+    assert_eq!(report.posture, Posture::Undetermined);
+    assert!(report.may_disclose());
+    assert_eq!(codes(&report), ["INPUT_BEYOND_PARTITION"]);
+}
+
+#[test]
+fn partition_size_that_is_not_a_whole_number_of_sectors() {
+    for size in [8, 4095, 4097] {
+        let context = Context::new().with_partition_size(size);
+        let report = inspect(&[0xFF; 8192], &context).unwrap();
+        assert_eq!(report.posture, Posture::Undetermined, "{size}");
+        assert_eq!(
+            codes(&report),
+            ["INPUT_BEYOND_PARTITION", "INPUT_INCOMPLETE"],
+            "{size}"
+        );
+    }
 }
 
 #[test]

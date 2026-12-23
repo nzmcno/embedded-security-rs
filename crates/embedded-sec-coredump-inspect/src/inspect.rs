@@ -29,7 +29,8 @@ const CRC_BLOCK_ZEROS: usize = 28;
 pub enum Posture {
     /// The whole partition is erased. Nothing is disclosed.
     NoDump,
-    /// The supplied part is erased, but it is not a whole partition.
+    /// The supplied part is erased, but it is not a whole partition, or data behind the stated
+    /// partition size suggests that the size is wrong.
     Undetermined,
     /// The header is erased, but other bytes are not.
     ResidualData,
@@ -73,9 +74,10 @@ pub struct Report {
 }
 
 impl Report {
-    /// `false` only if the whole partition is erased.
+    /// `false` only if the whole partition is erased, as far as input and context show.
     ///
-    /// Damaged, unknown and incomplete inputs count as disclosing.
+    /// Damaged, unknown and incomplete inputs count as disclosing. A partition size that is too
+    /// small cannot be noticed if the input ends there too.
     #[must_use]
     pub const fn may_disclose(&self) -> bool {
         !matches!(self.posture, Posture::NoDump)
@@ -136,12 +138,12 @@ impl Report {
 ///
 /// [`Error::Truncated`] if fewer than 8 bytes are usable. All other defects are findings.
 pub fn inspect(image: &[u8], context: &Context) -> Result<Report, Error> {
-    let supplied = image.len();
-    let image = Image::open(image, context)?;
+    let supplied = image;
+    let image = Image::open(supplied, context)?;
     let mut report = Report::new();
 
-    let ignored = supplied - image.bytes.len();
-    report.push_count(saturating_u32(ignored), |ignored| {
+    let behind = supplied.get(image.bytes.len()..).unwrap_or(&[]);
+    report.push_count(saturating_u32(behind.len()), |ignored| {
         Finding::InputBeyondPartition { ignored }
     });
     let incomplete = is_incomplete(image.bytes.len(), context, &image.content);
@@ -156,7 +158,8 @@ pub fn inspect(image: &[u8], context: &Context) -> Result<Report, Error> {
             // The first word is erased. Behind it, only the erase marker may have zeros.
             report.posture = if report_residue(&mut report, image.bytes, 4, ERASE_MARKER_ZEROS) {
                 Posture::ResidualData
-            } else if incomplete {
+            } else if incomplete || behind.iter().any(|&byte| byte != 0xFF) {
+                // Data behind the partition: its stated size may be too small.
                 Posture::Undetermined
             } else {
                 report.push(Finding::NoDump);
@@ -200,12 +203,13 @@ pub fn inspect(image: &[u8], context: &Context) -> Result<Report, Error> {
 
 /// `true` if the partition has bytes that were not supplied.
 fn is_incomplete(len: usize, context: &Context, content: &Content) -> bool {
-    match context.partition_size() {
-        // On a 16-bit target the size may not fit, then the input cannot be complete either.
-        Some(size) => usize::try_from(size).map_or(true, |size| len < size),
-        // Without a size only an erased input needs the question answered.
-        None => matches!(content, Content::Blank) && len % SECTOR_SIZE != 0,
-    }
+    // Only an erased input needs whole sectors: a dump may be cut behind its end.
+    let partial_sector = matches!(content, Content::Blank) && len % SECTOR_SIZE != 0;
+    // On a 16-bit target the size may not fit, then the input cannot be complete either.
+    let too_short = context
+        .partition_size()
+        .is_some_and(|size| usize::try_from(size).map_or(true, |size| len < size));
+    partial_sector || too_short
 }
 
 /// Report bytes from `start` on that are not erased. The first `zeros` of them may be 0.

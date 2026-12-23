@@ -36,6 +36,13 @@ ESP-IDF v6.1.1, `components/espcoredump/`, unless another path is given.
 | Last panic text wins | `src/core_dump_elf.c`:982-1005 |
 | Task status and extra info, Xtensa | `src/port/xtensa/core_dump_port.c`:32-34, 73-124 |
 | Task status and extra info, RISC-V | `src/port/riscv/core_dump_port.c`:32-33, 104-124, 143-146 |
+| Placeholder stacks at 0x20000000, RISC-V | the same file at v4.4 (:37-38), v5.0 to v6.0 |
+| Constant frame, and stack pointer 0 from it | v5.5 `src/port/riscv/core_dump_port.c`:148-151; `src/port/xtensa/core_dump_port.c`:54, 190-250 and `s_fake_stack_frame` |
+| No checksum over UART in format 0x0001 | v4.0 `src/core_dump_uart.c`:101-106, `src/core_dump_common.c` |
+| Padding of note names | v5.1 `src/core_dump_elf.c`:203-219 |
+| Initial RISC-V frame is cleared | `components/freertos/FreeRTOS-Kernel/portable/riscv/port.c`:347-375 |
+| Interrupted RISC-V task: stack pointer saved | `components/riscv/vectors.S`:429-446; missing in v4.4 |
+| RAM of the ESP32-S31 | `components/soc/esp32s31/include/soc/soc.h` |
 | Chip ids | `components/bootloader_support/include/esp_app_format.h`:19-34 |
 | ESP32-S3 memory map | `components/soc/esp32s3/include/soc/soc.h`:156-174 |
 
@@ -55,11 +62,13 @@ ESP-IDF v6.1.1, `components/espcoredump/`, unless another path is given.
 ## Invariants
 
 - No panics, `unsafe`, recursion or allocation. Offsets from the image go through `bytes`.
-- `NoDump` needs a complete partition in which every byte is erased or belongs to the erase marker.
+- `NoDump` needs a complete partition of whole sectors in which every byte is erased or belongs to the
+  erase marker, and no data behind it in the input.
 - `Valid` needs a checksum over the complete range.
 - Types that refer to captured memory (`Image`, `CoreFile`, `Note`) have no `Debug`. `Segments` and
   `PanicReason` print a position or a length.
-- Stack pointers stay inside the crate. EXCVADDR is not decoded, because it can be a data value.
+- Stack pointers from the notes stay inside the crate. The start address of a stack segment is public
+  and lies close to one. EXCVADDR is not decoded, because it can be a data value.
 
 ## Resource limits (estimates)
 
@@ -88,8 +97,14 @@ errors with "nothing to see" cannot miss a damaged dump.
   readable part of the ELF file still shows what is disclosed. Findings state the damage.
 - **`may_disclose` is true unless the partition is erased.** Unknown data may be an encrypted dump
   or one of a newer format.
-- **An erased input without a partition size** must be a whole number of 4 KiB sectors to count as a
-  partition. Otherwise a caller who reads only the header would get "no dump" despite remains.
+- **An erased input** must be a whole number of 4 KiB sectors to count as a partition, also with a
+  stated size. Otherwise a caller who reads only the header would get "no dump" despite remains.
+- **Data behind the stated partition prevents "no dump".** The stated size may be too small. A caller
+  who supplies more of the flash on purpose gets `Undetermined` and can cut the input.
+- **A wrong CRC-32 in format 0x0001 is "not checked".** ESP-IDF v4.0 sends no checksum over UART, and the
+  header does not show where a dump comes from.
+- **A stack pointer of 0 or in the placeholder range is no stack pointer.** ESP-IDF writes such values for
+  constant frames and for RISC-V tasks that never ran. They do not count as missing memory.
 - **Residual data is searched** behind the image and behind an erased header, because the writer erases
   only as many sectors as it needs. The zero bytes of the CRC block and of the erase marker are
   known writer output and not reported.
@@ -113,8 +128,10 @@ the hash, because nothing in it is authenticated.
 
 ## Open questions
 
-- Format 0x0001: the CRC range was read in the v4.0 writer. esp-coredump 1.19.0 rebuilds this header
-  in a way that seems to give another result. No real dump was available to compare.
-- The 1 KiB distance between segment start and stack pointer is a generous guess, not a constant from
-  ESP-IDF.
+- Format 0x0001: the CRC range was read in the v4.0 flash writer. esp-coredump 1.19.0 parses the 16-byte
+  header but rebuilds it with the 20-byte layout for the check (`corefile/loader.py`:411-431), so its
+  result cannot confirm the range. No real dump was available to compare.
+- The 1 KiB distance between segment start and stack pointer is not a constant from ESP-IDF. Interrupt
+  and exception frames are well below it. An Xtensa task that yielded in a function with a frame of
+  about 1 KiB or more would not be recognised.
 - Memory maps for the other chips would make `EXTRA_RAM_CAPTURED` more precise there.

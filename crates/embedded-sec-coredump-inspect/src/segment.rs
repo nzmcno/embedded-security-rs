@@ -15,9 +15,11 @@ use crate::note::{NoteFacts, Task, TaskTable};
 const MAX_CONTROL_BLOCK: u32 = 4096;
 /// `COREDUMP_MAX_TASK_STACK_SIZE` in `esp_core_dump_types.h`, line 58.
 const MAX_STACK: u32 = 64 * 1024;
-/// ESP-IDF saves a stack from its saved register frame upwards, so the stack pointer lies at
-/// most one frame above the start. The value is a generous assumption. A segment that starts
-/// further below holds something else too, for example a whole `.bss` section.
+/// ESP-IDF saves a stack from its saved register frame upwards. After an interrupt or exception
+/// the stack pointer lies one register frame (below 512 bytes) above the start; for an Xtensa
+/// task that yielded, 32 bytes plus the frame of the calling function. The value leaves room for
+/// that but is an assumption. A segment that starts further below holds something else too,
+/// for example a whole `.bss` section.
 const MAX_FRAME: u32 = 1024;
 
 /// Program header type.
@@ -42,8 +44,12 @@ pub enum SegmentRole {
     TaskStack,
     /// Address range that ESP-IDF uses for a constant frame instead of a damaged stack.
     PlaceholderStack,
-    /// Not recognisable: `.data`, `.bss`, heap, interrupt stack, user-defined regions, or
-    /// memory of a task beyond [`crate::MAX_TASKS`]. Also every segment that is not `Load`.
+    /// Not recognisable: `.data`, `.bss`, heap, user-defined regions, or memory of a task beyond
+    /// [`crate::MAX_TASKS`]. Also every segment that is not `Load`.
+    ///
+    /// Some task stacks end up here too, because no stack pointer leads to them: after a crash
+    /// in an interrupt, the stack of the interrupted task (its note then describes the
+    /// interrupt stack), and on RISC-V the stack of a task that never ran.
     Other,
 }
 
@@ -52,11 +58,11 @@ impl SegmentRole {
         if header.kind != PT_LOAD {
             return Self::Other;
         }
-        if let Some(architecture) = core.architecture() {
-            let (low, high) = architecture.placeholder_stacks();
-            if header.address >= low && header.address_end() <= u64::from(high) {
-                return Self::PlaceholderStack;
-            }
+        let is_placeholder = core.architecture().is_some_and(|architecture| {
+            architecture.is_placeholder(header.address, header.address_end())
+        });
+        if is_placeholder {
+            return Self::PlaceholderStack;
         }
         let is_control_block = header.file_size <= MAX_CONTROL_BLOCK
             && tasks.iter().any(|task| task.handle == header.address);
@@ -85,7 +91,8 @@ pub struct Segment {
     pub kind: SegmentKind,
     /// Offset of the data from the start of the ELF file, not of the image.
     pub file_offset: u32,
-    /// Address the data was read from. 0 for notes.
+    /// Address the data was read from. 0 for notes. For a task stack this is where ESP-IDF saved
+    /// the registers, so it lies close to the stack pointer.
     pub address: u32,
     /// Stated size in the file.
     pub file_size: u32,

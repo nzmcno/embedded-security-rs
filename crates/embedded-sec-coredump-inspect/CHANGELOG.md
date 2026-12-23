@@ -8,3 +8,11 @@
 - Bounded walk over the ELF core file: tasks, crashed task, application hash, segment list,
   memory totals. Memory map for the ESP32-S3.
 - Findings with stable codes, opt-in panic text, fuzz target.
+- Independent review:
+  - RISC-V placeholder stacks at 0x20000000 (ESP-IDF v4.4 to v6.0) are recognised.
+  - Placeholder stacks and RISC-V tasks that never ran no longer raise `TASK_MEMORY_MISSING`.
+  - Format 0x0001 without a matching CRC-32 gives the new `NotCheckedReason::ChecksumMaybeAbsent`
+    instead of `INTEGRITY_FAILED`.
+  - Note names end at the first NUL, so padding that is not zero (v4.1 to v5.4) does no harm.
+  - `Undetermined` instead of `NoDump` if data follows the stated partition or its size is not a whole
+    number of sectors.

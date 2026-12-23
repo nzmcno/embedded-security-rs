@@ -103,7 +103,8 @@ impl DumpVersion {
         )
     }
 
-    /// Checksum kind, `None` for an unknown format.
+    /// Checksum kind, `None` for an unknown format. A dump in format 0x0001 that was printed over
+    /// UART has none, see [`crate::NotCheckedReason::ChecksumMaybeAbsent`].
     #[must_use]
     pub const fn checksum(self) -> Option<ChecksumKind> {
         match self {

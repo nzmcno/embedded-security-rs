@@ -41,10 +41,12 @@ partition and confirm that only the encrypted one appears as `UNKNOWN_VERSION`.
 - Unit (`src/`): bounds of reads; CRC check value, three hand-derived values, chaining; chip and format
   round trips; header layouts; ELF header rules and header limit; memory map borders; note
   padding, sizes and hash field; panic text output; list capacity.
-- `tests/versions.rs`: each ELF and binary format, UART layout, bare ELF, RISC-V, flipped bits, damaged
-  SHA-256, chip mismatch.
-- `tests/presence.rs`: erased, erase marker, remains, incomplete input, lengths, context.
-- `tests/structure.rs`: roles, full DRAM capture, huge, overlapping, unknown and too many headers.
+- `tests/versions.rs`: each ELF and binary format, UART layout, format 0x0001 without checksum, bare ELF,
+  RISC-V, flipped bits, damaged SHA-256, chip mismatch.
+- `tests/presence.rs`: erased, erase marker, remains, incomplete input, data behind the partition, partial
+  sectors, lengths, context.
+- `tests/structure.rs`: roles, full DRAM capture, placeholder stacks (Xtensa, both RISC-V ranges), RISC-V
+  task that never ran, huge, overlapping, unknown and too many headers.
 - `tests/notes.rs`: missing, duplicate, old, malformed, unknown and too many notes, hash, panic text.
 - `tests/robustness.rs`: cut at every byte, no memory contents in any output, property tests.
 - `fuzz/fuzz_targets/inspect_coredump.rs`.
@@ -56,4 +58,20 @@ uses, so those tests check the covered range and the comparison, not the hash fu
 
 ## Static review (independent)
 
-None yet.
+### reviewer-45, 2026-12-23
+
+By reading only. Nothing was compiled or run. Details: `../../reports/reviewer-45.md`.
+
+Checked: all files of the package; formats, checksum range, padding, erase marker, notes and stack selection
+against ESP-IDF v4.0, v4.1, v4.4, v5.1, v5.2, v5.5, v6.0 and v6.1.1, Xtensa and RISC-V separately; the
+ESP32-S3 memory map; every path from image bytes to public output; the bound of 52 findings; run-time
+bounds; the image builder of the tests.
+
+Fixed: RISC-V placeholder range of v4.4 to v6.0; false `TASK_MEMORY_MISSING` for placeholder stacks and for
+RISC-V tasks that never ran; false `INTEGRITY_FAILED` for v4.0 UART dumps; note names with padding that is
+not zero; `NoDump` despite data behind the stated partition or a size of partial sectors; one test that used
+a stack pointer ESP-IDF does not write; documentation of what addresses reveal. No compile error was found.
+
+Open: no comparison with a real dump; the 1 KiB distance; stacks that are reported as extra memory (see
+README); `READABLE_WITHOUT_ENCRYPTION` is High on a development device too; a stated partition size that is
+too small stays unnoticed if the input ends there.

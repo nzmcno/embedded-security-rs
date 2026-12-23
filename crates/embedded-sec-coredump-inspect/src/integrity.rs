@@ -4,7 +4,7 @@
 
 use crate::bytes::range;
 use crate::crc::crc32_le;
-use crate::header::{ChecksumKind, Header};
+use crate::header::{ChecksumKind, DumpVersion, Header};
 
 /// Why a checksum was not checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -20,6 +20,10 @@ pub enum NotCheckedReason {
     UnknownFormat,
     /// A bare ELF file has no checksum.
     NoChecksumField,
+    /// The last four bytes are not the CRC-32 of the rest. In format 0x0001 that need not mean
+    /// damage: ESP-IDF v4.0 adds the checksum in flash but not over UART, and the header does not
+    /// tell the two apart.
+    ChecksumMaybeAbsent,
     /// There is no dump to check.
     NoDump,
 }
@@ -56,7 +60,11 @@ pub(crate) fn check(image: &[u8], header: &Header) -> Integrity {
     match kind {
         ChecksumKind::Crc32 => {
             let computed = crc32_le(0, covered).to_le_bytes();
-            compared(kind, computed.as_slice() == stored)
+            let equal = computed.as_slice() == stored;
+            if !equal && header.version == DumpVersion::Binary1 {
+                return Integrity::NotChecked(NotCheckedReason::ChecksumMaybeAbsent);
+            }
+            compared(kind, equal)
         }
         ChecksumKind::Sha256 => check_sha256(covered, stored),
     }

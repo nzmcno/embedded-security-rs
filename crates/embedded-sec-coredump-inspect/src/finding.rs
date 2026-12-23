@@ -44,12 +44,15 @@ pub enum Limit {
 pub enum Finding {
     /// The partition is erased.
     NoDump,
-    /// Part of the partition was not supplied and may hold data.
+    /// Part of the partition was not supplied and may hold data. Also raised for an erased input
+    /// if the partition size is not a whole number of 4 KiB sectors.
     InputIncomplete {
         /// Bytes supplied.
         supplied: u32,
     },
-    /// The input is longer than the stated partition. The rest was ignored.
+    /// The input is longer than the stated partition. The rest was not analysed. If it is not
+    /// erased, an erased partition gives [`crate::Posture::Undetermined`], because the stated size
+    /// may be wrong.
     InputBeyondPartition {
         /// Ignored bytes.
         ignored: u32,
@@ -399,6 +402,9 @@ impl fmt::Display for Finding {
                 NotCheckedReason::LengthInvalid => "stated length invalid",
                 NotCheckedReason::UnknownFormat => "unknown format",
                 NotCheckedReason::NoChecksumField => "no checksum in a bare ELF file",
+                NotCheckedReason::ChecksumMaybeAbsent => {
+                    "no matching CRC-32; normal for ESP-IDF v4.0 over UART, otherwise damaged"
+                }
                 NotCheckedReason::NoDump => "no dump",
             }),
             Self::ElfHeaderInvalid => f.write_str("no usable ELF32 little-endian header"),

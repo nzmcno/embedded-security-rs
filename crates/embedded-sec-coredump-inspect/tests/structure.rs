@@ -93,9 +93,10 @@ fn stack_start_may_lie_one_kibibyte_below_the_pointer() {
 #[test]
 fn placeholder_stack_is_not_counted_as_ram() {
     let mut parts = s3_segments(0x0102);
+    // ESP-IDF reads the constant frame as a solicited one, so a1 in the note is 0.
     parts[SEG_TASK_NOTES] = note_segment(&[
         xtensa_status(TASK_A, STACK_POINTER_A),
-        xtensa_status(TASK_B, 0x2000_0000),
+        xtensa_status(TASK_B, 0),
     ]);
     parts[SEG_STACK_B] = load(0x2000_0000, 256);
     let report = inspect(&s3_dump_with(&parts), &quiet_context()).unwrap();
@@ -103,6 +104,60 @@ fn placeholder_stack_is_not_counted_as_ram() {
     assert_eq!(report.memory.captured_bytes, 1536 - 256);
     assert!(has(&report, Finding::TaskStackCorrupted { count: 1 }));
     assert!(!codes(&report).contains(&"TASK_MEMORY_MISSING"));
+}
+
+/// Report for a RISC-V dump of tasks A and B with these stack pointers and stack segments.
+fn riscv_report(stacks: [(u32, Seg); 2]) -> Report {
+    let extra = [TASK_A.to_le_bytes(), [0; 4]].concat();
+    let [(pointer_a, stack_a), (pointer_b, stack_b)] = stacks;
+    let parts = [
+        note_segment(&[
+            riscv_status(TASK_A, pointer_a),
+            riscv_status(TASK_B, pointer_b),
+        ]),
+        load(TASK_A, 352),
+        stack_a,
+        load(TASK_B, 352),
+        stack_b,
+        note_segment(&[
+            app_info(version_word(0x0102, CHIP_C3), APP_HASH),
+            note("ESP_EXTRA_INFO", 677, &extra),
+        ]),
+    ];
+    let image = container(0x0102, CHIP_C3, &elf(EM_RISCV, &parts));
+    inspect(&image, &quiet_context()).unwrap()
+}
+
+#[test]
+fn riscv_placeholder_stacks_in_both_address_ranges() {
+    // Up to ESP-IDF v6.0 and from v6.1 on. A frame has 148 bytes, and every copy holds the end
+    // of the first one as its stack pointer.
+    for base in [0x2000_0000, 0x7000_0000] {
+        let report = riscv_report([
+            (base + 148, load(base, 148)),
+            (base + 148, load(base + 148, 148)),
+        ]);
+        assert_eq!(report.memory.placeholder_bytes, 296, "{base:#x}");
+        assert_eq!(
+            codes(&report),
+            ["TASK_STACKS_CAPTURED", "TASK_STACK_CORRUPTED"],
+            "{base:#x}"
+        );
+    }
+}
+
+#[test]
+fn riscv_task_that_never_ran() {
+    // Its initial frame is cleared, so the stack pointer is 0 and its stack is not recognised.
+    let report = riscv_report([
+        (STACK_POINTER_A, load(0x3FC9_5000, 512)),
+        (0, load(0x3FC9_8000, 256)),
+    ]);
+    assert_eq!(report.memory.stack_bytes, 512);
+    assert_eq!(
+        codes(&report),
+        ["TASK_STACKS_CAPTURED", "EXTRA_RAM_CAPTURED"]
+    );
 }
 
 #[test]

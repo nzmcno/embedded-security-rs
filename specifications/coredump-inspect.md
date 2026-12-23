@@ -26,7 +26,8 @@ The answers must not require looking at, printing or copying the memory contents
 
 ## Non-goals
 
-- No extraction: no function returns captured memory, register values or stack pointers.
+- No extraction: no function returns captured memory or register dumps. Of the registers, only the
+  exception cause is reported; the threat model says what addresses reveal.
 - No backtraces, symbol lookup or debugging. `esp-coredump` with GDB does that.
 - No flash or UART access, no erasing, no decryption, no Base64 decoding.
 - No proof of authenticity. CRC-32 and an unkeyed SHA-256 detect damage, not tampering.
@@ -75,7 +76,7 @@ are the chip id, bits 0 to 15 the format (`include_core_dump/esp_core_dump_types
 
 | Format | Name here | Written by (tags read) | Header | Further header fields | Checksum | Support |
 |---|---|---|---|---|---|---|
-| 0x0001 | `Binary1` | v4.0 | 16 | tasks, TCB size | CRC-32 | recognised, checksum only |
+| 0x0001 | `Binary1` | v4.0 | 16 | tasks, TCB size | CRC-32 in flash, none over UART | recognised, checksum only |
 | 0x0002 | `Binary2` | v4.1 to v5.1.x | 20 | tasks, TCB size, segments | CRC-32 | recognised, checksum only |
 | 0x0003 | `Binary3` | v5.2 to v5.5 | 24 | as above, chip revision | CRC-32 | recognised, checksum only |
 | 0x0100 | `ElfCrc32V1` | v4.1 to v5.1.x | 20 | tasks, TCB size, segments | CRC-32 | full |
@@ -100,6 +101,9 @@ the others RISC-V. `esp_chip_info.h` numbers chips differently (ESP32 is 1 there
 - CRC-32 is `esp_rom_crc32_le(0, ...)`, that is CRC-32/ISO-HDLC with check value 0xCBF43926,
   stored little-endian (v5.5 `src/core_dump_crc.c`:47-70). v4.0 also covers the header (v4.0
   `src/core_dump_common.c`, `core_dump_flash.c`: each write including the header updates it).
+- The v4.0 UART writer adds no checksum, and `data_len` then ends with the body (v4.0
+  `src/core_dump_uart.c`:101-106). A CRC-32 that does not match in format 0x0001 is therefore
+  `NotChecked(ChecksumMaybeAbsent)`.
 - The flash writer pads with zeros to 32 bytes first (`core_dump_flash.c`:196-224), the UART writer
   does not (`core_dump_uart.c`:78-83). v4.4 to v5.5 write the CRC-32 inside a zero-filled 32-byte
   block, so 28 zero bytes follow `data_len`.
@@ -137,13 +141,19 @@ Base64 line with its own padding (`core_dump_uart.c`:68-132), so callers decode 
 | `ESP_EXTRA_INFO`, older `EXTRA_INFO` | 677 | TCB address of the crashed task at 0. Xtensa: register number and value of EXCCAUSE at 4 and 8; interrupt flag at 148. RISC-V: interrupt flag at 4 |
 | `ESP_PANIC_DETAILS` | 679 | Text of the task watchdog and/or `abort()`; possibly two notes |
 
-- Names are padded to 4 bytes; v4.x counts the padding in `namesz`.
+- Names are padded to 4 bytes. v4.1 to v5.4 count the padding in `namesz`, and it need not be zero, because
+  it is copied from behind the string (v5.1 `src/core_dump_elf.c`:203-219). A name ends at its first NUL.
 - The TCB address in the crashed-task field is 0xDEADBEEF if the current task was damaged. EXCCAUSE is
   0xFFFF if invalid; 64 is added for ESP-IDF's own panic causes.
 - The hash text has 9 digits by default and 8 to 64 by configuration
   (`components/esp_app_format/Kconfig.projbuild`:40-50).
-- Placeholder stacks for damaged tasks use addresses 0x20000000 to 0x2FFFFFFF (Xtensa) or
-  0x70000000 to 0x7FFFFFFF (RISC-V) and hold a constant frame, not RAM.
+- Placeholder stacks for damaged tasks hold a constant frame, not RAM. Their addresses start at
+  0x20000000 (Xtensa; RISC-V in v4.4 to v6.0) or 0x70000000 (RISC-V from v6.1). For RISC-V the crate
+  accepts only the first 1 MiB from 0x20000000, because the ESP32-S31 has RAM at 0x2E000000 and
+  0x2F000000. The stack pointer in the note of such a task is 0 (Xtensa) or lies in that range (RISC-V).
+- A stack is saved from the register frame upwards. After a crash in an interrupt, the note of the
+  crashed task describes the interrupt stack, and the stack of the task follows as a segment of its own
+  (`src/core_dump_common.c`). RISC-V tasks that never ran have the stack pointer 0.
 - There is **no bootloader note** in v6.1.1. esp-coredump 1.19.0 knows further types (678, 680, 681 and
   `ESP_CHIP_REV`) that v6.1.1 does not write; they count as unknown.
 
@@ -186,16 +196,16 @@ pub enum Integrity { Valid(ChecksumKind), Mismatch(ChecksumKind), NotChecked(Not
 ## Input and output
 
 **Input:** the partition, or the decoded UART bytes, or a bare ELF core file. Without a partition size
-the input is taken to be the whole partition; an erased input that is not a whole number of 4 KiB
-sectors is then `Undetermined`.
+the input is taken to be the whole partition. An erased partition is `Undetermined` if it is not a whole
+number of 4 KiB sectors or if the input has data behind the stated size.
 
 **Output:** counts, sizes, addresses, the application hash and findings.
 
 | Code | Severity | Meaning |
 |---|---|---|
 | `NO_DUMP` | Info | The partition is erased |
-| `INPUT_INCOMPLETE` | Low | Part of the partition was not supplied |
-| `INPUT_BEYOND_PARTITION` | Low | Input longer than the stated partition; the rest was ignored |
+| `INPUT_INCOMPLETE` | Low | Part of the partition was not supplied, or an erased one is not whole sectors |
+| `INPUT_BEYOND_PARTITION` | Low | Input longer than the stated partition; the rest was not analysed |
 | `RESIDUAL_DATA` | Medium | Data outside the current image, for example an older dump |
 | `DUMP_IN_PRODUCTION` | High | Dump data on a device meant for production |
 | `READABLE_WITHOUT_ENCRYPTION` | High | Dump data and the caller says the partition is not encrypted |
@@ -240,7 +250,8 @@ sectors is then `Undetermined`.
 
 - No panic for any input; no `unsafe`, allocation or recursion.
 - `Posture::NoDump` only if every byte of a complete partition is erased (or the 16-byte erase
-  marker). Everything else keeps `may_disclose()` true.
+  marker) and the input has no data behind it. Everything else keeps `may_disclose()` true. A stated
+  size that is too small remains unnoticed if the input ends there too.
 - `Integrity::Valid` only if the whole covered range was read and compared.
 - `Debug` and `Display` of all types contain no captured memory. The one text from the dump,
   the panic reason, needs a separate call and is only printed through its sanitising `Display`.
@@ -279,7 +290,9 @@ cited above. esptool (GPL) was not used.
 - A crafted image can hide memory behind odd headers. Findings about malformed parts
   and `may_disclose()` keep such an image from looking harmless.
 - The report itself holds addresses, task handles and the application hash. These are less
-  sensitive than RAM, but they are still internal data.
+  sensitive than RAM, but they are still internal data. The address of a stack segment lies close to
+  the stack pointer. In a damaged or crafted file, handle, exception cause, version words and hash
+  text can be bytes from any place in the image.
 - The panic text can contain anything the application passed to `abort()` or an assertion.
   `PanicReason` prints at most 128 characters, replaces everything except printable ASCII, and is
   never part of `Report`.

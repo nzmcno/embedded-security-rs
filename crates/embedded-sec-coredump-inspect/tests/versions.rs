@@ -111,6 +111,27 @@ fn binary_formats_are_recognised_but_not_analysed() {
 }
 
 #[test]
+fn oldest_format_may_lack_a_checksum() {
+    // ESP-IDF v4.0 over UART: the stated length ends with the body.
+    let mut image = container_unpadded(0x0001, 0, &marker(200));
+    image.truncate(16 + 200);
+    put_u32(&mut image, 0, 16 + 200);
+    let report = inspect(&image, &quiet_context()).unwrap();
+    assert_eq!(
+        report.integrity,
+        Integrity::NotChecked(NotCheckedReason::ChecksumMaybeAbsent)
+    );
+    assert_eq!(
+        codes(&report),
+        [
+            "UNSUPPORTED_VERSION",
+            "INTEGRITY_NOT_CHECKED",
+            "CONTENT_UNREADABLE"
+        ]
+    );
+}
+
+#[test]
 fn unknown_format_is_not_harmless() {
     let mut image = s3_dump(0x0102);
     image[4..6].copy_from_slice(&0x0105u16.to_le_bytes());

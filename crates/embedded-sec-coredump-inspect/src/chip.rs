@@ -24,14 +24,21 @@ impl Architecture {
         }
     }
 
-    /// Address range (end exclusive) that ESP-IDF uses for a constant frame in place of a
-    /// damaged stack: `core_dump_port.c` in `src/port/xtensa` (:33-34) and `src/port/riscv`
-    /// (:32-33).
-    pub(crate) const fn placeholder_stacks(self) -> (u32, u32) {
-        match self {
-            Self::Xtensa => (0x2000_0000, 0x3000_0000),
-            Self::RiscV => (0x7000_0000, 0x8000_0000),
-        }
+    /// Whether `start..end` lies in the addresses that ESP-IDF uses for a constant frame in
+    /// place of a damaged stack: `core_dump_port.c` in `src/port/xtensa` (:33-34) and
+    /// `src/port/riscv` (:32-33).
+    ///
+    /// RISC-V used 0x2000_0000 up to v6.0. The frames lie one after the other from the start of
+    /// the range, so 1 MiB is enough. The ESP32-S31, new in v6.1, has RAM at 0x2E00_0000 and
+    /// 0x2F00_0000, which must not be taken for placeholders.
+    pub(crate) fn is_placeholder(self, start: u32, end: u64) -> bool {
+        let ranges: &[(u32, u32)] = match self {
+            Self::Xtensa => &[(0x2000_0000, 0x3000_0000)],
+            Self::RiscV => &[(0x7000_0000, 0x8000_0000), (0x2000_0000, 0x2010_0000)],
+        };
+        ranges
+            .iter()
+            .any(|&(low, high)| start >= low && end <= u64::from(high))
     }
 }
 
@@ -146,6 +153,21 @@ mod tests {
         );
         assert_eq!(ChipId::from_raw(0xFFFF).architecture(), None);
         assert_eq!(Architecture::from_elf_machine(0x28), None);
+    }
+
+    #[test]
+    fn placeholder_addresses() {
+        let xtensa = Architecture::Xtensa;
+        assert!(xtensa.is_placeholder(0x2000_0000, 0x2000_0100));
+        assert!(!xtensa.is_placeholder(0x7000_0000, 0x7000_0100));
+        assert!(!xtensa.is_placeholder(0x2FFF_FFF0, 0x3000_0010));
+
+        let riscv = Architecture::RiscV;
+        assert!(riscv.is_placeholder(0x2000_0000, 0x2000_0094));
+        assert!(riscv.is_placeholder(0x7000_0000, 0x7000_0094));
+        // Internal RAM of the ESP32-S31 and of the ESP32-C3.
+        assert!(!riscv.is_placeholder(0x2F00_0000, 0x2F00_0094));
+        assert!(!riscv.is_placeholder(0x3FC8_0000, 0x3FC8_0094));
     }
 
     #[test]

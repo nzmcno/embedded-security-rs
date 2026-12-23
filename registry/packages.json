@@ -405,7 +405,13 @@
       "validation": "NOT_RUN",
       "commit": "8090aafd34dad43d61551eec33b0ca06806258a3ec76679319527dd4785c2690",
       "files": 37,
-      "tests": "45 unit, 57 integration, 4 property, 1 fuzz target"
+      "tests": "46 unit, 61 integration, 4 property, 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-45",
+        "definite_errors_fixed": "0 compile; 5 behaviour (RISC-V placeholder range, false TASK_MEMORY_MISSING, false INTEGRITY_FAILED for v4.0 UART, note name padding, NoDump despite data behind the partition)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-45.md"
+      }
     },
     {
       "name": "embedded-sec-crl-inspect",

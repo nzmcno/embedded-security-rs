@@ -114,15 +114,13 @@ fn split_padded(data: &[u8], len: usize) -> Option<(&[u8], &[u8])> {
     Some((field, rest.get(padding..).unwrap_or(&[])))
 }
 
-/// Name without the terminating NUL. ESP-IDF v4.x also counts padding NULs in `namesz`.
-fn trim_name(mut name: &[u8]) -> &[u8] {
+/// Name up to the first NUL. ESP-IDF v4.1 to v5.4 count the padding in `namesz` and copy it from
+/// behind the string literal, so it need not be zero (v5.1 `src/core_dump_elf.c`:203-219).
+fn trim_name(name: &[u8]) -> &[u8] {
     if name.len() > MAX_NAME_LEN {
         return &[];
     }
-    while let [head @ .., 0] = name {
-        name = head;
-    }
-    name
+    name.split(|&byte| byte == 0).next().unwrap_or(&[])
 }
 
 /// All notes of all note segments, without the [`MAX_NOTES`] limit.
@@ -367,16 +365,21 @@ impl NoteFacts {
         let Some(handle) = u32_at(desc, 24) else {
             return false;
         };
-        let stack_pointer = match architecture {
+        let field = match architecture {
             Some(Architecture::Xtensa) => u32_at(desc, 332),
             Some(Architecture::RiscV) => u32_at(desc, 80),
             None => None,
         };
+        // Values that say nothing about a stack: 0 for a RISC-V task that never ran and for the
+        // constant frame on Xtensa, an address in the placeholder range for that on RISC-V.
+        let is_placeholder = |sp: u32| {
+            architecture.is_some_and(|architecture| architecture.is_placeholder(sp, sp.into()))
+        };
         self.tasks.push(Task {
             handle,
-            stack_pointer,
+            stack_pointer: field.filter(|&sp| sp != 0 && !is_placeholder(sp)),
         });
-        stack_pointer.is_some() || architecture.is_none()
+        field.is_some() || architecture.is_none()
     }
 
     fn set_app_info(&mut self, desc: &[u8]) -> bool {
@@ -469,8 +472,11 @@ mod tests {
     }
 
     #[test]
-    fn padding_nuls_in_the_name_length_are_accepted() {
+    fn padding_in_the_name_length_is_accepted() {
         assert_eq!(trim_name(b"CORE\0\0\0\0"), b"CORE");
+        // Bytes that happened to follow the name in the flash of the device.
+        assert_eq!(trim_name(b"CORE\0ESP"), b"CORE");
+        assert_eq!(trim_name(b"CORE"), b"CORE");
         assert_eq!(trim_name(b"\0"), b"");
         assert_eq!(trim_name(&[0; 33]), b"");
     }
