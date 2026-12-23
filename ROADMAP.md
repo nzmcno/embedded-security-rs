@@ -35,7 +35,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6v | Wave 19 gaps (agents 93–94): mender-config-audit (pushed, review 92 done), package-source-audit (pushed, review 93 done) | PUSHED_UNVERIFIED |
 | 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit (pushed, review 94 done), nfs-exports-audit (pushed, review 95 done) | PUSHED_UNVERIFIED |
 | 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit (pushed, review 96 done), crontab-audit (pushed, review 97 running) | IN PROGRESS |
-| 6y | Wave 22 gaps (agents 99–101): esphome-config-audit, bootloader-config-audit, ocpp-config-audit | IN PROGRESS |
+| 6y | Wave 22 gaps (agents 99–101): esphome-config-audit, bootloader-config-audit, ocpp-config-audit (pushed, review 98 running) | IN PROGRESS |
 | 6z | Wave 23 gaps (agents 102–103): bacnet-observation, knx-observation | IN PROGRESS |
 | 6za | Wave 24 gap (agent 104): dnp3-observation | IN PROGRESS |
 | 6zb | Wave 25 gaps (agents 105–106): stunnel-config-audit, crypttab-audit | IN PROGRESS |

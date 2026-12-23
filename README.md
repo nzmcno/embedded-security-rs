@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-121 packages authored with 8788 test functions; validation NOT_RUN for all.
+122 packages authored with 8852 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -108,6 +108,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-29 |
 | [`embedded-sec-nfs-exports-audit`](crates/embedded-sec-nfs-exports-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-95 |
 | [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-27 |
+| [`embedded-sec-ocpp-config-audit`](crates/embedded-sec-ocpp-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-opcua-endpoint-policy`](crates/embedded-sec-opcua-endpoint-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-60 |
 | [`embedded-sec-openvpn-config-audit`](crates/embedded-sec-openvpn-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-74 |
 | [`embedded-sec-openwrt-config-audit`](crates/embedded-sec-openwrt-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-66 |
@@ -152,7 +153,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | dnp3-observation | P2 | RESEARCH | CLAIMED |  |
 | esphome-config-audit | P2 | RESEARCH | CLAIMED |  |
 | knx-observation | P2 | RESEARCH | CLAIMED |  |
-| ocpp-config-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |

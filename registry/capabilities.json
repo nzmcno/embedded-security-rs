@@ -4332,17 +4332,36 @@
       "priority": "P2",
       "scope": "Audit of the settings of the owner's charging station as OCPP 1.6 configuration keys or OCPP 2.0.1 variables: security profile, address of the central system without TLS, short or missing passwords, authorisation while offline and of unknown cards, updates and diagnostics over unprotected transfer, security events that are not reported",
       "source": "wave-22 gap: no package of the repository covers charging stations; the crates found implement messages, clients and servers of OCPP, none was seen that judges the settings",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/ocpp-charge-point",
+        "https://crates.io/crates/ocpp-kit",
+        "https://crates.io/crates/rust-ocpp",
+        "https://openchargealliance.org/my-oca/ocpp/",
+        "https://nvlpubs.nist.gov/nistpubs/ir/2023/NIST.IR.8473.pdf"
+      ],
+      "gap": "OCPP crates give messages, stations and servers; none was found that judges a set of security settings. A negative search is no proof of absence",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-101",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ocpp-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "dc351774e47c64b50c1675f89cde3da62b30e6a02adec69c287b1017c5c60af9"
     },
     {
       "id": "bacnet-observation",

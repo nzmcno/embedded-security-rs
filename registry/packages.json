@@ -1828,6 +1828,24 @@
       }
     },
     {
+      "name": "embedded-sec-ocpp-config-audit",
+      "capability": "ocpp-config-audit",
+      "path": "crates/embedded-sec-ocpp-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ocpp-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "dc351774e47c64b50c1675f89cde3da62b30e6a02adec69c287b1017c5c60af9",
+      "files": 32,
+      "tests": "22 unit, 42 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 22,
+        "tests": 42
+      }
+    },
+    {
       "name": "embedded-sec-opcua-endpoint-policy",
       "capability": "opcua-endpoint-policy",
       "path": "crates/embedded-sec-opcua-endpoint-policy",
