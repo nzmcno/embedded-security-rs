@@ -308,11 +308,11 @@ impl FindingKind {
                 "no cipher is set, the default is TKIP",
             ),
             Self::LegacyByDefault => (
-                Low,
+                Medium,
                 "HCA-LEGACY-DEFAULT",
                 "defaults accept WPA1 or TKIP",
             ),
-            Self::PskOnly => (Info, "HCA-PSK-ONLY", "passphrase without WPA3"),
+            Self::PskOnly => (Low, "HCA-PSK-ONLY", "passphrase without WPA3"),
             Self::Transition => (Low, "HCA-TRANSITION", "WPA2 is allowed next to WPA3"),
             Self::OweUnauthenticated => (
                 Low,
@@ -331,7 +331,7 @@ impl FindingKind {
                 "protection of management frames is optional",
             ),
             Self::MfpNotRequired => (
-                Medium,
+                Low,
                 "HCA-MFP-NOT-REQUIRED",
                 "SAE or OWE without required protection of management frames",
             ),
@@ -424,7 +424,7 @@ impl FindingKind {
                 "name of the login server is not checked",
             ),
             Self::EapMethodWeak => (
-                Medium,
+                High,
                 "HCA-EAP-METHOD-WEAK",
                 "login method does not authenticate the server",
             ),
@@ -624,6 +624,31 @@ mod tests {
         none.push(Finding::new(FindingKind::Tkip, 1, 1));
         assert!(!none.is_empty());
         assert_eq!(none.highest_severity(), Some(Severity::Medium));
+    }
+
+    #[test]
+    fn less_protection_is_never_less_severe() {
+        // The first of each pair protects less than the second, or as little.
+        for (less, more) in [
+            (FindingKind::Open, FindingKind::OweUnauthenticated),
+            (FindingKind::OpenDespiteSettings, FindingKind::Open),
+            (FindingKind::Dot1xWithoutWpa, FindingKind::Wpa1),
+            (FindingKind::Wep, FindingKind::Tkip),
+            (FindingKind::TkipByDefault, FindingKind::Tkip),
+            (FindingKind::LegacyByDefault, FindingKind::Tkip),
+            (FindingKind::LegacyByDefault, FindingKind::Wpa1),
+            (FindingKind::Tkip, FindingKind::PskOnly),
+            (FindingKind::PskOnly, FindingKind::Transition),
+            (FindingKind::OweFallback, FindingKind::OweUnauthenticated),
+            (FindingKind::MfpOff, FindingKind::MfpNotRequired),
+            (FindingKind::MfpOff, FindingKind::MfpOptional),
+            (FindingKind::EapMethodWeak, FindingKind::CaMissing),
+            (FindingKind::CaMissing, FindingKind::ServerNameMissing),
+            (FindingKind::ApPinExample, FindingKind::ApPinStatic),
+            (FindingKind::ApPinStatic, FindingKind::ApPinLocked),
+        ] {
+            assert!(less.severity() >= more.severity(), "{less:?} {more:?}");
+        }
     }
 
     /// Every kind. A new one belongs here and into the tables of the README.

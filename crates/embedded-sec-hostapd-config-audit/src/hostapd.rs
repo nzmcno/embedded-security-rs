@@ -401,7 +401,8 @@ impl Audit<'_> {
                 } else {
                     ApPin::Other
                 };
-                self.bss.ap_pin = Some((pin, line));
+                // An empty value removes the PIN.
+                self.bss.ap_pin = (!value.is_empty()).then_some((pin, line));
             }
             Field::ConfigMethods => {
                 self.bss.wps_label = text::contains(value, b"label").then_some(line);
@@ -411,7 +412,7 @@ impl Audit<'_> {
                 self.bss.isolate_line = line;
             }
             Field::CtrlInterface => {
-                if text::contains(value, b"udp:") {
+                if value == b"udp" || text::contains(value, b"udp:") {
                     self.note(FindingKind::ControlUdp, line);
                 }
             }
@@ -517,7 +518,7 @@ impl Audit<'_> {
         }
     }
 
-    /// Reports TKIP and returns whether it is allowed for the traffic of a client.
+    /// Reports TKIP and returns whether it is allowed, also for group traffic only.
     fn judge_ciphers(&mut self, wpa1: bool, rsn: bool, wpa_line: u32) -> bool {
         let mut tkip = false;
         // Without `rsn_pairwise`, WPA2 uses `wpa_pairwise`.
@@ -542,6 +543,7 @@ impl Audit<'_> {
         }
         if let Value::Set(true, line) = self.bss.group {
             self.note(FindingKind::Tkip, line);
+            tkip = true;
         }
         tkip
     }

@@ -228,6 +228,12 @@ fn wps() {
         sae_and("wps_state=2\nap_pin=12345670\nap_setup_locked=1"),
         ["WPS 9:1", "AP-PIN-LOCKED 10:1"]
     );
+    // An empty value removes the PIN.
+    assert_eq!(sae_and("wps_state=2\nap_pin="), ["WPS 9:1"]);
+    assert_eq!(
+        sae_and("wps_state=2\nap_pin=12345670\nap_pin="),
+        ["SETTING-REPEATED(ap_pin) 11:1", "WPS 9:1"]
+    );
     // Without WPS, the PIN has no effect.
     assert_eq!(sae_and("wps_state=0\nap_pin=12345670"), NOTHING);
 }
@@ -235,6 +241,11 @@ fn wps() {
 #[test]
 fn six_ghz() {
     assert_eq!(sae_and("op_class=131"), NOTHING);
+    // TKIP is also refused if only group traffic uses it.
+    assert_eq!(
+        sae_and("op_class=131\ngroup_cipher=TKIP"),
+        ["TKIP 10:1", "6GHZ-REFUSED 0:1"]
+    );
     let text = format!("{PSK_AP}rsn_pairwise=CCMP\n");
     let mut expected = vec!["PSK-ONLY 2:1", "MFP-OPTIONAL 5:1"];
     assert_eq!(hostapd(format!("{text}op_class=125\n")), expected);
@@ -256,10 +267,13 @@ fn single_lines() {
     for (line, expected) in [
         ("ssid=\"example\"", &["SSID-QUOTES 9:1"][..]),
         ("ctrl_interface=udp:8877", &["CONTROL-UDP 9:1"]),
+        ("ctrl_interface=udp", &["CONTROL-UDP 9:1"]),
         ("ctrl_interface=/run/hostapd", &[]),
         ("ctrl_interface_group=netdev", &["CONTROL-GROUP 9:1"]),
         ("ctrl_interface_group=0", &[]),
         ("eap_server=1", &["SETTING-NOT-JUDGED 9:1"]),
+        // The old name of the same setting.
+        ("eap_authenticator=1", &["SETTING-NOT-JUDGED 9:1"]),
         ("wmm_ac_bk_cwmin=4", &[]),
         ("made_up=1", &["KEY-UNKNOWN 9:1"]),
         ("wep_key_len_unicast=13", &[]),

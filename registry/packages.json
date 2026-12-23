@@ -838,6 +838,24 @@
       }
     },
     {
+      "name": "embedded-sec-firewall-ruleset-audit",
+      "capability": "firewall-ruleset-audit",
+      "path": "crates/embedded-sec-firewall-ruleset-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-firewall-ruleset-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "da9e21cf6d168594a1ff2b8d64bfccbce8b7cf09a11a478c9aa49b2d3a488257",
+      "files": 36,
+      "tests": "45 unit, 51 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 45,
+        "tests": 51
+      }
+    },
+    {
       "name": "embedded-sec-firmware-metadata",
       "capability": "firmware-metadata",
       "path": "crates/embedded-sec-firmware-metadata",
@@ -945,10 +963,16 @@
       "validation": "NOT_RUN",
       "commit": "a579eed7e764f5be813931c8ef434de2f2fcb897609d30f00c48d8977993daba",
       "files": 29,
-      "tests": "22 unit, 39 integration (4 property), 1 fuzz target",
+      "tests": "23 unit, 39 integration (4 property), 1 fuzz target",
       "test_functions": {
-        "src": 22,
+        "src": 23,
         "tests": 39
+      },
+      "independent_review": {
+        "reviewer": "reviewer-59",
+        "definite_errors_fixed": "0 compile; 4 behaviour errors (TKIP group cipher at 6 GHz, empty ap_pin, ctrl_interface=udp, eap_authenticator), 4 severities",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-59.md"
       }
     },
     {
@@ -1030,7 +1054,7 @@
       "tests": "23 unit, 30 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 23,
-        "tests": 30
+        "tests": 31
       }
     },
     {

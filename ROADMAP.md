@@ -17,7 +17,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6d | Wave 4 gaps (agents 39–44): rng-health, ssh-policy, mud-policy, thread-dataset-audit, coredump-inspect, auth-throttle | PUSHED_UNVERIFIED; independent static reviews 40–45 recorded |
 | 6e | Wave 5 gaps (agents 45–50): mcuboot-inspect, radius-observation, stp-observation, account-file-audit, eap-policy, wireguard-config-audit | PUSHED_UNVERIFIED; independent static reviews 47–52 done |
 | 6f | Wave 6 gaps (agents 51–56): fit-image-inspect, suit-manifest-inspect, uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata, espnow-observation | DONE (PUSHED_UNVERIFIED); independent static reviews 53–58 done |
-| 6g | Wave 7 gaps (agents 57–62): hostapd-config-audit, sshd-config-audit, mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy, init-service-audit | hostapd-config-audit, opcua-endpoint-policy, init-service-audit and mosquitto-config-audit PUSHED_UNVERIFIED, review 60 done, reviews 59, 61 and 62 running; the other two IN PROGRESS |
+| 6g | Wave 7 gaps (agents 57–62): hostapd-config-audit, sshd-config-audit, mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy, init-service-audit | all but sshd-config-audit PUSHED_UNVERIFIED, reviews 59 and 60 done, reviews 61–63 running; sshd-config-audit IN PROGRESS |
 | 6h | Wave 8 gaps (agents 63–64): avb-vbmeta-inspect, openwrt-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 

@@ -12,7 +12,7 @@ pub(crate) const HOSTAPD_NOT_JUDGED: &str = "
     auth_server_type ca_cert check_cert_subject check_crl check_crl_strict dh_file
     discard_unencrypted_eapol dpp_configurator_connectivity dpp_connector dpp_controller
     dpp_csign dpp_netaccesskey dpp_relay_port dump_msk_file eap_fast_prov
-    eap_peap_crypto_binding eap_server eap_server_erp eap_sim_db eap_teap_auth
+    eap_authenticator eap_peap_crypto_binding eap_server eap_server_erp eap_sim_db eap_teap_auth
     eap_user_file eppke_unauth extra_cred ft_psk_generate_local imsi_privacy_key
     macsec_integ_only macsec_policy macsec_replay_protect mka_cak mka_ckn multi_ap
     multi_ap_backhaul_ssid multi_ap_backhaul_wpa_passphrase multi_ap_backhaul_wpa_psk
@@ -47,7 +47,7 @@ pub(crate) const HOSTAPD_NEUTRAL: &str = "
     disable_11n disable_dgaf disable_pmksa_caching disassoc_low_ack domain_name
     dpp_extra_conf_req_name dpp_extra_conf_req_value dpp_mud_url dpp_name
     dpp_netaccesskey_expiry dpp_pfs driver_params dtim_period dump_file dynamic_vlan
-    eap_authenticator eap_fast_a_id eap_fast_a_id_info eap_message eap_reauth_period
+    eap_fast_a_id eap_fast_a_id_info eap_message eap_reauth_period
     eap_sim_aka_fast_reauth_limit eap_sim_aka_result_ind eap_sim_db_timeout eap_sim_id
     eap_teap_id eap_teap_method_sequence eap_teap_separate_result
     eap_using_authentication_frames eapol_key_index_workaround eapol_version edmg_channel

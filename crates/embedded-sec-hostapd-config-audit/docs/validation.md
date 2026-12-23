@@ -30,10 +30,37 @@ On a test machine of your own, with secrets made for the test:
 - `src/value.rs`: numbers of both programs, key management methods, ciphers.
 - `src/secret.rs`: rules and their limits, all examples, keys, PIN.
 - `src/field.rs`, `src/names.rs`: exact names; each name is in one list only.
-- `src/finding.rs`: messages, locations, full list, unique codes.
+- `src/finding.rs`: messages, locations, full list, unique codes, order of severities.
 - `src/hostapd.rs`, `src/supplicant.rs`: end of an SAE password, quotes, starts of blocks, versions, forms of text.
 - `tests/hostapd.rs`: spellings of `wpa`, ciphers and defaults, secrets, SAE and OWE, management frames, 802.1X, several networks, WEP, WPS, 6 GHz, other drivers, encodings, long lines.
 - `tests/supplicant.rs`: defaults and `pmf`, old protocols, open networks, secrets and comments, server verification, login methods, blocks, global settings, encodings, long lines.
 - `tests/redaction.rs`: output for intact, truncated and damaged texts and for secrets in wrong places, searched for every run of eight characters of the sensitive values.
 - `tests/properties.rs`: no panic on arbitrary bytes and lines, consistent counts, output independent of the passphrase, no network without `wpa` is accepted.
 - `fuzz/fuzz_targets/audit_configs.rs`: the same counts and the last property on arbitrary bytes.
+
+## Static review (independent)
+
+Reviewer: reviewer-59. Date: 2026-12-23. Method: reading and tracing by hand. Nothing was compiled or run.
+
+Checked:
+
+- All source, test, example and fuzz files, read as a compiler. No compile error found.
+- Line reading, comments, quotes, block starts, numbers, defaults, key management, ciphers, secrets, WPS and management frames against the source of hostap at the commit in the README.
+- Names of settings: compared by text search with the parsers of both programs. All names outside testing options are known, except that some groups are known by their beginning only.
+- Example secrets: all 14 passphrases, 3 keys and the PIN found again in the sources named in `src/secret.rs`.
+- Findings hold enum values, line and network numbers only.
+- Expected values of the tests: those next to the changes and a selection of the others, not all.
+
+Fixed:
+
+- `group_cipher=TKIP` in the 6 GHz band gave no `HCA-6GHZ-REFUSED`.
+- `ap_pin=` without a value was reported as a PIN that never changes. hostapd removes the PIN.
+- `eap_authenticator`, the old name of `eap_server`, and `ctrl_interface=udp` in `hostapd.conf` were accepted without a finding.
+- Severities that ranked less protection below more: `HCA-PSK-ONLY`, `HCA-LEGACY-DEFAULT`, `HCA-EAP-METHOD-WEAK`, `HCA-MFP-NOT-REQUIRED`.
+- README: advice for three findings, which can lock out a client; order of options in `sae_password`; names known by their beginning; bridge settings.
+
+Open:
+
+- hostapd refuses these without a finding here: `ieee8021x=1` without a login server, `auth_server_shared_secret` before `auth_server_addr`, `wep_key_len_*` with WPA.
+- `ca_cert_id` alone gives `HCA-CA-MISSING`.
+- A passphrase in a comment is noticed only as `#psk="…"` at the start of a line in `wpa_supplicant.conf`.

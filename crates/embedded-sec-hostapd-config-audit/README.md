@@ -67,9 +67,12 @@ The text that you pass in still contains the secrets. The crate does not erase i
 |---|---|---|
 | `HCA-OPEN`, `HCA-OPEN-DESPITE-SETTINGS` | access point: `wpa=2`, `wpa_key_mgmt=WPA-PSK`, `rsn_pairwise=CCMP`, `wpa_passphrase=` | every client needs the passphrase; enter it there first |
 | `HCA-TKIP-DEFAULT`, `HCA-TKIP`, `HCA-WPA1` | `wpa=2` and `rsn_pairwise=CCMP`, no TKIP in the other lists | devices that know only WPA1 or TKIP stay out |
-| `HCA-PSK-ONLY` | `wpa_key_mgmt=WPA-PSK SAE` with `ieee80211w=1` | needs SAE in build and driver. This is transition mode, itself a Low finding |
+| `HCA-PSK-ONLY` | `wpa_key_mgmt=WPA-PSK SAE` with `ieee80211w=1` | needs SAE in build and driver. This is transition mode, still a Low finding |
 | `HCA-TRANSITION` | `wpa_key_mgmt=SAE` with `ieee80211w=2` | clients without WPA3 stay out; check first that all of them use SAE |
 | `HCA-MFP-OFF` | `ieee80211w=1`; `2` only when all clients support it | with `2`, older clients stay out |
+| `HCA-MFP-NOT-REQUIRED` | `ieee80211w=2` | clients, or for a client the access point, without this protection stay out; the driver must support it |
+| `HCA-LEGACY-DEFAULT` (client) | `proto=RSN`, `pairwise=CCMP`, `group=CCMP` | the client no longer joins if the access point still uses TKIP, also for group traffic only. Change the access point first |
+| `HCA-OWE-FALLBACK` (client) | `owe_only=1` | the client no longer joins if the access point is open |
 | `HCA-SECRET-EXAMPLE`, `HCA-SECRET-WEAK` | a new random secret | all clients lose the connection until they have it. For a RADIUS secret, change both sides |
 | `HCA-WPS`, `HCA-AP-PIN-…` | `wps_state=0`, remove `ap_pin` | devices without a keyboard can no longer be added by WPS |
 | `HCA-CLIENTS-NOT-ISOLATED` | `ap_isolate=1` for guests | clients no longer reach each other, for example a printer, or this device if it is a client |
@@ -101,11 +104,11 @@ The severities are this crate's own. High: strangers can read the traffic, join,
 | `HCA-WEP` | High | WEP key in use |
 | `HCA-WEP-WITH-WPA` | Medium | WEP key in a WPA network |
 | `HCA-WPA1`, `HCA-TKIP` | Medium | allowed by a setting |
-| `HCA-PSK-ONLY` | Info | WPA2 passphrase without SAE. A recorded login allows guessing offline, so a long random passphrase matters |
+| `HCA-PSK-ONLY` | Low | WPA2 passphrase without SAE. A recorded login allows guessing offline, so a long random passphrase matters |
 | `HCA-TRANSITION` | Low | `WPA-PSK` and `SAE` together |
 | `HCA-OWE-UNAUTHENTICATED` | Low | OWE encrypts, but anybody can join or pose as the network |
 | `HCA-MFP-OFF` | Low | `ieee80211w` is 0 or missing |
-| `HCA-MFP-NOT-REQUIRED` | Medium | only SAE or OWE, but `ieee80211w` is not 2. WPA3 and OWE require it |
+| `HCA-MFP-NOT-REQUIRED` | Low | only SAE or OWE, but `ieee80211w` is not 2. WPA3 and OWE require it |
 | `HCA-SECRET-EXAMPLE` | High | one of 14 published examples in any letter case, or one of 3 published keys |
 | `HCA-SECRET-WEAK` | Medium | shorter than 12 characters, or only digits and shorter than 20, or fewer than 5 different characters |
 | `HCA-SECRET-NOT-JUDGED` | Info | in another file, from RADIUS, from `ext:`, or written as hexadecimal digits or with escapes |
@@ -123,7 +126,7 @@ The severities are this crate's own. High: strangers can read the traffic, join,
 | `HCA-TKIP-DEFAULT` | Medium | neither `rsn_pairwise` nor `wpa_pairwise`. The default is TKIP, also for `wpa=2` |
 | `HCA-MFP-OPTIONAL` | Info | `ieee80211w=1` |
 | `HCA-EAP-WITHOUT-IEEE8021X` | Medium | `WPA-EAP` without `ieee8021x=1`; logins fail |
-| `HCA-6GHZ-REFUSED` | Medium | `op_class` 131 to 137 needs `wpa=2`, `ieee80211w=2`, no TKIP and no `WPA-PSK` |
+| `HCA-6GHZ-REFUSED` | Medium | `op_class` 131 to 137 needs `wpa=2`, `ieee80211w=2`, no TKIP, also not in `group_cipher`, and no `WPA-PSK` |
 | `HCA-NOT-WIFI` | Info | `driver` is for cable or absent hardware. Only single lines were judged |
 | `HCA-WPS` | Medium | `wps_state` is 1 or 2 |
 | `HCA-WPS-LABEL` | Low | `config_methods` contains `label` |
@@ -140,14 +143,14 @@ The severities are this crate's own. High: strangers can read the traffic, join,
 | `HCA-BLOCK-UNCLEAR` | High | `network = {` or similar. Contents not judged |
 | `HCA-BLOCK-NOT-CLOSED` | Medium | the text or the next block starts before `}` |
 | `HCA-BLOCK-NOT-JUDGED` | Low | `cred` or `identity` block |
-| `HCA-LEGACY-DEFAULT` | Low | `proto`, `pairwise` or `group` is missing. The defaults accept WPA1 or TKIP |
+| `HCA-LEGACY-DEFAULT` | Medium | `proto`, `pairwise` or `group` is missing. The defaults accept WPA1 or TKIP |
 | `HCA-OWE-FALLBACK` | Medium | OWE without `owe_only=1` |
 | `HCA-PASSPHRASE-IN-COMMENT` | Low | `#psk="…"` as `wpa_passphrase` writes it. The passphrase is rated too |
 | `HCA-UPDATE-CONFIG` | Info | the program may rewrite the file |
 | `HCA-NOT-STATION` | Info | `mode` is not 0 (access point, mesh and others) |
 | `HCA-CA-MISSING` | High | a method with certificates, but neither `ca_cert` nor `ca_path` |
 | `HCA-SERVER-NAME-MISSING` | Medium | none of `domain_match`, `domain_suffix_match`, `subject_match`, `altsubject_match`, `check_cert_subject`. Not needed with `ca_cert="hash://server/…"` |
-| `HCA-EAP-METHOD-WEAK` | Medium | MD5, MSCHAPV2, LEAP, OTP or GTC as the outer method |
+| `HCA-EAP-METHOD-WEAK` | High | MD5, MSCHAPV2, LEAP, OTP or GTC as the outer method: no certificate protects the login |
 
 A WPA3-only access point with `rsn_pairwise=CCMP`, `ieee80211w=2`, `ap_isolate=1` and a long password gives no finding, nor does a client block with SAE and `ieee80211w=2`. **No finding does not mean secure.**
 
@@ -175,6 +178,7 @@ Where the crate reads a text differently:
 | `ca_cert=""` and other empty texts | an empty name | like a missing setting |
 | Empty `sae_password=` | documented to clear the list; the code read adds an empty password | reported as weak |
 | `\|pk=` in `sae_password` | an option only in builds with SAE-PK | always the end of the password |
+| Options of `sae_password` in an unusual order, such as `\|id=` before `\|mac=` | some of them become a part of the password | the password ends at the first option |
 | Passphrase in quotes in `hostapd.conf` | the quotes belong to it | rated without them |
 | WPS with a hidden SSID, WEP, or WPA without CCMP | hostapd turns WPS off | WPS findings are still made |
 
@@ -185,6 +189,8 @@ Not judged:
 - `auth_algs`, `sae_pwe`, `sae_require_mfp`, `beacon_prot`, `transition_disable`, `owe_transition_*` and the group settings of SAE and OWE. They are accepted without a finding, except `sae_groups`.
 - Files that the text names, included certificates, and who may read the configuration file. It contains secrets and should be readable for root only.
 - The inner login method (`phase2`), TLS options (`phase1`), the integrated EAP and RADIUS server, FILS, FT keys, DPP, MACsec, `security_profiles` and `rsn_override_*`: `HCA-SETTING-NOT-JUDGED`. EAP passwords in `password` are not rated and give no finding.
+- Misspelled names that begin like a group of radio or service settings: `acs_`, `afc_`, `airtime_`, `eht_`, `he_`, `hs20`, `reg_`, `tx_queue_`, `vht_`, `wme_ac_` and `wmm_ac_` in `hostapd.conf`; `p2p_`, `tx_queue_` and `wmm_ac_` in `wpa_supplicant.conf`. The crate knows only the beginning and gives no finding.
+- `bridge_hairpin`, `per_sta_vif` and the rules of the bridge. With them clients may reach each other in spite of `ap_isolate=1`.
 - Refused values of settings without influence on the judgement, such as `channel`.
 - A missing passphrase or SAE password if a PSK file or RADIUS is configured; for a client, a passphrase that is entered at run time or a `psk_list` (`HCA-SECRET-MISSING` is reported).
 - EAP-FAST with a PAC and without `ca_cert` gives `HCA-CA-MISSING`, although the PAC can authenticate the server.

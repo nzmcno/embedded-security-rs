@@ -267,3 +267,9 @@ Review 60 (opcua-endpoint-policy) found no compile error by reading and fixed fi
 behaviour errors. Four let something look better than it is, for example a
 password that was called encrypted although the transport was unknown, and a
 self-declared discovery server that offered password logins without protection.
+
+firewall-ruleset-audit was pushed as the fifth package of wave 7. Review 59
+(hostapd-config-audit) found no compile error by reading. It fixed four behaviour
+errors, one of which was too strict and three of which were silent, and changed four
+severities that ranked less protection below more. Most simple client files now get
+a Medium finding, because the defaults of wpa_supplicant accept WPA1 and TKIP.

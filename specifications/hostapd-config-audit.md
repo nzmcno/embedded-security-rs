@@ -79,7 +79,8 @@ pub enum Severity { Info, Low, Medium, High }
 - No panic, no allocation, no recursion. Work is linear in the text.
 - No result contains text from the input, nor the length of a secret.
 - Every line gives a finding, is a known setting without influence on the judgement, or is a
-  comment. An unknown setting always gives a finding.
+  comment. An unknown setting gives a finding, unless its name begins like a listed group
+  of radio or service settings (`he_*`, `p2p_*` and others; see the README).
 - A value that cannot be read is never replaced by a default in silence.
 - Findings beyond the capacity are counted and still raise the highest severity.
 

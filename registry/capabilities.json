@@ -3091,17 +3091,39 @@
       "priority": "P2",
       "scope": "Audit of supplied iptables-save and ip6tables-save text: default policies, rules that never match, management ports open to any source, IPv6 forgotten, forwarding without limits",
       "source": "wave-7 gap: crates found create or load rules; flow-acl evaluates its own model only",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/firewall_audit",
+        "https://crates.io/crates/netsecops",
+        "https://crates.io/crates/iptables",
+        "https://crates.io/crates/rust-iptables",
+        "https://crates.io/crates/nftables",
+        "https://crates.io/crates/nftables-json",
+        "https://crates.io/crates/dfw",
+        "https://crates.io/crates/iptables_exporter"
+      ],
+      "gap": "No crate found evaluates an iptables-save text with rule order, chains and policies, or compares IPv4 with IPv6; the closest compare single rules with criteria",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-60",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-firewall-ruleset-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "da9e21cf6d168594a1ff2b8d64bfccbce8b7cf09a11a478c9aa49b2d3a488257"
     },
     {
       "id": "opcua-endpoint-policy",
