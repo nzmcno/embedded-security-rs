@@ -4259,17 +4259,36 @@
       "priority": "P2",
       "scope": "Audit of the text of system and user crontabs from the owner's device: commands as root whose program or script others can replace, PATH and SHELL entries that others can write, relative programs, wildcards in arguments, passwords in the command line, downloads that are run at once, lines that cron does not run as they seem to say",
       "source": "wave-21 gap: init-service-audit and systemd-unit-audit judge what starts at boot, nothing judges crontabs; the crates found parse schedules or compare them with logs",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/chkcrontab",
+        "https://crates.io/crates/sootmark-persistence",
+        "https://crates.io/crates/unbidden",
+        "https://crates.io/crates/cron-ledger",
+        "https://crates.io/crates/cronp"
+      ],
+      "gap": "No crate found that judges the text of crontabs for a named cron program in no_std without returning the text; parsers for times and std programs exist. A negative search is no proof of absence",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-98",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-crontab-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "cfb03350d243ebb35d35b26292b62b9862432a2549b666789e5fe380cef7edbc"
     },
     {
       "id": "esphome-config-audit",

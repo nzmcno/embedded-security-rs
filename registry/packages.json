@@ -639,6 +639,24 @@
       ]
     },
     {
+      "name": "embedded-sec-crontab-audit",
+      "capability": "crontab-audit",
+      "path": "crates/embedded-sec-crontab-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-crontab-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "cfb03350d243ebb35d35b26292b62b9862432a2549b666789e5fe380cef7edbc",
+      "files": 35,
+      "tests": "42 unit, 36 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 42,
+        "tests": 36
+      }
+    },
+    {
       "name": "embedded-sec-dbus-policy-audit",
       "capability": "dbus-policy-audit",
       "path": "crates/embedded-sec-dbus-policy-audit",

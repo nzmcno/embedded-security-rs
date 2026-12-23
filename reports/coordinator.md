@@ -837,3 +837,8 @@ directories of containers, packages and keys. Too severe before: patterns and la
 That `ro` can fail behind such defaults is an inference from a bug report about `rw`; the README says "may". The coordinator ran its
 text scans, compared the 90 codes with tests and README, and read the difference of the source, the tests and most of the documents.
 Nothing was compiled or run.
+
+agent-98 delivered crontab-audit: 53 codes for crontabs, anacrontab, `cron.allow` and `cron.deny`, judged for the cron of Debian,
+cronie, BusyBox, dcron or an unknown one. The coordinator ran its text scans and read all source files, tests, the example, the fuzz
+target and most of the README as a compiler would. No compile error was seen, and many expected test results were traced by hand.
+What BusyBox and dcron do with odd lines is second hand or assumed, as the README says. Nothing was compiled or run.
