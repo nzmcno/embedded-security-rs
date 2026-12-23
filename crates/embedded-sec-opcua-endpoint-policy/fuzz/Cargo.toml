@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-opcua-endpoint-policy-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty table keeps this package outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-opcua-endpoint-policy = { path = ".." }
+
+[[bin]]
+name = "endpoint_list"
+path = "fuzz_targets/endpoint_list.rs"
+test = false
+doc = false
+bench = false
