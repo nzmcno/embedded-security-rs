@@ -3349,17 +3349,37 @@
       "priority": "P2",
       "scope": "Audit of a Linux kernel .config text from the owner's firmware build: memory protections, module signatures, debug interfaces, raw memory access, built-in command line, missing options told apart from disabled ones",
       "source": "wave-9 gap: hardhat and kcheck-utils check a host and need std; the author checks first whether they already cover this",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/hardhat",
+        "https://crates.io/crates/kcheck",
+        "https://crates.io/crates/autokernel",
+        "https://crates.io/crates/nom-kconfig",
+        "https://crates.io/crates/kconfig-represent",
+        "https://crates.io/crates/bitvex"
+      ],
+      "gap": "The one crate found that judges a .config is GPL-3.0-only and needs std; none that was read says why an option is missing",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-66",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-kernel-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d4d4a10d3c5c687d793e82e446a519377963048ed163ec848e4461ab37a34aa2"
     },
     {
       "id": "snmpd-config-audit",

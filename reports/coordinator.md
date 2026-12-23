@@ -406,3 +406,10 @@ rules (`command.rs`, `program.rs`, the checks in `exec.rs`) are a changed copy o
 init-service-audit, and both packages say so. They stay two copies: packages here do not depend
 on each other, and a shared package is worth its cost only if a third one needs these rules.
 A test file, `tests/agreement.rs`, names what both must judge alike.
+
+kernel-config-audit (agent-66) was pushed as d4d4a10d3c5c. The coordinator read the source files,
+apart from parts of `finding.rs`, and all tests, traced most expected results by hand and found no
+error; one comparison was written with an explicit slice as a precaution. Nothing was compiled or
+run. The author read Kconfig files and C sources of Linux (GPL-2.0) for facts, so the licence review
+stays PENDING until review 71 has compared the code with them. The author ran one inline Python line
+to count a word; no project code was run.

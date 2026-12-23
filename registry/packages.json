@@ -1142,6 +1142,24 @@
       }
     },
     {
+      "name": "embedded-sec-kernel-config-audit",
+      "capability": "kernel-config-audit",
+      "path": "crates/embedded-sec-kernel-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-kernel-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d4d4a10d3c5c687d793e82e446a519377963048ed163ec848e4461ab37a34aa2",
+      "files": 27,
+      "tests": "31 unit, 40 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 31,
+        "tests": 40
+      }
+    },
+    {
       "name": "embedded-sec-log-normalize",
       "capability": "log-normalize",
       "path": "crates/embedded-sec-log-normalize",
@@ -1684,7 +1702,7 @@
       "tests": "22 unit, 54 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 22,
-        "tests": 54
+        "tests": 55
       }
     },
     {
@@ -2023,7 +2041,7 @@
       "files": 31,
       "tests": "24 unit, 40 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 24,
+        "src": 29,
         "tests": 40
       }
     },
