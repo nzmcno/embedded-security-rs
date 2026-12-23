@@ -595,3 +595,11 @@ named by the author: the list of settings of `swupdate.cfg` is incomplete, becau
 to an example in the GPL source tree, which was not opened; a right setting can be reported as unknown.
 Only documentation and advisories were read, so the licence review is DONE, as a technical reading and not
 legal advice; the licence of the documentation itself was not looked up. Nothing was compiled or run.
+
+bluez-config-audit (agent-80): the coordinator read all source files except the unit tests and the messages of
+the findings, and a part of the tests. No mismatch was found. An own script compared the codes: 38, unique,
+each expected in a test and each in the README. The author read parts of six C files of BlueZ
+(GPL-2.0-or-later, LGPL-2.1-or-later), because the documents do not say what happens to refused values, and
+states that nothing was copied. The licence review stays PENDING until reviewer-81 has compared the code with
+these files. The author reports one broken rule of the brief: three files were first written with shell
+here-documents instead of the write tool, and read again afterwards. Nothing was compiled or run.

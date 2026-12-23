@@ -3765,17 +3765,38 @@
       "priority": "P2",
       "scope": "Audit of the text of BlueZ main.conf, input.conf and network.conf from the owner's device: pairing without confirmation, permanent discoverability, unauthenticated input devices and network connections, Secure Connections, privacy, settings that the version does not know",
       "source": "wave-14 gap: a crates.io query for bluez main.conf gives nothing; the BlueZ crates found are clients of the running service",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/bluer",
+        "https://crates.io/crates/bluebus",
+        "https://crates.io/crates/pledgeshield",
+        "https://crates.io/crates/ble-doctor",
+        "https://crates.io/crates/gerbil-ini",
+        "https://github.com/pdubbbbbs/bluetooth-hardening-toolkit",
+        "https://github.com/bluez/bluez"
+      ],
+      "gap": "No crate found judges main.conf, input.conf and network.conf of BlueZ by release without std",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-80",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-bluez-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "3f52bfa79cbaed1f8fca993959f27efcd1aa8a5a5a391386088c919dd3a406ad"
     },
     {
       "id": "time-sync-config-audit",

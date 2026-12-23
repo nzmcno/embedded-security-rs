@@ -365,6 +365,24 @@
       }
     },
     {
+      "name": "embedded-sec-bluez-config-audit",
+      "capability": "bluez-config-audit",
+      "path": "crates/embedded-sec-bluez-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-bluez-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "3f52bfa79cbaed1f8fca993959f27efcd1aa8a5a5a391386088c919dd3a406ad",
+      "files": 31,
+      "tests": "17 unit, 38 integration (3 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 17,
+        "tests": 38
+      }
+    },
+    {
       "name": "embedded-sec-boot-log-posture",
       "capability": "boot-log-posture",
       "path": "crates/embedded-sec-boot-log-posture",
