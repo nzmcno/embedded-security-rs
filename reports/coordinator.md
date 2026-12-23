@@ -167,3 +167,10 @@ The coordinator ran it; it reads and writes repository files only.
 
 The coordinator recalculated the cutoffs that the rng-health tests expect with a
 separate Python script (binomial tails with 60 digits). All agree.
+
+Wave 6 (claimed 2026-12-23): fit-image-inspect, suit-manifest-inspect,
+uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata,
+espnow-observation. A crates.io keyword search found parsers or full stacks for
+device trees, Bluetooth Mesh and wireless M-Bus, a std tool for the U-Boot
+environment, nothing for SUIT manifests, and only drivers for ESP-NOW. Each
+author repeats that research first.

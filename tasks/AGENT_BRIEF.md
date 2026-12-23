@@ -32,8 +32,9 @@ CODE QUALITY (you cannot compile, so be meticulous):
 - Tests: unit tests per module + tests/*.rs integration; malformed/truncated input, boundaries (0, 1, max-1, max, max+1), unknown values, capacity exhaustion, overflow, round trips; proptest "never panics" where it fits (dev-dependency proptest = "1"). Known-answer values only when derivable from a cited public spec or from hand-derivation shown in a comment. Do not invent unverifiable expectations.
 - Keep APIs small and useful (YAGNI) but deliver a COMPLETE vertical slice — no stubs/todo!()/unimplemented!() masquerading as features. Document unsupported cases.
 
-WHAT EARLIER REVIEWS FOUND (45 reviews; these errors passed the author's own check, so look for them on purpose)
+WHAT EARLIER REVIEWS FOUND (46 reviews; these errors passed the author's own check, so look for them on purpose)
 - The worst error is a silent "fine": input that the code cannot judge must give a finding or an explicit unknown, never nothing. For each finding ask how somebody avoids it with a slightly different spelling (range 1 to 65535 for "any port", two /1 prefixes for "any address", other letter case, a comment, a duplicate key, an escape).
+- A public function that returns `bool` must not answer `false` for "cannot tell". Use `Option<bool>` or an enum with an unknown state (is_terrapin_exposed in ssh-policy had this error).
 - Read input the way its real consumer does. Find the consumer's source or specification, compare case by case (whitespace, quotes, comments, duplicates, over-long values, trailing bytes), and list every remaining difference in the README.
 - Say which value is used if something appears twice, and check it against the consumer: first, last, or error.
 - A redaction promise holds only while the framing is intact. With a damaged length byte, a secret can be read as another field. Test it, or state the limit.
