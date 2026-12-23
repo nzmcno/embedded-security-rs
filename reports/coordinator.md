@@ -172,5 +172,6 @@ Wave 6 (claimed 2026-12-23): fit-image-inspect, suit-manifest-inspect,
 uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata,
 espnow-observation. A crates.io keyword search found parsers or full stacks for
 device trees, Bluetooth Mesh and wireless M-Bus, a std tool for the U-Boot
-environment, nothing for SUIT manifests, and only drivers for ESP-NOW. Each
+environment, crates that create and sign SUIT manifests (`taylor`, `brody`) but
+none that inspects them, and only drivers for ESP-NOW. Each
 author repeats that research first.

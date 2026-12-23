@@ -2641,7 +2641,7 @@
       "package": "embedded-sec-suit-manifest-inspect",
       "priority": "P2",
       "scope": "SUIT manifest envelope metadata (IETF SUIT, CBOR) from supplied bytes: authentication wrapper, digests, sequence number, components, severed members; findings on missing authentication, digest mismatch and downgrade-prone manifests",
-      "source": "wave-6 gap: no crate found for SUIT manifests; the format is the IETF answer to firmware updates on constrained devices",
+      "source": "wave-6 gap: crates exist that create (taylor) and sign (brody) SUIT manifests, none was found that inspects them; the format is the IETF answer to firmware updates on constrained devices",
       "decision": "RESEARCH",
       "evidence": [],
       "gap": "",
