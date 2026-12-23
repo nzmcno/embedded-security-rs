@@ -2,8 +2,8 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| proptest | dev-dependency only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, local registry copy proptest-1.12.0 metadata |
-| libfuzzer-sys | fuzz harness only (`fuzz/`, separate package) | `0.4` | (MIT OR Apache-2.0) AND NCSA per crates.io, UNVERIFIED at exact version | https://crates.io/crates/libfuzzer-sys | 2026-12-19, not inspected |
+| proptest | dev-dependency only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only (`fuzz/`, separate package) | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 No runtime dependencies. No third-party code is copied into this package. No code from arpwatch, Wireshark, Zeek, Scapy or other tools was consulted.
 

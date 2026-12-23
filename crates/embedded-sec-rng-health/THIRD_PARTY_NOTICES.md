@@ -2,7 +2,7 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| proptest | dev-dependency | `1` | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23, `Cargo.toml`, `LICENSE-MIT` and `LICENSE-APACHE` of local copy 1.12.0; its own dependencies not inspected |
+| proptest | dev-dependency | `1` | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
 
 No runtime dependencies. No code was copied. The sources of the crates listed in the specification were read to
 compare features.

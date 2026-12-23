@@ -4,7 +4,7 @@
 |---|---|---|---|---|---|
 | proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23 (`license` field of the 1.12.0 manifest; host-only) |
 | serde_json | dev, fuzz | 1 | MIT OR Apache-2.0 | https://crates.io/crates/serde_json | 2026-12-23 (`license` field of the 1.0.157 manifest; host-only) |
-| libfuzzer-sys | fuzz | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23 (crates.io metadata of 0.4.13; license file not opened; fuzz-only) |
+| libfuzzer-sys | fuzz | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 No runtime dependencies.
 

@@ -2,12 +2,12 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| hmac | optional (`pseudonymize`) | `0.12`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/hmac , https://github.com/RustCrypto/MACs | 2026-12-19, crates.io API license field for 0.12.1; LICENSE files at that exact version not inspected (UNVERIFIED) |
-| sha2 | optional (`pseudonymize`) | `0.10`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/sha2 , https://github.com/RustCrypto/hashes | 2026-12-19, crates.io API for 0.10.9; local source `sha2-0.10.9` present, LICENSE files not inspected (UNVERIFIED) |
-| zeroize | optional (`pseudonymize`) | `>=1.6, <1.9`, `default-features = false` | Apache-2.0 OR MIT | https://crates.io/crates/zeroize , https://github.com/RustCrypto/utils | 2026-12-19, crates.io API for 1.8.2 (UNVERIFIED file inspection) |
-| digest (transitive via hmac/sha2) | transitive | `0.10` | MIT OR Apache-2.0 | https://crates.io/crates/digest | local source `digest-0.10.7` used to verify `Mac` API; LICENSE not inspected (UNVERIFIED) |
-| proptest | dev-dependency (host only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, crates.io metadata; not shipped |
-| libfuzzer-sys | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | UNVERIFIED; separate `fuzz/` package, not shipped |
+| hmac | optional (`pseudonymize`) | `0.12`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/hmac , https://github.com/RustCrypto/MACs | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.12.1 read on docs.rs |
+| sha2 | optional (`pseudonymize`) | `0.10`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/sha2 , https://github.com/RustCrypto/hashes | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs |
+| zeroize | optional (`pseudonymize`) | `>=1.6, <1.9`, `default-features = false` | Apache-2.0 OR MIT | https://crates.io/crates/zeroize , https://github.com/RustCrypto/utils | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.8.2 read on docs.rs |
+| digest (transitive via hmac/sha2) | transitive | `0.10` | MIT OR Apache-2.0 | https://crates.io/crates/digest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.7 read on docs.rs |
+| proptest | dev-dependency (host only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Other transitive dependencies of `sha2` 0.10 (`cfg-if`, `cpufeatures`, `block-buffer`, `crypto-common`, `generic-array`, `typenum`, `version_check`) are permissively licensed per their crates.io metadata; to be confirmed with `cargo deny` in the validation phase.
 

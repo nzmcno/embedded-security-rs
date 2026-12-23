@@ -72,7 +72,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-usb-descriptor-audit`](crates/embedded-sec-usb-descriptor-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-20 |
 | [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
 | [`embedded-sec-advisory-match`](crates/embedded-sec-advisory-match/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-30 |
-| [`embedded-sec-auth-throttle`](crates/embedded-sec-auth-throttle/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-auth-throttle`](crates/embedded-sec-auth-throttle/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-41 |
 | [`embedded-sec-ble-pairing-audit`](crates/embedded-sec-ble-pairing-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-23 |
 | [`embedded-sec-ble-tracker-detect`](crates/embedded-sec-ble-tracker-detect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-26 |
 | [`embedded-sec-boot-log-posture`](crates/embedded-sec-boot-log-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-36 |
@@ -82,7 +82,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-elf-hardening`](crates/embedded-sec-elf-hardening/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-35 |
 | [`embedded-sec-flow-acl`](crates/embedded-sec-flow-acl/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-33 |
 | [`embedded-sec-matter-onboarding-audit`](crates/embedded-sec-matter-onboarding-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-32 |
-| [`embedded-sec-mud-policy`](crates/embedded-sec-mud-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-mud-policy`](crates/embedded-sec-mud-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-42 |
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-29 |
 | [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-27 |
 | [`embedded-sec-otadata-inspect`](crates/embedded-sec-otadata-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-31 |
@@ -93,7 +93,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
 | [`embedded-sec-secure-boot-verify`](crates/embedded-sec-secure-boot-verify/) | P2 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-24 |
 | [`embedded-sec-ssh-policy`](crates/embedded-sec-ssh-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
-| [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |
 
 ### Capabilities without a package (yet)

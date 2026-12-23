@@ -2,8 +2,8 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| proptest | dev-dependency only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19: `license` field and LICENSE-MIT/LICENSE-APACHE present in local registry copy of 1.12.0 |
-| libfuzzer-sys | fuzz harness only (`fuzz/`, not part of the library) | `0.4` | (MIT OR Apache-2.0) AND NCSA (bundles LLVM libFuzzer) | https://crates.io/crates/libfuzzer-sys | crates.io metadata for 0.4.13 checked 2026-12-19; license files UNVERIFIED |
+| proptest | dev-dependency only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only (`fuzz/`, not part of the library) | `0.4` | (MIT OR Apache-2.0) AND NCSA (bundles LLVM libFuzzer) | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 The library itself has no non-dev dependencies.
 

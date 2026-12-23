@@ -2,10 +2,10 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| md-5 | optional (`md5` feature) and dev | 0.10.6, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-19, crates.io API version metadata (source of 0.10.6 not inspected locally) |
-| digest (transitive via md-5) | transitive | ^0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | 2026-12-19, local `digest-0.10.7/Cargo.toml` |
-| proptest | dev | 1 | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | UNVERIFIED at exact resolved version |
-| libfuzzer-sys | fuzz only | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | UNVERIFIED |
+| md-5 | optional (`md5` feature) and dev | 0.10.6, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.6 read on docs.rs |
+| digest (transitive via md-5) | transitive | ^0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.7 read on docs.rs |
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz only | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 API of md-5 0.10.6 (`md5::{Md5, Digest}`, `Md5::digest`) checked on
 https://docs.rs/md-5/0.10.6/md5/ and against the `Digest` trait in local

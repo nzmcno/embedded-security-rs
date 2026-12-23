@@ -2,10 +2,10 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| hmac | optional (`pseudonymize`) | 0.12 | MIT OR Apache-2.0 | https://crates.io/crates/hmac (https://github.com/RustCrypto/MACs) | 2026-12-19, crates.io API metadata for 0.12.1; `license = "MIT OR Apache-2.0"` and `digest = { version = "0.10.3", features = ["mac"] }`, no `default` feature, confirmed from docs.rs `Cargo.toml.orig` of 0.12.1 by reviewer-01 (license file itself not inspected: UNVERIFIED) |
-| sha2 | optional (`pseudonymize`) | 0.10 | MIT OR Apache-2.0 | https://crates.io/crates/sha2 (https://github.com/RustCrypto/hashes) | 2026-12-19, local registry source 0.10.9 Cargo.toml |
-| zeroize | optional (`pseudonymize`) | >=1.6, <1.9 | Apache-2.0 OR MIT | https://crates.io/crates/zeroize (https://github.com/RustCrypto/utils) | 2026-12-19, crates.io API metadata for 1.8.2 (license file at that version not inspected: UNVERIFIED) |
-| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, local registry source 1.12.0 Cargo.toml |
+| hmac | optional (`pseudonymize`) | 0.12 | MIT OR Apache-2.0 | https://crates.io/crates/hmac (https://github.com/RustCrypto/MACs) | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.12.1 read on docs.rs; `digest` 0.10.3 with `mac`, no `default` feature |
+| sha2 | optional (`pseudonymize`) | 0.10 | MIT OR Apache-2.0 | https://crates.io/crates/sha2 (https://github.com/RustCrypto/hashes) | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs |
+| zeroize | optional (`pseudonymize`) | >=1.6, <1.9 | Apache-2.0 OR MIT | https://crates.io/crates/zeroize (https://github.com/RustCrypto/utils) | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.8.2 read on docs.rs |
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
 
 Transitive (via `hmac`/`sha2` 0.10 generation, feature `pseudonymize` only). License fields read from local registry `Cargo.toml` files on 2026-12-19 by static reviewer reviewer-01 (license files not inspected; exact resolved versions UNVERIFIED until `cargo tree`):
 

@@ -2,13 +2,13 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| sha2 | normal | 0.10 (`default-features = false`) | MIT OR Apache-2.0 | https://crates.io/crates/sha2 | 2026-12-19 (crates.io API; local registry sha2-0.10.9) |
+| sha2 | normal | 0.10 (`default-features = false`) | MIT OR Apache-2.0 | https://crates.io/crates/sha2 | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs |
 | subtle | normal | 2.5 (`default-features = false`) | BSD-3-Clause | https://crates.io/crates/subtle | 2026-12-19 (crates.io API; local registry subtle-2.6.1) |
 | rsa | optional (`rsa`, default) | 0.9.10 (`default-features = false`) | MIT OR Apache-2.0 | https://crates.io/crates/rsa | 2026-12-19 (crate source rsa-0.9.10 Cargo.toml + LICENSE files read; rust-version 1.65) |
 | p256 | optional (`ecdsa`) | 0.13.2 (`default-features = false, features = ["ecdsa"]`) | Apache-2.0 OR MIT | https://crates.io/crates/p256 | 2026-12-19 (crate source p256-0.13.2 Cargo.toml read; rust-version 1.65) |
 | zeroize | optional (version cap only) | >=1.6, <1.9 | Apache-2.0 OR MIT | https://crates.io/crates/zeroize | 2026-12-19 (crates.io API; 1.8.2 rust-version 1.60) |
-| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19 (crates.io metadata; host-only) |
-| libfuzzer-sys | fuzz only | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | UNVERIFIED at exact version (fuzz harness only, not shipped) |
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz only | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Notable transitive dependencies (crates.io API metadata, 2026-12-19; license files at the exact
 resolved versions UNVERIFIED until a lockfile exists): `num-bigint-dig` 0.8.6 (MIT/Apache-2.0,

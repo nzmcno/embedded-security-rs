@@ -2,10 +2,10 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| cobs | optional runtime (feature `cobs`), `default-features = false` | 0.4 | MIT OR Apache-2.0 | https://github.com/jamesmunns/cobs.rs (tag v0.4.0) | 2026-12-19: `license` field in Cargo.toml at tag v0.4.0 and crates.io metadata; LICENSE files not individually inspected |
-| thiserror | transitive via `cobs` 0.4 (`default-features = false`) | ^2 (cobs' requirement) | MIT OR Apache-2.0 | https://crates.io/crates/thiserror | 2026-12-19: crates.io metadata only (UNVERIFIED file-level) |
-| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | UNVERIFIED |
-| libfuzzer-sys | fuzz harness only (`fuzz/`) | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | UNVERIFIED |
+| cobs | optional runtime (feature `cobs`), `default-features = false` | 0.4 | MIT OR Apache-2.0 | https://github.com/jamesmunns/cobs.rs (tag v0.4.0) | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.4.0 read on docs.rs |
+| thiserror | transitive via `cobs` 0.4 (`default-features = false`) | ^2 (cobs' requirement) | MIT OR Apache-2.0 | https://crates.io/crates/thiserror | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 2.0.21 read (local copy) |
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only (`fuzz/`) | 0.4 | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Without the `cobs` feature the package has no runtime dependencies.
 

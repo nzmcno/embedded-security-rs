@@ -4,8 +4,8 @@ No runtime dependencies.
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| `proptest` | dev only | `1`, `default-features = false`, `std` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23, `license` field of the local `proptest-1.12.0/Cargo.toml`; LICENSE files not read. It declares `rust-version = 1.88` (does not affect the library MSRV) |
-| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23, crates.io metadata for 0.4.13; LICENSE files not read |
+| `proptest` | dev only | `1`, `default-features = false`, `std` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy); it declares `rust-version` 1.88, which affects host tests only |
+| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Specifications consulted (cited, not copied):
 

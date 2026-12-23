@@ -2,11 +2,11 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| sha2 | normal | 0.10.9, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-19, local `sha2-0.10.9/Cargo.toml` |
+| sha2 | normal | 0.10.9, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs |
 | subtle | normal | 2.5, `default-features = false` (API checked in 2.6.1) | BSD-3-Clause | https://github.com/dalek-cryptography/subtle | 2026-12-19, local `subtle-2.6.1/Cargo.toml` |
-| sha1 | optional (`legacy-sha1`) | 0.10.6, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-19, crates.io API version metadata (source not inspected locally) |
-| digest (transitive) | transitive | ^0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | 2026-12-19, local `digest-0.10.7/Cargo.toml` |
-| proptest | dev | 1 | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | UNVERIFIED at exact resolved version |
+| sha1 | optional (`legacy-sha1`) | 0.10.6, `default-features = false` | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.6 read on docs.rs |
+| digest (transitive) | transitive | ^0.10.7 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.7 read on docs.rs |
+| proptest | dev | 1 | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
 
 `subtle` is BSD-3-Clause: redistribution in binary form must reproduce its copyright
 notice, list of conditions and disclaimer (Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence; Copyright (c) 2016-2024

@@ -3,8 +3,8 @@
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
 | embedded-can | optional (feature `embedded-can`) | `0.4` | MIT OR Apache-2.0 | https://github.com/rust-embedded/embedded-hal (tag `embedded-can-v0.4.1`) | 2026-12-19, Cargo.toml at tag `embedded-can-v0.4.1`; crates.io API: 0.4.0/0.4.1 declare no `rust-version` |
-| nb | transitive via embedded-can | `1` | MIT OR Apache-2.0 | https://crates.io/crates/nb | 2026-12-19, crates.io metadata for 1.1.0 (license file not inspected); `rust-version` 1.60 (1.1.0), none (1.0.0) |
-| proptest | dev-dependency (host tests only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, local source proptest-1.12.0 Cargo.toml |
+| nb | transitive via embedded-can | `1` | MIT OR Apache-2.0 | https://crates.io/crates/nb | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.1.0 read on docs.rs; `rust-version` 1.60 (1.1.0), none (1.0.0) |
+| proptest | dev-dependency (host tests only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
 
 Specifications and literature consulted (cited, not copied):
 

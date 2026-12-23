@@ -2,9 +2,9 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| `sha2` | optional (feature `fingerprint`), dev | `0.10.9`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/sha2 (RustCrypto/hashes) | 2026-12-19, crates.io metadata and local `~/.cargo/registry/src/*/sha2-0.10.9/Cargo.toml` (`license = "MIT OR Apache-2.0"`); LICENSE files not re-read |
-| `proptest` | dev only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, local `proptest-1.12.0/Cargo.toml` (`license = "MIT OR Apache-2.0"`); note 1.12.0 declares `rust-version = 1.88` (dev-only, does not affect the library MSRV) |
-| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-19, crates.io metadata for 0.4.10 only (LICENSE files not inspected) |
+| `sha2` | optional (feature `fingerprint`), dev | `0.10.9`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/sha2 (RustCrypto/hashes) | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs |
+| `proptest` | dev only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy); it declares `rust-version` 1.88, which affects host tests only |
+| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Transitive dependencies of `sha2` 0.10.9 (`digest` 0.10.7, `block-buffer`, `crypto-common`, `generic-array` 0.14, `cfg-if`, `cpufeatures`) are RustCrypto/MIT OR Apache-2.0 per their crates.io metadata; not individually re-verified.
 

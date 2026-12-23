@@ -2,9 +2,9 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| embedded-io | optional (`embedded-io` feature) | `0.6.1`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/embedded-io , https://github.com/rust-embedded/embedded-hal | 2026-12-19, crates.io API license field for 0.6.1; LICENSE files at the exact version not inspected (UNVERIFIED) |
-| proptest | dev-dependency (host only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, crates.io metadata; not shipped |
-| libfuzzer-sys | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | UNVERIFIED; separate `fuzz/` package, not shipped |
+| embedded-io | optional (`embedded-io` feature) | `0.6.1`, `default-features = false` | MIT OR Apache-2.0 | https://crates.io/crates/embedded-io , https://github.com/rust-embedded/embedded-hal | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.6.1 read on docs.rs |
+| proptest | dev-dependency (host only) | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 No code is copied from any dependency or tool.
 

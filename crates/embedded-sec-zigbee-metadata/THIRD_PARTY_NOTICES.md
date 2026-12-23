@@ -2,10 +2,10 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| `ieee802154` | optional (`ieee802154-bridge`) | `0.6.1` | 0BSD | https://crates.io/crates/ieee802154 , https://github.com/rust-iot/rust-ieee802.15.4 | 2026-12-19: `LICENSE` file in the 0.6.1 crate tarball inspected (zero-clause BSD). 0BSD is permissive but not on the pre-approved list in `standards/licensing.md`: needs human acknowledgement. Transitive deps (`byte`, `ccm` 0.4, `cipher` 0.3, `hash32` 0.2, `hash32-derive` 0.1) are UNVERIFIED at exact versions. |
-| `byte` | optional (`ieee802154-bridge`) | `0.2.4` | MIT OR Apache-2.0 (`license = "MIT/Apache-2.0"`) | https://crates.io/crates/byte | 2026-12-19: Cargo.toml of 0.2.7 inspected; license text UNVERIFIED |
-| `proptest` | dev | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | UNVERIFIED at exact version (dev-only) |
-| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | UNVERIFIED (fuzz-only, separate package) |
+| `ieee802154` | optional (`ieee802154-bridge`) | `0.6.1` | 0BSD | https://crates.io/crates/ieee802154 , https://github.com/rust-iot/rust-ieee802.15.4 | 2026-12-23: Cargo.toml and LICENSE of 0.6.1 read (zero-clause BSD, accepted in `standards/licensing.md`). Its dependencies `ccm` 0.4.4, `cipher` 0.3.0, `hash32` 0.2.1, `hash32-derive` 0.1.1 and `aead` 0.4.3 declare MIT OR Apache-2.0, `byteorder` 1.5.0 Unlicense OR MIT; licence files read on docs.rs, except for `hash32-derive`, whose package contains none |
+| `byte` | optional (`ieee802154-bridge`) | `0.2.4` | MIT OR Apache-2.0 (`license = "MIT/Apache-2.0"`) | https://crates.io/crates/byte | 2026-12-23: Cargo.toml and LICENSE of 0.2.4 and 0.2.7 read on docs.rs; the package contains the MIT text only |
+| `proptest` | dev | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| `libfuzzer-sys` | fuzz harness only | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://crates.io/crates/libfuzzer-sys | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 Specifications consulted (cited, not copied):
 

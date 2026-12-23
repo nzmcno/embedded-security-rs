@@ -2,7 +2,7 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| `proptest` | dev only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-19, local `proptest-1.12.0/Cargo.toml`; 1.12.0 declares `rust-version = 1.88` (host-only, accepted by coordinator) |
+| `proptest` | dev only | `1` | MIT OR Apache-2.0 | https://crates.io/crates/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy); it declares `rust-version` 1.88, which affects host tests only |
 
 No runtime dependencies.
 

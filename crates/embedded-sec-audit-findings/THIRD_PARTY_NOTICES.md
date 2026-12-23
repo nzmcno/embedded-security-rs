@@ -2,9 +2,9 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| serde | optional (`serde` feature), derive only | `1` (local source inspected: 1.0.230) | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | 2026-12-19, crates.io metadata; local registry copy present |
-| proptest | dev-dependency | `1` (local source inspected: 1.12.0) | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-19, local Cargo.toml |
-| serde_json | dev-dependency (test oracle) | `1` | MIT OR Apache-2.0 | https://github.com/serde-rs/json | 2026-12-19 (reviewer-12): local registry copies 1.0.154 and 1.0.157 present; `Cargo.toml` `license = "MIT OR Apache-2.0"`, `rust-version = "1.71"`. Exact resolved version not pinned |
+| serde | optional (`serde` feature), derive only | `1` (local source inspected: 1.0.230) | MIT OR Apache-2.0 | https://github.com/serde-rs/serde | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.230 read (local copy) |
+| proptest | dev-dependency | `1` (local source inspected: 1.12.0) | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| serde_json | dev-dependency (test oracle) | `1` | MIT OR Apache-2.0 | https://github.com/serde-rs/json | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.157 read (local copy) |
 
 No code was copied from any dependency or tool.
 

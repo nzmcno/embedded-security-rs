@@ -1276,7 +1276,7 @@
       ],
       "gap": "No crate parses 802.15.4 MAC plus Zigbee NWK/APS cleartext metadata tolerantly without allocation or keys and yields policy findings with bounded frame-counter tracking.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-19",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-zigbee-metadata",
       "dependencies": [
@@ -2005,7 +2005,7 @@
       ],
       "gap": "Existing crates are device-side updaters; none found offers portable read-only otadata analysis with boot prediction and typed findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-31",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-otadata-inspect",
       "dependencies": [
@@ -2072,7 +2072,7 @@
       ],
       "gap": "No crate found offers allocation-free, MSRV 1.81 ELF hardening findings that survive malformed header tables and cover static Xtensa/RISC-V firmware.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-33",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-elf-hardening",
       "dependencies": [
@@ -2110,7 +2110,7 @@
       ],
       "gap": "No crate found that is no_std, allocation-free, within MSRV 1.81, describes defective CRLs instead of rejecting them, and returns lookup answers with their caveats. x509kit 0.1.1 is the closest but needs Rust 1.85.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-34",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-crl-inspect",
       "dependencies": [
@@ -2213,7 +2213,7 @@
       ],
       "gap": "No crate found that extracts ESP32-S3 boot-security facts from logs with boot stage, confidence and source citation in no_std.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-37",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-boot-log-posture",
       "dependencies": [
@@ -2298,7 +2298,7 @@
       ],
       "gap": "No crate found offers a dependency-free no_std monitor for 1- to 32-bit samples that computes both cutoffs for any entropy and alpha 2^-20 to 2^-40 and enforces start-up and latching itself.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-39",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rng-health",
       "dependencies": [
@@ -2332,7 +2332,7 @@
       ],
       "gap": "no_std KEXINIT parsers exist (sunset; with alloc puressh and jflib-netpkt), but none was found that rates the offered algorithms or gives policy findings; the crates with findings are std network scanners.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-40",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ssh-policy",
       "dependencies": [
@@ -2489,10 +2489,23 @@
       ],
       "gap": "No crate found combines no_std, growing delays, a count-before-check order that survives power cuts, and a persisted format.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-44",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-auth-throttle",
-      "dependencies": [],
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
       "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
       "commit": "843fbbe33cadd69b0e655e56077311496b97057cc87287f2cff1d89599ea3ecd"

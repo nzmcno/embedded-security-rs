@@ -10,7 +10,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-zigbee-metadata"
-      ]
+      ],
+      "license_source": "Cargo.toml and LICENSE of 0.2.4 and 0.2.7 read on docs.rs (2026-12-23); declares MIT/Apache-2.0, contains the MIT text only"
     },
     {
       "name": "cobs",
@@ -19,7 +20,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-serial-records"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.4.0 read on docs.rs (2026-12-23)"
     },
     {
       "name": "embedded-can",
@@ -28,7 +30,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-can-observation"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.4.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "embedded-hal",
@@ -37,7 +40,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-i2c-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.0 read on docs.rs (2026-12-23)"
     },
     {
       "name": "embedded-hal-mock",
@@ -46,7 +50,8 @@
       "optional_or_dev": "dev",
       "used_by": [
         "embedded-sec-i2c-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.11.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "embedded-io",
@@ -55,7 +60,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-capture-records"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.6.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "etherparse",
@@ -64,7 +70,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-network-flow-summary"
-      ]
+      ],
+      "license_source": "Cargo.toml and README of 0.21.1 read on docs.rs (2026-12-23); the package contains no licence file, only the declaration"
     },
     {
       "name": "hmac",
@@ -74,7 +81,8 @@
       "used_by": [
         "embedded-sec-capture-redaction",
         "embedded-sec-wifi-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.12.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "httparse",
@@ -83,7 +91,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-http-policy"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.10.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "ieee802154",
@@ -92,7 +101,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-zigbee-metadata"
-      ]
+      ],
+      "license_source": "Cargo.toml and LICENSE (0BSD) of 0.6.1 read on docs.rs (2026-12-23)"
     },
     {
       "name": "libfuzzer-sys",
@@ -103,6 +113,7 @@
         "embedded-sec-advisory-match",
         "embedded-sec-arp-observation",
         "embedded-sec-audit-records",
+        "embedded-sec-auth-throttle",
         "embedded-sec-binary-regions",
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-pairing-audit",
@@ -113,6 +124,7 @@
         "embedded-sec-certificate-summary",
         "embedded-sec-coap-policy",
         "embedded-sec-config-audit",
+        "embedded-sec-coredump-inspect",
         "embedded-sec-crl-inspect",
         "embedded-sec-dependency-manifest",
         "embedded-sec-dhcp-observation",
@@ -149,13 +161,15 @@
         "embedded-sec-signature-match",
         "embedded-sec-snmp-metadata",
         "embedded-sec-ssdp-observation",
+        "embedded-sec-ssh-policy",
+        "embedded-sec-thread-dataset-audit",
         "embedded-sec-usb-descriptor-audit",
         "embedded-sec-wifi-ie-analysis",
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
         "embedded-sec-zigbee-metadata"
       ],
-      "license_source": "crates.io metadata, 0.4.9-0.4.13 declare (MIT OR Apache-2.0) AND NCSA (checked 2026-12-20); license files not yet read at the resolved version"
+      "license_source": "0.4.13 archive read (2026-12-23): Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file. 0.4.9-0.4.13 declare the same expression"
     },
     {
       "name": "md-5",
@@ -164,7 +178,8 @@
       "optional_or_dev": "dev+optional",
       "used_by": [
         "embedded-sec-partition-inspect"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.6 read on docs.rs (2026-12-23)"
     },
     {
       "name": "p256",
@@ -173,7 +188,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-secure-boot-verify"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.13.2 read on docs.rs (2026-12-23)"
     },
     {
       "name": "proptest",
@@ -186,6 +202,7 @@
         "embedded-sec-artifact-digest",
         "embedded-sec-audit-findings",
         "embedded-sec-audit-records",
+        "embedded-sec-auth-throttle",
         "embedded-sec-binary-regions",
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-gatt-audit",
@@ -199,6 +216,7 @@
         "embedded-sec-certificate-summary",
         "embedded-sec-coap-policy",
         "embedded-sec-config-audit",
+        "embedded-sec-coredump-inspect",
         "embedded-sec-crl-inspect",
         "embedded-sec-dependency-manifest",
         "embedded-sec-dhcp-observation",
@@ -220,6 +238,7 @@
         "embedded-sec-mdns-inventory",
         "embedded-sec-modbus-observation",
         "embedded-sec-mqtt-policy",
+        "embedded-sec-mud-policy",
         "embedded-sec-ndef-inspect",
         "embedded-sec-ndp-observation",
         "embedded-sec-network-baseline",
@@ -233,6 +252,7 @@
         "embedded-sec-report-export",
         "embedded-sec-resource-budget",
         "embedded-sec-rfid-format-inspect",
+        "embedded-sec-rng-health",
         "embedded-sec-sbom-export",
         "embedded-sec-scope-policy",
         "embedded-sec-secure-boot-block",
@@ -243,6 +263,8 @@
         "embedded-sec-signature-match",
         "embedded-sec-snmp-metadata",
         "embedded-sec-ssdp-observation",
+        "embedded-sec-ssh-policy",
+        "embedded-sec-thread-dataset-audit",
         "embedded-sec-tls-policy",
         "embedded-sec-usb-descriptor-audit",
         "embedded-sec-wifi-channel-metrics",
@@ -251,7 +273,8 @@
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
         "embedded-sec-zigbee-metadata"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read in the local copy (2026-12-23)"
     },
     {
       "name": "rsa",
@@ -260,7 +283,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-secure-boot-verify"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.9.10 read on docs.rs (2026-12-23)"
     },
     {
       "name": "serde",
@@ -271,7 +295,8 @@
         "embedded-sec-audit-findings",
         "embedded-sec-audit-records",
         "embedded-sec-scope-policy"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.230 read in the local copy (2026-12-23)"
     },
     {
       "name": "serde",
@@ -280,7 +305,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-service-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.230 read in the local copy (2026-12-23)"
     },
     {
       "name": "serde_json",
@@ -293,7 +319,7 @@
         "embedded-sec-report-export",
         "embedded-sec-sbom-export"
       ],
-      "license_source": "crates.io metadata, 1.0.157 (2026-12-20); rust_version 1.71"
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.0.157 read in the local copy (2026-12-23); rust_version 1.71"
     },
     {
       "name": "sha1",
@@ -302,7 +328,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-artifact-digest"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.6 read on docs.rs (2026-12-23)"
     },
     {
       "name": "sha2",
@@ -316,7 +343,8 @@
         "embedded-sec-secure-boot-block",
         "embedded-sec-secure-boot-verify",
         "embedded-sec-wifi-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs (2026-12-23)"
     },
     {
       "name": "sha2",
@@ -326,8 +354,10 @@
       "used_by": [
         "embedded-sec-artifact-digest",
         "embedded-sec-certificate-summary",
+        "embedded-sec-coredump-inspect",
         "embedded-sec-firmware-metadata"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs (2026-12-23)"
     },
     {
       "name": "subtle",
@@ -339,7 +369,8 @@
         "embedded-sec-config-audit",
         "embedded-sec-secure-boot-verify",
         "embedded-sec-snmp-metadata"
-      ]
+      ],
+      "license_source": "Cargo.toml and LICENSE (BSD-3-Clause) of 2.6.1 read (2026-12-23)"
     },
     {
       "name": "subtle",
@@ -348,7 +379,8 @@
       "optional_or_dev": "runtime",
       "used_by": [
         "embedded-sec-evidence-manifest"
-      ]
+      ],
+      "license_source": "Cargo.toml and LICENSE (BSD-3-Clause) of 2.6.1 read (2026-12-23)"
     },
     {
       "name": "zeroize",
@@ -359,7 +391,8 @@
         "embedded-sec-capture-redaction",
         "embedded-sec-secure-boot-verify",
         "embedded-sec-wifi-inventory"
-      ]
+      ],
+      "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.8.2 read on docs.rs (2026-12-23)"
     }
   ]
 }
