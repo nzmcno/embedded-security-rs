@@ -3054,17 +3054,36 @@
       "priority": "P2",
       "scope": "Audit of mosquitto.conf, ACL and password file structure of the owner's broker: anonymous access, listeners without TLS, broad topic rules, per-listener settings; no credentials are returned",
       "source": "wave-7 gap: crates found are clients and plugins; mqtt-policy covers packets only",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/mercurio-server/0.7.2",
+        "https://crates.io/crates/mercuriod",
+        "https://crates.io/crates/kestrel-mqtt",
+        "https://docs.rs/mosquitto_dynsec_types/0.0.1",
+        "https://crates.io/crates/mosquitto-plugin"
+      ],
+      "gap": "No crate found that audits mosquitto.conf; the closest, mercurio-server, reads only ACL files, needs std, stops at the first error and does not judge",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-59",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mosquitto-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d9d817097204a60a6126966fc65c1c057472a6e751d4494fba1ec2da603fccf2"
     },
     {
       "id": "firewall-ruleset-audit",

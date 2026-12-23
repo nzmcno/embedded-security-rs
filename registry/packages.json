@@ -1202,6 +1202,24 @@
       }
     },
     {
+      "name": "embedded-sec-mosquitto-config-audit",
+      "capability": "mosquitto-config-audit",
+      "path": "crates/embedded-sec-mosquitto-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mosquitto-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d9d817097204a60a6126966fc65c1c057472a6e751d4494fba1ec2da603fccf2",
+      "files": 33,
+      "tests": "17 unit, 53 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 17,
+        "tests": 53
+      }
+    },
+    {
       "name": "embedded-sec-mqtt-policy",
       "capability": "mqtt-policy",
       "path": "crates/embedded-sec-mqtt-policy",
