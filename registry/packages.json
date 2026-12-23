@@ -359,6 +359,20 @@
       }
     },
     {
+      "name": "embedded-sec-crl-inspect",
+      "capability": "crl-inspect",
+      "path": "crates/embedded-sec-crl-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-crl-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "7694a06bddedd7573cec768e496c2242301e3766e6bdfc1d76d0f6d49f7bc6b7",
+      "files": 33,
+      "tests": "50 unit, 70 integration, 5 proptest properties, 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-dependency-manifest",
       "capability": "dependency-manifest",
       "path": "crates/embedded-sec-dependency-manifest",

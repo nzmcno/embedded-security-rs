@@ -2099,17 +2099,37 @@
       "priority": "P2",
       "scope": "X.509 CRL metadata and revocation lookup for supplied CRLs and certificate serials (thisUpdate/nextUpdate freshness, issuer match, reason codes, delta/IDP extensions)",
       "source": "wave-3 gap: certificate-summary has no CRL support",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/x509-cert",
+        "https://docs.rs/x509-cert/0.2.5/src/x509_cert/crl.rs.html",
+        "https://docs.rs/rustls-webpki/0.103.17/src/webpki/crl/types.rs.html",
+        "https://crates.io/crates/x509kit",
+        "https://crates.io/crates/x509-parser",
+        "https://crates.io/crates/pkix-revocation"
+      ],
+      "gap": "No crate found that is no_std, allocation-free, within MSRV 1.81, describes defective CRLs instead of rejecting them, and returns lookup answers with their caveats. x509kit 0.1.1 is the closest but needs Rust 1.85.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-34",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-crl-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "7694a06bddedd7573cec768e496c2242301e3766e6bdfc1d76d0f6d49f7bc6b7"
     },
     {
       "id": "matter-onboarding-audit",
