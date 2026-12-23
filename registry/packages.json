@@ -1956,6 +1956,24 @@
       ]
     },
     {
+      "name": "embedded-sec-uboot-env-audit",
+      "capability": "uboot-env-audit",
+      "path": "crates/embedded-sec-uboot-env-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-uboot-env-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920",
+      "files": 38,
+      "tests": "62 unit, 48 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 62,
+        "tests": 48
+      }
+    },
+    {
       "name": "embedded-sec-usb-descriptor-audit",
       "capability": "usb-descriptor-audit",
       "path": "crates/embedded-sec-usb-descriptor-audit",

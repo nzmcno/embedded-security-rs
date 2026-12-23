@@ -2830,17 +2830,37 @@
       "priority": "P2",
       "scope": "Audit of a U-Boot environment from the owner's flash image or fw_printenv text: CRC and redundant copies, boot delay and interruptible autoboot, signature checks switched off, network boot, console and init overrides in bootargs; secrets are never returned",
       "source": "wave-6 gap: config-audit covers build options, nothing covers the run-time boot configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/fw_env",
+        "https://crates.io/crates/libubootenv",
+        "https://crates.io/crates/uboot-shell",
+        "https://crates.io/crates/linux-kernel-cmdline",
+        "https://docs.u-boot.org/en/latest/usage/environment.html",
+        "https://docs.kernel.org/admin-guide/kernel-parameters.html"
+      ],
+      "gap": "No crate found that audits a U-Boot environment; existing ones read or change it, or talk to a live prompt.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-53",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-uboot-env-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920"
     },
     {
       "id": "ble-mesh-provisioning-audit",
