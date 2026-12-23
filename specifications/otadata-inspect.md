@@ -102,8 +102,8 @@ Programming Guide "Over The Air Updates (OTA)" (ESP32-S3, v6.1.1).
 - Bootloader selection (non-anti-rollback build): with rollback enabled, every entry
   whose state is PENDING_VERIFY is rewritten to ABORTED first (its CRC is not checked). If both entries are
   "invalid" or `app_count == 0` -> factory if present, else ota_0 (and if both entries
-  have `seq == 0xFFFFFFFF` or a bad CRC, after a successful boot of `ota_N` it writes
-  entry 0 = {seq N+1, VALID}). Otherwise active entry -> slot (with rollback enabled a
+  have `seq == 0xFFFFFFFF` or a bad CRC, after loading `ota_N` and before starting it, it
+  writes entry 0 = {seq N+1, VALID}; that VALID is no confirmation by the app). Otherwise active entry -> slot (with rollback enabled a
   NEW active entry becomes PENDING_VERIFY); no active entry -> factory, or without
   factory a scan starting at ota_0. With `app_count == 0` and no factory nothing but the
   test app can boot.
@@ -116,6 +116,9 @@ Programming Guide "Over The Air Updates (OTA)" (ESP32-S3, v6.1.1).
   (u32 arithmetic); entry 0 with `slot + 1` if there is no active entry. Selecting the
   factory app erases the whole partition. A switch raises the sequence by at most
   `n - 1 <= 15`, so from 0xFFFFFFF0 on it can reach 0xFFFFFFFF (erased marker) or wrap.
+- Not listed above, noted by reviewer-31: `esp_ota_begin` can erase the inactive entry, and
+  `esp_ota_mark_app_valid_cancel_rollback` / `esp_ota_mark_app_invalid_rollback` rewrite the
+  state of the active entry with an unchanged sequence.
 - `otatool.py switch_ota_partition` rewrites only `ota_seq` and `crc`; a stale state in the
   reused sector survives. A rejected newest entry is thus *consistent with* a rollback, not
   proof of one.

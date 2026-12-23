@@ -75,8 +75,9 @@ Codes are stable. The full table is in `../../specifications/otadata-inspect.md`
 
 ## Limitations and unsupported cases
 
-- Only the bootloader's *first* choice is predicted. If that image fails verification, the
-  bootloader tries lower slots, the factory app and then higher slots. Images are not read.
+- Only the bootloader's *first* choice is predicted. If that slot has no partition or its
+  image fails verification, the bootloader tries lower slots, the factory app and then higher
+  slots. Images are not read.
 - Not modelled: `CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK` (eFuse secure version), GPIO factory
   reset and test app, deep-sleep fast boot, custom bootloaders, TEE OTA data.
 - The CRC is no authentication: anyone who can write the partition can produce a valid entry.

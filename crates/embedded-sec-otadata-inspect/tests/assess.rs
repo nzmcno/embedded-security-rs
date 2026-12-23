@@ -302,7 +302,7 @@ fn no_ota_apps() {
 
 #[test]
 fn slot_out_of_range() {
-    // An impossible count above 16: (17 - 1) % 20 = 16, but slots end at 15.
+    // A count above 16 needs duplicated subtypes: (17 - 1) % 20 = 16, but slots end at 15.
     let ctx = TWO_APPS.with_ota_app_count(20);
     let report = assess(&data(raw_entry(17, 2), ERASED), &ctx);
     let findings: Vec<Finding> = report.findings.iter().copied().collect();

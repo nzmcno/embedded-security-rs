@@ -93,7 +93,8 @@ impl<'a> AppLayout<'a> {
     }
 
     /// The partition behind a predicted boot target: the selected slot, the factory app, or
-    /// for [`DefaultApp::FirstOta`] the lowest OTA slot the bootloader can use.
+    /// for [`DefaultApp::FirstOta`] the lowest OTA slot the bootloader can use. `None` when
+    /// that slot has no partition or no OTA slot is below [`AppLayout::ota_app_count`].
     #[must_use]
     pub fn partition_for_target(&self, target: &BootTarget) -> Option<&'a AppPartition<'a>> {
         match target {
@@ -245,5 +246,20 @@ mod tests {
             app: DefaultApp::Factory,
         };
         assert_eq!(layout.partition_for_target(&factory), None);
+    }
+
+    #[test]
+    fn lone_high_slot_is_unreachable() {
+        // One OTA app -> the bootloader only tries index 0, but the app is ota_5.
+        let parts = [AppPartition::new("f", 0x15)];
+        let layout = AppLayout::from_partitions(&parts);
+        assert_eq!(layout.ota_app_count(), 1);
+        assert_eq!(layout.contiguous_ota_count(), 0);
+        assert_eq!(layout.partition_for_slot(5), None); // 5 >= count
+        let default = BootTarget::Default {
+            reason: DefaultReason::NoSelectableEntry,
+            app: DefaultApp::FirstOta,
+        };
+        assert_eq!(layout.partition_for_target(&default), None);
     }
 }

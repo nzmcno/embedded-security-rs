@@ -161,6 +161,9 @@ pub enum BootTarget {
 impl BootTarget {
     /// The OTA slot tried first, if one is known: the selected slot, or 0 for
     /// [`DefaultApp::FirstOta`].
+    ///
+    /// This does not know which slots exist: the bootloader skips a slot without a
+    /// partition. Use [`crate::AppLayout::partition_for_target`] when the layout is known.
     #[must_use]
     pub const fn ota_slot(&self) -> Option<u8> {
         match self {
@@ -176,8 +179,8 @@ impl BootTarget {
 
 /// What the bootloader is expected to do on the next normal boot.
 ///
-/// Only the *first* choice is predicted: if that image fails verification, the bootloader
-/// tries lower slots, the factory app and then higher slots.
+/// Only the *first* choice is predicted: if that slot has no partition or its image fails
+/// verification, the bootloader tries lower slots, the factory app and then higher slots.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct BootPrediction {
@@ -190,8 +193,9 @@ pub struct BootPrediction {
     /// The selected entry is rewritten from `NEW` to `PENDING_VERIFY`. Always `false`
     /// unless rollback is [`RollbackConfig::Enabled`].
     pub new_marked_pending: bool,
-    /// After it loads OTA slot N, the bootloader writes `{ota_seq: N + 1, VALID}` to entry
-    /// 0 (no factory app, and neither entry holds a CRC-valid sequence).
+    /// After it loads OTA slot N, and before it starts the app, the bootloader writes
+    /// `{ota_seq: N + 1, VALID}` to entry 0. This needs [`DefaultReason::NoSelectableEntry`],
+    /// no factory app, and no entry with a CRC-valid sequence.
     pub initial_rewrite: bool,
     /// Rollback is [`RollbackConfig::Unknown`] and an enabled bootloader would choose
     /// another [`BootPrediction::target`].

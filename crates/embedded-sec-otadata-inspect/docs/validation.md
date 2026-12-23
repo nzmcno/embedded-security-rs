@@ -41,3 +41,35 @@ bootloader log (slot, "marked PENDING_VERIFY") and the otadata read back with `p
 - `tests/robustness.rs`: no panic on arbitrary bytes, agreement with an independent model of
   the active entry, prediction invariants, arbitrary layouts, slot arithmetic in `u64`.
 - `fuzz/fuzz_targets/inspect_otadata.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-31. Date: 2026-12-23. Static reading only; nothing compiled or run.
+  Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README, `docs/`,
+  THIRD_PARTY_NOTICES, CHANGELOG and the specification.
+- Compared with ESP-IDF v6.1.1 sources: `bootloader_utility.c` (partition table loading,
+  selection, `index_to_partition`, load order, `set_actual_ota_seq`),
+  `bootloader_common_loader.c`, `flash_partitions.c` (duplicates are not rejected),
+  `esp_ota_ops.c` (writers, state changes, app count), `otatool.py`, `esp_rom_crc.h`,
+  `Kconfig.app_rollback`, `ota.rst`. Layout handling and state semantics are consistent.
+- Recomputed by hand: all 32 CRC register steps and the values for sequences 0 to 4, fixture
+  bytes, slot arithmetic edges, and the expected finding list of every test in
+  `tests/assess.rs` and prediction in `tests/boot.rs`.
+- `FindingList`: 6 per entry and 9 global findings give an upper bound of 21, below the
+  capacity of 24. Overflow would be visible through `dropped()`.
+- Compile risks: array rest pattern in a `const fn` (`u8` elements are `Copy`), const methods
+  coerced to `fn` pointers, and `prop_oneof!` with mixed strategies (macro and
+  `TupleUnion` read in the proptest 1.12.0 source) are all accepted by reading.
+- Definite compile errors found: none. Corrections, documentation only:
+  - `src/state.rs`: `VALID` is also written by the bootloader itself, without confirmation.
+  - `src/boot.rs`: condition and time of `initial_rewrite`; `ota_slot()` and the prediction do
+    not know whether the slot has a partition. README limitation adjusted.
+  - `src/layout.rs`: when `partition_for_target` returns `None`; test for a lone `ota_5` added.
+  - `tests/assess.rs`: comment called an OTA app count above 16 impossible.
+- Open:
+  - An erased partition with a layout whose only OTA app is unreachable (for example `ota_5`
+    alone) is predicted as `FirstOta`; only `OTA_COUNT_MISMATCH` hints that nothing boots.
+  - With all 16 OTA slots and a test app, `esp_ota_get_app_partition_count` runs into its own
+    assertion (subtype 0x20 follows `ota_15`); `contiguous_ota_count` returns 16.
+  - Anti-rollback builds and ESP-IDF releases other than v6.1.1 were not compared.

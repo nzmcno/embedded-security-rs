@@ -23,7 +23,7 @@ pub const STATE_UNDEFINED: u32 = 0xFFFF_FFFF;
 /// |---|---|---|
 /// | `New` | 0 | written by an update with app rollback enabled; first boot not yet monitored |
 /// | `PendingVerify` | 1 | the bootloader started the image once; the app has not confirmed it |
-/// | `Valid` | 2 | the app confirmed it works |
+/// | `Valid` | 2 | the app confirmed it works, or the bootloader initialised entry 0 (see [`crate::BootPrediction::initial_rewrite`]) |
 /// | `Invalid` | 3 | the app declared it non-working; never selected |
 /// | `Aborted` | 4 | not confirmed before the next reboot (rollback); never selected |
 /// | `Undefined` | 0xFFFFFFFF | no state tracking (rollback disabled) or erased flash; bootable |
