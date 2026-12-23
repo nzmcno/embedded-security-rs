@@ -56,10 +56,10 @@ See `examples/gate_samples.rs`. All of `Config` is `const fn`, so the cutoffs ca
   is dead.
 - **Every sample, in order.** After lost samples call `restart()`.
 - **Bring your own entropy assessment.** `MinEntropy` is an input that this crate cannot check. Round it down.
-- **A source with two distinct outputs is binary.** Map them to 0 and 1 and use a width of 1. Packed bits are
-  rejected as `SampleOutOfRange`.
+- **A source with two distinct outputs is binary.** Map them to 0 and 1 and use a width of 1. Packed bits then fail
+  as `SampleOutOfRange` at the first value above 1. With a larger width they are accepted, and nothing warns you.
 - **Limit restarts** with `failure_count()`. SP 800-90B section 4.3 requires that a source with a persistent
-  failure produces no output.
+  failure produces no output. The counter covers the lifetime of the monitor, so false alarms add up in it too.
 
 ## ESP32 RNG register
 
@@ -72,20 +72,25 @@ section 25.3). These are not raw noise samples.
   [pseudo-random only](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/random.html),
   and pseudo-random output is expected to pass.
 
-Make sure separately that Wi-Fi, Bluetooth or the SAR ADC entropy source is active. Newer chips may have health tests
-in hardware (esp-hal 1.3.0 configures some on the ESP32-S31); prefer those where they exist.
+Make sure separately that Wi-Fi or Bluetooth is active (not in a sleep mode) or that the SAR ADC entropy source is
+enabled. Reading too fast lowers the entropy: the TRM advises at most 500 kHz with the SAR ADC and 5 MHz with the
+high-speed ADC. The tests do not check either condition. The cited documents give no min-entropy per word, so any
+`MinEntropy` for this register is an assumption. Newer chips may have health tests in hardware (esp-hal 1.3.0
+configures some on the ESP32-S31); prefer those where they exist.
 
 ## Cutoffs and rounding
 
 - Repetition: `1 + ceil(a / H)` for `alpha = 2^-a`, exact.
 - Proportion: the smallest `C >= 2` with `P(X >= C) <= alpha`, `X ~ Binomial(W, 2^-H)`, with `W = 1024` for binary
-  and 512 for other sources. This is the formula NIST published. The authored tests expect all ten values of its
-  Table 2.
+  and 512 for other sources. This is the spreadsheet formula in NIST's footnote 10. The authored tests expect all ten
+  values of its Table 2.
 - The probability is rounded up at every step. If that ever changes a cutoff, it raises it, which favours a missed
   failure over a false alarm. The estimated relative error is below 2^-37.
-- The published formula ignores that the first sample of a window always matches itself. The false alarm rate per
-  window can therefore exceed `alpha`: 1.22e-6 instead of 9.54e-7 for `H = 8`, `alpha = 2^-20`. This error favours
-  detection. Details in `docs/design.md`.
+- **`alpha` is not a strict bound for the proportion test.** The formula ignores that the first sample of a window
+  always matches itself. This favours detection but causes more false alarms, many more for large `H`: 1.2e-6 per
+  window instead of 9.5e-7 for `H = 8`, `alpha = 2^-20`; 3.0e-5 for `H = 16`, `alpha = 2^-20`; 1.2e-7 instead of
+  9.1e-13 for `H = 32`, `alpha = 2^-40`. From about `H = 28.5` a larger exponent does not help, because the cutoff is
+  2 for all of them. Details in `docs/design.md`.
 
 ## Resource use (estimates, not measurements)
 

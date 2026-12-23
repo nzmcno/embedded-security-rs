@@ -16,7 +16,7 @@
       "validation": "NOT_RUN",
       "commit": "4e153c4aa0b080dba6bc789e4eb78dcfaff798d7e39eb01df61992a373c2adaa",
       "files": 24,
-      "tests": "all semver.org \u00a711 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
+      "tests": "all semver.org §11 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
       "independent_review": {
         "reviewer": "reviewer-30",
         "definite_errors_fixed": "0 compile; 6 definite defects (4 false negatives in matching, 1 work-budget gap, 1 test model sharing the bug)",
@@ -1084,7 +1084,14 @@
       "validation": "NOT_RUN",
       "commit": "82347c058683246edf54a50cb53ae2b5a35a678edfe41ad0c34284ad2d8da118",
       "files": 21,
-      "tests": "31 unit, 22 behaviour, 7 proptest properties (naive reference model, floating-point cutoff check), 1 doctest"
+      "tests": "31 unit, 22 behaviour, 7 proptest properties (naive reference model, floating-point cutoff check), 1 doctest",
+      "independent_review": {
+        "reviewer": "reviewer-40",
+        "definite_errors_fixed": "0 compile, 0 behaviour, 5 documentation",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-40.md"
+      },
+      "license_review": "DONE"
     },
     {
       "name": "embedded-sec-sbom-export",

@@ -67,6 +67,21 @@ difference is on the side of detection. The price is a false alarm rate above `a
 derived in the unit test `eight_bits_by_hand` that is
 `6.5 * 1.600e-7 + 7 * 2.237e-8 + 7.5 * 2.913e-9 + 8 * 3.5e-10 = 1.22e-6`, against `alpha = 9.54e-7`.
 
+The excess is a factor of roughly `C / (W p)` and becomes large when `p` is small:
+
+| `H` | `alpha` | `C` | False alarm rate per window | Rate / `alpha` |
+|---|---|---|---|---|
+| 8 | 2^-20 | 13 | 1.22e-6 | 1.3 |
+| 16 | 2^-20 | 3 | `P(Bin(511) >= 2)`, about `130305 * 2^-32` = 3.0e-5 | 32 |
+| 32 | 2^-40 | 2 | `P(Bin(511) >= 1)`, about `511 * 2^-32` = 1.2e-7 | 131000 |
+
+A larger exponent helps only if it raises `C`. For `H >= 28.5`, `P(Bin(512) >= 2) <= 130816 * 2^-57 < 2^-40`, so `C = 2`
+for every accepted exponent and the rate stays at `511 * 2^-H`; at `H = 28.5` that is 2^-19.5, above even 2^-20.
+
+The publication is not consistent on this point. The text of section 4.4.2 defines `C` by `Pr(B >= C) <= alpha`, where
+the procedure starts `B` at 1. Footnote 10 and Table 2 do not meet that condition in general. NIST's errata list (last
+updated 2025-05-29) has two entries, for sections 5.2.4 and 6.3.1, and none for section 4.
+
 ## Invariants
 
 - `is_operational()` and `Readiness::Operational` derive from one state, which is reached only by counting passed
@@ -104,7 +119,8 @@ See the specification. The tests are no defence against an attacker who controls
 
 ## Open questions
 
-- Whether to offer the corrected formula as an option.
+- Whether to offer the corrected formula as an option, or to use it by default. It is the only way to keep `alpha` as
+  a bound for wide samples with much entropy.
 - Whether to add the `W - B >= C` check for binary sources, which finds a bias towards the other value in the first
   window. It doubles the false alarm rate of the test at most.
 - Time and stack use of `Config::new` on an ESP32-S3.

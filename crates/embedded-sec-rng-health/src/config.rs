@@ -41,8 +41,9 @@ impl MinEntropy {
 /// Accepted false alarm probability, `alpha = 2^-exponent`.
 ///
 /// It applies per tested sample for the repetition count test and per window for
-/// the adaptive proportion test, so a fast source needs a larger exponent. See
-/// [`Config::proportion_cutoff`] for how closely the second one is met.
+/// the adaptive proportion test, so a fast source needs a larger exponent. The
+/// second one is not a strict bound: for sources with much entropy per sample the
+/// actual rate is many times higher, see [`Config::proportion_cutoff`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FalseAlarmRate(u32);
 
@@ -181,10 +182,19 @@ impl Config {
     /// matters only if the exact probability is within a factor of `1 + 2^-37` of
     /// `alpha`.
     ///
-    /// The published formula ignores that the first sample always matches itself.
-    /// The false alarm rate per window can therefore exceed `alpha`: for `H = 8`
-    /// and `alpha = 2^-20` it is 1.22e-6 instead of 9.54e-7. Choose a larger
-    /// exponent where that matters.
+    /// The formula ignores that the first sample always matches itself, although the
+    /// text of section 4.4.2 asks for a bound on the count that includes it. The
+    /// false alarm rate per window can therefore exceed `alpha`, and by far for
+    /// large `H`:
+    ///
+    /// | `H` | `alpha` | cutoff | false alarms per window |
+    /// |---|---|---|---|
+    /// | 8 | 2^-20 = 9.5e-7 | 13 | 1.2e-6 |
+    /// | 16 | 2^-20 = 9.5e-7 | 3 | 3.0e-5 |
+    /// | 32 | 2^-40 = 9.1e-13 | 2 | 1.2e-7 |
+    ///
+    /// A larger exponent helps only if it raises the cutoff. From about `H = 28.5`
+    /// the cutoff is 2 for every accepted exponent, and the rate is `511 * 2^-H`.
     #[must_use]
     pub const fn proportion_cutoff(&self) -> u32 {
         self.proportion_cutoff

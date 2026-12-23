@@ -52,3 +52,26 @@ Do this for many values of `H` and `alpha`, using arbitrary precision where the 
   against a new monitor; stuck sources fail within a window; cutoffs against an `f64` calculation; monotonic cutoffs.
 
 There is no fuzz target: the input is a stream of integers without structure, which the property tests cover.
+
+## Static review (independent)
+
+- Reviewer: reviewer-40. Date: 2026-12-23. Reading only; nothing was compiled or executed. Validation remains
+  **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `Cargo.toml`, README, `docs/`, THIRD_PARTY_NOTICES, CHANGELOG
+  and the specification; SP 800-90B sections 4.2 to 4.5 and its errata list; UL comment 10; ESP32-S3 TRM v1.8
+  chapter 25; ESP-IDF v6.1.1 page on random numbers; proptest 1.12.0 source for the macros and strategies used.
+- Definite compile errors found: none. No overflow or panic path found for any accepted configuration.
+- Code behaviour: no error found. Both tests, the window sizes and the start-up length match the publication. No getter
+  reports a failed or unfinished source as operational.
+- By hand: all expected values in `src/upward.rs`, the values for `H = 8`, 16 and 32 and the low entropy limit in
+  `src/cutoff.rs`, the sequences in `tests/`, and the error bound of 2^-37. The values of Table 2 were compared with
+  the publication, not recomputed.
+- Fixed (documentation): the false alarm rate of the proportion test was described as slightly above `alpha`, with
+  "choose a larger exponent" as the remedy. For `H = 16` it is 32 times `alpha`, for `H = 32` and `alpha = 2^-40`
+  131000 times, and from about `H = 28.5` a larger exponent changes nothing.
+- Added: two assertions in `cutoff_is_never_below_two`; the read rate limits of the ESP32-S3 register; the behaviour
+  of `observe_all` with iterators that panic or never end; the reason for the tolerance in `tests/properties.rs`.
+- Open:
+  - Decide whether to use the corrected cutoff formula. The text of section 4.4.2 supports it; footnote 10 and Table 2
+    do not.
+  - `LICENSE-APACHE` is not the official text of the Apache License 2.0. The same file is in every package.

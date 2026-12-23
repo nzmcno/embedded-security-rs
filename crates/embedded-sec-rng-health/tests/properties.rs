@@ -173,7 +173,9 @@ proptest! {
         ],
         exponent in 20u32..=40,
     ) {
-        // The tolerance covers the rounding of the reference.
+        // The tolerance covers the rounding of the reference: ln(1024!) is about 6100,
+        // so 1024 additions err by at most 1024 * 6100 * 2^-53 = 7e-10, and three such
+        // values enter each term. The library's own error is below 2^-37 = 7.3e-12.
         let alpha = (-f64::from(exponent)).exp2();
         let (low, high) = (alpha * (1.0 - 1e-8), alpha * (1.0 + 1e-8));
         let window = if bits == 1 { 1024 } else { 512 };

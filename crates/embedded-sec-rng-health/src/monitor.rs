@@ -99,7 +99,12 @@ impl HealthMonitor {
     /// Tests samples in order and stops at the first failure.
     ///
     /// Returns the result for the whole batch; an empty batch returns the current
-    /// [`readiness`](Self::readiness).
+    /// [`readiness`](Self::readiness). Does not return while an endless iterator
+    /// yields samples that pass.
+    ///
+    /// Each sample is tested as soon as the iterator yields it. If the iterator
+    /// panics or drops samples, the samples yielded before remain counted; call
+    /// [`restart`](Self::restart) because the sequence has a gap.
     ///
     /// # Errors
     ///

@@ -61,6 +61,8 @@ start-up and latching itself. The sources above were read for comparison only; n
 ### Primary sources
 
 - NIST SP 800-90B, January 2018, sections 4.2 to 4.5, <https://doi.org/10.6028/NIST.SP.800-90B>.
+- NIST, SP 800-90B errata (potential updates), 2025-05-29: two entries, sections 5.2.4 and 6.3.1, none for section 4,
+  <https://csrc.nist.gov/files/pubs/sp/800/90/b/final/docs/sp800-90b_errata_potential_updates.pdf>.
 - J. E. Hill (UL), "NIST Special Publication 800-90B Comments", revision 1.9, December 2019, comments 9 and 10,
   <http://www.untruth.org/~josh/sp80090b/UL%20SP800-90B-final%20comments%20v1.9%2020191212.pdf>. Third-party
   comments, not a NIST document.
@@ -122,10 +124,16 @@ If even `P(X = W)` exceeds `alpha` (`W * H < a`), no usable cutoff exists and th
 
 **Known problem of the published formula.** The first sample of a window always matches itself, so the counter
 is `1 + Binomial(W - 1, p)`. UL comment 10b points this out and gives `C = 2 + CRITBINOM(W - 1, 2^-H, 1 - alpha)`,
-which is equal or one higher. This crate uses the formula NIST published, which reproduces its Table 2. The
-consequence is a false alarm rate per window that can exceed `alpha`: for `H = 8`, `alpha = 2^-20` it is
-1.22e-6 instead of 9.54e-7. The error is on the side of detection. Callers who need a strict bound choose a
-larger exponent.
+which is equal or one higher. This crate uses the formula of NIST's footnote 10, which reproduces Table 2. The text
+of section 4.4.2 asks for `Pr(B >= C) <= alpha` for the actual counter `B`, which the footnote does not ensure. NIST's
+errata list (2025-05-29) does not mention this. The error is on the side of detection, but the false alarm rate per
+window can exceed `alpha` by a factor of roughly `C / (W * 2^-H)`:
+
+- `H = 8`, `alpha = 2^-20`: 1.22e-6 instead of 9.54e-7.
+- `H = 16`, `alpha = 2^-20`: 3.0e-5, 32 times `alpha`.
+- `H = 32`, `alpha = 2^-40`: 1.2e-7, 131000 times `alpha`.
+
+A larger exponent helps only while it raises `C`. From about `H = 28.5`, `C = 2` for every accepted exponent.
 
 ## Invariants
 
@@ -157,8 +165,8 @@ No runtime dependencies. `alloc` and `std` are reserved. Dev: `proptest = "1"`.
 
 ## Licensing rationale
 
-Independently authored from the NIST publication (US government work), `MIT OR Apache-2.0`. Cutoff tables of NIST
-and UL are cited as test expectations.
+Independently authored from the NIST publication (US government work), `MIT OR Apache-2.0`. The cutoff table of
+NIST is used as test expectation.
 
 ## Threat model
 
@@ -183,8 +191,10 @@ listed in the chapter (section 25.5), so the chapter offers no raw noise samples
   and pseudo-random output is expected to pass both tests. Espressif reports that output with only the secondary
   entropy source passed the Dieharder suite.
 
-Whether an entropy source is enabled has to be ensured separately (Wi-Fi or Bluetooth active, or the SAR ADC
-source, `TrngSource` in esp-hal). Espressif's cited documents give no SP 800-90B min-entropy for the register.
+Whether an entropy source is enabled has to be ensured separately (Wi-Fi or Bluetooth active and not in a sleep mode,
+or the SAR ADC source, `TrngSource` in esp-hal). So has the read rate: TRM section 25.3 advises at most 500 kHz with
+the SAR ADC and 5 MHz with the high-speed ADC. Espressif's cited documents give no SP 800-90B min-entropy for the
+register.
 
 Other chips differ. On the ESP32-S31, esp-hal 1.3.0 sets registers for repetition and adaptive cutoffs and a start-up
 test of 1024 samples, so that chip appears to test its noise in hardware. Its reference manual was not read. Hardware

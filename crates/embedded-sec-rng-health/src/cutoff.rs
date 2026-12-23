@@ -178,6 +178,11 @@ mod tests {
         assert_eq!(proportion(512, 32_000, 20), Some(2));
         // P(X >= 2) <= 130816 * 2^-64 = 2^-47
         assert_eq!(proportion(512, 32_000, 40), Some(2));
+        // From about H = 28.5 the cutoff is 2 even for alpha = 2^-40:
+        // 130816 = 2^16.9972, so S(2) = 2^-40.003 for H = 28.5 and 2^-39.9988 for
+        // H = 28.498, where S(3) = 2^-61 is too small to matter.
+        assert_eq!(proportion(512, 28_500, 40), Some(2));
+        assert_eq!(proportion(512, 28_498, 40), Some(3));
     }
 
     #[test]
