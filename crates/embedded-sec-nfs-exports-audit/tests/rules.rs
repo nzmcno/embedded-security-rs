@@ -78,19 +78,22 @@ fn forms_of_clients() {
         &[
             ("nas.example.com(ro,sec=krb5p)", "low CLIENT-NAME 0:1"),
             ("@group(ro,sec=krb5p)", "low NETGROUP 0:1"),
-            ("*.example.com(ro,sec=krb5p)", "medium PATTERN 0:1"),
-            ("*.com(ro,sec=krb5p)", "medium PATTERN-OPEN 0:1"),
-            ("node*(rw,sec=krb5p)", "high PATTERN-OPEN 0:1"),
+            ("*.example.com(ro)", "medium PATTERN 0:1, low SEC-SYS 0:1"),
+            ("*.com(ro)", "medium PATTERN-OPEN 0:1, low SEC-SYS 0:1"),
+            ("*.co.uk(rw)", "high PATTERN-OPEN 0:1, medium SEC-SYS 0:1"),
+            ("node*(rw)", "high PATTERN-OPEN 0:1, medium SEC-SYS 0:1"),
             (
-                "192.168.1.*(ro,sec=krb5p)",
-                "medium PATTERN-ADDRESS 0:1, medium PATTERN-OPEN 0:1",
+                "192.168.1.*(ro)",
+                "medium PATTERN-ADDRESS 0:1, medium PATTERN-OPEN 0:1, low SEC-SYS 0:1",
             ),
             ("192.168.1.[0-9](ro,sec=krb5p)", "medium PATTERN-ADDRESS 0:1"),
-            ("10.0.0.0/8(ro,sec=krb5p)", "low NETWORK-WIDE 0:1"),
-            ("10.0.0.0/8(rw,sec=krb5p)", "medium NETWORK-WIDE 0:1"),
-            ("203.0.113.0/24(ro,sec=krb5p)", "medium NETWORK-PUBLIC 0:1"),
+            ("10.0.0.0/8(ro)", "low NETWORK-WIDE 0:1, low SEC-SYS 0:1"),
+            ("10.0.0.0/8(rw)", "medium NETWORK-WIDE 0:1, medium SEC-SYS 0:1"),
+            ("203.0.113.0/24(ro)", "medium NETWORK-PUBLIC 0:1, low SEC-SYS 0:1"),
+            ("203.0.113.0/24(rw)", "medium NETWORK-PUBLIC 0:1, medium SEC-SYS 0:1"),
             ("192.168.1.5/24(ro,sec=krb5p)", "low HOST-BITS 0:1"),
             ("10.0.0.0/33(ro,sec=krb5p)", "medium CLIENT-UNCLEAR 0:1"),
+            ("10.0.0.0/33(rw)", "medium CLIENT-UNCLEAR 0:1, medium SEC-SYS 0:1"),
             ("gss/krb5p", "medium GSS-CLIENT 0:1, low EVERYONE-READ 0:1"),
             (
                 "gss/krb5(rw)",
@@ -100,6 +103,70 @@ fn forms_of_clients() {
                 "10.0.0.5 rw,sync",
                 "low SEC-SYS 0:1, medium OPTIONS-NO-BRACKETS 0:1, low SEC-SYS 0:1",
             ),
+        ],
+    );
+}
+
+/// Users or machines that prove who they are: one step lower, as for everybody.
+#[test]
+fn forms_of_clients_with_kerberos() {
+    check(
+        with_clients,
+        &[
+            ("*.example.com(ro,sec=krb5p)", "low PATTERN 0:1"),
+            ("*.com(ro,sec=krb5p)", "low PATTERN-OPEN 0:1"),
+            ("node*(rw,sec=krb5p)", "medium PATTERN-OPEN 0:1"),
+            (
+                "node*(rw,xprtsec=mtls)",
+                "medium PATTERN-OPEN 0:1, info TLS-STATED-USER 0:1",
+            ),
+            (
+                "node*(rw,sec=krb5p:sys)",
+                "high PATTERN-OPEN 0:1, medium SEC-MIXED 0:1",
+            ),
+            (
+                "192.168.1.*(ro,sec=krb5p)",
+                "medium PATTERN-ADDRESS 0:1, low PATTERN-OPEN 0:1",
+            ),
+            ("10.0.0.0/8(ro,sec=krb5p)", "info NETWORK-WIDE 0:1"),
+            ("10.0.0.0/8(rw,sec=krb5p)", "low NETWORK-WIDE 0:1"),
+            ("203.0.113.0/24(ro,sec=krb5p)", "low NETWORK-PUBLIC 0:1"),
+        ],
+    );
+}
+
+/// A few of them cover all addresses.
+#[test]
+fn networks_of_many_owners() {
+    check(
+        with_clients,
+        &[
+            ("203.0.0.0/8(rw)", "high NETWORK-PUBLIC 0:1, medium SEC-SYS 0:1"),
+            ("203.0.0.0/8(ro)", "medium NETWORK-PUBLIC 0:1, low SEC-SYS 0:1"),
+            ("203.0.0.0/8(rw,sec=krb5p)", "medium NETWORK-PUBLIC 0:1"),
+            ("203.0.0.0/16(rw)", "medium NETWORK-PUBLIC 0:1, medium SEC-SYS 0:1"),
+            ("2001::/16(rw)", "high NETWORK-WIDE 0:1, medium SEC-SYS 0:1"),
+            ("2001::/16(ro)", "medium NETWORK-WIDE 0:1, low SEC-SYS 0:1"),
+            ("2001:db8::/32(rw)", "medium NETWORK-WIDE 0:1, medium SEC-SYS 0:1"),
+        ],
+    );
+}
+
+/// Not understood, but a program may read it as everybody.
+#[test]
+fn unclear_clients() {
+    check(
+        with_clients,
+        &[
+            ("0.0.0.0(rw)", "high CLIENT-UNCLEAR 0:1, medium SEC-SYS 0:1"),
+            ("0.0.0.0(ro)", "medium CLIENT-UNCLEAR 0:1, low SEC-SYS 0:1"),
+            ("10.0.0.0/0.0.0.255(rw)", "high CLIENT-UNCLEAR 0:1, medium SEC-SYS 0:1"),
+            (
+                "\"*\"(rw)",
+                "medium QUOTE 0:1, high CLIENT-UNCLEAR 0:1, medium SEC-SYS 0:1",
+            ),
+            ("*,10.0.0.5(rw)", "high CLIENT-UNCLEAR 0:1, medium SEC-SYS 0:1"),
+            ("0.0.0.0(rw,sec=krb5p)", "medium CLIENT-UNCLEAR 0:1"),
         ],
     );
 }
@@ -177,6 +244,12 @@ fn anonymous_root() {
             (
                 "10.0.0.5(ro,anonuid=-0)",
                 "medium OPTION-VALUE(anonuid) 0:1, low ANONYMOUS-ROOT(anonuid) 0:1, \
+                 low SEC-SYS 0:1",
+            ),
+            // A name is no number. A program may read it as 0.
+            (
+                "10.0.0.5(ro,all_squash,anonuid=nobody)",
+                "medium OPTION-VALUE(anonuid) 0:1, high ANONYMOUS-ROOT(anonuid) 0:1, \
                  low SEC-SYS 0:1",
             ),
             (
@@ -279,6 +352,15 @@ fn defaults_of_a_line() {
         &[
             ("-sync,rw 10.0.0.5(ro,sec=krb5p)", ""),
             ("-ro,sec=krb5p 10.0.0.5", "low SEC-IN-DEFAULTS 0:1"),
+            // In some versions `ro` has no effect here.
+            (
+                "-sec=sys,rw 10.0.0.5(ro)",
+                "low SEC-IN-DEFAULTS 0:1, medium OPTION-CONTRADICTION(ro) 0:1, medium SEC-SYS 0:1",
+            ),
+            (
+                "-sec=sys,rw 10.0.0.5(sec=sys,ro)",
+                "low SEC-IN-DEFAULTS 0:1, low SEC-SYS 0:1",
+            ),
             (
                 "-rw -async 10.0.0.5(ro,sec=krb5p)",
                 "medium DEFAULTS-TWICE 0:1, low ASYNC 0:1",
@@ -313,7 +395,10 @@ fn directories() {
             ("/\\145tc", "medium PATH-SYSTEM 0:1, low SUBTREE 0:1"),
             ("/usr/share", "low PATH-SYSTEM 0:1, low SUBTREE 0:1"),
             ("/home", "low PATH-SYSTEM 0:1, low SUBTREE 0:1"),
-            ("/home/user", "low SUBTREE 0:1"),
+            ("/home/user", "low PATH-SYSTEM 0:1, low SUBTREE 0:1"),
+            ("/home/user/music", "low SUBTREE 0:1"),
+            ("/home/user/.ssh", "medium PATH-SYSTEM 0:1, low SUBTREE 0:1"),
+            ("/var/lib/docker", "medium PATH-SYSTEM 0:1, low SUBTREE 0:1"),
             ("/srv/../etc", "high PATH-DOTS 0:1, low SUBTREE 0:1"),
             ("srv/data", "medium PATH-UNCLEAR 0:1, low SUBTREE 0:1"),
             ("/srv/a\\b", "medium ESCAPE 0:1, low SUBTREE 0:1"),
@@ -327,6 +412,8 @@ fn directories() {
             ("/etc/app", "high PATH-SYSTEM 0:1, low SUBTREE 0:1"),
             ("/usr/share", "high PATH-SYSTEM 0:1, low SUBTREE 0:1"),
             ("/home", "medium PATH-SYSTEM 0:1, low SUBTREE 0:1"),
+            ("/home/user", "medium PATH-SYSTEM 0:1, low SUBTREE 0:1"),
+            ("/var/lib/dpkg", "high PATH-SYSTEM 0:1, low SUBTREE 0:1"),
         ],
     );
     check("ro,subtree_check", &[("/srv/data", "")]);
@@ -414,6 +501,14 @@ fn clients_are_compared() {
             ),
             ("10.0.0.0/16(ro,sec=krb5p) 10.0.1.0/24(ro,sec=krb5p)", ""),
             ("10.0.1.0/24(ro,sec=krb5p) 10.0.0.0/16(rw,sec=krb5p)", ""),
+            (
+                "*.lan(rw,sec=krb5p) *.guest.lan(ro,sec=krb5p)",
+                "low PATTERN 0:1, low PATTERN 0:1, medium CLIENT-COVERED 0:1 < 0:1",
+            ),
+            (
+                "*.guest.lan(ro,sec=krb5p) *.lan(rw,sec=krb5p)",
+                "low PATTERN 0:1, low PATTERN 0:1",
+            ),
             // A single machine always comes first.
             ("10.0.0.0/16(rw,sec=krb5p) 10.0.1.5(ro,sec=krb5p)", ""),
         ],

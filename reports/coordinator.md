@@ -829,3 +829,11 @@ codes, not 59 as reports/agent-95.md says.
 
 For both reviews the coordinator ran its text scans, compared the codes with tests and README, and read the difference of the source,
 the tests and the documents (of the example and docs/validation.md of package-source-audit only the figures). Nothing was compiled or run.
+
+reviewer-95 reviewed nfs-exports-audit as a whole. No compile error was found. Too mild before: `ro` behind `sec` and `rw` in the
+defaults, `anonuid` with a name, clients that were not understood but may mean everybody, very large public networks, `*.co.uk`, and
+directories of containers, packages and keys. Too severe before: patterns and large networks with Kerberos. Version limits of
+`rootdir`, `/usr/etc` and `nfs.conf` are corrected, and `rootdir` is limited to 256 bytes, since it was read again for every share.
+That `ro` can fail behind such defaults is an inference from a bug report about `rw`; the README says "may". The coordinator ran its
+text scans, compared the 90 codes with tests and README, and read the difference of the source, the tests and most of the documents.
+Nothing was compiled or run.

@@ -90,26 +90,26 @@ The severities are this crate's own. High: everybody in reach may change files, 
 | `NFS-EVERYONE-WRITE` | High; proven Medium | `*`, no client, `gss/...`, or a network that is as good as everybody: IPv4 lengths 0 to 7, IPv6 lengths 0 to 15 except within `fc00::/7` and `fe80::/10`, and IPv6 networks that contain `::ffff:0:0/96` |
 | `NFS-EVERYONE-READ` | Medium; proven Low | the same, read-only |
 | `NFS-BLANK-BEFORE-BRACKET` | High if writable, else Medium | a bracket stands alone behind a client without one |
-| `NFS-PATTERN-OPEN` | High if writable, else Medium | a pattern with `*` that has no fixed domain: `node*`, `*.com`, `192.168.1.*`. Fixed are domains of two parts, and `.lan`, `.local`, `.home`, `.internal`, `.intranet`, `.localdomain`, `.corp`, `.private` |
-| `NFS-PATTERN` | Medium | any other pattern for names |
+| `NFS-PATTERN-OPEN` | High if writable, else Medium; proven one step lower | a pattern with `*` that has no fixed domain: `node*`, `*.com`, `*.co.uk`, `192.168.1.*`. Fixed are domains of two parts, except those of a country behind `ac`, `co`, `com`, `edu`, `go`, `gob`, `gov`, `mil`, `ne`, `net`, `or`, `org`; and `.lan`, `.local`, `.home`, `.internal`, `.intranet`, `.localdomain`, `.corp`, `.private` |
+| `NFS-PATTERN` | Medium; proven Low | any other pattern for names |
 | `NFS-PATTERN-ADDRESS` | Medium | a pattern of digits and dots |
-| `NFS-NETWORK-PUBLIC` | Medium | an IPv4 network that is not private, link-local or loopback |
-| `NFS-NETWORK-WIDE` | Medium if writable, else Low | a private IPv4 network larger than /16, or an IPv6 network larger than /48 |
+| `NFS-NETWORK-PUBLIC` | Medium; larger than /16: High if writable. Proven: one step lower | an IPv4 network that is not private, link-local or loopback |
+| `NFS-NETWORK-WIDE` | Medium if writable, else Low; public IPv6 larger than /32: High if writable, else Medium. Proven: one step lower | a private IPv4 network larger than /16, or an IPv6 network larger than /48 |
 | `NFS-HOST-BITS` | Low | `192.168.1.5/24` |
 | `NFS-CLIENT-NAME`, `NFS-NETGROUP` | Low | a name; `@group` |
 | `NFS-GSS-CLIENT` | Medium | `gss/krb5`, `gss/krb5i`, `gss/krb5p` |
-| `NFS-CLIENT-UNCLEAR` | Medium | not understood, such as `/33`, a mask with holes, IPv6 in brackets. Judged like a large network |
+| `NFS-CLIENT-UNCLEAR` | Medium; High if writable, not proven, and perhaps everybody | not understood, such as `/33`, a mask with holes, IPv6 in brackets. Perhaps everybody: `"*"` in quotes, `*,10.0.0.5`, `0/0`, `0.0.0.0`, the mask `0.0.0.255` |
 | `NFS-CLIENT-MISSING` | Medium | only a path, perhaps with default options. Judged as if for everybody |
 | `NFS-OPTIONS-NO-BRACKETS` | Medium | options where a client belongs |
 | `NFS-CLIENT-TWICE` | Medium; Low with the same rights | also on another line and in another file |
-| `NFS-CLIENT-COVERED` | Medium | a larger network with other rights stands earlier on the line |
+| `NFS-CLIENT-COVERED` | Medium | a larger network, or a pattern such as `*.lan` before `*.guest.lan`, stands earlier on the line and has other rights |
 
 ### What a client may do
 
 | Code | Severity | When |
 |---|---|---|
 | `NFS-ROOT` | High for a writable network, a large network or everybody; Medium for a read-only network or one writable machine; Low for one read-only machine or the device itself. Proven: one step lower | `no_root_squash` |
-| `NFS-ANONYMOUS-ROOT` | `anonuid`: like `NFS-ROOT`, but High if all users become root. `anongid`: Medium, Low for one machine | the number is 0, also as `00`, `-0`, `0x0` or 4294967296 |
+| `NFS-ANONYMOUS-ROOT` | `anonuid`: like `NFS-ROOT`, but High if all users become root. `anongid`: Medium, Low for one machine | the number is 0, also as `00`, `-0`, `0x0` or 4294967296; or it is no number, such as `nobody`, which a program may read as 0 |
 | `NFS-SEC-SYS` | Medium if a stated user may write, else Low (read-only, `all_squash`, the device itself) | flavour `sys`, stated or by default, without required TLS |
 | `NFS-SEC-MIXED` | the same | a weak flavour next to Kerberos |
 | `NFS-SEC-NONE` | the same | `none` or `null` |
@@ -128,9 +128,10 @@ The severities are this crate's own. High: everybody in reach may change files, 
 
 | Code | Severity | When |
 |---|---|---|
-| `NFS-PATH-SYSTEM` | High if writable; else Medium | `/`, `/var`, `/var/lib`, `/var/spool`; and with all that is below: `/etc`, `/root`, `/boot`, `/dev`, `/proc`, `/sys`, `/overlay`, `/run`, `/var/run`, `/var/spool/cron` |
+| `NFS-PATH-SYSTEM` | High if writable; else Medium | `/`, `/var`, `/var/lib`, `/var/spool`; and with all that is below: `/etc`, `/root`, `/boot`, `/efi`, `/dev`, `/proc`, `/sys`, `/overlay`, `/ostree`, `/sysroot`, `/run`, `/var/run`, `/var/backups`, `/var/spool/at`, `/var/spool/cron`, and every directory `.ssh` or `.gnupg` |
+| | the same | below `/var/lib`, with all that is below. Containers: `containerd`, `containers`, `docker`, `incus`, `kubelet`, `lxc`, `lxd`, `machines`, `rancher`. Packages and updates: `dpkg`, `mender`, `opkg`, `rpm`. Keys and state: `NetworkManager`, `bluetooth`, `connman`, `iwd`, `mysql`, `nfs`, `postgresql`, `private`, `samba`, `systemd`, `tailscale` |
 | | High if writable; else Low | in and below `/usr`, `/bin`, `/sbin`, `/lib`, `/lib32`, `/lib64`, `/opt`, `/rom` |
-| | Medium if writable; else Low | `/home`, `/tmp`, anything else below `/var` |
+| | Medium if writable; else Low | `/home`, the home directory of a user directly below it, `/tmp`, anything else below `/var` |
 | `NFS-PATH-DOTS` | High | `..` in the path. Not compared with others |
 | `NFS-PATH-UNCLEAR` | Medium | does not begin with `/` |
 | `NFS-SUBTREE` | Low; Info with `mountpoint`, or with `sign_fh`, a key and a version that knows it | no check of the subtree (the default since 1.1.0), and the directory is neither `/` nor stated in `Setup`. **What to check:** `findmnt -T <directory>` has to show this directory as the target, and no `[...]` behind the source |
@@ -149,7 +150,7 @@ The severities are this crate's own. High: everybody in reach may change files, 
 | `NFS-OPTION-UNKNOWN`, `NFS-OPTION-VALUE`, `NFS-OPTION-CONTRADICTION` | Medium | the option that protects less counts |
 | `NFS-OPTION-VERSION` | Medium; Info if no version is stated | newer than the version. Without a version, only for `xprtsec` and `sign_fh` |
 | `NFS-OPTION-EMPTY` | Low | `(rw,)`, `()` |
-| `NFS-SEC-IN-DEFAULTS` | Low | `-sec=...`. With nfs-utils 1.3.0 of RHEL 7, `rw` of a client then had no effect (Red Hat bug 1359042) |
+| `NFS-SEC-IN-DEFAULTS` | Low | `-sec=...`. With nfs-utils 1.3.0 of RHEL 7, `rw` of a client then had no effect (Red Hat bug 1359042). So `ro` behind `-sec=sys,rw` may have none either: it does not count here and gives `NFS-OPTION-CONTRADICTION`. Write `sec` for the client as well, in front of `ro` |
 | `NFS-DEFAULTS-TWICE` | Medium | two lists that begin with `-` |
 
 ### nfs.conf
@@ -157,16 +158,17 @@ The severities are this crate's own. High: everybody in reach may change files, 
 | Code | Severity | When |
 |---|---|---|
 | `NFS-EVERY-ADDRESS` | Info | no `host`, or one that means all |
-| `NFS-VERSION-3`, `NFS-NO-VERSION-4` | Low | `vers3` is not off; `vers4` is off, and neither 4.1 nor 4.2 is switched on |
+| `NFS-VERSION-3`, `NFS-NO-VERSION-4` | Low | `vers3` is not off; `vers4` is off, and neither 4.1 nor 4.2 is switched on. With 2.8.1, 2.8.2 or no stated version also if one of them is: `nfsdctl` then turned off all of version 4 |
 | `NFS-VERSION-2` | Medium; Info from 2.6.1 on, which no longer has it | `vers2` is on |
 | `NFS-UDP` | Low; Info if not set and no version is stated | `udp` is on, or not set before 2.2.1 |
-| `NFS-RDMA`, `NFS-ROOTDIR` | Info | `rdma`; `rootdir`, with which all paths are judged |
+| `NFS-RDMA` | Info | `rdma` |
+| `NFS-ROOTDIR` | Info; Medium before 2.4.1, which ignores it | `rootdir`. Paths are judged with it, before 2.4.1 without it. If no version is stated, the worse of both counts for `NFS-PATH-SYSTEM` |
 | `NFS-GSSD-DNS` | Low | `avoid-dns` is off |
-| `NFS-INCLUDE` | Medium | `include`. Supply that file as well, behind this one; the finding stays |
-| `NFS-CONF-LINE`, `NFS-CONF-OUTSIDE`, `NFS-CONF-NAME`, `NFS-CONF-VALUE`, `NFS-CONF-VARIABLE`, `NFS-CONF-REPEATED` | Medium | not understood; before the first section; unknown name; wrong value; `$NAME`; two values in one file |
+| `NFS-INCLUDE` | Medium | `include`. Supply that file as well: in front of this one if the line stands before the settings, behind it if the line stands after them. The finding stays |
+| `NFS-CONF-LINE`, `NFS-CONF-OUTSIDE`, `NFS-CONF-NAME`, `NFS-CONF-VALUE`, `NFS-CONF-VARIABLE`, `NFS-CONF-REPEATED` | Medium | not understood; before the first section; unknown name; wrong value, or a `rootdir` of more than 256 bytes; `$NAME`; two values in one file |
 | `NFS-CONF-SECTION` | Low; Medium if not written cleanly | unknown section |
 | `NFS-CONF-EMPTY`, `NFS-CONF-COMMENT` | Low | no value; comment behind a value |
-| `NFS-DROP-IN` | Medium before 2.5.3, not judged; Low if no version is stated, judged | a file of `nfs.conf.d` |
+| `NFS-DROP-IN` | Medium if the stated version does not read the file, not judged; Low if no version is stated, judged | a file of `nfs.conf.d` (since 2.5.3) or below `/usr/etc` (since 2.7.1). `/etc/nfs.conf` itself (since 2.1.1) only with an older stated version |
 | `NFS-NO-CONF` | Info | no `nfs.conf` |
 
 ### Files
@@ -207,15 +209,16 @@ About 12 KB of stack on a 32-bit target, most of it for 96 clients, or up to twi
 
 **The manuals leave much open.** This crate did not look at the source of nfs-utils and was not compared with a real server. It reports what is not documented and then takes the weaker reading. Real programs may refuse the line or the whole file instead.
 
-- Which of two contradicting options counts, whether two lists of defaults add up, and whether a client that repeats a flavour of the defaults starts anew.
+- Which of two contradicting options counts, and whether a client that repeats a flavour of the defaults starts anew. exports(5) allows several lists of defaults on a line, but does not say whether they add up. This crate adds them. If a later list replaces the earlier one, what the earlier one protected is lost.
 - `none` as a flavour is not in exports(5).
 - `acl` and `no_acl` are in none of the manuals that were read. They are accepted without a judgement. `nohide` has no finding either.
 
 **Not judged:**
 
-- Several networks that together cover much more than each one, such as two of `/8`.
-- Domains such as `*.co.uk`, which have two parts and are open to everybody.
-- Whether an earlier network hides a later one on another line or in another file.
+- The sum of several networks. A few that together cover all addresses must each be larger than /16 (IPv6: /32), and then each is High if writable.
+- Domains that are open to everybody and do not follow the rule for `*.co.uk` above, such as those of providers of dynamic DNS.
+- Whether an earlier network or pattern hides a later one on another line or in another file, and patterns that overlap in part.
+- Weaknesses of the programs themselves. Two that matter for these files: CVE-2025-12801 (fixed in nfs-utils 2.8.6: clients of version 3 could mount directories below a share past its permissions) and CVE-2011-2500 (fixed in 1.2.4: names checked with forged DNS answers). Keep nfs-utils up to date.
 - Whether a host inside a network has more rights than the network. That is a usual exception.
 - Ports, threads, times and other settings that have no finding above.
 - `[lockd]` and `[mountd]`: names are checked, values are not. `host` does not limit every service that belongs to NFS; the manual says that lockd may still accept requests on all addresses.

@@ -1,7 +1,7 @@
 //! Puts files, shares and clients together and judges them.
 
 use crate::client::{Client, Reach};
-use crate::conf::Conf;
+use crate::conf::{Conf, FIRST_ROOTDIR};
 use crate::exports::{Event, Reader};
 use crate::finding::{Finding, FindingKind, Place, Report, Severity};
 use crate::input::{Format, Reading, Setup, SourceFile, Version};
@@ -16,8 +16,8 @@ const MAX_FILES: usize = 64;
 /// Shares and clients that are compared with each other.
 const MAX_SHARES: usize = 64;
 const MAX_CLIENTS: usize = 96;
-/// Drop-in files of `nfs.conf`.
-const FIRST_DROP_IN: Version = Version::new(2, 5, 3);
+/// `/etc/nfs.conf`.
+const FIRST_CONF: Version = Version::new(2, 1, 1);
 
 pub(crate) fn audit(files: &[SourceFile<'_>], setup: &Setup<'_>, report: &mut Report<'_>) {
     if files.is_empty() {
@@ -61,23 +61,28 @@ fn is_read(
     report: &mut Report<'_>,
 ) -> bool {
     let place = Place::new(index, 0);
-    match file.reading() {
-        Reading::Yes => true,
-        Reading::Never => {
+    let (first, is_usual) = match (file.reading(), file.format) {
+        (Reading::Yes, Format::Exports) => return true,
+        (Reading::Yes, Format::Conf) => (FIRST_CONF, true),
+        (Reading::Since(first), _) => (first, false),
+        (Reading::Never, _) => {
             report(Finding::new(Severity::Low, FindingKind::NameNotRead).at(place));
+            return false;
+        }
+    };
+    match setup.version {
+        Some(version) if version < first => {
+            report(Finding::new(Severity::Medium, FindingKind::DropIn).at(place));
             false
         }
-        Reading::DropIn if setup.may_be_older(FIRST_DROP_IN) => {
-            let is_unknown = setup.version.is_none();
-            let severity = if is_unknown {
-                Severity::Low
-            } else {
-                Severity::Medium
-            };
-            report(Finding::new(severity, FindingKind::DropIn).at(place));
-            is_unknown
+        Some(_) => true,
+        None => {
+            // A device that has `/etc/nfs.conf` will hardly be older than that file.
+            if !is_usual {
+                report(Finding::new(Severity::Low, FindingKind::DropIn).at(place));
+            }
+            true
         }
-        Reading::DropIn => true,
     }
 }
 
@@ -158,7 +163,11 @@ impl<'a> Share<'a> {
 
 struct Audit<'a, 's> {
     setup: &'s Setup<'s>,
+    /// Empty if there is none, or if the version does not know it.
     rootdir: &'a [u8],
+    has_rootdir_dots: bool,
+    /// `false` if the version is not known, so that `rootdir` may have no effect.
+    is_rootdir_certain: bool,
     has_conf: bool,
     has_key: bool,
     shares: [Option<Share<'a>>; MAX_SHARES],
@@ -173,9 +182,13 @@ struct Audit<'a, 's> {
 
 impl<'a, 's> Audit<'a, 's> {
     fn new(setup: &'s Setup<'s>, conf: &Conf<'a>) -> Self {
+        let is_too_old = setup.version.is_some_and(|version| version < FIRST_ROOTDIR);
+        let rootdir = conf.rootdir().filter(|_| !is_too_old).unwrap_or_default();
         Self {
             setup,
-            rootdir: conf.rootdir().unwrap_or_default(),
+            rootdir,
+            has_rootdir_dots: has_dots(rootdir.iter().copied()),
+            is_rootdir_certain: rootdir.is_empty() || setup.version.is_some(),
             has_conf: conf.is_supplied(),
             has_key: conf.has_key(),
             shares: [None; MAX_SHARES],
@@ -196,6 +209,16 @@ impl<'a, 's> Audit<'a, 's> {
             .copied()
             .chain(core::iter::once(b'/'))
             .chain(Decoded::new(path))
+    }
+
+    /// What the directory is for. The worse one counts if `rootdir` is not certain.
+    fn purpose(&self, path: &'a [u8]) -> Purpose {
+        let full = purpose(self.full(path));
+        if self.is_rootdir_certain {
+            full
+        } else {
+            full.min(purpose(Decoded::new(path)))
+        }
     }
 
     /// Whether the directory is the root of a file system, by its name or by what the
@@ -253,7 +276,8 @@ impl<'a, 's> Audit<'a, 's> {
                         );
                     } else {
                         let is_late_bracket = name.is_empty() && after_bare_client;
-                        judge_client(&client, &options, is_late_bracket, place, report);
+                        let tls = options.tls(self.setup);
+                        judge_client(&client, &options, tls, is_late_bracket, place, report);
                     }
                     self.judge_options(&mut share, client, options, place, report);
                 }
@@ -378,7 +402,7 @@ impl<'a, 's> Audit<'a, 's> {
         if has_bad_escape(share.path) {
             add(Severity::Medium, FindingKind::Escape);
         }
-        let has_dots = has_dots(self.full(share.path));
+        let has_dots = self.has_rootdir_dots || has_dots(Decoded::new(share.path));
         if has_dots {
             add(Severity::High, FindingKind::PathDots);
         } else {
@@ -389,7 +413,7 @@ impl<'a, 's> Audit<'a, 's> {
                     readable
                 }
             };
-            match purpose(self.full(share.path)) {
+            match self.purpose(share.path) {
                 Purpose::Control => add(
                     by_rights(Severity::High, Severity::Medium),
                     FindingKind::PathSystem,
@@ -545,11 +569,14 @@ const fn soften(severity: Severity, is_proven: bool) -> Severity {
 fn judge_client(
     client: &Client<'_>,
     options: &Options,
+    tls: Tls,
     is_late_bracket: bool,
     place: Place,
     report: &mut Report<'_>,
 ) {
     let is_writable = options.rights().any(|(_, rights)| rights.write);
+    // As for everybody: who proves who it is does not get in by its address alone.
+    let is_proven = is_proven(options.rights(), tls);
     let by_rights = |writable: Severity, readable: Severity| {
         if is_writable {
             writable
@@ -572,14 +599,21 @@ fn judge_client(
             if *is_loose {
                 add(Severity::Low, FindingKind::HostBits);
             }
-            let reach = client.reach();
-            if reach == Reach::Many && client.is_public() {
-                add(Severity::Medium, FindingKind::NetworkPublic);
-            } else if reach == Reach::Many {
-                add(
-                    by_rights(Severity::Medium, Severity::Low),
-                    FindingKind::NetworkWide,
-                );
+            if client.reach() == Reach::Many {
+                let is_public = client.is_public();
+                let severity = if client.is_vast() {
+                    by_rights(Severity::High, Severity::Medium)
+                } else if is_public {
+                    Severity::Medium
+                } else {
+                    by_rights(Severity::Medium, Severity::Low)
+                };
+                let kind = if is_public {
+                    FindingKind::NetworkPublic
+                } else {
+                    FindingKind::NetworkWide
+                };
+                add(soften(severity, is_proven), kind);
             }
         }
         Client::Name(_) => add(Severity::Low, FindingKind::ClientName),
@@ -592,17 +626,22 @@ fn judge_client(
                 add(Severity::Medium, FindingKind::PatternAddress);
             }
             if *is_open {
-                add(
-                    by_rights(Severity::High, Severity::Medium),
-                    FindingKind::PatternOpen,
-                );
+                let severity = by_rights(Severity::High, Severity::Medium);
+                add(soften(severity, is_proven), FindingKind::PatternOpen);
             } else if !*is_address {
-                add(Severity::Medium, FindingKind::Pattern);
+                add(soften(Severity::Medium, is_proven), FindingKind::Pattern);
             }
         }
         Client::Netgroup(_) => add(Severity::Low, FindingKind::Netgroup),
         Client::Gss(_) => add(Severity::Medium, FindingKind::GssClient),
-        Client::Unclear => add(Severity::Medium, FindingKind::ClientUnclear),
+        Client::Unclear { may_be_all } => {
+            let severity = if *may_be_all && !is_proven {
+                by_rights(Severity::High, Severity::Medium)
+            } else {
+                Severity::Medium
+            };
+            add(severity, FindingKind::ClientUnclear);
+        }
     }
 }
 

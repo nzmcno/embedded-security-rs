@@ -106,6 +106,13 @@ impl Network {
     fn is_public(self) -> bool {
         self.is_v4() && !self.is_single() && !self.is_in(&PRIVATE) && !self.is_in(&LINK_LOCAL)
     }
+
+    /// Public addresses of very many owners: larger than /16, in IPv6 larger than /32,
+    /// which is what one provider usually has. A few such networks cover everything.
+    fn is_vast(self) -> bool {
+        let usual = if self.is_v4() { V4_LENGTH + 16 } else { 32 };
+        self.length < usual && !self.is_in(&PRIVATE) && !self.is_in(&LINK_LOCAL)
+    }
 }
 
 const LOOPBACK: [Network; 2] = [Network::v4([127, 0, 0, 0], 8), Network::new(1, 128)];
@@ -142,7 +149,10 @@ pub(crate) enum Client<'a> {
     },
     Netgroup(&'a [u8]),
     Gss(Flavour),
-    Unclear,
+    Unclear {
+        /// A program that reads the word may take it for everybody.
+        may_be_all: bool,
+    },
 }
 
 impl<'a> Client<'a> {
@@ -154,16 +164,16 @@ impl<'a> Client<'a> {
             return if !group.is_empty() && group.iter().all(|byte| byte.is_ascii_graphic()) {
                 Self::Netgroup(group)
             } else {
-                Self::Unclear
+                unclear(word)
             };
         }
         if let Some(name) = word.strip_prefix(b"gss/") {
             return match Flavour::parse(name) {
                 Some(flavour) if flavour.is_strong() => Self::Gss(flavour),
-                _ => Self::Unclear,
+                _ => unclear(word),
             };
         }
-        if word.iter().any(|byte| b"*?[]".contains(byte)) {
+        if word.iter().any(|byte| WILDCARDS.contains(byte)) {
             return pattern(word);
         }
         let address = match word.iter().position(|byte| *byte == b'/') {
@@ -177,26 +187,34 @@ impl<'a> Client<'a> {
         match address {
             // The address that stands for all or none.
             Some((network, _)) if network.is_single() && matches!(network.bits, 0 | V4_START) => {
-                Self::Unclear
+                unclear(word)
             }
             Some((network, is_loose)) => Self::Address {
                 network,
                 is_host: !word.contains(&b'/'),
                 is_loose,
             },
-            None => Self::Unclear,
+            None => unclear(word),
         }
     }
 
     pub(crate) fn reach(&self) -> Reach {
         match self {
-            Self::Everyone | Self::Gss(_) | Self::Pattern { is_open: true, .. } => Reach::All,
+            Self::Everyone
+            | Self::Gss(_)
+            | Self::Pattern { is_open: true, .. }
+            | Self::Unclear { may_be_all: true } => Reach::All,
             Self::Address { network, .. } => network.reach(),
             Self::Own => Reach::Own,
             Self::Name(_) => Reach::One,
-            Self::Pattern { .. } | Self::Unclear => Reach::Many,
+            Self::Pattern { .. } | Self::Unclear { .. } => Reach::Many,
             Self::Netgroup(_) => Reach::Network,
         }
+    }
+
+    /// A network of public addresses that is far too large for one owner.
+    pub(crate) fn is_vast(&self) -> bool {
+        matches!(self, Self::Address { network, .. } if network.is_vast())
     }
 
     /// A network of public IPv4 addresses.
@@ -214,12 +232,14 @@ impl<'a> Client<'a> {
             | (Self::Pattern { text: name, .. }, Self::Pattern { text: second, .. }) => {
                 name.eq_ignore_ascii_case(second)
             }
-            (Self::Unclear, Self::Unclear) => false,
+            (Self::Unclear { .. }, Self::Unclear { .. }) => false,
             _ => self == other,
         }
     }
 
-    /// Whether `later` on the same line never counts, since this network comes first.
+    /// Whether `later` on the same line never counts, since this client is of the same
+    /// kind, includes it and comes first. Between kinds, the order on the line does not
+    /// matter: a single machine comes before networks, then patterns, netgroups, everybody.
     pub(crate) fn hides(&self, later: &Self) -> bool {
         match (self, later) {
             (
@@ -234,9 +254,58 @@ impl<'a> Client<'a> {
                     ..
                 },
             ) => network != second && network.includes(*second),
+            (Self::Pattern { text, .. }, Self::Pattern { text: second, .. }) => {
+                covers(text, second)
+            }
             _ => false,
         }
     }
+}
+
+const WILDCARDS: &[u8] = b"*?[]";
+
+/// Whether a pattern of the form `*.example.com` includes everything that another one
+/// fits. For other forms, the answer is `false`.
+fn covers(pattern: &[u8], second: &[u8]) -> bool {
+    let Some(ending) = pattern.strip_prefix(b"*") else {
+        return false;
+    };
+    !ending.iter().any(|byte| WILDCARDS.contains(byte))
+        && !pattern.eq_ignore_ascii_case(second)
+        && second
+            .len()
+            .checked_sub(ending.len())
+            .and_then(|start| second.get(start..))
+            .is_some_and(|last| last.eq_ignore_ascii_case(ending))
+}
+
+fn unclear(word: &[u8]) -> Client<'_> {
+    Client::Unclear {
+        may_be_all: may_mean_everybody(word),
+    }
+}
+
+/// Whether a word that was not understood looks like one for everybody: an open pattern
+/// next to quotes or other characters, a very short length, a mask that begins with 0, the
+/// address 0, or the old form for a flavour.
+fn may_mean_everybody(word: &[u8]) -> bool {
+    let has_open_pattern = word
+        .split(|byte| !is_name_byte(*byte) && !b"*?[]!^".contains(byte))
+        .any(|part| part.contains(&b'*') && !has_fixed_domain(part));
+    let has_short_length = word.split(|byte| *byte == b'/').skip(1).any(|length| {
+        let digits = length
+            .iter()
+            .take_while(|byte| byte.is_ascii_digit())
+            .count();
+        length
+            .get(..digits)
+            .and_then(decimal)
+            .is_some_and(|length| length < 8)
+    });
+    has_open_pattern
+        || has_short_length
+        || word.iter().all(|byte| b"0.:[]\"".contains(byte))
+        || word.starts_with(b"gss/")
 }
 
 /// Whether a word can only be an address: digits and dots, or something with a colon.
@@ -297,7 +366,7 @@ fn is_name_byte(byte: u8) -> bool {
 
 fn name(word: &[u8]) -> Client<'_> {
     if !word.iter().all(|byte| is_name_byte(*byte)) {
-        return Client::Unclear;
+        return unclear(word);
     }
     let bare = word.strip_suffix(b".").unwrap_or(word);
     if ["localhost", "localhost.localdomain", "ip6-localhost"]
@@ -333,11 +402,11 @@ fn pattern(word: &[u8]) -> Client<'_> {
             byte => is_name_byte(*byte),
         };
         if !fits {
-            return Client::Unclear;
+            return unclear(word);
         }
     }
     if in_class {
-        return Client::Unclear;
+        return unclear(word);
     }
     let is_address = word.contains(&b'.')
         && word.iter().any(u8::is_ascii_digit)
@@ -347,6 +416,26 @@ fn pattern(word: &[u8]) -> Client<'_> {
         is_open: word.contains(&b'*') && !has_fixed_domain(word),
         is_address,
     }
+}
+
+/// Second parts of domains such as `co.uk`, below which everybody can have a name. Not
+/// complete: the full list of such domains is too large for a small device.
+const OPEN_PARTS: [&str; 12] = [
+    "ac", "co", "com", "edu", "go", "gob", "gov", "mil", "ne", "net", "or", "org",
+];
+
+/// Whether a domain is one of these parts and a country.
+fn is_open_domain(domain: &[u8]) -> bool {
+    let Some(dot) = domain.iter().position(|byte| *byte == b'.') else {
+        return false;
+    };
+    let part = domain.get(..dot).unwrap_or_default();
+    let country = domain.get(dot.saturating_add(1)..).unwrap_or_default();
+    country.len() == 2
+        && country.iter().all(u8::is_ascii_alphabetic)
+        && OPEN_PARTS
+            .iter()
+            .any(|open| part.eq_ignore_ascii_case(open.as_bytes()))
 }
 
 /// Whether every name that fits ends with the same domain. `*` also fits dots, so what
@@ -366,7 +455,7 @@ fn has_fixed_domain(word: &[u8]) -> bool {
     if domain.is_empty() || domain.iter().all(|byte| byte.is_ascii_digit() || *byte == b'.') {
         return false;
     }
-    domain.contains(&b'.')
+    (domain.contains(&b'.') && !is_open_domain(domain))
         || LOCAL_ENDINGS
             .iter()
             .any(|local| domain.eq_ignore_ascii_case(local.as_bytes()))
@@ -381,7 +470,7 @@ mod tests {
     }
 
     fn is_unclear(word: &str) -> bool {
-        Client::parse(word.as_bytes()) == Client::Unclear
+        matches!(Client::parse(word.as_bytes()), Client::Unclear { .. })
     }
 
     #[test]
@@ -390,7 +479,8 @@ mod tests {
             "", "*", "**", "*.*", "?*", "*?", "[a-z]*", "*[!x]", "node*", "*a", "*.com", "*.", "*.org.",
             "0.0.0.0/0", "0.0.0.0/0.0.0.0", "192.168.1.5/0", "0.0.0.0/1", "128.0.0.0/1", "8.0.0.0/7",
             "::/0", "::/1", "8000::/1", "2000::/3", "::ffff:0:0/96", "::ffff:0.0.0.0/97",
-            "::ffff:0:0/90", "::/64", "192.168.1.*", "*.1.1", "gss/krb5",
+            "::ffff:0:0/90", "::/64", "192.168.1.*", "*.1.1", "gss/krb5", "*.co.uk", "*.COM.au.",
+            "node*.or.jp",
         ] {
             assert_eq!(reach(word), Reach::All, "{word}");
         }
@@ -429,6 +519,9 @@ mod tests {
             ("2001:db8::/47", Reach::Many),
             ("2001::/16", Reach::Many),
             ("*.example.com", Reach::Many),
+            ("*.example.co.uk", Reach::Many),
+            ("*.example.uk", Reach::Many),
+            ("*.co.example", Reach::Many),
             ("*.lan", Reach::Many),
             ("node?", Reach::Many),
             ("node[0-9].example.com", Reach::Many),
@@ -448,6 +541,61 @@ mod tests {
             "node[1", "node]1", "node[[1]]", "a!b*", "a,b", "a)", "a\\040b", "\"a\"", "a:b", "0.0.0.0/32",
         ] {
             assert!(is_unclear(word), "{word}");
+        }
+    }
+
+    /// Not understood, but perhaps everybody for a program.
+    #[test]
+    fn unclear_and_perhaps_everybody() {
+        for (word, expected) in [
+            ("\"*\"", true),
+            ("'*'", true),
+            ("*,10.0.0.5", true),
+            ("*.example.com,*", true),
+            ("*;", true),
+            ("a!b*", true),
+            ("0/0", true),
+            ("0.0.0.0/0,10.0.0.5", true),
+            ("10.0.0.0/0.0.0.255", true),
+            ("[::]/0", true),
+            ("0.0.0.0", true),
+            ("::", true),
+            ("\"\"", true),
+            ("gss/sys", true),
+            ("\"10.0.0.5\"", false),
+            ("*.example.com,", false),
+            ("10.0.0/24", false),
+            ("10.0.0.0/33", false),
+            ("10.0.0.0/", false),
+            ("[fe80::1]", false),
+            ("node[1", false),
+            ("@", false),
+        ] {
+            let Client::Unclear { may_be_all } = Client::parse(word.as_bytes()) else {
+                panic!("{word}");
+            };
+            assert_eq!(may_be_all, expected, "{word}");
+        }
+    }
+
+    #[test]
+    fn networks_of_many_owners() {
+        for (word, expected) in [
+            ("203.0.0.0/8", true),
+            ("203.0.0.0/15", true),
+            ("203.0.0.0/16", false),
+            ("100.64.0.0/9", true),
+            ("100.64.0.0/10", false),
+            ("10.0.0.0/8", false),
+            ("172.16.0.0/12", false),
+            ("2001::/16", true),
+            ("2001:db8::/31", true),
+            ("2001:db8::/32", false),
+            ("fc00::/7", false),
+            ("fe80::/10", false),
+            ("*", false),
+        ] {
+            assert_eq!(Client::parse(word.as_bytes()).is_vast(), expected, "{word}");
         }
     }
 
@@ -513,6 +661,18 @@ mod tests {
         assert!(!hides("10.0.0.0/8", "11.0.0.0/16"));
         assert!(!hides("::/0", "10.1.0.0/16"));
         assert!(!hides("*", "10.1.0.0/16"));
+
+        assert!(hides("*.example.com", "*.guest.EXAMPLE.com"));
+        assert!(hides("*.lan", "node[0-9].lan"));
+        assert!(hides("*.lan", "?.lan"));
+        assert!(!hides("*.guest.lan", "*.lan"));
+        assert!(!hides("*.lan", "*.LAN"));
+        assert!(!hides("*.a?.lan", "*.b.ab.lan"));
+        assert!(!hides("node*.lan", "node1*.lan"));
+        // Other kinds, whose order is fixed.
+        assert!(!hides("*.lan", "node.lan"));
+        assert!(!hides("*.lan", "@guests"));
+        assert!(!hides("*", "*.lan"));
     }
 
     #[test]

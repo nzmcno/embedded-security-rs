@@ -68,7 +68,7 @@ pub enum FindingKind {
     LineTooLong,
     /// The programs do not read a file with this name in this directory.
     NameNotRead,
-    /// Drop-in files of `nfs.conf` need a certain version.
+    /// `nfs.conf`, its drop-in files and `/usr/etc` each need a certain version.
     DropIn,
     /// No share was found.
     NoShares,
@@ -145,12 +145,12 @@ pub enum FindingKind {
     HostBits,
     /// The same client twice for one directory.
     ClientTwice,
-    /// An earlier, larger network on the same line comes first.
+    /// An earlier, larger network or pattern on the same line comes first.
     ClientCovered,
 
     /// Root of the client keeps the rights of root.
     RootRights,
-    /// The anonymous user or group is root.
+    /// The anonymous user or group is root, or may be.
     AnonymousRoot(Item),
     /// The client states by itself who its user is, and nothing is encrypted.
     StatedUser,
@@ -270,7 +270,7 @@ impl FindingKind {
             ),
             Self::DropIn => (
                 "NFS-DROP-IN",
-                "nfs.conf.d is read since nfs-utils 2.5.3; settings of an older version were not judged",
+                "nfs.conf is read since nfs-utils 2.1.1, nfs.conf.d since 2.5.3, /usr/etc since 2.7.1; not judged if the version is older",
             ),
             Self::NoShares => ("NFS-NO-SHARES", "no share was found"),
             Self::NoConf => (
@@ -340,7 +340,7 @@ impl FindingKind {
             ),
             Self::SecInDefaults => (
                 "NFS-SEC-IN-DEFAULTS",
-                "sec in the default options; some versions then ignore ro and rw of the clients",
+                "sec in the default options; some versions then ignore options of the clients such as ro and rw",
             ),
             Self::SyncDefault => (
                 "NFS-SYNC-DEFAULT",
@@ -374,7 +374,7 @@ impl FindingKind {
             Self::GssClient => ("NFS-GSS-CLIENT", "old form for Kerberos, for every address; use sec"),
             Self::ClientUnclear => (
                 "NFS-CLIENT-UNCLEAR",
-                "the client was not understood, judged like a large network",
+                "the client was not understood, it may be a large network or everybody",
             ),
             Self::NetworkWide => ("NFS-NETWORK-WIDE", "very large network"),
             Self::NetworkPublic => ("NFS-NETWORK-PUBLIC", "network of public addresses"),
@@ -388,12 +388,12 @@ impl FindingKind {
             ),
             Self::ClientCovered => (
                 "NFS-CLIENT-COVERED",
-                "an earlier network on this line includes this one and wins, these options have no effect",
+                "an earlier network or pattern on this line includes this one and wins, these options have no effect",
             ),
             Self::RootRights => ("NFS-ROOT", "root of a client has the rights of root here"),
             Self::AnonymousRoot(_) => (
                 "NFS-ANONYMOUS-ROOT",
-                "root squashing leads to root or its group, it protects nothing",
+                "root squashing leads, or may lead, to root or its group, it then protects nothing",
             ),
             Self::StatedUser => (
                 "NFS-SEC-SYS",
@@ -440,7 +440,7 @@ impl FindingKind {
             ),
             Self::PathSystem => (
                 "NFS-PATH-SYSTEM",
-                "shares files of the system, programs or data of users",
+                "shares files of the system, keys, programs or data of users",
             ),
             Self::NoMountpoint => (
                 "NFS-NO-MOUNTPOINT",
@@ -492,14 +492,17 @@ impl FindingKind {
             ),
             Self::Rootdir => (
                 "NFS-ROOTDIR",
-                "is put in front of all paths of exports; paths were judged with it",
+                "is put in front of all paths of exports, but only since nfs-utils 2.4.1; paths were judged for the stated version",
             ),
             Self::Version2 => ("NFS-VERSION-2", "NFS version 2 may be offered, it is obsolete"),
             Self::Version3 => (
                 "NFS-VERSION-3",
                 "NFS version 3 may be offered; it needs more open services and shows its shares to everybody",
             ),
-            Self::Version4Off => ("NFS-NO-VERSION-4", "NFS version 4 is off, only older ones remain"),
+            Self::Version4Off => (
+                "NFS-NO-VERSION-4",
+                "vers4 is off; nfs-utils 2.8.1 and 2.8.2 may then turn off 4.1 and 4.2 as well, so that only older ones remain",
+            ),
             Self::Udp => ("NFS-UDP", "UDP may be offered, TLS does not work with it"),
             Self::Rdma => ("NFS-RDMA", "RDMA is offered, a second way in with a port of its own"),
             Self::EveryAddress => ("NFS-EVERY-ADDRESS", "the server listens on every address"),

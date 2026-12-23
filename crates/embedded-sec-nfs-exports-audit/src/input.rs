@@ -91,9 +91,15 @@ pub(crate) enum Reading {
     Yes,
     /// No version reads it.
     Never,
-    /// A drop-in file of `nfs.conf`, which old versions do not know.
-    DropIn,
+    /// A drop-in file of `nfs.conf` or a file in `/usr/etc`, which are read from this
+    /// version on.
+    Since(Version),
 }
+
+/// Drop-in files of `nfs.conf`.
+const FIRST_DROP_IN: Version = Version::new(2, 5, 3);
+/// Files in `/usr/etc`.
+const FIRST_USR_ETC: Version = Version::new(2, 7, 1);
 
 /// One file of the device.
 #[derive(Clone, Copy)]
@@ -129,10 +135,11 @@ impl<'a> SourceFile<'a> {
     }
 
     pub(crate) fn reading(&self) -> Reading {
-        let Some((directory, name)) = self.name.rsplit_once('/') else {
+        let Some((path, name)) = self.name.rsplit_once('/') else {
             return Reading::Yes;
         };
-        let directory = directory.rsplit('/').next().unwrap_or(directory);
+        let directory = path.rsplit('/').next().unwrap_or(path);
+        let is_in_usr = path == "/usr/etc" || path.starts_with("/usr/etc/");
         match (self.format, directory) {
             (Format::Exports, "exports.d") => {
                 if name.ends_with(".exports") && !name.starts_with('.') {
@@ -141,13 +148,9 @@ impl<'a> SourceFile<'a> {
                     Reading::Never
                 }
             }
-            (Format::Conf, "nfs.conf.d") => {
-                if name.ends_with(".conf") {
-                    Reading::DropIn
-                } else {
-                    Reading::Never
-                }
-            }
+            (Format::Conf, "nfs.conf.d") if !name.ends_with(".conf") => Reading::Never,
+            (Format::Conf, _) if is_in_usr => Reading::Since(FIRST_USR_ETC),
+            (Format::Conf, "nfs.conf.d") => Reading::Since(FIRST_DROP_IN),
             _ => Reading::Yes,
         }
     }
@@ -194,8 +197,11 @@ mod tests {
         }
         for (name, expected) in [
             ("/etc/nfs.conf", Reading::Yes),
-            ("/etc/nfs.conf.d/local.conf", Reading::DropIn),
+            ("/etc/nfs.conf.d/local.conf", Reading::Since(FIRST_DROP_IN)),
             ("/etc/nfs.conf.d/local.conf~", Reading::Never),
+            ("/usr/etc/nfs.conf", Reading::Since(FIRST_USR_ETC)),
+            ("/usr/etc/nfs.conf.d/local.conf", Reading::Since(FIRST_USR_ETC)),
+            ("/usr/etc/nfs.conf.d/local", Reading::Never),
         ] {
             assert_eq!(SourceFile::nfs_conf(name, b"").reading(), expected, "{name}");
         }

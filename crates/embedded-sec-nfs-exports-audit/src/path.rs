@@ -142,13 +142,13 @@ pub(crate) fn has_dots(path: impl Iterator<Item = u8>) -> bool {
     only_dots && length == 2
 }
 
-/// What a directory is usually for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a directory is usually for, from the one that gives away most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Purpose {
-    /// Settings, passwords, devices, state of services.
+    /// Settings, passwords, keys, devices, state of services, containers.
     Control,
     Programs,
-    /// Data of all users or services.
+    /// Data of users or services.
     Data,
     /// Storage that comes and goes.
     Removable,
@@ -156,21 +156,53 @@ pub(crate) enum Purpose {
 }
 
 /// The first entry that fits counts. `true` includes everything below.
-const DIRECTORIES: [(&str, bool, Purpose); 28] = [
+const DIRECTORIES: [(&str, bool, Purpose); 57] = [
     ("/", false, Purpose::Control),
     ("/etc", true, Purpose::Control),
     ("/root", true, Purpose::Control),
     ("/boot", true, Purpose::Control),
+    ("/efi", true, Purpose::Control),
     ("/dev", true, Purpose::Control),
     ("/proc", true, Purpose::Control),
     ("/sys", true, Purpose::Control),
     ("/overlay", true, Purpose::Control),
+    ("/ostree", true, Purpose::Control),
+    ("/sysroot", true, Purpose::Control),
     ("/run/media", true, Purpose::Removable),
     ("/run", true, Purpose::Control),
     ("/var/run", true, Purpose::Control),
     ("/var", false, Purpose::Control),
     ("/var/lib", false, Purpose::Control),
+    // Containers and small systems. Who writes there becomes root sooner or later.
+    ("/var/lib/containerd", true, Purpose::Control),
+    ("/var/lib/containers", true, Purpose::Control),
+    ("/var/lib/docker", true, Purpose::Control),
+    ("/var/lib/incus", true, Purpose::Control),
+    ("/var/lib/kubelet", true, Purpose::Control),
+    ("/var/lib/lxc", true, Purpose::Control),
+    ("/var/lib/lxd", true, Purpose::Control),
+    ("/var/lib/machines", true, Purpose::Control),
+    ("/var/lib/rancher", true, Purpose::Control),
+    // Installed packages, with scripts that run as root; updates.
+    ("/var/lib/dpkg", true, Purpose::Control),
+    ("/var/lib/mender", true, Purpose::Control),
+    ("/var/lib/opkg", true, Purpose::Control),
+    ("/var/lib/rpm", true, Purpose::Control),
+    // Keys, passwords and state of services.
+    ("/var/lib/NetworkManager", true, Purpose::Control),
+    ("/var/lib/bluetooth", true, Purpose::Control),
+    ("/var/lib/connman", true, Purpose::Control),
+    ("/var/lib/iwd", true, Purpose::Control),
+    ("/var/lib/mysql", true, Purpose::Control),
+    ("/var/lib/nfs", true, Purpose::Control),
+    ("/var/lib/postgresql", true, Purpose::Control),
+    ("/var/lib/private", true, Purpose::Control),
+    ("/var/lib/samba", true, Purpose::Control),
+    ("/var/lib/systemd", true, Purpose::Control),
+    ("/var/lib/tailscale", true, Purpose::Control),
+    ("/var/backups", true, Purpose::Control),
     ("/var/spool", false, Purpose::Control),
+    ("/var/spool/at", true, Purpose::Control),
     ("/var/spool/cron", true, Purpose::Control),
     ("/var", true, Purpose::Data),
     ("/usr", true, Purpose::Programs),
@@ -181,13 +213,23 @@ const DIRECTORIES: [(&str, bool, Purpose); 28] = [
     ("/lib64", true, Purpose::Programs),
     ("/opt", true, Purpose::Programs),
     ("/rom", true, Purpose::Programs),
-    ("/home", false, Purpose::Data),
+    (HOME, false, Purpose::Data),
     ("/tmp", false, Purpose::Data),
     ("/mnt", true, Purpose::Removable),
     ("/media", true, Purpose::Removable),
 ];
+const HOME: &str = "/home";
+
+/// Directories with keys that open other doors, wherever they lie.
+const KEYS: [&str; 2] = [".ssh", ".gnupg"];
 
 pub(crate) fn purpose(path: impl Iterator<Item = u8> + Clone) -> Purpose {
+    if KEYS.iter().any(|name| has_part(path.clone(), name)) {
+        return Purpose::Control;
+    }
+    if is_home_of_a_user(path.clone()) {
+        return Purpose::Data;
+    }
     DIRECTORIES
         .iter()
         .find(|(name, with_all_below, _)| match relation(name.bytes(), path.clone()) {
@@ -196,6 +238,29 @@ pub(crate) fn purpose(path: impl Iterator<Item = u8> + Clone) -> Purpose {
             _ => false,
         })
         .map_or(Purpose::Other, |(_, _, purpose)| *purpose)
+}
+
+/// `/home/` and one more part. What lies deeper is usually shared on purpose.
+fn is_home_of_a_user(path: impl Iterator<Item = u8> + Clone) -> bool {
+    relation(HOME.bytes(), path.clone()) == Relation::Above
+        && Normal::new(path).filter(|byte| *byte == b'/').count() == 2
+}
+
+/// Whether a part of the path has this name.
+fn has_part(path: impl Iterator<Item = u8> + Clone, name: &str) -> bool {
+    let mut rest = Normal::new(path);
+    while let Some(byte) = rest.next() {
+        // Every part begins with `/`.
+        if byte == b'/' {
+            let mut part = rest.clone();
+            if name.bytes().all(|expected| part.next() == Some(expected))
+                && matches!(part.next(), None | Some(b'/'))
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 #[cfg(test)]
@@ -283,8 +348,20 @@ mod tests {
             ("/var/lib/images", Purpose::Data),
             ("/var/spool/cron/crontabs", Purpose::Control),
             ("/usr/share/doc", Purpose::Programs),
+            ("/var/lib/docker/volumes/x", Purpose::Control),
+            ("/var/lib/dockerx", Purpose::Data),
+            ("/var/lib/nfs", Purpose::Control),
+            ("/var/lib/nfsroot", Purpose::Data),
+            ("/var/backups", Purpose::Control),
             ("/home", Purpose::Data),
-            ("/home/anna", Purpose::Other),
+            ("/home/user", Purpose::Data),
+            ("/home//user/.", Purpose::Data),
+            ("/home/user/music", Purpose::Other),
+            ("/home/user/.ssh", Purpose::Control),
+            ("/srv/a/.gnupg/x", Purpose::Control),
+            ("/srv/.sshx", Purpose::Other),
+            ("/srv/x.ssh", Purpose::Other),
+            ("/srv/.ss", Purpose::Other),
             ("/mnt/usb", Purpose::Removable),
             ("/srv/nfs", Purpose::Other),
         ] {

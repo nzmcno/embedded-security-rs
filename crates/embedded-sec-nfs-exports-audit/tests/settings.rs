@@ -49,6 +49,24 @@ fn versions_and_protocols() {
     );
 }
 
+/// With some versions, `vers4=n` also turned off 4.2 although it was switched on.
+#[test]
+fn version_4_off_and_a_minor_one_on() {
+    let text = format!("{QUIET_CONF}vers4=n\nvers4.2=y");
+    for (version, expected) in [
+        (Version::new(2, 7, 1), ""),
+        (Version::new(2, 8, 1), "low NO-VERSION-4 1:4"),
+        (Version::new(2, 8, 2), "low NO-VERSION-4 1:4"),
+        (Version::new(2, 8, 3), ""),
+    ] {
+        assert_eq!(in_conf(&text, &known().with_version(version)), expected);
+    }
+    assert_eq!(
+        in_conf(&text, &unknown()),
+        "low NO-VERSION-4 1:4, info UDP -"
+    );
+}
+
 #[test]
 fn addresses() {
     for (hosts, expected) in [
@@ -56,6 +74,8 @@ fn addresses() {
         ("10.0.0.1,fd00::1", ""),
         ("10.0.0.1, 0.0.0.0", "info EVERY-ADDRESS 1:3"),
         ("::", "info EVERY-ADDRESS 1:3"),
+        ("::0", "info EVERY-ADDRESS 1:3"),
+        ("[::]", "info EVERY-ADDRESS 1:3"),
         ("*", "info EVERY-ADDRESS 1:3"),
         ("10.0.0.1,", "info EVERY-ADDRESS 1:3"),
         ("$ADDRESS", "medium CONF-VARIABLE 1:3, info EVERY-ADDRESS 1:3"),
@@ -90,6 +110,7 @@ fn lines() {
     check(&[
         ("# x\n; x\n\n debug = all", ""),
         ("[environment]\nANY=1", ""),
+        ("[nfsdcld]\nstoragedir = /var/lib/nfs/nfsdcld\ndebug = 1", ""),
         ("threads", "medium CONF-LINE 1:4"),
         ("treads=8", "medium CONF-NAME 1:4"),
         ("[nfsdd]\nudp=y", "low CONF-SECTION 1:4"),
@@ -119,7 +140,40 @@ fn directory_before_all_paths() {
         ),
         ("[exports]\nrootdir=/", "info ROOTDIR 1:5"),
         ("[exports]\nrootdir=data", "medium CONF-VALUE(rootdir) 1:5"),
+        ("[exports]\nrootdir=/a/../b", "info ROOTDIR 1:5, high PATH-DOTS 0:1, low SUBTREE 0:1"),
     ]);
+    // A longer one is not used.
+    let with_length =
+        |length: usize| with_settings(&format!("[exports]\nrootdir=/{}", "a".repeat(length - 1)));
+    assert_eq!(with_length(256), "info ROOTDIR 1:5, low SUBTREE 0:1");
+    assert_eq!(with_length(257), "medium CONF-VALUE(rootdir) 1:5");
+}
+
+/// `rootdir` has an effect since 2.4.1. Without a version, the worse directory counts.
+#[test]
+fn directory_before_all_paths_by_version() {
+    let audit = |path: &str, setup: &Setup<'_>| {
+        let exports = format!("{path} 10.0.0.5(ro,sync,sec=krb5p)\n");
+        let conf = format!("{QUIET_CONF}[exports]\nrootdir=/data\n");
+        let files = [
+            SourceFile::exports("/etc/exports", exports.as_bytes()),
+            SourceFile::nfs_conf("/etc/nfs.conf", conf.as_bytes()),
+        ];
+        let findings: Findings<16> = audit_files(&files, setup);
+        found(&findings)
+    };
+    let old = known().with_version(Version::new(2, 4, 0));
+    let first = known().with_version(Version::new(2, 4, 1));
+    assert_eq!(audit("/srv", &old), "medium ROOTDIR 1:5");
+    assert_eq!(
+        audit("/etc", &old),
+        "medium ROOTDIR 1:5, medium PATH-SYSTEM 0:1, low SUBTREE 0:1"
+    );
+    assert_eq!(audit("/etc", &first), "info ROOTDIR 1:5, low SUBTREE 0:1");
+    assert_eq!(
+        audit("/etc", &unknown()),
+        "info UDP -, info ROOTDIR 1:5, medium PATH-SYSTEM 0:1, low SUBTREE 0:1"
+    );
 }
 
 #[test]
@@ -144,6 +198,22 @@ fn several_files() {
         "medium DROP-IN 2:0, low VERSION-3 1:2"
     );
     assert_eq!(audit(later, &unknown()), "low DROP-IN 2:0, info UDP -");
+
+    let in_usr = "/usr/etc/nfs.conf.d/local.conf";
+    assert_eq!(audit(in_usr, &known()), "");
+    assert_eq!(
+        audit(in_usr, &known().with_version(Version::new(2, 7, 0))),
+        "medium DROP-IN 2:0, low VERSION-3 1:2"
+    );
+}
+
+/// No version before 2.1.1 reads `/etc/nfs.conf`.
+#[test]
+fn a_version_without_settings() {
+    assert_eq!(
+        in_conf("[nfsd]\nvers3=n\n", &known().with_version(Version::new(2, 1, 0))),
+        "medium DROP-IN 1:0, info NO-CONF -"
+    );
 }
 
 #[test]

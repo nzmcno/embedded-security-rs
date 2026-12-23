@@ -1,5 +1,7 @@
 //! `nfs.conf`: which versions, protocols and addresses the server offers.
 
+use core::net::IpAddr;
+
 use crate::finding::{Finding, FindingKind, Place, Report, Severity};
 use crate::input::{Setup, Version};
 use crate::item::Item;
@@ -9,9 +11,17 @@ use crate::text::{is_blank, line_number};
 const FIRST_WITHOUT_V2: Version = Version::new(2, 6, 1);
 /// UDP is off from here on, if nothing is stated.
 const FIRST_WITHOUT_UDP: Version = Version::new(2, 2, 1);
+/// `rootdir` has an effect from here on.
+pub(crate) const FIRST_ROOTDIR: Version = Version::new(2, 4, 1);
+/// `nfsdctl` starts the server from the first one on. Up to the second one, `vers4=n`
+/// turned off versions 4.1 and 4.2 there even if they were switched on.
+const FIRST_NFSDCTL: Version = Version::new(2, 8, 1);
+const FIRST_MINOR_WINS: Version = Version::new(2, 8, 3);
+/// `rootdir` is read again for every share. This limit keeps the work small.
+const MAX_ROOTDIR: usize = 256;
 
-/// Names of settings by section, as the manual lists them. `debug` belongs to all.
-static SECTIONS: [(&str, &[&str]); 14] = [
+/// Names of settings by section, as the manuals list them. `debug` belongs to all.
+static SECTIONS: [(&str, &[&str]); 15] = [
     ("general", &["pipefs-directory"]),
     ("exports", &["rootdir"]),
     (
@@ -102,6 +112,7 @@ static SECTIONS: [(&str, &[&str]); 14] = [
     ),
     ("svcgssd", &["principal"]),
     ("nfsrahead", &["nfs", "nfsv4", "default"]),
+    ("nfsdcld", &["storagedir"]),
     ("nfsdcltrack", &["storagedir"]),
     // Has names of the owner's choice.
     (ENVIRONMENT, &[]),
@@ -229,7 +240,7 @@ fn read_value<'a>(value: &'a [u8], place: Place, report: &mut Report<'_>) -> Opt
             }),
         _ if begins_comment(value) => {
             has_comment = true;
-            Some(&[][..])
+            value.get(..0)
         }
         _ => {
             let comment = value
@@ -267,7 +278,7 @@ fn check_value<'a>(
     let is_valid = match item {
         // A file, a list of addresses, a port or its name.
         Item::FhKeyFile | Item::Host | Item::Rdma => true,
-        Item::Rootdir => value.starts_with(b"/"),
+        Item::Rootdir => value.starts_with(b"/") && value.len() <= MAX_ROOTDIR,
         _ => boolean(value).is_some(),
     };
     if is_valid {
@@ -276,6 +287,19 @@ fn check_value<'a>(
         report(Finding::new(Severity::Medium, FindingKind::ConfValue(item)).at(place));
         Value::Unclear
     }
+}
+
+/// Whether an entry of `host` stands for all addresses, in any spelling.
+fn is_every_address(host: &[u8]) -> bool {
+    let host = host
+        .strip_prefix(b"[")
+        .and_then(|host| host.strip_suffix(b"]"))
+        .unwrap_or(host);
+    matches!(host, b"" | b"*" | b"0")
+        || core::str::from_utf8(host)
+            .ok()
+            .and_then(|text| text.parse::<IpAddr>().ok())
+            .is_some_and(|address| address.is_unspecified())
 }
 
 impl<'a> Conf<'a> {
@@ -403,7 +427,7 @@ impl<'a> Conf<'a> {
         match self.setting(Item::Host).map(|setting| setting.value) {
             Some(Value::Text(hosts)) => hosts
                 .split(|byte| *byte == b',')
-                .any(|host| matches!(trim(host), b"" | b"*" | b"0.0.0.0" | b"::" | b"[::]")),
+                .any(|host| is_every_address(trim(host))),
             _ => true,
         }
     }
@@ -434,7 +458,11 @@ impl<'a> Conf<'a> {
         if self.state(Item::Vers3) != State::Off {
             judged(Severity::Low, FindingKind::Version3, Item::Vers3);
         }
-        if self.state(Item::Vers4) == State::Off && !is_on(Item::Vers41) && !is_on(Item::Vers42) {
+        let has_minor = is_on(Item::Vers41) || is_on(Item::Vers42);
+        let may_be_overruled = setup.version.map_or(true, |version| {
+            (FIRST_NFSDCTL..FIRST_MINOR_WINS).contains(&version)
+        });
+        if self.state(Item::Vers4) == State::Off && (!has_minor || may_be_overruled) {
             judged(Severity::Low, FindingKind::Version4Off, Item::Vers4);
         }
         if is_on(Item::Udp) {
@@ -454,7 +482,13 @@ impl<'a> Conf<'a> {
             judged(Severity::Info, FindingKind::EveryAddress, Item::Host);
         }
         if self.rootdir().is_some() {
-            judged(Severity::Info, FindingKind::Rootdir, Item::Rootdir);
+            // An old version shares the directories without it.
+            let severity = if setup.version.is_some_and(|version| version < FIRST_ROOTDIR) {
+                Severity::Medium
+            } else {
+                Severity::Info
+            };
+            judged(severity, FindingKind::Rootdir, Item::Rootdir);
         }
         if matches!(self.state(Item::AvoidDns), State::Off | State::Unclear) {
             judged(Severity::Low, FindingKind::GssdDns, Item::AvoidDns);
@@ -483,6 +517,16 @@ mod tests {
         }
         for word in ["", "2", "enable", "yess"] {
             assert_eq!(boolean(word.as_bytes()), None, "{word}");
+        }
+    }
+
+    #[test]
+    fn all_addresses_in_several_spellings() {
+        for host in ["", "*", "0", "0.0.0.0", "::", "::0", "0:0:0:0:0:0:0:0", "[::]"] {
+            assert!(is_every_address(host.as_bytes()), "{host}");
+        }
+        for host in ["10.0.0.1", "::1", "[fd00::1]", "nas", "00", "["] {
+            assert!(!is_every_address(host.as_bytes()), "{host}");
         }
     }
 

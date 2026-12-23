@@ -32,8 +32,8 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | PUSHED_UNVERIFIED, review 87 done |
 | 6s | Wave 17 gaps (agents 87–88): sudoers-audit (pushed, review 89 done), pam-config-audit (pushed, review 88 done) | PUSHED_UNVERIFIED |
 | 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: extension of hostapd-config-audit pushed, review 90 done), ipsec-config-audit (pushed, review 91 done) | PUSHED_UNVERIFIED |
-| 6v | Wave 19 gaps (agents 93–94): mender-config-audit (pushed, review 92 done), package-source-audit (pushed, review 93 done) | IN PROGRESS |
-| 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit (pushed, review 94 done), nfs-exports-audit (pushed, review 95 running) | IN PROGRESS |
+| 6v | Wave 19 gaps (agents 93–94): mender-config-audit (pushed, review 92 done), package-source-audit (pushed, review 93 done) | PUSHED_UNVERIFIED |
+| 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit (pushed, review 94 done), nfs-exports-audit (pushed, review 95 done) | PUSHED_UNVERIFIED |
 | 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit (pushed, review 96 running), crontab-audit | IN PROGRESS |
 | 6y | Wave 22 gaps (agents 99–101): esphome-config-audit, bootloader-config-audit, ocpp-config-audit | IN PROGRESS |
 | 6z | Wave 23 gaps (agents 102–103): bacnet-observation, knx-observation | IN PROGRESS |

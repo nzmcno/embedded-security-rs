@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (by the author only) |
+| Status | STATIC_REVIEWED (by the author, and by reviewer-95) |
 | Validation | NOT_RUN |
 | Owner | agent-96 |
 
@@ -66,6 +66,7 @@ nfs-ganesha was **not** opened.
 | [nfs.conf(5)](https://man7.org/linux/man-pages/man5/nfs.conf.5.html) and the editions of 2.6.2 and 2.8.3 | format, sections, names, order of files |
 | [rpc.nfsd(8)](https://man7.org/linux/man-pages/man8/nfsd.8.html) and the editions of 1.3.4, 2.6.2, 2.8.3 | versions, UDP, addresses |
 | [rpc.mountd(8)](https://man7.org/linux/man-pages/man8/mountd.8.html), [exportd(8)](https://man7.org/linux/man-pages/man8/exportd.8.html), [nfsd(7)](https://man7.org/linux/man-pages/man7/nfsd.7.html), [rpc.gssd(8)](https://man7.org/linux/man-pages/man8/rpc.gssd.8.html), [nfs(5)](https://man7.org/linux/man-pages/man5/nfs.5.html), nfsdctl(8) of 3.2.1 | what the daemons do, `avoid-dns`, `fh-key-file` |
+| [nfsdcld(8)](https://man7.org/linux/man-pages/man8/nfsdcld.8.html), nfsdcltrack(8) | sections of `nfs.conf` that nfs.conf(5) does not list in full |
 | [Change logs of nfs-utils](https://www.kernel.org/pub/linux/utils/nfs-utils/), 1.2.9 to 3.2.1, searched for single topics | first versions, comments behind values of `nfs.conf` |
 | [Kernel documentation](https://docs.kernel.org/filesystems/nfs/exporting.html), "Signed Filehandles", and the administrative interfaces of nfsd | `sign_fh` needs a key |
 | RFC [2623](https://www.rfc-editor.org/rfc/rfc2623), [7530](https://www.rfc-editor.org/rfc/rfc7530), [9289](https://www.rfc-editor.org/rfc/rfc9289), searched for single topics; RFC 8881 was fetched and not used | flavours, ports, TLS |
@@ -83,6 +84,7 @@ them was seen, which says the same as the HOWTO about the blank.
   directly behind it. No blank is allowed between them (exports(5)). With a blank, the
   client gets the defaults and everybody the options (HOWTO).
 - A word that begins with `-` has default options for the clients behind it on the line.
+  A line may have several such lists. How they combine is not documented.
 - `#` begins a comment. A backslash at the end continues a line. A path can stand in
   double quotes, or have `\` and three octal digits for a character.
 - `exports.d`: only names that end with `.exports` and do not begin with a dot.
@@ -90,8 +92,12 @@ them was seen, which says the same as the HOWTO about the blank.
 Not documented, so the crate reports it instead of guessing in silence: quotes in other
 places, `#` in a word or in quotes, a backslash at the end of a comment, a word cut by a
 continuation, blanks in brackets, text behind a bracket, a path without a client, two
-options that contradict each other, two lists of defaults, what happens to a line with
-an unknown option.
+options that contradict each other, the combination of two lists of defaults, what happens
+to a line with an unknown option, `anonuid` with something that is no number.
+
+With `sec=` in the defaults, nfs-utils 1.3.0 of RHEL 7 did not let a client change `ro`
+to `rw` (Red Hat bug 1359042, closed without a fix). The bug does not mention the other
+direction. The crate assumes that it can fail too.
 
 ### Clients
 
@@ -138,12 +144,20 @@ log quotes. They are known names without a judgement.
 - `$NAME` takes the value from `[environment]` or the environment. `include` reads another
   file.
 - Order: `/usr/etc/nfs.conf`, `/usr/etc/nfs.conf.d/*.conf`, `/etc/nfs.conf`,
-  `/etc/nfs.conf.d/*.conf`, a later file wins. Drop-in files since 2.5.3, `/usr/etc` since
-  2.7.1. Options on the command line win over the files.
+  `/etc/nfs.conf.d/*.conf`, a later file wins. `nfs.conf` itself since 2.1.1, drop-in files
+  since 2.5.3, `/usr/etc` since 2.7.1. Options on the command line win over the files.
 - `[nfsd]`: UDP off by default since 2.2.1; version 2 cannot be switched on since 2.6.1;
   versions 3 and 4 on by default; 4.0 off by default since 2.9.1. Without `host`, all
   addresses.
-- `[exports] rootdir` is put in front of all paths.
+- `vers4=n` with `vers4.2=y`: `nfsdctl`, new in 2.8.1, took `vers4` as a switch for all of
+  version 4. Since 2.8.3 the single minor version counts (change log).
+- `[exports] rootdir` is put in front of all paths, since 2.4.1.
+- `[nfsdcld]` has `storagedir` (nfsdcld(8)).
+
+### Published weaknesses that no text shows
+
+CVE-2025-12801 (fixed in 2.8.6) and CVE-2011-2500 (fixed in 1.2.4). The README names them;
+the crate has no finding for them.
 
 ## Public API (sketch)
 
@@ -168,7 +182,8 @@ Finding { severity, kind, place, related, count }
 
 64 files, 1 MiB for each, 64 shares and 96 clients in the comparisons. Beyond that:
 `NFS-TOO-MANY-FILES`, `NFS-FILE-TOO-LONG`, `NFS-NOT-COMPARED`. Every share is judged by
-itself, however many there are. Work is linear in the input, plus at most 2016 comparisons
+itself, however many there are. `rootdir` has at most 256 bytes, since it is read again for
+every share. Work is linear in the input, plus at most 2016 comparisons
 of paths and 4560 of clients. No heap, no recursion.
 
 ## Error model

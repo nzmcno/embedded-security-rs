@@ -91,6 +91,16 @@ struct Switches {
     users: Switch,
 }
 
+impl Switches {
+    fn of(&mut self, right: Right) -> &mut Switch {
+        match right {
+            Right::Write => &mut self.write,
+            Right::Root => &mut self.root,
+            Right::Users => &mut self.users,
+        }
+    }
+}
+
 /// What clients may do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Rights {
@@ -268,24 +278,23 @@ fn is_root(value: &[u8]) -> Option<bool> {
     decimal(value).map(|number| number == 0)
 }
 
-/// Zero in another spelling, or a number that is zero after an overflow.
+/// Whether a wrong value may be read as zero: in another spelling, after an overflow, or
+/// since it does not begin with a number, like the name of a user. What programs do with
+/// such a value is not documented.
 fn may_be_root(value: &[u8]) -> bool {
     let digits = value
         .strip_prefix(b"-")
         .or(value.strip_prefix(b"+"))
         .unwrap_or(value);
-    let digits = digits
-        .strip_prefix(b"0x")
-        .or(digits.strip_prefix(b"0X"))
-        .unwrap_or(digits);
-    if digits.is_empty() || !digits.iter().all(u8::is_ascii_digit) {
-        return false;
-    }
-    digits.iter().fold(0_u32, |number, digit| {
-        number
-            .wrapping_mul(10)
-            .wrapping_add(u32::from(digit.wrapping_sub(b'0')))
-    }) == 0
+    digits
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .fold(0_u32, |number, digit| {
+            number
+                .wrapping_mul(10)
+                .wrapping_add(u32::from(digit.wrapping_sub(b'0')))
+        })
+        == 0
 }
 
 impl Options {
@@ -462,22 +471,25 @@ impl Options {
     }
 
     fn set_right(&mut self, right: Right, weak: bool) -> bool {
-        let set = |switches: &mut Switches| match right {
-            Right::Write => switches.write.set(weak),
-            Right::Root => switches.root.set(weak),
-            Right::Users => switches.users.set(weak),
-        };
-        if self.current == 0 {
-            // Before the first `sec` of this list. Flavours of the defaults change too.
-            for switches in &mut self.flavours {
-                set(switches);
-            }
-            return set(&mut self.base);
-        }
         let mut contradicts = false;
+        if self.current == 0 {
+            // Before the first `sec` of this list. Flavours of the defaults change too, but
+            // not in every version (Red Hat bug 1359042). So an option that protects does
+            // not count for them if they had the weaker one.
+            for (flavour, switches) in Flavour::ALL.iter().zip(&mut self.flavours) {
+                let switch = switches.of(right);
+                if !weak && switch.weak && self.present & flavour.bit() != 0 {
+                    contradicts = true;
+                } else {
+                    switch.set(weak);
+                }
+            }
+            contradicts |= self.base.of(right).set(weak);
+            return contradicts;
+        }
         for (flavour, switches) in Flavour::ALL.iter().zip(&mut self.flavours) {
             if self.current & flavour.bit() != 0 {
-                contradicts |= set(switches);
+                contradicts |= switches.of(right).set(weak);
             }
         }
         contradicts
@@ -492,8 +504,8 @@ impl Options {
             // Without a value, both let everything through.
             Item::Sec => return self.set_flavours(value),
             Item::Xprtsec => return self.set_tls(value),
-            _ if !is_filled => {}
             Item::Anonuid | Item::Anongid => {
+                // No value is no number either.
                 let number = is_root(value);
                 outcome.is_value_right = number.is_some();
                 let weak = number.unwrap_or_else(|| may_be_root(value));
@@ -504,6 +516,7 @@ impl Options {
                 };
                 outcome.contradicts = switch.set(weak);
             }
+            _ if !is_filled => {}
             Item::Fsid => {
                 self.is_root_of_all = value == b"root" || value.iter().all(|byte| *byte == b'0');
             }
@@ -808,6 +821,36 @@ mod tests {
         assert_eq!(read(&["async,rw", "sync,ro"], &NEW).1, "");
     }
 
+    /// `sec` in the defaults: some versions then ignore these options of the client.
+    #[test]
+    fn restrictions_behind_a_flavour_of_the_defaults() {
+        for (defaults, list, expected, items) in [
+            ("sec=sys,rw", "ro", "Sys:wu", "OPTION-CONTRADICTION ro"),
+            ("rw,sec=sys", "ro", "Sys:wu", "OPTION-CONTRADICTION ro"),
+            ("sec=sys,rw", "ro,sec=sys", "Sys:wu", "OPTION-CONTRADICTION ro"),
+            (
+                "sec=sys,no_root_squash",
+                "root_squash",
+                "Sys:ru",
+                "OPTION-CONTRADICTION root_squash",
+            ),
+            (
+                "sec=sys,ro",
+                "all_squash",
+                "Sys:u",
+                "OPTION-CONTRADICTION all_squash",
+            ),
+            // Nothing to take back, or stated for the flavour.
+            ("sec=sys,ro", "ro,root_squash", "Sys:u", ""),
+            ("sec=sys,rw", "sec=sys,ro", "Sys:u", ""),
+            ("sec=sys,rw", "ro,sec=krb5p", "Sys:wu Krb5p:u", "OPTION-CONTRADICTION ro"),
+            ("rw", "ro", "Sys:u", ""),
+        ] {
+            assert_eq!(rights(&[defaults, list]), expected, "{defaults} {list}");
+            assert_eq!(read(&[defaults, list], &NEW).1, items, "{defaults} {list}");
+        }
+    }
+
     #[test]
     fn values() {
         for list in [
@@ -885,9 +928,15 @@ mod tests {
             ("-0", true),
             ("0x0", true),
             ("4294967296", true),
+            // Not numbers. A program may read them as 0.
+            ("nobody", true),
+            ("0x10", true),
+            ("0nobody", true),
+            ("", true),
             ("65534", false),
+            ("4294967294", false),
             ("1", false),
-            ("nobody", false),
+            ("1nobody", false),
             ("-2", false),
         ] {
             let list = std::format!("anonuid={value},anongid=1");

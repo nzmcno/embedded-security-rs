@@ -21,6 +21,8 @@ Read on 2026-12-23. **The source code of nfs-utils, the Linux kernel, BusyBox an
 | Red Hat bug 1359042 | - | `sec=` in the default options |
 | Entries of crates.io, among them `nfswolf` 1.3.1 (Apache-2.0): description, license and kind of targets only | - | search for existing crates |
 
-A search engine's summary quoted one line of a program of nfs-utils, about a bracket without an end. The file itself was not opened, and nothing here is based on that line.
+Read in addition for the independent review on 2026-12-23: nfsdcld(8) and nfsdcltrack(8) at man7.org (part of nfs-utils, GPL-2.0), for names of settings; a post of the mailing list linux-nfs that Red Hat bug 1359042 links to; entries of the National Vulnerability Database for nfs-utils.
+
+A search engine's summary quoted one line of a program of nfs-utils, about a bracket without an end. The file itself was not opened, and nothing here is based on that line. The change logs consist of commit messages, a few of which quote single lines of source code or compiler warnings. Nothing was taken from those lines.
 
 No text, comment or example was copied from any of them. Names of options, settings and sections, their defaults and version numbers are quoted as facts. The example texts in this package were written for it.
