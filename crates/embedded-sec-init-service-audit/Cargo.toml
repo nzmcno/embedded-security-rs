@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-init-service-audit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Audit of the BusyBox inittab and the inetd.conf of one's own embedded Linux image: console shells without login, automatic login, clear text services, services running as root. Never returns text of the files. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "busybox", "firmware"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved by the repository skeleton; no API depends on them today.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
