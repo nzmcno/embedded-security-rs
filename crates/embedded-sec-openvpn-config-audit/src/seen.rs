@@ -42,6 +42,8 @@ pub(crate) struct Seen {
     /// From `ns-cert-type`.
     pub(crate) old_peer: Option<Peer>,
     name_checked: bool,
+    /// `peer-fingerprint` names at least one certificate.
+    pub(crate) fingerprint: bool,
     pub(crate) client_cert: ClientCert,
     /// From `compat-mode`.
     pub(crate) compat: Option<u32>,
@@ -65,6 +67,7 @@ impl Seen {
             peer: None,
             old_peer: None,
             name_checked: false,
+            fingerprint: false,
             client_cert: ClientCert::Required,
             compat: None,
             ipv6: false,
@@ -107,11 +110,14 @@ impl Seen {
             Opt::RemoteCertEku => self.peer = first.map(extended_usage),
             Opt::NsCertType => self.old_peer = first.and_then(peer).or(self.old_peer),
             Opt::VerifyX509Name => self.name_checked = name_check(words).is_some(),
+            // Each such line adds to the list.
+            Opt::PeerFingerprint => self.fingerprint |= directive.has_fingerprint(),
             Opt::ClientCertNotRequired => self.client_cert = ClientCert::NotUsed,
             Opt::VerifyClientCert => {
                 self.client_cert = client_cert(first).unwrap_or(self.client_cert);
             }
-            Opt::CompatMode => self.compat = first.and_then(version),
+            // 0 switches it off.
+            Opt::CompatMode => self.compat = first.and_then(version).filter(|old| *old != 0),
             Opt::IgnoreUnknown => self.ignores_unknown = true,
             Opt::Setenv => self.ignores_unknown |= is_forward_compatible(words),
             Opt::TlsAuth | Opt::TlsCrypt | Opt::TlsCryptV2 => self.keys_by_connection |= nested,
@@ -144,10 +150,23 @@ impl Seen {
 
     /// Whether the text has a check that proves that the peer is the server.
     pub(crate) fn proves_server(&self) -> bool {
-        self.name_checked
-            || self.has(Opt::PeerFingerprint)
-            || self.peer == Some(Peer::Server)
-            || self.old_peer == Some(Peer::Server)
+        self.name_checked || self.fingerprint || self.peer == Some(Peer::Server)
+    }
+
+    /// The line of a check that does not prove it for every certificate.
+    pub(crate) fn unclear_check(&self) -> Option<u32> {
+        // OpenSSL also accepts a certificate that does not say what it is for.
+        let old = (self.old_peer == Some(Peer::Server)).then_some(Opt::NsCertType);
+        [
+            Some(Opt::RemoteCertEku),
+            Some(Opt::TlsVerify),
+            Some(Opt::RemoteCertKu),
+            Some(Opt::VerifyHash),
+            old,
+        ]
+        .into_iter()
+        .flatten()
+        .find_map(|opt| self.last(opt))
     }
 
     pub(crate) fn role(&self) -> Role {

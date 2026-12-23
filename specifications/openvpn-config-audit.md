@@ -58,8 +58,9 @@ what it cannot judge, and repeats nothing from the input.
 ## Sources
 
 OpenVPN is licensed under GPL-2.0-only. **Its source code was read, for facts only.**
-Nothing was copied or translated, and the structure of this crate is its own. Because
-of this the **licence review is PENDING**.
+Nothing was copied or translated, and the structure of this crate is its own. reviewer-74
+compared both on 2026-12-23 and found only facts and names in common. That is a technical
+reading, not legal advice; `THIRD_PARTY_NOTICES.md` of the crate has the details.
 
 | Release | Commit |
 |---|---|
@@ -78,6 +79,9 @@ Files read, in whole or in part:
   2.4.12 in part.
 - `Changes.md` of 2.7.10, `Changes.rst` of 2.4 to 2.6, and the sample `server.conf` and
   `client.conf` of 2.7.10.
+- By the reviewer, in part: `ssl_verify_openssl.c` of all four, `proxy.c` of 2.4.12 and
+  2.7.10; of OpenSSL 3.0.15 (Apache-2.0) `ssl_cert.c`, `x509_vpm.c`, `v3_purp.c` and
+  `x509_vfy.c`.
 
 Rules for 2.4 and 2.5 come mostly from the source, not from the manual.
 
@@ -94,7 +98,7 @@ The code that splits a line is the same in all four versions, apart from its lay
 | Comment | `#` or `;` where a word would start | the same |
 | Quotes | `"` with escapes, `'` without; only at the start of a word; the next word may follow at once | the same |
 | Backslash | only before `\`, `"` or white space, otherwise an error | the same |
-| Backslash at the end of the line | the line feed becomes part of the word; not a continuation | finding, not judged |
+| Backslash at the end of the line | the line feed becomes part of the word, not a continuation; alone it is ignored; an error inside `<connection>` | the same |
 | Open quote | does not start | finding |
 | More than 16 words | the rest is dropped without a message | finding |
 | `--` before the name | one is removed | the same |
@@ -113,7 +117,9 @@ Names and values are case sensitive. Names of ciphers and digests are not.
 **Role.** `server`, `server-ipv6`, `server-bridge`, `mode server`: server. `client`,
 `pull`: client. `tls-server`, `tls-client` alone: point to point. `secret`: static key.
 Several that exclude each other: unclear, and no rule for one side is used. None: up to
-2.6 OpenVPN tunnels in clear text, 2.7 does not start.
+2.6 OpenVPN tunnels in clear text. 2.7 does not start, unless
+`allow-deprecated-insecure-static-crypto` is set; then it does the same. The same option
+is needed there for `secret`.
 
 **Version.** Without one, the range starts as 2.4 to 2.7. Options that only some versions
 have make it narrower, because the others would not start. If the text switches off the
@@ -134,14 +140,19 @@ range.
 
 `compat-mode` brings old defaults back from 2.6 on.
 
-**Server identity.** Without a check, a client accepts every certificate of the CA as the
-server, also that of another client. Checks that count: `remote-cert-tls server`,
-`remote-cert-eku` for servers, `verify-x509-name`, `ns-cert-type server`,
-`peer-fingerprint`. OpenVPN's own warning is also silent with `remote-cert-tls client`;
-this crate reports it. `tls-verify`, `remote-cert-ku` and `verify-hash` alone are unclear.
+**Server identity.** Without a check, a client accepts certificates of the CA as the
+server, also that of another client. OpenSSL refuses only one whose extended key usage
+does not include servers; a certificate without that extension passes. Checks that count:
+`remote-cert-tls server` (needs the extended and the plain Key Usage), `remote-cert-eku`
+for servers, `verify-x509-name`, `peer-fingerprint` with at least one fingerprint.
+`ns-cert-type server` is the same check that OpenSSL makes by default, in all four
+versions, so it adds nothing and counts as unclear, like `tls-verify`, `remote-cert-ku`
+and `verify-hash` alone. OpenVPN's own warning is also silent with `remote-cert-tls
+client`; this crate reports it.
 
 **Pushed options.** `push "..."` is read with the same syntax. Compression, `cipher`,
-`redirect-gateway` and `auth-token` are judged. An option with security meaning that
+`redirect-gateway`, `auth-token`, `verb` and `setenv-safe` are judged; `key-derivation`,
+`protocol-flags` and `keysize` are reported as not judged. An option with security meaning that
 clients do not accept from a server is a finding.
 
 **Log.** From `verb 7` on, all four versions print the keys of the data channel.
@@ -185,7 +196,7 @@ Dev: `proptest = "1"`. Fuzz: `libfuzzer-sys = "0.4"`.
 ## Licensing rationale
 
 Own code under MIT OR Apache-2.0. Names of options and their numbers of parameters are
-facts. Review PENDING, see Sources.
+facts. Technical comparison done, see Sources.
 
 ## Threat model
 

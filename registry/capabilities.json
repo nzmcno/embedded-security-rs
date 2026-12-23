@@ -3587,7 +3587,7 @@
       ],
       "gap": "No library without std found that judges the text of an OpenVPN configuration by side and version",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-72",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-openvpn-config-audit",
       "dependencies": [

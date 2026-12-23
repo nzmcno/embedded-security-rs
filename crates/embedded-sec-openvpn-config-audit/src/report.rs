@@ -281,7 +281,8 @@ impl Audit<'_, '_> {
         }
         if self.shared(line, opt, words, false)
             || self.channel(line, opt, words)
-            || self.identity(line, opt, words)
+            || self.identity(line, directive)
+            || self.login(line, opt, words)
             || self.device(line, opt, words)
         {
             return;
@@ -295,6 +296,7 @@ impl Audit<'_, '_> {
             Opt::Setenv if first.is_some_and(|word| word.is("GENERIC_CONFIG")) => {
                 self.refused(line);
             }
+            Opt::Setenv => self.variable(line, words),
             Opt::EndsAtOnce => self.emit(Medium, FindingKind::EndsAtOnce, line),
             Opt::Push => self.push(line, words),
             Opt::Mode => {
@@ -328,9 +330,25 @@ impl Audit<'_, '_> {
                 }
             }
             Opt::AuthToken => self.emit(Medium, FindingKind::PasswordInText, line),
+            Opt::SetenvSafe => self.variable(line, words),
+            Opt::DataChannel => self.emit(Low, FindingKind::NotJudged, line),
+            Opt::Verb => match first.and_then(Word::number) {
+                Some(level) if level < VERB_WITH_KEYS => {}
+                Some(_) => self.emit(Medium, FindingKind::KeysInLog, line),
+                None => self.emit(Low, FindingKind::NotJudged, line),
+            },
             _ => return false,
         }
         true
+    }
+
+    /// An environment variable for programs. Its name can show that it holds a secret.
+    fn variable(&mut self, line: u32, words: &Words<'_>) {
+        let is_switch = |value: Word<'_>| value.is_empty() || value.is("0") || value.is("1");
+        let has_value = words.get(2).is_some_and(|value| !is_switch(value));
+        if has_value && words.get(1).is_some_and(value::names_secret) {
+            self.emit(Medium, FindingKind::PasswordInText, line);
+        }
     }
 
     /// The options in `push "..."`.
@@ -352,7 +370,7 @@ impl Audit<'_, '_> {
             } else if !self.shared(line, row.opt, &words, true)
                 && !matches!(
                     row.opt,
-                    Opt::Plain | Opt::BlockIpv6 | Opt::PersistTun | Opt::PersistKey | Opt::Verb
+                    Opt::Plain | Opt::BlockIpv6 | Opt::PersistTun | Opt::PersistKey
                 )
             {
                 self.emit(Medium, FindingKind::PushRefused, line);
@@ -428,6 +446,7 @@ impl Audit<'_, '_> {
                 }
             }
             Opt::CompatMode => match first.and_then(value::version) {
+                Some(0) => {}
                 Some(version) if version < 20_500 => {
                     self.emit(Medium, FindingKind::CompatMode, line);
                 }
@@ -448,13 +467,12 @@ impl Audit<'_, '_> {
                 _ => {}
             },
             Opt::TlsVersionMin | Opt::TlsVersionMax => {
-                let second = words.get(2);
-                if second.is_some_and(|word| !word.is("or-highest")) {
-                    self.refused(line);
-                }
+                let or_highest = words.get(2).is_some_and(|word| word.is("or-highest"));
                 match first.and_then(value::tls_is_old) {
                     Some(true) => self.emit(Medium, FindingKind::OldTls, line),
                     Some(false) => {}
+                    // The newest version that the TLS library has.
+                    None if or_highest => {}
                     None => self.refused(line),
                 }
             }
@@ -506,7 +524,9 @@ impl Audit<'_, '_> {
     }
 
     /// Options that say who the peer must be. `false` if it is another one.
-    fn identity(&mut self, line: u32, opt: Opt, words: &Words<'_>) -> bool {
+    fn identity(&mut self, line: u32, directive: &Directive<'_>) -> bool {
+        let opt = directive.row.opt;
+        let words = &directive.words;
         let first = words.get(1);
         match opt {
             Opt::RemoteCertTls | Opt::NsCertType => {
@@ -529,8 +549,8 @@ impl Audit<'_, '_> {
                 Some(NameCheck::Prefix) => self.emit(Low, FindingKind::NamePrefix, line),
                 None => self.refused(line),
             },
-            Opt::CrlVerify => {
-                if words.get(2).is_some_and(|word| !word.is("dir")) {
+            Opt::PeerFingerprint => {
+                if !directive.has_fingerprint() {
                     self.refused(line);
                 }
             }
@@ -564,6 +584,15 @@ impl Audit<'_, '_> {
                     self.emit(Low, FindingKind::TokenNoExpiry, line);
                 }
             }
+            _ => return false,
+        }
+        true
+    }
+
+    /// Logins of the own side, also for a proxy. `false` if it is another option.
+    fn login(&mut self, line: u32, opt: Opt, words: &Words<'_>) -> bool {
+        let first = words.get(1);
+        match opt {
             Opt::AuthUserPass => {
                 let only_name = first.is_some_and(|word| word.is("username-only"));
                 if !(only_name && self.seen.newest >= Version::V2_7) {
@@ -580,6 +609,23 @@ impl Audit<'_, '_> {
                 }
                 if !automatic {
                     self.password_file(line, login);
+                }
+            }
+            Opt::HttpProxyOption => {
+                let is = |names: &[&str]| {
+                    first.is_some_and(|word| names.iter().any(|name| word.is(name)))
+                };
+                match words.get(2) {
+                    // A header may stand in one word or in two.
+                    Some(header) if is(&["CUSTOM-HEADER", "EXT1", "EXT2"]) => {
+                        if value::header_has_login(header) {
+                            self.emit(Medium, FindingKind::PasswordInText, line);
+                        } else {
+                            self.emit(Low, FindingKind::NotJudged, line);
+                        }
+                    }
+                    Some(_) if is(&["VERSION", "AGENT"]) && words.parameters() == 2 => {}
+                    _ => self.refused(line),
                 }
             }
             _ => return false,
@@ -644,11 +690,6 @@ impl Audit<'_, '_> {
                     self.emit(Medium, FindingKind::ChrootAlone, line);
                 }
             }
-            Opt::Verb => match first.and_then(Word::number) {
-                Some(level) if level < VERB_WITH_KEYS => {}
-                Some(_) => self.emit(Medium, FindingKind::KeysInLog, line),
-                None => self.emit(Low, FindingKind::NotJudged, line),
-            },
             _ => return false,
         }
         true
@@ -725,20 +766,15 @@ impl Audit<'_, '_> {
 
     fn whole_identity(&mut self) {
         let seen = self.seen;
-        let trust = [Opt::Ca, Opt::CaPath, Opt::Pkcs12, Opt::PeerFingerprint];
-        if self.is_tls() && !seen.has_any(&trust) && !seen.has(Opt::Config) {
+        // With `config`, the CA may be in the other file.
+        let trust = [Opt::Ca, Opt::CaPath, Opt::Pkcs12, Opt::Config];
+        if self.is_tls() && !seen.has_any(&trust) && !seen.fingerprint {
             self.emit_with(Medium, FindingKind::Conflict, None, None);
         }
 
         let wrong_side = [seen.peer, seen.old_peer].contains(&Some(Peer::Client));
         if self.is_client() && !seen.proves_server() && !wrong_side {
-            let unclear = [
-                Opt::RemoteCertEku,
-                Opt::TlsVerify,
-                Opt::RemoteCertKu,
-                Opt::VerifyHash,
-            ];
-            match unclear.iter().find_map(|opt| seen.last(*opt)) {
+            match seen.unclear_check() {
                 Some(line) => self.emit(Medium, FindingKind::ServerCheckUnclear, line),
                 None => self.emit_with(High, FindingKind::ServerNotVerified, None, None),
             }
@@ -752,7 +788,8 @@ impl Audit<'_, '_> {
                 self.emit_with(Medium, FindingKind::Conflict, line, None);
             }
             if seen.client_cert != ClientCert::NotUsed
-                && !seen.has_any(&[Opt::CrlVerify, Opt::PeerFingerprint])
+                && !seen.has(Opt::CrlVerify)
+                && !seen.fingerprint
             {
                 self.emit_with(Low, FindingKind::NoCrl, None, None);
             }

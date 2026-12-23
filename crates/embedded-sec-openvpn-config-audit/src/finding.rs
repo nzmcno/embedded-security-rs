@@ -80,7 +80,8 @@ kinds! {
     /// The given version does not have the option, or no longer accepts it.
     OptionVersion = "OVPN-OPTION-VERSION", "this OpenVPN version does not accept the option";
     /// The number of parameters, a value or the place is wrong. OpenVPN does not start,
-    /// or skips the line after `setenv opt`.
+    /// or skips the line after `setenv opt`. Also `peer-fingerprint` without any
+    /// fingerprint, which OpenVPN accepts and does not use.
     OptionRefused = "OVPN-OPTION-REFUSED", "wrong value, number of parameters or place; not in effect";
     /// The line has to do with security, and the crate does not judge it, or not
     /// completely.
@@ -105,7 +106,7 @@ kinds! {
 
     // Data channel.
     /// Neither TLS nor a static key is configured. OpenVPN up to 2.6 sends everything
-    /// in clear text.
+    /// in clear text, and 2.7 with `allow-deprecated-insecure-static-crypto` as well.
     NoProtection = "OVPN-NO-PROTECTION", "neither TLS nor a static key; clear text, or no start";
     /// Data without encryption is allowed.
     NoEncryption = "OVPN-NO-ENCRYPTION", "data without encryption is allowed";
@@ -149,7 +150,7 @@ kinds! {
 
     // Identity.
     /// The client accepts every certificate of its CA as the server, also that of
-    /// another client.
+    /// another client. The TLS library refuses only one that is limited to other uses.
     ServerNotVerified = "OVPN-SERVER-NOT-VERIFIED", "any certificate of the CA is accepted as the server";
     /// The checks of the server that this text has do not show that it is a server.
     ServerCheckUnclear = "OVPN-SERVER-CHECK-UNCLEAR", "the crate cannot tell whether this check proves the server";

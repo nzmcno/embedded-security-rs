@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::{check, newest, replace, server, SERVER};
+use common::{audit_text, check, found, newest, replace, server, SERVER};
+use embedded_sec_openvpn_config_audit::Version;
 
 #[test]
 fn certificates_and_passwords() {
@@ -45,6 +46,7 @@ fn certificates_and_passwords() {
             ("remote-cert-tls client", ""),
             ("remote-cert-tls server", "medium WRONG-PEER-KIND 15"),
             ("crl-verify crls dir", "low REPLACED 10>15"),
+            ("crl-verify crl.pem file", "medium OPTION-REFUSED 15"),
         ],
     );
 }
@@ -55,6 +57,23 @@ fn missing_parts() {
     assert_eq!(without("crl-verify crl.pem"), "low NO-CRL 0");
     assert_eq!(without("tls-crypt tc.key"), "low NO-CONTROL-KEY 0");
     assert_eq!(without("ca ca.crt"), "medium CONFLICT 0");
+    let ca = |by| newest(&replace(SERVER, "ca ca.crt", by));
+    assert_eq!(ca("peer-fingerprint 00:11\n"), "");
+    assert_eq!(ca("peer-fingerprint \"\"\n"), "medium OPTION-REFUSED 6, medium CONFLICT 0");
+}
+
+#[test]
+fn revoked_certificates() {
+    let with = |line| replace(SERVER, "crl-verify crl.pem", line);
+    let refused = "medium OPTION-REFUSED 10, low NO-CRL 0";
+    assert_eq!(newest(&with("setenv opt crl-verify crl.pem file\n")), refused);
+    let block = with("<crl-verify>\n00\n</crl-verify>\n");
+    assert_eq!(newest(&block), "");
+    // 2.4 accepts the block as well.
+    assert_eq!(
+        found(&audit_text(&block, Some(Version::V2_4))),
+        "medium OLD-DEFAULT-CIPHER 0, low TLS-DEFAULT 0, low NOT-PERSISTENT 14"
+    );
 }
 
 #[test]
@@ -84,6 +103,11 @@ fn pushed_options() {
             ("push \"cipher none\"", "high NO-ENCRYPTION 15"),
             ("push \"remote-cert-tls server\"", "medium PUSH-REFUSED 15"),
             ("push \"dhcp-option DNS 192.0.2.1,float\"", "medium PUSH-REFUSED 15"),
+            ("push \"verb 3\"", ""),
+            ("push \"verb 7\"", "medium KEYS-IN-LOG 15"),
+            ("push \"key-derivation tls-ekm\"", "low NOT-JUDGED 15"),
+            ("push \"setenv-safe TOKEN zulu\"", "medium PASSWORD-IN-TEXT 15"),
+            ("push \"setenv NAME zulu\"", "medium PUSH-REFUSED 15"),
             ("push foo", "low OPTION-UNKNOWN 15"),
             ("push route", "medium OPTION-REFUSED 15"),
             ("push \"echo \\\"x\\\"\"", "low NOT-JUDGED 15"),

@@ -73,7 +73,7 @@ pub(crate) fn tls_is_old(version: Word<'_>) -> Option<bool> {
 /// Whether a list of TLS ciphers allows ciphers that protect badly or not at all.
 /// Exclusions such as `!MD5` do not count as allowed.
 pub(crate) fn tls_list_is_weak(list: Word<'_>) -> bool {
-    const WEAK: [&str; 13] = [
+    const WEAK: [&str; 15] = [
         "null",
         "anon",
         "adh",
@@ -86,7 +86,10 @@ pub(crate) fn tls_list_is_weak(list: Word<'_>) -> bool {
         "md5",
         "idea",
         "seclevel=0",
-        "complementofall",
+        "complementof",
+        // Suites of TLS 1.3 without encryption, such as TLS_SHA256_SHA256.
+        "tls_sha",
+        "tls-sha",
     ];
     list.parts(b':')
         .filter(|item| !item.starts_with("!") && !item.starts_with("-"))
@@ -95,16 +98,19 @@ pub(crate) fn tls_list_is_weak(list: Word<'_>) -> bool {
         })
 }
 
-/// `X.Y.Z` as `X * 10000 + Y * 100 + Z`, as OpenVPN counts versions.
+/// `X.Y.Z` as `X * 10000 + Y * 100 + Z`, as OpenVPN counts versions. Whatever follows the
+/// third number is ignored there as well.
 pub(crate) fn version(word: Word<'_>) -> Option<u32> {
-    let mut parts = word.parts(b'.').map(Word::number);
-    let major = parts.next()??;
-    let minor = parts.next()??;
-    let patch = parts.next()??;
-    if parts.next().is_some() || major > 99 || minor > 99 || patch > 99 {
-        return None;
-    }
-    Some(major * 10_000 + minor * 100 + patch)
+    let mut parts = word.as_str()?.splitn(3, '.');
+    let major: u32 = parts.next()?.parse().ok()?;
+    let minor: u32 = parts.next()?.parse().ok()?;
+    let rest = parts.next()?;
+    let end = rest.find(|digit: char| !digit.is_ascii_digit());
+    let patch: u32 = rest.get(..end.unwrap_or(rest.len()))?.parse().ok()?;
+    major
+        .checked_mul(10_000)?
+        .checked_add(minor.checked_mul(100)?)?
+        .checked_add(patch)
 }
 
 /// Whether an address is only on the device itself.
@@ -121,6 +127,20 @@ pub(crate) fn is_temporary(path: Word<'_>) -> bool {
     ["/tmp/", "/var/tmp/", "/dev/shm/"]
         .iter()
         .any(|directory| path.starts_with(directory))
+}
+
+/// Whether the name of an environment variable stands for a password or token.
+pub(crate) fn names_secret(name: Word<'_>) -> bool {
+    ["pass", "secret", "token"]
+        .iter()
+        .any(|part| name.contains_any_case(part))
+}
+
+/// Whether a header for a proxy carries a login.
+pub(crate) fn header_has_login(header: Word<'_>) -> bool {
+    ["proxy-authorization", "authorization", "cookie"]
+        .iter()
+        .any(|name| header.starts_with_any_case(name))
 }
 
 /// The side that the certificate of the peer must belong to.
@@ -245,6 +265,8 @@ mod tests {
             "ALL",
             "ALL:!aNULL",
             "TLS-RSA-WITH-RC4-128-MD5",
+            "DEFAULT:COMPLEMENTOFDEFAULT",
+            "TLS_AES_256_GCM_SHA384:TLS_SHA256_SHA256",
             "x@SECLEVEL=0",
         ] {
             assert!(tls_list_is_weak(word(list)), "{list}");
@@ -260,8 +282,16 @@ mod tests {
 
     #[test]
     fn versions() {
-        assert_eq!(version(word("2.3.6")), Some(20_306));
-        for text in ["2.4", "2.4.0.1", "2.4.x", "", "2.400.0"] {
+        for (text, expected) in [
+            ("2.3.6", 20_306),
+            ("2.3.6x", 20_306),
+            ("2.4.0.1", 20_400),
+            ("2.400.0", 60_000),
+            ("0.0.0", 0),
+        ] {
+            assert_eq!(version(word(text)), Some(expected), "{text}");
+        }
+        for text in ["2.4", "2.4.x", "2..4.1", "", "4294967295.0.0"] {
             assert_eq!(version(word(text)), None, "{text}");
         }
     }

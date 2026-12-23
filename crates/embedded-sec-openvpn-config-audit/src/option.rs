@@ -2,7 +2,7 @@
 //! take, and what they mean here.
 
 use crate::finding::FindingKind;
-use crate::text::{Line, Word, Words};
+use crate::text::{has_entry, Line, Word, Words};
 use crate::Version;
 use Version::{V2_4, V2_5, V2_6, V2_7};
 
@@ -14,6 +14,7 @@ pub(crate) enum Opt {
     Connection,
     IgnoreUnknown,
     Setenv,
+    SetenvSafe,
     Push,
     /// OpenVPN does one thing and ends.
     EndsAtOnce,
@@ -46,6 +47,8 @@ pub(crate) enum Opt {
     Compress,
     AllowCompression,
     CompatMode,
+    /// Like [`Opt::Other`], and a server can push it.
+    DataChannel,
 
     // Control channel.
     TlsAuth,
@@ -94,6 +97,7 @@ pub(crate) enum Opt {
     Askpass,
     HttpProxy,
     HttpProxyLogin,
+    HttpProxyOption,
     SocksProxy,
 
     // Network.
@@ -176,6 +180,7 @@ static ROWS: &[Row] = &[
     row("connection", 1, 1, Opt::Connection),
     row("ignore-unknown-option", 1, ANY, Opt::IgnoreUnknown),
     row("setenv", 1, 2, Opt::Setenv),
+    row("setenv-safe", 1, 2, Opt::SetenvSafe),
     row("push", 1, 1, Opt::Push),
     row("help", 0, ANY, Opt::EndsAtOnce),
     row("version", 0, 0, Opt::EndsAtOnce),
@@ -242,9 +247,9 @@ static ROWS: &[Row] = &[
     since(V2_6, row("compat-mode", 1, 2, Opt::CompatMode)),
     since(V2_7, row("allow-deprecated-insecure-static-crypto", 0, ANY, Opt::Plain)),
     until(V2_4, row("key-method", 1, 1, Opt::Other)),
-    until(V2_5, row("keysize", 1, 1, Opt::Other)),
-    since(V2_6, row("key-derivation", 1, ANY, Opt::Other)),
-    since(V2_6, row("protocol-flags", 1, ANY, Opt::Other)),
+    until(V2_5, row("keysize", 1, 1, Opt::DataChannel)),
+    since(V2_6, row("key-derivation", 1, ANY, Opt::DataChannel)),
+    since(V2_6, row("protocol-flags", 1, ANY, Opt::DataChannel)),
     row("prng", 1, 2, Opt::Other),
     row("replay-window", 0, 2, Opt::Other),
     row("disable-occ", 0, 0, Opt::Other),
@@ -293,7 +298,7 @@ static ROWS: &[Row] = &[
     row("pkcs11-protected-authentication", 0, ANY, Opt::Plain),
     row("management-external-cert", 1, 1, Opt::Plain),
     row("management-external-key", 0, ANY, Opt::Plain),
-    since(V2_6, row("peer-fingerprint", 1, 2, Opt::PeerFingerprint)),
+    since(V2_6, row("peer-fingerprint", 1, 1, Opt::PeerFingerprint)),
     row("verify-hash", 1, 2, Opt::VerifyHash),
     row("remote-cert-tls", 1, 1, Opt::RemoteCertTls),
     row("remote-cert-eku", 1, 1, Opt::RemoteCertEku),
@@ -323,6 +328,7 @@ static ROWS: &[Row] = &[
     row("askpass", 0, 1, Opt::Askpass),
     row("http-proxy", 2, 4, Opt::HttpProxy),
     row("http-proxy-user-pass", 1, 1, Opt::HttpProxyLogin),
+    row("http-proxy-option", 1, 3, Opt::HttpProxyOption),
     row("socks-proxy", 1, 3, Opt::SocksProxy),
     row("auth-retry", 1, 1, Opt::Plain),
     row("static-challenge", 2, 3, Opt::Plain),
@@ -403,7 +409,6 @@ static ROWS: &[Row] = &[
     until(V2_5, row("foreign-option", 1, ANY, Opt::Plain)),
     row("fragment", 1, 2, Opt::Plain),
     row("hash-size", 2, 2, Opt::Plain),
-    row("http-proxy-option", 1, 3, Opt::Plain),
     row("http-proxy-override", 2, 3, Opt::Plain),
     row("http-proxy-retry", 0, ANY, Opt::Plain),
     row("http-proxy-timeout", 0, ANY, Opt::Plain),
@@ -485,7 +490,6 @@ static ROWS: &[Row] = &[
     row("service", 1, 2, Opt::Plain),
     since(V2_6, row("session-timeout", 1, 1, Opt::Plain)),
     row("setcon", 1, 1, Opt::Plain),
-    row("setenv-safe", 1, 2, Opt::Plain),
     row("shaper", 1, 1, Opt::Plain),
     row("show-net-up", 0, 0, Opt::Plain),
     row("sndbuf", 1, 1, Opt::Plain),
@@ -587,8 +591,9 @@ impl Row {
             | Opt::TlsAuth
             | Opt::TlsCrypt
             | Opt::HttpProxyLogin
+            | Opt::CrlVerify
             | Opt::Connection => V2_4,
-            Opt::CrlVerify | Opt::TokenSecret | Opt::TlsCryptV2 => V2_5,
+            Opt::TokenSecret | Opt::TlsCryptV2 => V2_5,
             Opt::AuthUserPass | Opt::PeerFingerprint | Opt::VerifyHash => V2_6,
             _ => return false,
         };
@@ -610,8 +615,21 @@ pub(crate) struct Directive<'a> {
     pub(crate) row: &'static Row,
     /// The name and the parameters.
     pub(crate) words: Words<'a>,
+    /// The value, if it is a block.
+    block: Option<&'a [u8]>,
     /// It stands behind `setenv opt`, where a mistake is only a warning.
     pub(crate) lenient: bool,
+}
+
+impl Directive<'_> {
+    /// Whether `peer-fingerprint` names a certificate. OpenVPN also accepts a list
+    /// without any, and then does not check the peer.
+    pub(crate) fn has_fingerprint(&self) -> bool {
+        self.block.map_or_else(
+            || self.words.get(1).is_some_and(Word::has_entry),
+            |list| has_entry(list.iter().copied()),
+        )
+    }
 }
 
 /// Reads one line. `nested` lines stand in a `<connection>` block.
@@ -642,7 +660,11 @@ pub(crate) fn read<'a>(line: &Line<'a>, nested: bool, version: Option<Version>) 
     let fits = if line.block.is_some() {
         row.as_block(version)
     } else {
-        row.takes(words.parameters()) && row.opt != Opt::Connection
+        // Only `dir` may follow the file of `crl-verify`.
+        let not_dir = |word: Word<'_>| !word.is("dir");
+        row.takes(words.parameters())
+            && row.opt != Opt::Connection
+            && !(row.opt == Opt::CrlVerify && words.get(2).is_some_and(not_dir))
     };
     if !fits || row.opt == Opt::Refused || (nested && !row.in_connection(version)) {
         return Reading::Refused(FindingKind::OptionRefused);
@@ -650,6 +672,7 @@ pub(crate) fn read<'a>(line: &Line<'a>, nested: bool, version: Option<Version>) 
     Reading::Use(Directive {
         row,
         words,
+        block: line.block.as_ref().map(|block| block.content),
         lenient,
     })
 }

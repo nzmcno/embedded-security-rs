@@ -26,6 +26,9 @@ fn spellings() {
             ("# cipher none", ""),
             ("Cipher none", "medium OPTION-UNKNOWN 14"),
             ("setenv opt cipher none", "high NO-ENCRYPTION 14"),
+            ("cipher none \\", "high NO-ENCRYPTION 14"),
+            // The line feed is a part of the value.
+            ("cipher none\\", "medium NOT-JUDGED 14"),
         ],
     );
 }
@@ -94,6 +97,10 @@ fn connections() {
             (
                 "<connection>\nremote b.example.net\n<tls-crypt>\nx\n</tls-crypt>\n</connection>",
                 "low SHARED-KEY-IN-TEXT 16",
+            ),
+            (
+                "<connection>\nremote b.example.net\\\n</connection>",
+                "medium LINE-BROKEN 15",
             ),
             ("connection x", "medium OPTION-REFUSED 14"),
         ],

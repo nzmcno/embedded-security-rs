@@ -15,8 +15,8 @@ The rules are those of OpenVPN 2.4 to 2.7, checked against the source of 2.4.12,
 
 ## What to know about an OpenVPN configuration
 
-- **A client must check that its peer is the server.** Client and server certificates usually come from the same CA. Without `remote-cert-tls server` or `verify-x509-name`, any client can pose as the server.
-- **`remote-cert-tls client` in a client file is wrong.** It silences OpenVPN's warning, and then other clients are accepted and the real server is not.
+- **A client must check that its peer is the server.** Client and server certificates usually come from the same CA. Without `remote-cert-tls server` or `verify-x509-name`, every client whose certificate is not limited to client use (extended key usage) can pose as the server. `ns-cert-type server` does not help: it also accepts certificates without any stated usage.
+- **`remote-cert-tls client` in a client file is wrong.** It silences OpenVPN's warning. A usual server certificate is then refused, and any certificate of the CA for both uses is accepted.
 - **Defaults depend on the version.** Without `cipher`, 2.4 can fall back to Blowfish. Without `tls-version-min`, 2.4 and 2.5 leave the TLS version to the library.
 - **`setenv opt` hides mistakes.** `setenv opt --remote-cert-tls server` does nothing, because the dashes are not removed there. OpenVPN only logs a warning.
 - **A server cannot switch on these checks.** `push "remote-cert-tls server"` has no effect.
@@ -28,9 +28,9 @@ A mistake here can cut you off from the device. OpenVPN does not start at all af
 
 1. Have another way to the device than this tunnel, and keep a copy of the working file.
 2. Settle which side changes first. These need a change on **both** sides, or the tunnel stops: `tls-auth`, `tls-crypt`, `auth`, `cipher` without negotiation, `secret`, and compression.
-3. Before you add `remote-cert-tls server`, look at the server certificate: `openssl x509 -in server.crt -noout -ext extendedKeyUsage,keyUsage`. It must have "TLS Web Server Authentication". If it does not, use `verify-x509-name` with the real name, or issue a new certificate first.
+3. Before you add `remote-cert-tls server`, look at the server certificate: `openssl x509 -in server.crt -noout -ext extendedKeyUsage,keyUsage`. It must have "TLS Web Server Authentication" and also a Key Usage. If one of them is missing, use `verify-x509-name vpn.example.net name` with the common name of the server certificate, or issue a new certificate first. Without the word `name` at the end, OpenVPN compares the whole subject.
 4. Before you raise `tls-version-min` or remove a cipher, check the version of every peer. OpenVPN 2.3 and older do not negotiate the cipher.
-5. `crl-verify` needs a CRL that has not expired. When it expires, the server refuses all clients. Plan the renewal first.
+5. `crl-verify` needs a CRL file that has not expired. When it expires, the server refuses all clients. Plan the renewal first. The file is read again while the server runs, so the account in `user` must be able to read it.
 6. `user` and `group` need `persist-tun`, up to 2.6 also `persist-key`. Scripts run without root rights afterwards. Use an account of its own, and check that a restart of the connection works.
 7. `auth-nocache` does not fit `daemon` with a password typed at the console: the next renewal of the keys fails.
 8. Change one device, watch it reconnect, and wait for one renewal of the keys (an hour by default) before you change the others.
@@ -98,13 +98,13 @@ Severities are this crate's own judgement.
 | `OVPN-MISLEADING-CHAR` | Medium | control, invisible or text direction characters; NUL |
 | `OVPN-OPTION-UNKNOWN` | Medium; Low in `push` | not an option of 2.4 to 2.7; neighbouring lines count as one |
 | `OVPN-OPTION-VERSION` | Medium | the given version does not accept it |
-| `OVPN-OPTION-REFUSED` | Medium | wrong value, number of parameters or place |
+| `OVPN-OPTION-REFUSED` | Medium | wrong value, number of parameters or place; `peer-fingerprint` without a fingerprint, which OpenVPN accepts and does not use |
 | `OVPN-CONFLICT` | Medium | for the other side, does not fit another option, or a needed one is missing |
 | `OVPN-ROLE-UNCLEAR` | Medium | server or client is unclear; rules for one side were not used |
 | `OVPN-ENDS-AT-ONCE` | Medium | `genkey`, `show-ciphers` and similar; there is no tunnel |
 | `OVPN-PUSH-REFUSED` | Medium | `push` of an option that clients do not accept |
 | `OVPN-NOT-JUDGED` | Medium | a cipher, digest or number that the crate does not know |
-| | Low | an option that this crate does not judge, such as `tls-groups` or `replay-window`; a line with more than 16 words; a pushed option with a backslash |
+| | Low | an option that this crate does not judge, such as `tls-groups` or `replay-window`; `key-derivation`, `protocol-flags` and `keysize`, also when pushed; other headers for a proxy; a line with more than 16 words; a pushed option with a backslash |
 | `OVPN-IGNORES-UNKNOWN` | Low | `ignore-unknown-option`, `setenv FORWARD_COMPATIBLE 1` |
 | `OVPN-REPLACED` | Low | a later line replaces this one; both are judged |
 
@@ -112,7 +112,7 @@ Severities are this crate's own judgement.
 
 | Code | Severity | When |
 |---|---|---|
-| `OVPN-NO-PROTECTION` | High | neither TLS nor a static key. Up to 2.6 everything goes in clear text, 2.7 does not start |
+| `OVPN-NO-PROTECTION` | High | neither TLS nor a static key. Up to 2.6 everything goes in clear text. 2.7 does not start, or does the same with `allow-deprecated-insecure-static-crypto` |
 | `OVPN-NO-ENCRYPTION` | High | `none` as a cipher, also as one of several |
 | `OVPN-NO-AUTHENTICATION` | High | `auth none` |
 | `OVPN-SMALL-BLOCKS` | Medium | Blowfish, DES, Triple DES, CAST5, RC2, RC5, IDEA |
@@ -121,7 +121,7 @@ Severities are this crate's own judgement.
 | `OVPN-PROTECTION-OFF` | Medium | `no-replay`, `no-iv` |
 | `OVPN-COMPRESSION` | Medium | compressed packets are sent: `comp-lzo` or `compress` in 2.4, `allow-compression yes` up to 2.6, or pushed to clients |
 | | Low | compressed packets are only received |
-| `OVPN-COMPAT-MODE` | Medium; Low from 2.5.0 | `compat-mode`. Below 2.3.7 it also allows TLS 1.0 |
+| `OVPN-COMPAT-MODE` | Medium; Low from 2.5.0 | `compat-mode`, except `0.0.0`, which is off. Below 2.3.7 it also allows TLS 1.0 |
 | `OVPN-WEAK-DIGEST` | Low | `auth` with MD4, MD5 or MDC2 |
 | `OVPN-NEGOTIATION-OFF` | Low | `ncp-disable` |
 
@@ -130,7 +130,7 @@ Severities are this crate's own judgement.
 | Code | Severity | When |
 |---|---|---|
 | `OVPN-OLD-TLS` | Medium | `tls-version-min` or `tls-version-max` is 1.0 or 1.1 |
-| `OVPN-WEAK-TLS-CIPHER` | Medium | `tls-cipher` allows ciphers without encryption or authentication, or broken ones |
+| `OVPN-WEAK-TLS-CIPHER` | Medium | `tls-cipher` or `tls-ciphersuites` allows ciphers without encryption or authentication, or broken ones |
 | `OVPN-WEAK-CERTIFICATES` | Medium | `tls-cert-profile insecure` |
 | `OVPN-LEGACY-PROVIDER` | Medium | `providers legacy` |
 | `OVPN-TLS-DEFAULT` | Low | no `tls-version-min`, and the version is 2.4 or 2.5 |
@@ -145,7 +145,7 @@ Severities are this crate's own judgement.
 | `OVPN-SERVER-NOT-VERIFIED` | High | a client without any check of the server |
 | `OVPN-WRONG-PEER-KIND` | High | a client asks for a client certificate, and nothing else proves the server |
 | | Medium | the same with another check; a server asks for a server certificate |
-| `OVPN-SERVER-CHECK-UNCLEAR` | Medium | only `tls-verify`, `remote-cert-ku`, `verify-hash` or another usage |
+| `OVPN-SERVER-CHECK-UNCLEAR` | Medium | only `ns-cert-type server`, `tls-verify`, `remote-cert-ku`, `verify-hash` or another usage |
 | `OVPN-CLIENT-CERT-OPTIONAL` | Medium | `verify-client-cert none` or `optional`, `client-cert-not-required` |
 | `OVPN-PASSWORD-OPTIONAL` | High | `auth-user-pass-optional` without required certificates |
 | | Medium | with them |
@@ -175,7 +175,7 @@ Severities are this crate's own judgement.
 | `OVPN-MANAGEMENT-OPEN` | High | `management` on a network address or `tunnel`, without a password file |
 | `OVPN-MANAGEMENT-NETWORK` | Medium | the same with a password file; it is in clear text |
 | `OVPN-MANAGEMENT-LOCAL` | Medium | on loopback or a Unix socket, without a password file and without `management-client-user` or `-group` |
-| `OVPN-KEYS-IN-LOG` | Medium | `verb 7` or more |
+| `OVPN-KEYS-IN-LOG` | Medium | `verb 7` or more, also when pushed |
 | `OVPN-CHROOT-ALONE` | Medium | `chroot` without `user` and `group` |
 | `OVPN-KEEPS-PRIVILEGES` | Medium | `user` or `group` is `root` |
 | | Low | `user` or `group` is missing. A service manager may drop the rights instead |
@@ -195,7 +195,7 @@ Severities are this crate's own judgement.
 | Code | Severity | When |
 |---|---|---|
 | `OVPN-PRIVATE-KEY-IN-TEXT` | Medium | a private key that is not encrypted or not recognised, also in a comment |
-| `OVPN-PASSWORD-IN-TEXT` | Medium | `<auth-user-pass>`, `<http-proxy-user-pass>`, `auth-token` |
+| `OVPN-PASSWORD-IN-TEXT` | Medium | `<auth-user-pass>`, `<http-proxy-user-pass>`, `auth-token`; a login in a header for the proxy; `setenv` and `setenv-safe` if the name contains `pass`, `secret` or `token` and the value is not `0` or `1` |
 | `OVPN-SHARED-KEY-IN-TEXT` | Medium | `<secret>`, `<auth-gen-token-secret>` |
 | | Low | `<tls-auth>`, `<tls-crypt>`, `<tls-crypt-v2>` |
 | `OVPN-ENCRYPTED-KEY-IN-TEXT` | Info | a private key with a password |
@@ -232,19 +232,22 @@ What it judges coarsely:
 - Keys for the control channel in one `<connection>` block count for all.
 - `OVPN-IPV6-OUTSIDE` does not know IPv6 routes that are set by hand.
 - With `management-client`, OpenVPN connects to the address instead of listening. The finding is the same.
-- `setenv`, `setenv-safe`, `echo` and `static-challenge` can hold secrets. They give no finding.
+- `setenv` and `setenv-safe` with other names, `echo`, `parameter` and `static-challenge` can hold secrets. They give no finding.
+- The number of parameters is checked against all four versions together, not against the given one.
+- `secret` with 2.7 starts only with `allow-deprecated-insecure-static-crypto`. Only `OVPN-STATIC-KEY` is reported.
 - `user` and `group` have no effect on Windows.
 
 Differences from OpenVPN:
 
-- A backslash at the end of a line is `OVPN-LINE-BROKEN`. OpenVPN puts the line feed into the word.
+- A line of more than 255 bytes inside `<connection>` is `OVPN-LINE-BROKEN`. OpenVPN cuts it there.
+- `ignore-unknown-option` counts for the whole text, not only for the lines after it.
 - Inside blocks other than `<connection>`, only headers of private keys are searched. Misleading characters there give no finding. A closing tag in the middle of a line of more than 255 bytes is not seen.
 - `NONE` counts as `none`, although OpenVPN does not accept it.
 - Several problems that stop OpenVPN are not reported, for example an address that is wrong.
 
 ## Reused crates vs. new code
 
-No runtime dependencies. No crate was found that judges an OpenVPN configuration; the comparison is in `specifications/openvpn-config-audit.md` in the repository. OpenVPN (GPL-2.0-only) was read for facts, and nothing was copied. The licence review is pending.
+No runtime dependencies. No crate was found that judges an OpenVPN configuration; the comparison is in `specifications/openvpn-config-audit.md` in the repository. OpenVPN (GPL-2.0-only) was read for facts. An independent technical comparison found no copied code or text; it is not legal advice, see `THIRD_PARTY_NOTICES.md`.
 
 ## License
 

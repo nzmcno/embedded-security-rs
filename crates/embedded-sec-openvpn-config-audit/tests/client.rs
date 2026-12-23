@@ -30,8 +30,19 @@ fn identity_of_the_server() {
             ("remote-cert-eku 1.3.6.1.5.5.7.3.1", ""),
             ("remote-cert-eku 1.2.3", "medium SERVER-CHECK-UNCLEAR 9"),
             ("remote-cert-ku a0", "medium SERVER-CHECK-UNCLEAR 9"),
-            ("peer-fingerprint 00:11", ""),
-            ("ns-cert-type server", "low OLD-PEER-CHECK 9"),
+            ("remote-cert-tls server \\", ""),
+            (
+                "remote-cert-tls server\\",
+                "medium OPTION-REFUSED 9, high SERVER-NOT-VERIFIED 0",
+            ),
+            (
+                "ns-cert-type server",
+                "low OLD-PEER-CHECK 9, medium SERVER-CHECK-UNCLEAR 9",
+            ),
+            (
+                "ns-cert-type server\nverify-x509-name vpn.example.net name",
+                "low OLD-PEER-CHECK 9",
+            ),
             (
                 "verify-hash 00:11",
                 "low OLD-PEER-CHECK 9, medium SERVER-CHECK-UNCLEAR 9",
@@ -44,6 +55,24 @@ fn identity_of_the_server() {
                 "setenv opt --remote-cert-tls server",
                 "medium OPTION-UNKNOWN 9, high SERVER-NOT-VERIFIED 0",
             ),
+        ],
+    );
+}
+
+#[test]
+fn fingerprints_of_the_server() {
+    let nothing = "medium OPTION-REFUSED 9, high SERVER-NOT-VERIFIED 0";
+    check(
+        checked_by,
+        &[
+            ("peer-fingerprint 00:11", ""),
+            ("<peer-fingerprint>\n# old\n 00:11\n</peer-fingerprint>", ""),
+            // OpenVPN starts with an empty list and checks nothing.
+            ("<peer-fingerprint>\n# 00:11\n\n</peer-fingerprint>", nothing),
+            ("peer-fingerprint \"\"", nothing),
+            ("peer-fingerprint \"# 00:11\"", nothing),
+            // It skips a line with one parameter too many here.
+            ("setenv opt peer-fingerprint 00:11 00:22", nothing),
         ],
     );
 }
@@ -62,6 +91,10 @@ fn check_for_the_wrong_side() {
             (
                 "verify-x509-name vpn.example.net name\nremote-cert-tls client",
                 "medium WRONG-PEER-KIND 10",
+            ),
+            (
+                "ns-cert-type server\nremote-cert-tls client",
+                "low OLD-PEER-CHECK 9, high WRONG-PEER-KIND 10",
             ),
             (
                 "remote-cert-tls Server",

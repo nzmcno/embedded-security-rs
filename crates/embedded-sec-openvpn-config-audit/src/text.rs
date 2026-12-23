@@ -16,6 +16,23 @@ fn trim_start(text: &[u8]) -> &[u8] {
     start.and_then(|at| text.get(at..)).unwrap_or(&[])
 }
 
+/// Whether a list with one entry in each line has any. Empty lines, comments, and what
+/// follows a NUL byte in a line are no entries.
+pub(crate) fn has_entry(list: impl Iterator<Item = u8>) -> bool {
+    let mut at_start = true;
+    for byte in list {
+        if byte == b'\n' {
+            at_start = true;
+        } else if at_start && !is_space(byte) {
+            if !matches!(byte, b'#' | b';' | 0) {
+                return true;
+            }
+            at_start = false;
+        }
+    }
+    false
+}
+
 /// One word of a line. It has no `Debug`, since it may be a password.
 #[derive(Clone, Copy)]
 pub(crate) struct Word<'a> {
@@ -59,6 +76,11 @@ impl<'a> Word<'a> {
 
     pub(crate) const fn is_empty(self) -> bool {
         self.raw.is_empty()
+    }
+
+    /// See [`has_entry`].
+    pub(crate) fn has_entry(self) -> bool {
+        has_entry(self.bytes())
     }
 
     pub(crate) fn is(self, text: &str) -> bool {
@@ -243,12 +265,14 @@ const fn may_be_escaped(byte: u8) -> bool {
 }
 
 /// The words of a line. `None` if a quotation mark is open or a backslash is wrong.
+///
+/// `text` may end with its line feed. A backslash before it makes it a part of the word.
 fn split(text: &[u8]) -> Option<Words<'_>> {
     let mut words = Words::NONE;
     let mut rest = trim_start(text);
     while let Some((first, after)) = rest.split_first() {
         let (word, next) = match (*first, after.first()) {
-            (b'#' | b';', _) | (b'\\', Some(b'#' | b';')) => break,
+            (b'#' | b';', _) | (b'\\', None | Some(b'#' | b';')) => break,
             (b'\\', Some(byte)) if is_space(*byte) => {
                 rest = trim_start(after);
                 continue;
@@ -292,7 +316,7 @@ pub(crate) struct Block<'a> {
 pub(crate) struct Line<'a> {
     /// Counted from 1.
     pub(crate) number: u32,
-    /// Up to the first NUL byte.
+    /// Up to the first NUL byte, without the line feed.
     pub(crate) text: &'a [u8],
     /// It may look different from what OpenVPN reads.
     pub(crate) misleading: bool,
@@ -306,26 +330,24 @@ struct Reader<'a> {
     number: u32,
     /// The next line is the first of the file.
     first: bool,
+    /// The lines stand in a block. OpenVPN reads those without their line feeds.
+    nested: bool,
 }
 
 impl<'a> Reader<'a> {
-    /// The next line without its line feed, and whether it had one.
-    fn take_line(&mut self) -> Option<(&'a [u8], bool)> {
-        if self.rest.is_empty() {
-            return None;
-        }
+    /// The next line with its line feed, if it has one.
+    fn take_line(&mut self) -> Option<&'a [u8]> {
+        let mut lines = self.rest.split_inclusive(|byte| *byte == b'\n');
+        let line = lines.next()?;
         self.number = self.number.saturating_add(1);
-        let mut parts = self.rest.splitn(2, |byte| *byte == b'\n');
-        let line = parts.next()?;
-        let after = parts.next();
-        self.rest = after.unwrap_or(&[]);
-        Some((line, after.is_some()))
+        self.rest = self.rest.get(line.len()..).unwrap_or(&[]);
+        Some(line)
     }
 
     fn take_block(&mut self, name: Word<'a>) -> Block<'a> {
         let content = self.rest;
         let mut len = 0_usize;
-        while let Some((line, _)) = self.take_line() {
+        while let Some(line) = self.take_line() {
             if closes(line, name) {
                 return Block {
                     name,
@@ -347,18 +369,22 @@ impl<'a> Iterator for Reader<'a> {
     type Item = Line<'a>;
 
     fn next(&mut self) -> Option<Line<'a>> {
-        let (raw, ended) = self.take_line()?;
+        let mut whole = self.take_line()?;
         let number = self.number;
-        let too_long = raw.len().saturating_add(usize::from(ended)) >= TOO_LONG;
-        let mut text = raw;
+        let too_long = whole.len() >= TOO_LONG;
         if core::mem::take(&mut self.first) {
-            text = text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text);
+            whole = whole.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(whole);
         }
+        let mut text = whole.strip_suffix(b"\n").unwrap_or(whole);
         let misleading = is_misleading(text);
+        if self.nested {
+            whole = text;
+        }
         if let Some(end) = text.iter().position(|byte| *byte == 0) {
             text = text.get(..end).unwrap_or(text);
+            whole = text;
         }
-        let mut words = if too_long { None } else { split(text) };
+        let mut words = if too_long { None } else { split(whole) };
         let mut block = None;
         if let Some(words) = &mut words {
             if let Some(name) = words.items.first_mut() {
@@ -416,6 +442,7 @@ pub(crate) fn lines(text: &[u8], each: &mut dyn FnMut(&Line<'_>, bool)) {
         rest: text,
         number: 0,
         first: true,
+        nested: false,
     };
     for line in reader {
         each(&line, false);
@@ -427,6 +454,7 @@ pub(crate) fn lines(text: &[u8], each: &mut dyn FnMut(&Line<'_>, bool)) {
                 rest: block.content,
                 number: line.number,
                 first: false,
+                nested: true,
             };
             for line in inner {
                 each(&line, true);
@@ -497,8 +525,30 @@ mod tests {
         check(r#"\"a b"#, r#""a|b"#);
         assert_eq!(words(r"up C:\temp"), None);
         assert_eq!(words(r"up a\"), None);
-        assert_eq!(words("\\"), None);
         assert_eq!(words(r#"up "a\b""#), None);
+    }
+
+    #[test]
+    fn backslash_at_the_end() {
+        check("up x \\\n", "up|x");
+        check("up x \\", "up|x");
+        check("up a\\\n", "up|a\n");
+        assert_eq!(words("up \"a\\\n"), None);
+        // Inside `<connection>`, the line feed is gone before the words are split.
+        assert_eq!(
+            structure("a\\\nb \\\n<connection>\nc\\\nd \\\n</connection>\ne\\"),
+            "1a\n 2b 3<connection>=7 4!? 5!d 7? "
+        );
+    }
+
+    #[test]
+    fn entries_of_a_list() {
+        for list in ["", "\n \r\n", "# 00\n;00\n", " \t# 00", "\u{0}00\n"] {
+            assert!(!has_entry(list.bytes()), "{list:?}");
+        }
+        for list in ["00", "#\n 00:11\n", "\r\n00"] {
+            assert!(has_entry(list.bytes()), "{list:?}");
+        }
     }
 
     #[test]

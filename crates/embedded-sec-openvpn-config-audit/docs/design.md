@@ -25,6 +25,7 @@ Many rules need to know the whole text: whether this is a client, whether a late
 - **All options in a table.** So a typing error is a finding, and an option without a rule is a decision: `Plain` or `Other`.
 - **Neighbouring unknown lines are one finding.** A block with a damaged first line would otherwise give one finding for each line of the key.
 - **Secrets are reported even if OpenVPN would not accept the block.** They are in the file all the same.
+- **A check counts only if it proves the server for every certificate.** `ns-cert-type server` also accepts certificates that do not state a usage, so alone it is unclear.
 - **Pushed options go through the same rules** as far as clients accept them. The version of a client is unknown, so the severity is the higher one.
 
 ## Severities compared

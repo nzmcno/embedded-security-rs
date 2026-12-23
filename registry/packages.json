@@ -1609,10 +1609,16 @@
       "validation": "NOT_RUN",
       "commit": "44d877a78828c2a1c2ae13411ca249daa3bde511d7a7d6aed9894280a9c9f37a",
       "files": 30,
-      "tests": "20 unit, 34 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "22 unit, 37 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 20,
-        "tests": 34
+        "src": 22,
+        "tests": 37
+      },
+      "independent_review": {
+        "reviewer": "reviewer-74",
+        "definite_errors_fixed": "ns-cert-type alone and an empty peer-fingerprint list counted as proof of the server; crl-verify with a wrong second word counted as active; backslash at the end of a line; options that a server may push; compat-mode with a suffix and 0.0.0; TLS 1.3 suites without encryption; logins in proxy headers and setenv; tls-version-min with or-highest; README advice on verify-x509-name, remote-cert-tls and the CRL",
+        "compile_confidence_estimate": "medium",
+        "report": "reports/reviewer-74.md"
       }
     },
     {

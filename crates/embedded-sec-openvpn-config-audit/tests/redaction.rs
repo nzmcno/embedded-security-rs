@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{audit_text, client, found, key_header, newest, replace, CLIENT};
+use common::{audit_text, check, client, found, key_header, newest, replace, CLIENT};
 use embedded_sec_openvpn_config_audit::{audit, Findings, Version};
 
 /// Findings if a block takes the place of `key client.key` in line 8.
@@ -43,6 +43,28 @@ fn shared_keys_and_passwords() {
 }
 
 #[test]
+fn passwords_in_other_options() {
+    let password = "medium PASSWORD-IN-TEXT 14";
+    check(
+        client,
+        &[
+            (
+                "http-proxy-option CUSTOM-HEADER Proxy-Authorization \"Basic zulu\"",
+                password,
+            ),
+            ("http-proxy-option EXT1 \"proxy-authorization: zulu\"", password),
+            ("http-proxy-option CUSTOM-HEADER Host zulu", "low NOT-JUDGED 14"),
+            ("http-proxy-option AGENT zulu", ""),
+            ("http-proxy-option VERSION", "medium OPTION-REFUSED 14"),
+            ("setenv API_TOKEN zulu", password),
+            ("setenv-safe Password zulu", password),
+            ("setenv ALLOW_PASSWORD_SAVE 0", ""),
+            ("setenv NAME zulu", ""),
+        ],
+    );
+}
+
+#[test]
 fn output_never_repeats_the_input() {
     let secrets = [
         "zuluhost.example",
@@ -59,6 +81,8 @@ remote {host} 1194
 http-proxy {host} 8080 {path} basic
 {user} {password}
 auth-token {password}
+http-proxy-option CUSTOM-HEADER Cookie {password}
+setenv LOGIN_TOKEN {password}
 cipher {user}
 management {host} 7505
 up \"{path} {password}\"

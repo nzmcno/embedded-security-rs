@@ -552,3 +552,11 @@ packages. Six settings behind `sysctl.*=` are judged. The coordinator read the w
 and the tests and found no mismatch. Decision of the coordinator on the open point: a kernel debugger is
 Info in the stage "development" in every package, High otherwise, because the caller names the stage. The
 review that follows applies it, and also aligns avb-vbmeta-inspect. Nothing was compiled or run.
+
+Review 74 (openvpn-config-audit) found no compile error by reading and fixed nine logic errors and three
+pieces of README advice. The worst: `ns-cert-type server` alone and a `<peer-fingerprint>` block without any
+entry were taken as proof of the server. The reviewer searched the crate for runs of words that also stand
+in OpenVPN and found only names, facts and everyday phrases; with the coordinator's earlier comparison the
+licence review is DONE. This is a technical reading, not legal advice. The fixes were written after reading
+the GPL source, so they were read again with that in mind: they are short conditions on documented options.
+The coordinator read the whole change and traced the new tests by hand. Nothing was compiled or run.
