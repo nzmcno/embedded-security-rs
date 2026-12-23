@@ -23,6 +23,7 @@ one partition.
    so 256 leaves room for properties. Names above 31 bytes are not compared, they are already invalid.
 8. **The command line is judged by words, not by the rules of the kernel for quotes.** The options of a
    device mapper table are inside quotes, and they are what matters.
+   Quotes that are not closed are a documented limit.
 9. **Text that does not apply is reported as Low.** avbtool writes two command lines, one for each state of the
    hashtree flag. Only the one for the present state counts, and only for the top level the state is known.
 

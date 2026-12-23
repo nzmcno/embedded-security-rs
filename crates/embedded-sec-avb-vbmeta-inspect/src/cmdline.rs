@@ -27,13 +27,17 @@ fn is_separator(byte: u8) -> bool {
 }
 
 fn judge_word(word: &[u8], mut report: impl FnMut(Finding)) {
-    // Options of a device mapper table, alone or between commas and semicolons.
+    // Options of a device mapper table, alone or between commas and semicolons. In any case,
+    // because dm-verity is assumed to ignore it.
     let mut weak_option = false;
     for option in word.split(|b| matches!(b, b',' | b';')) {
-        let finding = match unquote(option) {
-            b"ignore_corruption" => Finding::CmdlineVerityWeak,
-            b"check_at_most_once" => Finding::CmdlineCheckOnce,
-            _ => continue,
+        let option = unquote(option);
+        let finding = if option.eq_ignore_ascii_case(b"ignore_corruption") {
+            Finding::CmdlineVerityWeak
+        } else if option.eq_ignore_ascii_case(b"check_at_most_once") {
+            Finding::CmdlineCheckOnce
+        } else {
+            continue;
         };
         report(finding);
         weak_option = true;
@@ -88,21 +92,23 @@ fn unquote(mut word: &[u8]) -> &[u8] {
 }
 
 /// Whether a number is 0 for the kernel, which reads `0x` as hexadecimal and a leading 0 as octal.
-/// `None` if it is no number.
+/// `None` if it is no number, or one that does not fit into the 32 bits of a small kernel. A kernel
+/// that cannot read the number keeps its default, which can be permissive for `enforcing`.
 fn is_zero(value: &[u8]) -> Option<bool> {
-    let hexadecimal = value.strip_prefix(b"0x").or_else(|| value.strip_prefix(b"0X"));
-    let digits = hexadecimal.unwrap_or(value);
-    let is_digit = |b: &u8| {
-        if hexadecimal.is_some() {
-            b.is_ascii_hexdigit()
-        } else {
-            b.is_ascii_digit()
-        }
+    let (digits, radix) = match value {
+        [b'0', b'x' | b'X', digits @ ..] => (digits, 16),
+        [b'0', digits @ ..] if !digits.is_empty() => (digits, 8),
+        _ => (value, 10),
     };
-    if digits.is_empty() || !digits.iter().all(is_digit) {
+    if digits.is_empty() {
         return None;
     }
-    Some(digits.iter().all(|b| *b == b'0'))
+    let mut number: u32 = 0;
+    for byte in digits {
+        let digit = char::from(*byte).to_digit(radix)?;
+        number = number.checked_mul(radix)?.checked_add(digit)?;
+    }
+    Some(number == 0)
 }
 
 fn is_shell(path: &[u8]) -> bool {
@@ -158,6 +164,8 @@ mod tests {
         );
         assert_eq!(only(b"check_at_most_once"), Some(Finding::CmdlineCheckOnce));
         assert_eq!(only(b"restart_on_corruption"), Some(Finding::CmdlineOther));
+        assert_eq!(only(b"Ignore_Corruption"), Some(Finding::CmdlineVerityWeak));
+        assert_eq!(only(b"CHECK_AT_MOST_ONCE\""), Some(Finding::CmdlineCheckOnce));
     }
 
     #[test]
@@ -170,6 +178,7 @@ mod tests {
             ("disabled", Finding::CmdlineVerityWeak),
             ("\"logging\"", Finding::CmdlineVerityWeak),
             ("Logging", Finding::CmdlineValueUnclear),
+            ("restart", Finding::CmdlineValueUnclear),
             ("", Finding::CmdlineValueUnclear),
         ] {
             let text = std::format!("androidboot.veritymode={value}");
@@ -185,6 +194,12 @@ mod tests {
             ("androidboot.selinux=off", Some(Finding::CmdlineValueUnclear)),
             ("enforcing=1", None),
             ("enforcing=0x10", None),
+            ("enforcing=010", None),
+            ("enforcing=4294967295", None),
+            ("enforcing=08", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=4294967296", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=0x1g", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=0", Some(Finding::CmdlineSelinuxOff)),
             ("enforcing=00", Some(Finding::CmdlineSelinuxOff)),
             ("selinux=0x0", Some(Finding::CmdlineSelinuxOff)),
             ("selinux=0x", Some(Finding::CmdlineValueUnclear)),

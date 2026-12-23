@@ -288,7 +288,7 @@ impl<'a> HashtreeDescriptor<'a> {
         self.tree_offset
     }
 
-    /// Size of the hash tree. 0 if the image was made without it.
+    /// Size of the hash tree. 0 if the image was made without it or has only one data block.
     #[must_use]
     pub const fn tree_size(&self) -> u64 {
         self.tree_size

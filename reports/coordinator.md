@@ -337,3 +337,13 @@ Wave 10 starts with dnsmasq-config-audit (agent-70). Searches on crates.io for `
 and `dnsmasq config` found a parser at version 0.0.0 (`dnsmasq-conf`) and programs that
 write such files, none that judges them. Not claimed yet: sysctl settings; `hardhat-core`
 and `toride-harden` come close and have to be looked at first.
+
+Review 65 (avb-vbmeta-inspect) found no compile error by reading and fixed 3 logic errors:
+`enforcing=08` or a number that is too large passed without a finding, the options of
+dm-verity were found only in lower case, and an image of one block was reported for a
+missing hashtree that it does not need. That dm-verity ignores the case is general
+knowledge, not confirmed by its documentation. The reviewer computed the digests of the
+five published test keys again with `openssl` and a short Python program outside the
+repository; no code of the project was run. The number of tests did not change. The
+coordinator read the whole diff. Open: a quote that is not closed on a command line is
+only a documented limit.

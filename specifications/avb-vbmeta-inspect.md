@@ -64,6 +64,9 @@ not give, for example on command lines, shared rollback locations and understate
 | the same, main, commit `761178607206f4cb2af79ed9eec52d8cbd814adb` (2025-03-13, AVB 1.3) | the same files | what is new in 1.4 |
 | [U-Boot AVB documentation](https://docs.u-boot.org/en/latest/android/avb2.html) | read 2026-12-23 | defaults outside Android |
 | [dm-verity documentation](https://docs.kernel.org/admin-guide/device-mapper/verity.html) and dm-init | read 2026-12-23 | hashtree fields, table options |
+| [Kernel parameters](https://www.kernel.org/doc/Documentation/admin-guide/kernel-parameters.txt) | read 2026-12-23 (review): `enforcing`, `selinux`, `init`, `rdinit` | command line rules |
+| AOSP `system/core`, main: `init/selinux.cpp`, `fs_mgr/libfs_avb/avb_util.cpp` (Apache-2.0) | read 2026-12-23 (review) | what Android does with `androidboot.selinux` and `androidboot.veritymode` |
+| Android documentation: [boot flow](https://source.android.com/docs/security/features/verifiedboot/boot-flow), [SELinux](https://source.android.com/docs/security/features/selinux/validate) | read 2026-12-23 (review) | the same parameters |
 
 The opened C and Python files carry the MIT licence text; `avb_rsa.c` also has a BSD style part.
 README.md and the `.pem` files have no licence header; the LICENSE file of the repository names
@@ -156,7 +159,8 @@ There are 80 codes. **High**: verification is absent or can be bypassed, libavb 
 or the report is incomplete. **Medium**: weaker than it looks, or it depends on the device.
 **Low**: a deviation. **Info**: something the reader must know. Severities are this crate's own
 judgement. Source names: S = `avb_slot_verify.c`, V = `avb_vbmeta_image.c`, T = `avbtool.py`,
-D = `avb_descriptor.c`, R = README.md, K = kernel documentation, P = policy of this crate or the caller.
+D = `avb_descriptor.c`, R = README.md, K = kernel documentation on dm-verity, N = kernel parameters,
+A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of this crate or the caller.
 
 | Code (`AVB-` left out) | Severity | Condition | Basis |
 |---|---|---|---|
@@ -191,9 +195,9 @@ D = `avb_descriptor.c`, R = README.md, K = kernel documentation, P = policy of t
 | `DIGEST-BLANK` | High | only 0x00 or only 0xFF | P |
 | `COVERS-NOTHING` | High | image size 0 | P |
 | `CHAIN-NOT-TOP-LEVEL` | High | chain descriptor in a chained structure | S |
-| `CMDLINE-VERITY-WEAK` | High | `androidboot.veritymode` is logging, disabled or ignore_corruption; option `ignore_corruption` | S, K |
-| `CMDLINE-SELINUX-OFF` | High | `androidboot.selinux=permissive`; `enforcing` or `selinux` with value 0 | P |
-| `CMDLINE-SHELL` | High | `init=` or `rdinit=` names a shell | P |
+| `CMDLINE-VERITY-WEAK` | High | `androidboot.veritymode` is logging, disabled or ignore_corruption; option `ignore_corruption` in any case | S, K, F |
+| `CMDLINE-SELINUX-OFF` | High | `androidboot.selinux=permissive`; `enforcing` or `selinux` with value 0 | A, N |
+| `CMDLINE-SHELL` | High | `init=` or `rdinit=` names a shell | N, P |
 | `CMDLINE-ENCODING` | High | not UTF-8 | S |
 | `ALGORITHM-MLDSA` | Medium | needs libavb 1.4 with a backend that has ML-DSA | V |
 | `VERSION-NEWER` | Medium | requires a libavb above 1.4 | V |
@@ -206,11 +210,11 @@ D = `avb_descriptor.c`, R = README.md, K = kernel documentation, P = policy of t
 | `DESCRIPTOR-UNKNOWN` | Medium | tag above 4; libavb ignores it | S |
 | `PROPERTY-MALFORMED` | Medium | contents do not fit; libavb skips it | `avb_property_descriptor.c` |
 | `HASHTREE-SHA1` | Medium | sha1, the default of avbtool | T |
-| `HASHTREE-CHECK-ONCE`, `CMDLINE-CHECK-ONCE` | Medium | check_at_most_once | K |
+| `HASHTREE-CHECK-ONCE`, `CMDLINE-CHECK-ONCE` | Medium | check_at_most_once, on the command line in any case | K |
 | `PERSISTENT-DIGEST` | Medium | digest length 0: the digest is stored on the device | R, S |
 | `PERSISTENT-WITH-AB` | Medium | persistent digest without do-not-use-ab | S |
 | `FOOTER-GEOMETRY` | Medium | the original image reaches into the vbmeta | T |
-| `CMDLINE-VALUE-UNCLEAR` | Medium | a judged parameter with an unknown value | P |
+| `CMDLINE-VALUE-UNCLEAR` | Medium | a judged parameter with an unknown value; for `enforcing` and `selinux` a value that is no number or above 32 bits | A, N, P |
 | `CMDLINE-STATE-CLAIM` | Medium | presets `androidboot.verifiedbootstate`, `androidboot.flash.locked` or `androidboot.vbmeta.*` | R, P |
 | `CMDLINE-NUL` | Medium | NUL in the text; libavb loses the rest | S |
 | `FLAGS-IGNORED` | Low | flags in an embedded structure | S |
@@ -218,10 +222,10 @@ D = `avb_descriptor.c`, R = README.md, K = kernel documentation, P = policy of t
 | `RESERVED-NONZERO` | Low | reserved or padding bytes in header, footer or descriptor | headers |
 | `UNUSED-BYTES` | Low | bytes other than 0 in a block that no field refers to | T |
 | `TRAILING-BYTES` | Low | bytes behind the structure that are neither 0x00 nor 0xFF | P |
-| `PROPERTY-TERMINATOR` | Low | key or value without NUL behind it | `avb_property_descriptor.c` |
+| `PROPERTY-TERMINATOR` | Low | key or value without NUL behind it; libavb checks only the key, and skips the property then | `avb_property_descriptor.c` |
 | `SALT-MISSING` | Low | no salt or only zeros; not for persistent digests | T |
 | `HASHTREE-VERSION` | Low | dm-verity version 0 | K |
-| `HASHTREE-NOT-STORED` | Low | tree size 0 | T |
+| `HASHTREE-NOT-STORED` | Low | tree size 0 and more than one data block; a single block needs no tree | T |
 | `CMDLINE-VERITY-FIXED` | Low | `androidboot.veritymode` with a strict value; the bootloader should set it | S |
 | `CMDLINE-INACTIVE` | Low | a High or Medium command line finding in a descriptor that does not apply with the flags of this top level | S |
 | `SIGNATURE-NOT-VERIFIED` | Info | always, if there is a signature | P |
@@ -234,6 +238,20 @@ D = `avb_descriptor.c`, R = README.md, K = kernel documentation, P = policy of t
 | `FOOTER-MISSING` | Info | `parse_partition` found no footer and read offset 0 | S |
 | `CMDLINE-INIT` | Info | `init=` or `rdinit=` with another program | P |
 | `CMDLINE-OTHER` | Info | words that were not judged, with their number | P |
+
+Notes on the command line, from the independent review:
+
+- Kernel parameters: `enforcing` and `selinux` take 0 or 1; the default is 0 (permissive) for `enforcing` and 1
+  for `selinux`. How the kernel reads other numbers, and that dm-verity ignores the case of its options, is
+  general knowledge; the source code of Linux (GPL-2.0) was not opened.
+- Android's `init` treats every value of `androidboot.selinux` but `permissive` as enforcing, honours `permissive`
+  only in builds that allow it, and sets the mode itself after `enforcing=`. `CMDLINE-VALUE-UNCLEAR` for another
+  value is a hint at a mistake there, not at a weakness.
+- For `androidboot.veritymode`, AOSP knows `enforcing`, `eio`, `logging` and `panicking`. With any other value it
+  does not set up the verity device. `disabled` comes from libavb. The Android page on the boot flow also names
+  `restart`, which that code does not know, so it gives `CMDLINE-VALUE-UNCLEAR`.
+- AVB's README.md lists `check_at_most_once` under version 1.2, avbtool requires 1.1 for it.
+  `VERSION-UNDERSTATED` follows avbtool.
 
 ## Published test keys
 

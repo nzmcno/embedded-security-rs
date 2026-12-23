@@ -100,6 +100,12 @@ Some of these changes cannot be taken back on a device. Try them on a device tha
   to raise it later.
 - **`ROLLBACK-LOCATION-SHARED`, `ROLLBACK-LOCATION-RANGE`:** a device in the field already has indexes stored. Look
   at what is stored in the new location before you move a partition to it.
+- **`ROLLBACK-VERY-HIGH`:** do not let a locked device store such an index. Every later release would need one that is
+  at least as high.
+- **Locking a device:** first check that it accepts the image. A locked device that refuses its image does not
+  start, and unlocking it again erases user data or is not possible.
+- **`PERSISTENT-DIGEST` of a hash descriptor:** a locked device without a stored digest takes over the one of the
+  partition it finds. After that the partition cannot be changed any more, not even by an update. Write the right contents before the first start.
 - **`TEST-KEY`, `KEY-UNEXPECTED`: do not simply sign with another key.** A locked device refuses an image whose key
   its bootloader does not trust. The bootloader must know the new key first. For a chained partition, the
   chain descriptor and the partition must change together.
@@ -109,6 +115,7 @@ Some of these changes cannot be taken back on a device. Try them on a device tha
   Test before you ship.
 - **`VERSION-UNDERSTATED`:** a higher required version makes older bootloaders refuse the image. Check which
   libavb your devices have.
+  `avbtool make_vbmeta_image` of AVB 1.4 does not raise the version for ML-DSA by itself, so this finding is normal there.
 - **`ALGORITHM-MLDSA`:** a bootloader without ML-DSA refuses the image.
 
 ## Differences from libavb
@@ -129,9 +136,16 @@ Some of these changes cannot be taken back on a device. Try them on a device tha
 - Not judged: FEC fields, public key metadata (`libavb_cert`), the meaning of properties, repeated property keys
   (libavb uses the first), fields of the header that overlap, the strength of RSA with 2048 bits, R² in an RSA
   key, and whether `image_size` fits the partition or the footer.
+- Command lines on Android, read in the source of AOSP on 2026-12-23: `init` sets SELinux to enforcing whatever
+  `enforcing=` says. Only `androidboot.selinux=permissive` changes that, and only in builds that allow it (user builds
+  normally do not). The findings are High all the same, because the image does not show the build, and because
+  other systems use `enforcing=` as it stands.
+- Quotes that are not closed are not reported. The kernel then takes later parameters, also those that the bootloader
+  adds, as part of one value. Backslashes in a device mapper table are not resolved.
 - Command lines: only the parameters named in the specification are judged. `CMDLINE-OTHER` counts the
   rest. The bootloader adds its own text, which is not in the image. A `dm=` table is searched only for the
-  two options `ignore_corruption` and `check_at_most_once`.
+  two options `ignore_corruption` and `check_at_most_once`. Parameters such as `dm_verity.require_signatures`,
+  `systemd.verity` or `module.sig_enforce` count as `CMDLINE-OTHER`; `embedded-sec-uboot-env-audit` judges some of them.
 - With the flag "verification disabled", libavb uses no descriptor at all. They are judged here all the same.
 - The table of test keys has five RSA keys of AVB. ML-DSA test keys and keys of vendors are not in it.
 - `HASHTREE-ALGORITHM` can also mean an algorithm that is good but not known here.

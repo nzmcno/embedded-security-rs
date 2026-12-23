@@ -42,6 +42,9 @@ Kamiński) and the notices of the others under the licence that is chosen.
 - U-Boot documentation on AVB, dm-verity and dm-init documentation of the Linux kernel. No source code of U-Boot or
   Linux was opened.
 
+- Read in the independent review: AOSP `system/core` (`init/selinux.cpp`, `fs_mgr/libfs_avb/avb_util.cpp`, Apache-2.0),
+  the kernel parameters documentation, and Android's pages on the boot flow and SELinux.
+
 ## Crates read only to assess the gap (no code used)
 
 `android-doctor` 0.5.1 (MIT), `verity-hash` 0.1.0 (MIT), `samloader` 3.0.0 (Apache-2.0), and only the README of

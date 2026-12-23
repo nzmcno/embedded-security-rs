@@ -378,7 +378,10 @@ impl<'i, 'a, 'r> Walk<'i, 'a, 'r> {
         if hashtree.image_size() == 0 {
             self.add(Finding::CoversNothing, offset);
         }
-        if hashtree.tree_size() == 0 {
+        // A single data block needs no tree: its hash is the root digest.
+        if hashtree.tree_size() == 0
+            && hashtree.image_size() > u64::from(hashtree.data_block_size())
+        {
             self.add(Finding::HashtreeNotStored, offset);
         }
         if hashtree.dm_verity_version() == 0 {

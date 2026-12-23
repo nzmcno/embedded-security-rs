@@ -394,6 +394,17 @@ fn hashtree_descriptors() {
         ),
         &["AVB-HASHTREE-NOT-STORED"],
     );
+    let without_tree = |blocks: u64| {
+        move |s: &mut Spec| {
+            let mut tree = Hashtree::system();
+            tree.image_size = blocks * 4096;
+            tree.tree_offset = tree.image_size;
+            tree.tree_size = 0;
+            s.descriptors[1] = tree.build();
+        }
+    };
+    check(without_tree(1), &[]);
+    check(without_tree(2), &["AVB-HASHTREE-NOT-STORED"]);
     check(system(|t| t.image_size = 0, 0), &["AVB-COVERS-NOTHING"]);
 }
 
@@ -625,6 +636,8 @@ fn command_lines() {
     check(add(0, b"androidboot.veritymode=what"), &["AVB-CMDLINE-VALUE-UNCLEAR"]);
     check(add(0, b"check_at_most_once"), &["AVB-CMDLINE-CHECK-ONCE"]);
     check(add(0, b"androidboot.selinux=permissive"), &["AVB-CMDLINE-SELINUX-OFF"]);
+    check(add(0, b"enforcing=08"), &["AVB-CMDLINE-VALUE-UNCLEAR"]);
+    check(add(0, b"Ignore_Corruption"), &["AVB-CMDLINE-VERITY-WEAK"]);
     check(add(0, b"init=/bin/sh"), &["AVB-CMDLINE-SHELL"]);
     check(add(0, b"init=/init"), &["AVB-CMDLINE-INIT"]);
     check(add(0, b"androidboot.flash.locked=1"), &["AVB-CMDLINE-STATE-CLAIM"]);

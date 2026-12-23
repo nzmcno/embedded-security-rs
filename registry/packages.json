@@ -188,6 +188,12 @@
       "test_functions": {
         "src": 19,
         "tests": 62
+      },
+      "independent_review": {
+        "reviewer": "reviewer-65",
+        "definite_errors_fixed": "0 compile; 3 logic errors (for example enforcing=08 on the command line passed without a finding); documents corrected",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-65.md"
       }
     },
     {

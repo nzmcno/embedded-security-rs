@@ -7,3 +7,4 @@
 - `assess`: 80 findings with stable codes; the caller states the role of the structure and can state key, minimum rollback index and partitions.
 - `coverage` and `compare_digest` for one partition; `published_test_key` for the digest of a key.
 - Feature `sha2`: compares the stored hash and finds published test keys.
+- Independent review: `enforcing=08` and numbers that a kernel cannot read give `AVB-CMDLINE-VALUE-UNCLEAR`; dm-verity options are found in any case; no `AVB-HASHTREE-NOT-STORED` for a hashtree over a single data block. More advice and limits in the README.

@@ -26,6 +26,8 @@ Also check:
   example with `sha2`.
 - Images from avbtool for each algorithm, with hash, hashtree and chain descriptors: they must not give
   `HASH-MISMATCH`, `KEY-MALFORMED`, `HASHTREE-GEOMETRY`, `RESERVED-NONZERO`, `UNUSED-BYTES` or `VERSION-UNDERSTATED`.
+  Exception: `make_vbmeta_image` with ML-DSA gives `VERSION-UNDERSTATED`, because avbtool does not raise the version there.
+- Whether dm-verity accepts its options in any case. The crate assumes it; the kernel documentation does not say.
 - The output of `avbtool info_image` against `Debug` of this crate.
 - `size_of::<VbmetaImage>()` and `size_of::<Report>()` against the README.
 
@@ -47,3 +49,32 @@ mark and the time of `parse_vbmeta` and `assess`, with and without `sha2`.
 - `fuzz/fuzz_targets/parse_and_assess.rs`, and one documentation test in `src/lib.rs`.
 
 Expected values were derived by hand from the format. Nothing was compared with avbtool or libavb.
+
+## Static review (independent)
+
+Reviewer: reviewer-65. Date: 2026-12-23. Method: reading and tracing by hand. **Nothing of this package was compiled or run.**
+
+Checked: all source files, tests, example, fuzz target and documents, and the specification.
+
+- Compile errors by reading, with and without `sha2`: none found.
+- Offsets, sizes, limits and conditions against the source of libavb and avbtool 1.4 (commit `d0168f0…`), in part against 1.3
+  (commit `7611786…`): they agree, except for the points below.
+- Digests of the test keys: computed again from the five `.pem` files of the first commit with `openssl` and a short
+  Python program, over bits, -1/n, n and R². All five are equal to the table in `src/key.rs`. SHA-1 of the first three is equal
+  to values in `avbtool_unittest.cc`.
+- Command line rules against the kernel parameters, the dm-verity documentation, Android's pages on the boot flow and SELinux,
+  and `init/selinux.cpp` and `fs_mgr/libfs_avb/avb_util.cpp` of AOSP.
+- Severities against `fit-image-inspect`, `mcuboot-inspect` and `uboot-env-audit`. Redaction by reading.
+
+Fixed:
+
+1. `src/cmdline.rs`: `enforcing=08` or a number that is too large counted as "on". The kernel cannot read it and keeps its default, which can
+   be permissive. Now `AVB-CMDLINE-VALUE-UNCLEAR`.
+2. `src/cmdline.rs`: `Ignore_Corruption` and `CHECK_AT_MOST_ONCE` were only counted as words that were not judged.
+3. `src/assess.rs`: `AVB-HASHTREE-NOT-STORED` for an image of one block, for which avbtool makes no tree.
+4. README, specification: limits and basis of the command line rules, unclosed quotes, steps that are final (very high
+   rollback index, locking, persistent digest), ML-DSA images from `make_vbmeta_image`.
+
+Not checked: Linux and U-Boot source code, images made by avbtool, the crates.io search, licences of the dependencies.
+
+Open: see `reports/reviewer-65.md` in the repository.
