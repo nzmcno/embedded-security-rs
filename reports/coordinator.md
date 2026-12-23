@@ -578,3 +578,12 @@ The author reports one broken rule of the brief: several own new files were edit
 Perl instead of the edit tools, and read again afterwards. The source of lighttpd (BSD-3-Clause) was read
 for its rules; the author states that no code or text was copied and no copyleft source opened, so the
 licence review is DONE, as a technical reading and not legal advice. Nothing was compiled or run.
+
+Review 76 (programs that start others, in init-service-audit and systemd-unit-audit): the coordinator read the
+whole difference of source and tests and compared the two copies of `src/wrapper.rs`. Five errors were fixed
+in both packages and one more in systemd-unit-audit; the worst were commands that gave no finding or only
+Info: `su USER sh` as toybox reads it, `switch_root -h`, and a variable behind `ip netns`. The first two are
+now rated too strongly for util-linux and BusyBox, which is written down in the report. The reviewer put
+text into specifications, changelogs and validation documents with a script of its own instead of the edit
+tools; source and tests were changed with the edit tools. The registry keeps the review of the whole package
+and lists this one under `later_reviews`. Nothing was compiled or run.

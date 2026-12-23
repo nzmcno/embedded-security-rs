@@ -6,7 +6,7 @@
 //! program.
 
 use crate::command::{Span, Words};
-use crate::program::{is_assignment, is_dynamic};
+use crate::program::{basename, is_assignment, is_dynamic, mentions, Program};
 
 /// What a program starts.
 #[derive(Clone, Copy)]
@@ -280,7 +280,9 @@ const CHROOT: &[Opt] = &[
     flag(0, b"skip-chdir"),
 ];
 
-const SWITCH_ROOT: &[Opt] = &[value(b'c', b""), stop(b'h', b""), stop(b'V', b"")];
+// `-h` prints help in util-linux. In toybox the program is started, and `-h` is
+// about what happens if that fails.
+const SWITCH_ROOT: &[Opt] = &[value(b'c', b""), flag(b'h', b""), stop(b'V', b"")];
 
 const CHPST: &[Opt] = &[
     value(b'u', b""),
@@ -484,13 +486,17 @@ const SUDO: &[Opt] = &[
     flag(b'S', b"stdin"),
     flag(b'i', b"login").with(Effect::StartsShell),
     flag(b's', b"shell").with(Effect::StartsShell),
+    value(b'a', b"auth-type"),
     value(b'C', b"close-from"),
+    value(b'c', b"login-class"),
     value(b'D', b"chdir"),
     value(b'g', b"group"),
     value(b'h', b"host"),
     value(b'p', b"prompt"),
     value(b'R', b"chroot").with(Effect::OtherRoot),
+    value(b'r', b"role"),
     value(b'T', b"command-timeout"),
+    value(b't', b"type"),
     value(b'U', b"other-user"),
     value(b'u', b"user"),
     stop(b'K', b"remove-timestamp"),
@@ -598,7 +604,7 @@ enum Form {
     /// `sudo`: assignments may stand between the options.
     Sudo,
     /// `su` and `runuser`: options may also stand behind the user, and what follows
-    /// the user are the arguments of a shell.
+    /// the user are the arguments of a shell, or in toybox a program.
     SwitchUser,
     /// `flock`: a file, then `-c` with a text, or the program.
     Flock,
@@ -868,8 +874,10 @@ impl Wrapper {
         while let Some(span) = words.get(at) {
             let word = span.of(text);
             let following = at.saturating_add(1);
-            if !ended && (word == b"-" || word == b"--") {
-                ended = word == b"--";
+            // The `-` for a login may also stand behind `--`, but only in front of
+            // the user.
+            if (word == b"-" && (!ended || operand.is_none())) || (word == b"--" && !ended) {
+                ended |= word == b"--";
                 at = following;
                 continue;
             }
@@ -907,7 +915,20 @@ impl Wrapper {
         if let Some(command) = found.command {
             return Some(Next::Text(command));
         }
-        Some(Next::Shell(argument.unwrap_or(words.len())))
+        let Some(argument) = argument else {
+            return Some(Next::Shell(words.len()));
+        };
+        let word = words.get(argument)?.of(text);
+        if word.starts_with(b"-") {
+            return Some(Next::Shell(argument));
+        }
+        // In toybox this word is the program, in the others a script for the shell.
+        if Program::of(basename(word)).is_listed() {
+            return Some(Next::Program(argument));
+        }
+        let is_listed = |span: Span| mentions(span.of(text), Program::is_listed);
+        let unclear = (argument..words.len()).any(|index| words.get(index).is_some_and(is_listed));
+        (!unclear).then_some(Next::Shell(argument))
     }
 
     /// Reads the options in the word `at`, which starts with a dash and is longer.
@@ -1105,13 +1126,18 @@ fn next_of_ip(text: &[u8], words: &Words, first: usize, other_root: &mut bool) -
     let object = word(at);
     let is_netns = object.len() > 2 && b"netns".starts_with(object);
     let is_vrf = !object.is_empty() && b"vrf".starts_with(object);
-    if !known || is_dynamic(object) {
+    let command = word(at.saturating_add(1));
+    if is_dynamic(object) || ((is_netns || is_vrf) && is_dynamic(command)) {
+        // It can be or contain `exec`.
+        return None;
+    }
+    if !known {
         // The words may be shifted.
-        let runs = (first..words.len()).any(|index| is_exec(word(index)));
+        let may_run = |word: &[u8]| is_exec(word) || is_dynamic(word);
+        let runs = (first..words.len()).any(|index| may_run(word(index)));
         return (!runs).then_some(Next::Nothing);
     }
-    let runs = (is_netns || is_vrf) && is_exec(word(at.saturating_add(1)));
-    if !runs {
+    if !((is_netns || is_vrf) && is_exec(command)) {
         return Some(Next::Nothing);
     }
     // Each network namespace can have its own files for `/etc`.
@@ -1228,6 +1254,7 @@ mod tests {
         assert_started("program x in other root", &[
             "chroot --userspec 1:1 /a x",
             "switch_root -c /dev/console /a x",
+            "switch_root -h /a x",
             "chpst -u a -/ /a x",
             "nsenter -t 1 -m x",
             "nsenter --target 1 --all x",
@@ -1256,6 +1283,7 @@ mod tests {
             "doas -s",
             "su",
             "su - a",
+            "su -- - a",
             "runuser -l",
         ]);
         assert_started("nothing", &["sudo", "doas", "setpriv", "prlimit", "su-exec", "capsh"]);
@@ -1290,6 +1318,9 @@ mod tests {
         ]);
         assert_started("shell x", &["su a x", "su a -- x -c", "runuser - a x --other"]);
         assert_started("shell -c", &["su a -- -c x", "su -- a -c x"]);
+        assert_started("shell -", &["su a -- - x"]);
+        assert_started("program sh", &["su a sh", "su - a -- sh -i"]);
+        assert_started("unclear", &["su a x sh", "su a x --run=/bin/sh"]);
         assert_started("program x", &[
             "runuser -u a x -c y",
             "runuser -u a -- x -c y",
@@ -1318,6 +1349,7 @@ mod tests {
             "sudo --user a --preserve-env=B x",
             "sudo --preserve-env x",
             "sudo -E A=b -s x",
+            "sudo -t a --role b -c - x",
         ]);
         assert_started("unclear", &["sudo -z x", "sudo -Ez x", "sudo -e /a", "sudo --ch /a x"]);
     }
@@ -1375,6 +1407,9 @@ mod tests {
             "ip -b /a",
             "ip --other netns exec a x",
             "ip $A netns exec a x",
+            "ip $A",
+            "ip netns $A a x",
+            "ip --other a $A",
         ]);
         assert_started("unclear in other root", &["ip netns exec a", "ip netns exec a -x"]);
     }

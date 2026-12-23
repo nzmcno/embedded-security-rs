@@ -141,9 +141,14 @@ The options come from the manual pages (all read on 2026-12-23, listed in `THIRD
 - An unknown option, a missing value or a missing program is `ISA-UNCLEAR`.
 - Without a program, `cttyhack`, `setarch`, `linux32`, `linux64`, `chroot`, `unshare`, `nsenter` and `openvt` start a
   shell, and so do `su` and `runuser` without `-u`, `sudo -s`, `sudo -i`, `doas -s` and `capsh --`.
-- `su` and `runuser` give the words behind the user to the shell. `su USER FILE` therefore starts a script. A shell
-  named by an option (`su -s`, `capsh --shell`) that is not known as one is `ISA-UNCLEAR`.
+- `su` and `runuser` give the words behind the user to the shell. `su USER FILE` therefore starts a script. In toybox
+  (Android) these words are a program and its arguments. So a shell or a listed service directly behind the user is
+  followed as the program, and one named further behind makes the command `ISA-UNCLEAR`.
+- A shell named by an option (`su -s`, `capsh --shell`) that is not known as one is `ISA-UNCLEAR`.
 - Options that print something or change a running process (`--help`, `sudo -l`, `ionice -p`) start nothing.
+  `switch_root -h` is followed: it prints help in util-linux, but toybox starts the program.
+- A variable in the place of the object of `ip`, or of the word behind `netns` or `vrf`, is `ISA-UNCLEAR`, because it
+  can be `exec`.
 - The files are not those of the image behind `chroot`, `switch_root`, `chpst -/`, `nsenter` with `-a`, `-m` or `-r`,
   `sudo -R`, `unshare -R`, `capsh --chroot` and `ip netns exec`.
 - Another user or other rights neither raise nor lower a severity. `ISA-ROOT` is about the user at the start.

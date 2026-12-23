@@ -394,6 +394,10 @@ impl<F: FnMut(Finding)> Auditor<F> {
                         // Already reported.
                         _ if !known_shell => return,
                         Next::Shell(index) => {
+                            if index >= words.len() {
+                                // No program is named, but a variable can contain one.
+                                self.check_variables(text, words, arguments);
+                            }
                             return self.check_shell(text, words, index, origin, depth);
                         }
                         // A variable can contain any argument for `ip`.

@@ -26,7 +26,7 @@ No hardware is needed. In a disposable virtual machine with a BusyBox image and 
 
 ## Authored tests
 
-By text search on 2026-12-23: 34 unit tests, 44 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
+By text search on 2026-12-23: 34 unit tests, 45 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
 
 - `src/command.rs`: lines, quotes, redirections, division into commands, word limit, options.
 - `src/program.rs`: names, writable places, scripts, devices, assignments. `src/inittab.rs`: actions, fields. `src/inetd.rs`: ports, services, field values, users.
@@ -59,4 +59,18 @@ Reviewer: reviewer-61, 2026-12-23. Reading and tracing by hand; nothing was comp
 ## Later changes
 
 `src/wrapper.rs` and `tests/wrappers.rs` were written on 2026-12-23 after both reviews, reading only; see
-`../../../reports/agent-76.md`. They had no independent review yet.
+`../../../reports/agent-76.md`. The next section is about them.
+
+## Static review of the later changes (independent)
+
+Reviewer: reviewer-76, 2026-12-23. Reading and tracing by hand; nothing was compiled or run. Details:
+`../../../reports/reviewer-76.md`.
+
+- Checked: the option tables against the manual pages and the help of BusyBox and toybox, the option reader, its use in
+  `src/audit.rs`, compile errors, the expected results of the new tests, and the copy in the sibling package.
+- Compile errors found: none. Fixed, with tests: `su USER sh` and `su USER telnetd` gave only Info, although toybox starts
+  them directly; `su -- - USER` was read as a script; `switch_root -h` gave nothing; `ip $X` and `ip netns $X` gave
+  nothing; the `sudo` options `-a`, `-c`, `-r` and `-t` were missing.
+- Open: toybox `su -g GID PROGRAM` takes the program for the user; other names of `setarch` (`i386`, `x86_64`, `uname26`)
+  are not in the table; `openvt` may read options behind the program; `sudo -k` alone, `prlimit --nofile` and
+  `setsid -d` of toybox are `ISA-UNCLEAR`. No program was run to confirm the manuals.

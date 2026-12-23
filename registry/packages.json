@@ -1153,17 +1153,26 @@
       "validation": "NOT_RUN",
       "commit": "9e705fbd37a9c3000253c3506d3c5a939ea5c3032575a508de55aaa33fd2c9d0",
       "files": 29,
-      "tests": "34 unit, 44 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "34 unit, 45 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 34,
-        "tests": 44
+        "tests": 45
       },
       "independent_review": {
         "reviewer": "reviewer-61",
         "definite_errors_fixed": "0 compile; 17 behaviour errors, 8 of them silent before (for example ip netns exec telnetd, busybox -sh, chroot with init or inetd)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-61.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-76",
+          "scope": "programs that start others (commit 49b1278572ca)",
+          "definite_errors_fixed": "0 compile; 5 behaviour (su USER sh as in toybox, su -- - USER, switch_root -h, a variable behind ip netns, four options of sudo)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-76.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-ir-timing-analysis",
@@ -2336,17 +2345,26 @@
       "validation": "NOT_RUN",
       "commit": "249be2afd3a4dbcd203779252b77853805578f1c2979ad5c952aeae6a1491b53",
       "files": 35,
-      "tests": "54 unit, 78 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "54 unit, 79 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 54,
-        "tests": 78
+        "tests": 79
       },
       "independent_review": {
         "reviewer": "reviewer-70",
         "definite_errors_fixed": "0 compile; 5 behaviour (settings behind unusual line ends not seen; commands hidden and protections shown as on after a broken section; IPCNamespacePath; settings that lift protections were silent; ImportCredential)",
         "compile_confidence_estimate": "estimate: about 90 % compile unchanged, about 80 % all tests pass at first",
         "report": "reports/reviewer-70.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-76",
+          "scope": "programs that start others (commit 49b1278572ca)",
+          "definite_errors_fixed": "0 compile; 6 behaviour (su USER sh as in toybox, su -- - USER, switch_root -h, a variable behind ip netns, four options of sudo, su with a variable)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-76.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-thread-dataset-audit",

@@ -173,7 +173,7 @@ This crate gives no value. It looks at what the other tool does not judge: shell
 - `JoinsNamespaceOf` in `[Unit]` shares `/tmp`, network and IPC with another unit. `PrivateTmp`, `PrivateNetwork` and `PrivateIPC` are "on" all the same.
 - `DevicePolicy=auto` counts as "off", although `DeviceAllow` restricts the devices then.
 - Programs are recognised by name. A renamed or linked program gives only `SUA-PROGRAM`.
-- Variables are not looked up in `Environment=`. A name in place of a program is unclear, not harmless. Arguments that come from a variable are only reported for logins, telnetd and `ip`.
+- Variables are not looked up in `Environment=`. A name in place of a program is unclear, not harmless. Arguments that come from a variable are only reported for logins, telnetd, `ip`, and programs such as `su` that start a shell if no program is named.
 - `PrivateTmp` gives a service its own `/tmp`. A program there is reported all the same.
 - Relative paths are only checked for scripts of a shell, with `WorkingDirectory`. `cd /tmp && ./x` gives `SUA-PROGRAM`.
 - Accounts other than `root` with UID 0 are not recognised.

@@ -14,12 +14,13 @@ fn assert_all(commands: &[&str], expected: &[&str]) {
 }
 
 /// Everything up to the program that is started.
-const WRAPPERS: [&str; 33] = [
+const WRAPPERS: [&str; 35] = [
     "runuser -u app --",
     "runuser --user app -g app",
     "sudo",
     "sudo -nu app",
     "sudo --user app --preserve-env=A B=c",
+    "sudo -r x_r --type x_t",
     "sudo -s",
     "doas -nu app",
     "setpriv --reuid 1000 --clear-groups --nnp",
@@ -41,6 +42,7 @@ const WRAPPERS: [&str; 33] = [
     "choom -n 100 --",
     "uclampset -m 5 -M 9",
     "switch_root -c /dev/console /mnt",
+    "switch_root -h /mnt",
     "ip netns exec blue",
     "ip -4 vrf exec blue",
     "timeout --signal KILL 5",
@@ -110,6 +112,7 @@ fn a_shell_by_default() {
             "runuser -",
             "runuser - app",
             "su -l app",
+            "su -- - app",
             "su -s /bin/ash app",
             "sudo -s",
             "sudo -iu app",
@@ -133,6 +136,16 @@ fn a_script_for_the_shell() {
         &["info SCRIPT 1"],
     );
     assert_all(&["runuser app /tmp/x"], &["high WRITABLE 1", "info SCRIPT 1"]);
+}
+
+#[test]
+fn a_program_behind_the_user() {
+    // In toybox the words behind the user are a program and its arguments.
+    assert_all(&["su app /bin/sh", "su - app -- sh -i"], &["high CONSOLE-SHELL 1"]);
+    assert_all(&["su app /usr/sbin/telnetd -F"], &["high CLEAR-TEXT 1"]);
+    assert_all(&["su app nohup sh", "su app busybox telnetd"], &["medium UNCLEAR 1"]);
+    // Here they are options of a shell.
+    assert_all(&["su app -- -c telnetd"], &["high CLEAR-TEXT 1"]);
 }
 
 #[test]
@@ -283,7 +296,15 @@ fn other_rights_do_not_change_a_severity() {
 #[test]
 fn variables() {
     assert_all(
-        &["runuser -u app $X", "su-exec app $X", "ip netns exec blue $X", "sudo $X sh"],
+        &[
+            "runuser -u app $X",
+            "su-exec app $X",
+            "ip netns exec blue $X",
+            "sudo $X sh",
+            "ip $X",
+            "ip $X netns exec blue sh",
+            "ip netns $X blue sh",
+        ],
         &["medium UNCLEAR 1"],
     );
 }

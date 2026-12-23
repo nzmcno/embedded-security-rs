@@ -32,7 +32,7 @@ Record the results in the specification.
 
 ## Authored tests
 
-By text search on 2026-12-23: 54 unit tests, 78 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
+By text search on 2026-12-23: 54 unit tests, 79 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
 
 - `src/wrapper.rs`: which word is the program for each kind of option, default shells, `su`, `sudo`, `flock`, `capsh` and `ip`, no double entries in the tables.
 - `tests/wrappers.rs`: programs that change user, rights, limits or namespaces, in front of an unknown program, a shell, a telnet server and a program in `/tmp`; commands as text, default shells, scripts, unknown options, other directory trees, input of the shell, unchanged severities and protections.
@@ -75,4 +75,18 @@ A third open point, programs such as `runuser` and `sudo`, was worked on later, 
 
 ## Later changes
 
-`src/wrapper.rs` and `tests/wrappers.rs` were written on 2026-12-23 after both reviews, reading only; see `../../../reports/agent-76.md`. They had no independent review yet.
+`src/wrapper.rs` and `tests/wrappers.rs` were written on 2026-12-23 after both reviews, reading only; see `../../../reports/agent-76.md`. The next section is about them.
+
+## Static review of the later changes (independent)
+
+Reviewer: reviewer-76, 2026-12-23. Reading and tracing by hand; nothing was compiled or run. Details:
+`../../../reports/reviewer-76.md`.
+
+- Checked: the option tables against the manual pages and the help of BusyBox and toybox, the option reader, its use in
+  `src/exec.rs`, compile errors, the expected results of the new tests, and the copy in the sibling package.
+- Compile errors found: none. Fixed, with tests: `su USER sh` and `su USER telnetd` gave only Info, although toybox starts
+  them directly; `su -- - USER` was read as a script; `switch_root -h` gave nothing; `ip netns %i` gave nothing, and
+  `su $X` only Info; the `sudo` options `-a`, `-c`, `-r` and `-t` were missing.
+- Open: toybox `su -g GID PROGRAM` takes the program for the user; other names of `setarch` (`i386`, `x86_64`, `uname26`)
+  are not in the table; `openvt` may read options behind the program; `sudo -k` alone, `prlimit --nofile` and
+  `setsid -d` of toybox are `SUA-UNCLEAR`. No program was run to confirm the manuals.

@@ -137,8 +137,8 @@ the more specific directory before the more general one.
    levels deep. The programs and rules are in its specification under "Programs that start others". They do not
    change `Protections`: a unit with `User=app` that starts `sudo` still has the user "on".
 4. A variable or specifier in the place of a program or script gives `SUA-UNCLEAR`. So does a word that starts with `$`
-   among the arguments of getty, login, sulogin, telnetd and `ip`, except `$TERM`. `%s` as the program is a shell. `%T` and
-   `%V` are places for temporary files, `%t` is `/run`.
+   among the arguments of getty, login, sulogin, telnetd and `ip`, and of `su`, `chroot` and similar if they
+   start a shell because no program is named. `$TERM` is an exception. `%s` as the program is a shell. `%T` and `%V` are places for temporary files, `%t` is `/run`.
 
 What a shell reads from decides about its finding:
 
@@ -162,7 +162,7 @@ A change in one crate has to be made in the other. Intended differences:
 | `systemd-sulogin-shell` counts as sulogin | not listed | part of systemd |
 | A shell without input is Info | always at the console | systemd connects `/dev/null` by default |
 | `inetd` gives Info | quiet | its file is not among the inputs here |
-| `$NAME` among the arguments of getty and similar is unclear | not looked at | usual in unit files |
+| `$NAME` among the arguments of getty and similar, and of a program that starts a shell by default, is unclear | not looked at | usual in unit files |
 | `%` in the name of a program or script is unclear | not looked at | specifiers |
 | A variable name below `/tmp` gives `SUA-WRITABLE` too | only unclear | more useful in templates, as in `/tmp/%i` |
 | Clear text port in the socket unit, server in the service unit | both in one line, reported once | two units, audited one by one |
