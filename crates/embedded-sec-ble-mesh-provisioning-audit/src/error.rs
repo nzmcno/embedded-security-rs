@@ -4,8 +4,9 @@ use core::fmt;
 
 /// Error of [`parse_pdu`](crate::parse_pdu) and of the beacon parsers.
 ///
-/// Carries only type octets and lengths, never PDU contents. Lengths of
-/// provisioning PDUs include the type octet.
+/// Carries only the first octet and lengths. The first octet is the type if
+/// the input is cut correctly; otherwise it can be any octet of the PDU.
+/// Lengths of provisioning PDUs include the type octet.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Error {

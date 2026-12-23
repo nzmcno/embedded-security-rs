@@ -140,6 +140,21 @@ fn withheld_pdus_show_type_and_length_only() {
 }
 
 #[test]
+fn errors_of_withheld_pdus_show_no_contents() {
+    for raw in [0x03, 0x05, 0x06, 0x07] {
+        for length in 1..=80 {
+            let mut bytes = vec![0xC5; length];
+            bytes[0] = raw;
+            if let Err(error) = parse_pdu(&bytes) {
+                // 0xC5 = 197
+                let text = format!("{error:?} {error}").to_lowercase();
+                assert!(!text.contains("197") && !text.contains("c5"), "{text}");
+            }
+        }
+    }
+}
+
+#[test]
 fn single_field_pdus() {
     assert_eq!(
         parse_pdu(&[0x00, 5]),

@@ -376,6 +376,10 @@ pub struct Summary {
     /// That is where a provisioner stops if the device's confirmation is
     /// wrong, but the reason is not visible.
     pub stopped_after_device_random: u32,
+    /// Earlier attempts with the verdict [`Protection::NotProtected`].
+    pub unprotected_attempts: u32,
+    /// Those of them with Complete.
+    pub unprotected_completed_attempts: u32,
     /// How the attempt ended.
     pub outcome: Outcome,
     /// Capabilities; the first ones if they were repeated.
@@ -597,6 +601,8 @@ pub struct ProvisioningSession {
     abandoned_attempts: u32,
     confirmation_failures: u32,
     stopped_after_device_random: u32,
+    unprotected_attempts: u32,
+    unprotected_completed_attempts: u32,
     anomalies: Anomalies,
     identical: ExchangedValues,
     provisioner_key_repeated: Comparison,
@@ -619,6 +625,8 @@ impl ProvisioningSession {
             abandoned_attempts: 0,
             confirmation_failures: 0,
             stopped_after_device_random: 0,
+            unprotected_attempts: 0,
+            unprotected_completed_attempts: 0,
             anomalies: Anomalies(0),
             identical: ExchangedValues(0),
             provisioner_key_repeated: Comparison::NotCompared,
@@ -685,6 +693,8 @@ impl ProvisioningSession {
             abandoned_attempts: self.abandoned_attempts,
             confirmation_failures: self.confirmation_failures,
             stopped_after_device_random: self.stopped_after_device_random,
+            unprotected_attempts: self.unprotected_attempts,
+            unprotected_completed_attempts: self.unprotected_completed_attempts,
             outcome: attempt.outcome,
             capabilities: attempt.capabilities,
             start: attempt.start,
@@ -779,6 +789,13 @@ impl ProvisioningSession {
 
     /// Replaces the current attempt and keeps what later ones need.
     fn leave_attempt(&mut self) {
+        if matches!(self.summary().protection(), Protection::NotProtected(_)) {
+            self.unprotected_attempts = self.unprotected_attempts.saturating_add(1);
+            if self.attempt.outcome == Outcome::Completed {
+                self.unprotected_completed_attempts =
+                    self.unprotected_completed_attempts.saturating_add(1);
+            }
+        }
         let left = core::mem::replace(&mut self.attempt, Attempt::NONE);
         self.anomalies.insert_all(left.all_anomalies());
         if matches!(left.outcome, Outcome::Unfinished | Outcome::LinkClosed) {

@@ -83,6 +83,8 @@ Beacon (section 3.10.2): type octet 0x00, Device UUID (16), OOB Information (2, 
 19 or 23 octets. PB-GATT service data (Table 7.3) has only UUID and OOB Information, 18 octets.
 
 Provisioning PDU (section 5.4.1): the first octet holds two zero bits and the 6-bit type. Lengths include that octet.
+The specification refers to the Assigned Numbers for the type values. That document was not opened; the values below agree
+with ESP-IDF (`prov_common.h:44-57`) and with the sample data in sections 8.7 and 8.13.
 
 | Type | Name | Sender | Length |
 |---|---|---|---|
@@ -153,7 +155,8 @@ within the 120-second minimum timer of section 5.4.4 would need about 9.2 * 10^9
 - `emitted == recorded + dropped` for one call of `assess`.
 - Exactly one verdict finding per call, emitted first.
 - "Depends" verdicts only for a completed attempt without missing steps and without anomalies.
-- No public item, `Debug` or `Display` output contains octets of withheld PDUs. `Debug` of the beacon hides UUID and hash.
+- No public item, `Debug` or `Display` output contains octets of withheld PDUs, provided that every PDU is fed from its
+  type octet on. The README names what a wrongly cut PDU can show. `Debug` of the beacon hides UUID and hash.
 
 ## Resource limits
 

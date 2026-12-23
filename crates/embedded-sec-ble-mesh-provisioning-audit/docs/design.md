@@ -20,7 +20,9 @@ Sections of Mesh Protocol v1.1 unless stated otherwise.
 
 | Rule | Source |
 |---|---|
-| Lengths and field values | 3.10.2, 5.4.1, Tables 5.17 to 5.44, 5.52 |
+| Lengths and field values | 3.10.2, 5.4.1, Tables 5.17 to 5.46, 5.52 |
+| PDU type values | Assigned Numbers according to Table 5.17; not opened. Compared with ESP-IDF (`prov_common.h:44-57`) and the sample data in 8.7 and 8.13 |
+| Key in a certificate counts as out of band | 5.4.2.3 |
 | Order of the steps | 5.4.2.1 to 5.4.2.5 |
 | Records only before Invite | 5.4.2.6 |
 | Old algorithm forbidden if another is offered; only-OOB flag | 5.4.1.2, 5.4.2.3 |
@@ -46,6 +48,10 @@ Two conflicts in Capabilities (a size without a known action) are the crate's ow
 - **Reserved values are decoded, not rejected.** The device must fail on them, the provisioner ignores some, and Zephyr
   uses sizes above 8. An audit should show them.
 - **Failed is accepted from both sides.** The text on the timer in 5.4.4 has the provisioner send it on a timeout.
+- **An earlier unprotected attempt is counted.** The verdict covers the latest attempt, but a completed weak one may have
+  given the keys away. Its verdict is taken when the next Invite arrives.
+- **With an OOB public key, a poor OOB value is Low**, like no OOB value at all: the overview knows no weakness for any
+  method then.
 - **Anomalies of records before Invite** count for the session, not for the attempt that follows.
 
 ## Invariants

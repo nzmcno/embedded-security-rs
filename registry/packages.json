@@ -280,10 +280,16 @@
       "validation": "NOT_RUN",
       "commit": "3281c165dbc7d652a942d3eec71fe367e98150176969459099330d53cc1d0c9a",
       "files": 27,
-      "tests": "31 unit, 43 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "31 unit, 47 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 31,
         "tests": 47
+      },
+      "independent_review": {
+        "reviewer": "reviewer-55",
+        "definite_errors_fixed": "0 compile; 4 behaviour errors (earlier unprotected attempt rated too low, false alarm with a certificate, order of severities, reused static value), unsafe advice in the README",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-55.md"
       }
     },
     {
@@ -2132,7 +2138,7 @@
       "tests": "36 unit, 52 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 37,
-        "tests": 52
+        "tests": 54
       }
     },
     {

@@ -191,7 +191,9 @@ pub enum FindingKind {
     /// provisioning, but Start chooses no OOB or CMAC-AES128.
     OnlyOobViolated,
     /// `MESH-NOT-OFFERED`: Start chooses something the Capabilities do not
-    /// offer.
+    /// offer. Not reported for an out-of-band public key if the beacon or a
+    /// Records List announces a certificate: section 5.4.2.3 counts a key in
+    /// a certificate as available out of band.
     NotOffered(Field),
     /// `MESH-CAPABILITIES-CONFLICT`: Capabilities contradict themselves.
     CapabilitiesConflict(CapabilityConflict),
@@ -244,6 +246,15 @@ pub enum FindingKind {
         /// Those with Complete.
         completed: u32,
     },
+    /// `MESH-EARLIER-NOT-PROTECTED`: earlier attempts with the verdict
+    /// [`Protection::NotProtected`]. If one of them completed, an attacker
+    /// may have the keys although the latest attempt was better.
+    EarlierNotProtected {
+        /// Earlier attempts with that verdict.
+        count: u32,
+        /// Those with Complete.
+        completed: u32,
+    },
     /// `MESH-STEP-MISSING`: a step is not in the recording.
     StepMissing(Step),
     /// `MESH-SEQUENCE`: anomaly somewhere in the session.
@@ -281,6 +292,7 @@ impl FindingKind {
             Self::RepeatedConfirmationFailure { .. } => "MESH-REPEATED-CONFIRMATION-FAILURE",
             Self::RepeatedFailure { .. } => "MESH-REPEATED-FAILURE",
             Self::EarlierAttempts { .. } => "MESH-EARLIER-ATTEMPTS",
+            Self::EarlierNotProtected { .. } => "MESH-EARLIER-NOT-PROTECTED",
             Self::StepMissing(_) => "MESH-STEP-MISSING",
             Self::SequenceAnomaly(_) => "MESH-SEQUENCE",
         }
@@ -312,7 +324,7 @@ impl fmt::Display for FindingKind {
                 f.write_str("public key of the device sent in band")?;
                 f.write_str(match device_offers_oob {
                     Some(true) => ", although it is available out of band",
-                    Some(false) => "; the device offers no other way",
+                    Some(false) => "; the Capabilities name no other way",
                     None => "; what the device offers is not in the recording",
                 })
             }
@@ -371,6 +383,10 @@ impl fmt::Display for FindingKind {
             Self::EarlierAttempts { count, completed } => write!(
                 f,
                 "{count} earlier attempts ({completed} completed) are not covered by this assessment"
+            ),
+            Self::EarlierNotProtected { count, completed } => write!(
+                f,
+                "{count} earlier attempts were not protected ({completed} completed)"
             ),
             Self::StepMissing(step) => write!(f, "not in the recording: {step}"),
             Self::SequenceAnomaly(anomaly) => write!(f, "sequence: {anomaly}"),
@@ -591,7 +607,12 @@ pub fn assess<const N: usize>(
     if let Some(capabilities) = &summary.capabilities {
         assess_capabilities(capabilities, &mut sink);
         if let Some(start) = &summary.start {
-            assess_choice(capabilities, start, &mut sink);
+            assess_choice(
+                capabilities,
+                start,
+                announces_certificate(summary),
+                &mut sink,
+            );
         }
     }
     assess_beacon(summary, &mut sink);
@@ -619,6 +640,13 @@ fn assess_start<const N: usize>(
 ) {
     let capabilities = summary.capabilities.as_ref();
     let key_known = start.public_key == PublicKeyChoice::OutOfBand;
+    // With an OOB public key no weakness is known for any method (Tables 3.1
+    // and 3.2), so a poor value must not count more than none at all.
+    let value_severity = if key_known {
+        Severity::Low
+    } else {
+        Severity::Medium
+    };
 
     match start.algorithm {
         Algorithm::CmacAes128 => {
@@ -665,7 +693,7 @@ fn assess_start<const N: usize>(
             let severity = if policy.static_oob_vouched {
                 Severity::Info
             } else {
-                Severity::Medium
+                value_severity
             };
             sink.emit(severity, FindingKind::StaticOob);
         }
@@ -673,13 +701,13 @@ fn assess_start<const N: usize>(
             if let OutputAction::Reserved(raw) = OutputAction::from_raw(start.action) {
                 sink.reserved(Field::AuthenticationAction, u16::from(raw));
             }
-            assess_user_value(start, policy, sink);
+            assess_user_value(start, policy, value_severity, sink);
         }
         AuthMethod::InputOob => {
             if let InputAction::Reserved(raw) = InputAction::from_raw(start.action) {
                 sink.reserved(Field::AuthenticationAction, u16::from(raw));
             }
-            assess_user_value(start, policy, sink);
+            assess_user_value(start, policy, value_severity, sink);
         }
         AuthMethod::Prohibited(raw) => sink.prohibited(Field::AuthenticationMethod, raw),
     }
@@ -696,7 +724,12 @@ fn assess_start<const N: usize>(
 }
 
 /// Strength of an input or output OOB value.
-fn assess_user_value<const N: usize>(start: &Start, policy: &Policy, sink: &mut Sink<'_, N>) {
+fn assess_user_value<const N: usize>(
+    start: &Start,
+    policy: &Policy,
+    severity: Severity,
+    sink: &mut Sink<'_, N>,
+) {
     match start.size {
         0 => {
             sink.prohibited(Field::AuthenticationSize, 0);
@@ -709,7 +742,7 @@ fn assess_user_value<const N: usize>(start: &Start, policy: &Policy, sink: &mut 
         Some(estimate) => {
             if estimate.whole_bits() < policy.min_oob_bits {
                 sink.emit(
-                    Severity::Medium,
+                    severity,
                     FindingKind::ShortOob {
                         estimate,
                         required_bits: policy.min_oob_bits,
@@ -718,7 +751,7 @@ fn assess_user_value<const N: usize>(start: &Start, policy: &Policy, sink: &mut 
             }
         }
         None => sink.emit(
-            Severity::Medium,
+            severity,
             FindingKind::OobStrengthUnknown { size: start.size },
         ),
     }
@@ -775,8 +808,14 @@ fn assess_capabilities<const N: usize>(capabilities: &Capabilities, sink: &mut S
     sink.reserved(Field::InputOobAction, c.input_actions.reserved_bits());
 }
 
-/// Compares the choice in Start with the offer in Capabilities.
-fn assess_choice<const N: usize>(offer: &Capabilities, start: &Start, sink: &mut Sink<'_, N>) {
+/// Compares the choice in Start with the offer in Capabilities. `certificate`:
+/// the device announces one, which is another way to offer its public key.
+fn assess_choice<const N: usize>(
+    offer: &Capabilities,
+    start: &Start,
+    certificate: bool,
+    sink: &mut Sink<'_, N>,
+) {
     let old_chosen = start.algorithm == Algorithm::CmacAes128;
     if old_chosen && offer.algorithms.offers(Algorithm::HmacSha256) {
         sink.emit(Severity::Medium, FindingKind::NewAlgorithmNotUsed);
@@ -788,7 +827,10 @@ fn assess_choice<const N: usize>(offer: &Capabilities, start: &Start, sink: &mut
     if !offer.algorithms.offers(start.algorithm) {
         sink.not_offered(Field::Algorithm);
     }
-    if start.public_key == PublicKeyChoice::OutOfBand && !offer.public_key_types.oob_available() {
+    if start.public_key == PublicKeyChoice::OutOfBand
+        && !offer.public_key_types.oob_available()
+        && !certificate
+    {
         sink.not_offered(Field::PublicKey);
     }
     let (size, action_offered) = match start.method {
@@ -832,12 +874,19 @@ fn assess_choice<const N: usize>(offer: &Capabilities, start: &Start, sink: &mut
     }
 }
 
+/// A Records List or the beacon announces a certificate.
+fn announces_certificate(summary: &Summary) -> bool {
+    summary.certificate_listed
+        || summary.oob_information.is_some_and(|information| {
+            information.contains(OobSource::CertificateBasedProvisioning)
+        })
+}
+
 fn assess_beacon<const N: usize>(summary: &Summary, sink: &mut Sink<'_, N>) {
-    let mut certificate = summary.certificate_listed;
     if let Some(information) = summary.oob_information {
-        let announced = information.contains(OobSource::CertificateBasedProvisioning);
-        certificate |= announced;
-        if announced && !information.contains(OobSource::ProvisioningRecords) {
+        if information.contains(OobSource::CertificateBasedProvisioning)
+            && !information.contains(OobSource::ProvisioningRecords)
+        {
             sink.emit(Severity::Low, FindingKind::BeaconConflict);
         }
         sink.reserved(Field::OobInformation, information.reserved_bits());
@@ -845,7 +894,7 @@ fn assess_beacon<const N: usize>(summary: &Summary, sink: &mut Sink<'_, N>) {
     let in_band = summary
         .start
         .is_some_and(|start| start.public_key == PublicKeyChoice::InBand);
-    if certificate && in_band {
+    if in_band && announces_certificate(summary) {
         sink.emit(Severity::Low, FindingKind::CertificateNotUsed);
     }
 }
@@ -901,6 +950,20 @@ fn assess_attempts<const N: usize>(summary: &Summary, policy: &Policy, sink: &mu
             Severity::Info
         };
         sink.emit(severity, FindingKind::EarlierAttempts { count, completed });
+    }
+
+    let count = summary.unprotected_attempts;
+    if count > 0 {
+        let completed = summary.unprotected_completed_attempts;
+        let severity = if completed > 0 {
+            Severity::High
+        } else {
+            Severity::Low
+        };
+        sink.emit(
+            severity,
+            FindingKind::EarlierNotProtected { count, completed },
+        );
     }
 }
 

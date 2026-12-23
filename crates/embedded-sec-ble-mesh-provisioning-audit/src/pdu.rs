@@ -1,4 +1,6 @@
-//! Provisioning PDUs (Mesh Protocol v1.1 section 5.4.1).
+//! Provisioning PDUs (Mesh Protocol v1.1 section 5.4.1). The specification
+//! leaves the type values to the Assigned Numbers; its sample data (sections
+//! 8.7 and 8.13) shows several of them.
 
 use core::fmt;
 

@@ -125,7 +125,8 @@ fn oob_public_key_with_static_value() {
         codes(&findings),
         ["MESH-DEPENDS-ON-KEY-SOURCE", "MESH-STATIC-OOB"]
     );
-    assert_eq!(result.max_severity, Severity::Medium);
+    // Not worse than no OOB authentication, which is Low with such a key.
+    assert_eq!(result.max_severity, Severity::Low);
 
     let vouched = Policy::new().with_static_oob_vouched(true);
     let (_, result, _) = check(&session, &vouched);
@@ -385,6 +386,48 @@ fn choices_that_were_not_offered() {
 }
 
 #[test]
+fn a_poor_value_is_not_worse_than_none_with_an_oob_key() {
+    // Key available out of band, up to 4 digits as output.
+    let offer = [1, 0x00, 0x03, 1, 0, 4, 0x00, 0x08, 0, 0, 0];
+    for (start, code) in [
+        ([1, 1, 0, 0, 0], "MESH-NO-OOB-AUTH"),
+        ([1, 1, 2, 3, 4], "MESH-SHORT-OOB"),
+        ([1, 1, 2, 3, 9], "MESH-OOB-STRENGTH-UNKNOWN"),
+    ] {
+        let (_, result, findings) = run(&exchange(offer, start));
+        assert_eq!(result.protection, Protection::DependsOnKeySource);
+        assert_eq!(severity(&findings, code), Some(Severity::Low), "{code}");
+    }
+}
+
+#[test]
+fn a_certificate_offers_the_public_key() {
+    // Neither key nor static value on offer; Start uses an OOB key.
+    let offer = [1, 0x00, 0x03, 0, 0, 0, 0, 0, 0, 0, 0];
+    let recording = exchange(offer, [1, 1, 0, 0, 0]);
+    let not_offered = FindingKind::NotOffered(Field::PublicKey);
+    let (_, _, findings) = run(&recording);
+    assert!(findings.contains(&not_offered));
+
+    // Announced by a Records List.
+    let mut with_list = vec![(D, vec![0x0D, 0, 0, 0, 0x01])];
+    with_list.extend(recording.clone());
+    let (_, result, findings) = run(&with_list);
+    assert_eq!(result.protection, Protection::DependsOnKeySource);
+    assert!(!findings.contains(&not_offered));
+
+    // Announced by bits 7 and 8 of the beacon.
+    let mut beacon = [0xA7; 19];
+    beacon[0] = 0x00;
+    beacon[17..].copy_from_slice(&[0x01, 0x80]);
+    let mut session = ProvisioningSession::new();
+    session.feed_beacon(&beacon).unwrap();
+    feed(&mut session, &recording);
+    let (_, _, findings) = check(&session, &Policy::new());
+    assert!(!findings.contains(&not_offered));
+}
+
+#[test]
 fn only_oob_flag() {
     // Flag and static OOB; HMAC only, as section 5.4.1.2 asks.
     let correct = [1, 0x00, 0x02, 0, 3, 0, 0, 0, 0, 0, 0];
@@ -580,6 +623,37 @@ fn an_earlier_completed_attempt_is_mentioned() {
         severity(&findings, "MESH-EARLIER-ATTEMPTS"),
         Some(Severity::Low)
     );
+}
+
+#[test]
+fn an_earlier_unprotected_attempt_stays_visible() {
+    let weak = exchange(OFFER_OUTPUT, [0, 0, 2, 4, 8]);
+    let good = exchange(OFFER_OUTPUT, CHOOSE_OUTPUT);
+
+    // Completed: the attacker may have the keys.
+    let (_, result, findings) = run(&[weak.clone(), good.clone()].concat());
+    assert_eq!(estimate_bits(result.protection), Some(41));
+    assert!(findings.contains(&FindingKind::EarlierNotProtected {
+        count: 1,
+        completed: 1
+    }));
+    assert_eq!(result.max_severity, Severity::High);
+
+    // Stopped after Start.
+    let (_, _, findings) = run(&[weak[..3].to_vec(), good.clone()].concat());
+    assert!(findings.contains(&FindingKind::EarlierNotProtected {
+        count: 1,
+        completed: 0
+    }));
+    assert_eq!(
+        severity(&findings, "MESH-EARLIER-NOT-PROTECTED"),
+        Some(Severity::Low)
+    );
+
+    // The latest attempt has its own verdict and is not counted here.
+    let (summary, _, findings) = run(&[good, weak].concat());
+    assert_eq!(summary.unprotected_attempts, 0);
+    assert!(findings.find_code("MESH-EARLIER-NOT-PROTECTED").is_none());
 }
 
 #[test]

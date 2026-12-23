@@ -15,8 +15,9 @@ pub struct Policy {
     /// default of 3 is this crate's own number. 0 acts like 1.
     pub repeat_threshold: u32,
     /// The caller knows that the static OOB value is random, different for
-    /// each device and at least 128 bits long. Default `false`: the PDUs do
-    /// not show any of that.
+    /// each device, at least 128 bits long, and was never used with the CMAC
+    /// algorithm and a public key in band: an active attacker could compute
+    /// it then (CVE-2020-26559). Default `false`: the PDUs do not show it.
     pub static_oob_vouched: bool,
 }
 
