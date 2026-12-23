@@ -225,6 +225,20 @@
       }
     },
     {
+      "name": "embedded-sec-boot-log-posture",
+      "capability": "boot-log-posture",
+      "path": "crates/embedded-sec-boot-log-posture",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-boot-log-posture",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "7c8da2bb96e80b202ba473431517d73d548f97f1d3a872d348eca4cbaf06bd9a",
+      "files": 30,
+      "tests": "36 unit, 45 integration (4 of them proptest properties), 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-can-observation",
       "capability": "can-observation",
       "path": "crates/embedded-sec-can-observation",

@@ -2182,17 +2182,37 @@
       "priority": "P2",
       "scope": "Heuristic security-posture extraction from supplied ESP-IDF ROM/bootloader/app console logs (secure boot, flash encryption mode, chip revision, IDF/app version, partition table, reset reason, rollback) with cited message sources",
       "source": "wave-3 gap: serial-records frames console lines; efuse-posture needs BLOCK0 dumps that are often unavailable",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/espressif/esp-idf/tree/v6.1.1",
+        "https://docs.espressif.com/projects/esptool/en/latest/esp32s3/advanced-topics/boot-mode-selection.html",
+        "https://crates.io/crates/bootintel-detectors",
+        "https://crates.io/crates/espmonitor",
+        "https://crates.io/crates/esp-monitor",
+        "https://crates.io/crates/distill-strip-ansi"
+      ],
+      "gap": "No crate found that extracts ESP32-S3 boot-security facts from logs with boot stage, confidence and source citation in no_std.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-37",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-boot-log-posture",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "7c8da2bb96e80b202ba473431517d73d548f97f1d3a872d348eca4cbaf06bd9a"
     },
     {
       "id": "sbom-export",
