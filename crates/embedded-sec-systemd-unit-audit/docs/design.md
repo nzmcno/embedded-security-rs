@@ -43,8 +43,9 @@ Both packages judge commands. The other package keeps its modules private, and p
 - **Missing protections are information.** Many services need no more, and `systemd-analyze security` rates them better. A protection that someone switched on and someone else switched off is a sign of a mistake or a forgotten test, so it is Medium.
 - **Lists of one file belong together.** Several lines of `SystemCallFilter` in one file are normal. Only an addition in a later file is reported as widened.
 - **Unread text makes every state unclear.** The line could have switched anything off.
+- **A doubtful line can add, but not remove.** Where the manual does not say how systemd divides the text, or systemd may stop reading, the rest of the file is evaluated, but it does not hide what earlier lines do. NUL bytes and single carriage returns end a line, so that a comment cannot hide a setting.
 - **Secrets are looked for in removed lines too.** They are in the image all the same.
-- **Unknown settings are ignored silently.** There are hundreds, and `systemd-analyze verify` reports them. Known ones in the wrong section or letter case are reported, because someone relies on them.
+- **Unknown settings are ignored silently.** There are hundreds, and `systemd-analyze verify` reports them. Known ones in the wrong section or letter case are reported, because someone relies on them. Settings that lift protections are the exception: a few important ones give `SUA-EXCEPTION`, the README names others.
 - **An address does not lower the severity of a clear text port.** Other programs on the device and forwarded ports reach loopback too.
 
 ## Invariants

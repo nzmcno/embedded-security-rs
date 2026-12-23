@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (by the author) |
+| Status | STATIC_REVIEWED |
 | Validation | NOT_RUN |
 | Owner | agent-69 |
 
@@ -64,13 +64,14 @@ copied. **The source code of systemd was not opened.**
 | Manual pages of **systemd 263** (`man/*.xml` at tag `v263`, https://github.com/systemd/systemd/tree/v263/man): systemd.syntax(7), systemd.unit(5), systemd.service(5), systemd.socket(5), systemd.exec(5), systemd.resource-control(5) | Syntax, keys, rules for repeated keys |
 | systemd-analyze(1), systemd-debug-generator(8), systemd-getty-generator(8) of the same tag | Comparison, limitations |
 | `docs/ENVIRONMENT.md` of the same tag | `SYSTEMD_SULOGIN_FORCE` |
+| `NEWS` of the same tag (searched, not read) | `PermissionsStartOnly` |
 | Unit files `debug-shell`, `getty@`, `serial-getty@`, `emergency` (`units/*.in`, same tag) | To see that usual units give the expected findings. Not copied |
 | [systemd.service(5) of version 251](https://www.freedesktop.org/software/systemd/man/251/systemd.service.html) (through a summary) | Prefix `!!`, several commands separated by `;` |
 | [agetty(8)](https://man7.org/linux/man-pages/man8/agetty.8.html), [login(1)](https://man7.org/linux/man-pages/man1/login.1.html) (through a summary) | Credentials `agetty.autologin` and `login.noauth` |
 | Specification of `init-service-audit` | Everything about shells, getty, telnetd, BusyBox and wrappers |
 
 Statements marked *general knowledge* below are not in these pages. They come from the author's knowledge of systemd and
-were not checked.
+were not checked. The independent review added a few more of this kind.
 
 ## Reading rules
 
@@ -84,12 +85,16 @@ were not checked.
 | Section | Names count exactly. `X-...` is ignored as systemd does. Any other unknown section, a setting in front of the first section, a judged key in the wrong section or with other letter case: not applied, and a finding says so |
 | Unknown key | Ignored without a finding. A misspelt restriction therefore appears as "not set" in `Protections` |
 | Yes and no | `1 yes true on` and `0 no false off` (systemd.syntax). Other letter case and `y t n f` are accepted too: *general knowledge*; `systemd-lsp` lists the short forms |
-| NUL byte | `SUA-NUL`, High; the line is evaluated up to it |
-| Carriage return | Removed, `SUA-CR` once per file |
-| Text that is not UTF-8 | `SUA-TEXT`. systemd ignores such lines (*general knowledge*); here they are evaluated |
+| NUL byte | Not described. Ends the line, `SUA-NUL`, High. Doubtful from here on |
+| Carriage return | In front of a newline or the end of the file: removed, `SUA-CR` once per file. Alone: not described; ends the line, `SUA-LINE-UNCLEAR`. Doubtful from here on |
+| Byte order mark | At the start of the file: removed. At the start of a later line: removed, `SUA-LINE-UNCLEAR`. Doubtful from here on |
+| Broken section, such as `[Service` or `[Service] # x` | `SUA-LINE`; the section before is kept. systemd stops reading there (*general knowledge*). Doubtful from here on |
+| Text that is not UTF-8 | `SUA-TEXT`. systemd ignores such lines (*general knowledge*); here a setting on one is evaluated, but doubtful, and a section name is not used |
 | Joined line over 2048 bytes; file over 65,536 bytes or 2048 lines; more than 32 files | High, not evaluated |
 
-If a line or file was not evaluated, or only up to a NUL byte, every state in `Protections` is `Unclear`.
+If a line or file was not evaluated or is doubtful, every state in `Protections` is `Unclear`. A doubtful line can add commands and
+addresses, but an empty value on it removes nothing, and it does not take the terminal or socket away from a shell. Behind an
+overlong line the text is doubtful too, because that line can be the start of a section.
 
 ### Keys that are given several times
 
@@ -107,9 +112,10 @@ If a line or file was not evaluated, or only up to a NUL byte, every state in `P
 | `RestrictAddressFamilies` | List, `none`, or `~` list. Empty: no restriction | Manual; that lists add up is an assumption |
 | `SystemCallArchitectures` | List. Empty: no restriction | Manual for the default; adding up is an assumption |
 | `User`, `DynamicUser`, `NoNewPrivileges`, all `Protect...` and `Private...`, `ProcSubset`, `RestrictRealtime`, `RestrictSUIDSGID`, `LockPersonality`, `MemoryDenyWriteExecute`, `DevicePolicy`, `StandardInput`, `WorkingDirectory`, `Type`, `Accept`, `BindIPv6Only`, `FreeBind`, `SocketMode` | The last value counts | The pages do not say it for each key; it follows from single values. Empty: `User` root, `StandardInput` its default, others "unclear" |
-| `StandardInputText`, `StandardInputData`, `NetworkNamespacePath`, `UserNamespacePath` | Only whether the last line has a value | Simplified |
+| `StandardInputText`, `StandardInputData`, `NetworkNamespacePath`, `IPCNamespacePath`, `UserNamespacePath` | Only whether the last line has a value | Simplified |
 | `RootDirectory`, `RootImage`, `RootMStack` | One line with a value is enough to say that files come from elsewhere | Cautious choice |
-| `SetCredential`, `LoadCredential` and their encrypted forms | Every line is looked at. An empty value removes nothing here | Simplified |
+| `SetCredential`, `LoadCredential` and their encrypted forms, `ImportCredential` | Every line is looked at. An empty value removes nothing here | Simplified |
+| `PermissionsStartOnly`, `RootDirectoryStartOnly`, `ReadWritePaths`, `ExecPaths`, `BindPaths`, `DeviceAllow`, `Delegate`, `DelegateNamespaces`, `OpenFile` | Every line with a value other than no gives `SUA-EXCEPTION` | Simplified. `PermissionsStartOnly` is only in the `NEWS` file: deprecated, still supported |
 | `IPAddressAllow`, `IPAddressDeny`, `SocketBindAllow`, `SocketBindDeny`, `RestrictNetworkInterfaces` | Not evaluated. The first line with a value gives `SUA-FILTER` | - |
 | `Condition...`, `Assert...` in `[Unit]` | Not evaluated. A line with a value gives `SUA-CONDITION` | - |
 

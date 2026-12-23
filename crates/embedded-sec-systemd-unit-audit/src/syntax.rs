@@ -9,9 +9,14 @@ use crate::command::{is_blank, trim_start, Span, Words};
 pub(crate) struct Notes {
     /// Longer than the buffer. The text is not complete.
     pub(crate) too_long: bool,
-    /// Contains a NUL byte. The text ends there.
+    /// Ends at a NUL byte.
     pub(crate) nul: bool,
+    /// Ends with a carriage return and a newline, in either order.
     pub(crate) carriage_return: bool,
+    /// Starts or ends at a NUL byte or a single carriage return, or starts with a
+    /// byte order mark in the middle of the file. The manual does not say how
+    /// systemd divides such text.
+    pub(crate) split: bool,
     /// The manual does not say whether the line continues.
     pub(crate) unclear: bool,
 }
@@ -38,43 +43,81 @@ impl Line {
     }
 }
 
+const BYTE_ORDER_MARK: &[u8] = b"\xEF\xBB\xBF";
+
+/// How a line ends.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum End {
+    /// With a newline or with the file.
+    Usual,
+    /// With a carriage return next to a newline or to the end of the file.
+    CarriageReturn,
+    /// With a carriage return alone.
+    SingleReturn,
+    Nul,
+}
+
 /// Reads the lines of a file. Comments and empty lines are left out.
+///
+/// A NUL byte and a single carriage return end a line too. Otherwise a comment
+/// could hide a setting behind them that systemd applies.
 pub(crate) struct Reader<'a> {
     rest: Option<&'a [u8]>,
+    /// Newlines count, the other ends do not.
     number: u32,
+    /// The rest starts behind a NUL byte or a single carriage return.
+    in_line: bool,
 }
 
 impl<'a> Reader<'a> {
     pub(crate) fn new(bytes: &'a [u8]) -> Self {
         // A byte order mark in front of the text.
-        let text = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+        let text = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(bytes);
         Self {
             rest: Some(text),
             number: 0,
+            in_line: false,
         }
     }
 
-    /// The next line of the file as it is.
-    fn physical(&mut self) -> Option<&'a [u8]> {
+    /// The next line of the file without its end.
+    fn physical(&mut self) -> Option<(&'a [u8], End)> {
         let rest = self.rest?;
-        self.number = self.number.saturating_add(1);
-        match rest.iter().position(|&byte| byte == b'\n') {
-            Some(end) => {
-                self.rest = rest.get(end.saturating_add(1)..);
-                rest.get(..end)
-            }
-            None => {
-                self.rest = None;
-                Some(rest)
-            }
+        if !self.in_line {
+            self.number = self.number.saturating_add(1);
         }
+        let Some(at) = rest.iter().position(|byte| b"\n\r\0".contains(byte)) else {
+            self.rest = None;
+            return Some((rest, End::Usual));
+        };
+        let behind = rest.get(at.saturating_add(1)..).unwrap_or_default();
+        let (end, next) = match (rest.get(at), behind) {
+            (Some(b'\n'), [b'\r', next @ ..]) | (Some(b'\r'), [b'\n', next @ ..]) => {
+                (End::CarriageReturn, next)
+            }
+            (Some(b'\n'), _) => (End::Usual, behind),
+            (Some(b'\r'), []) => (End::CarriageReturn, behind),
+            (Some(b'\r'), _) => (End::SingleReturn, behind),
+            _ => (End::Nul, behind),
+        };
+        self.rest = Some(next);
+        self.in_line = matches!(end, End::SingleReturn | End::Nul);
+        Some((rest.get(..at).unwrap_or_default(), end))
     }
 
     /// Copies the next line with a meaning to the start of `buffer`.
     pub(crate) fn next(&mut self, buffer: &mut [u8]) -> Option<Line> {
         let mut current: Option<Line> = None;
-        while let Some(physical) = self.physical() {
-            let mut text = physical;
+        loop {
+            let mut split = self.in_line;
+            let Some((mut text, end)) = self.physical() else {
+                break;
+            };
+            split |= self.in_line;
+            if let Some(without) = text.strip_prefix(BYTE_ORDER_MARK) {
+                split = true;
+                text = without;
+            }
             let trimmed = trim_start(text);
             if matches!(trimmed.first(), Some(b'#' | b';')) {
                 if let Some(line) = current.as_mut() {
@@ -94,14 +137,9 @@ impl<'a> Reader<'a> {
                 len: 0,
                 notes: Notes::default(),
             });
-            if let Some(without) = text.strip_suffix(b"\r") {
-                line.notes.carriage_return = true;
-                text = without;
-            }
-            if let Some(end) = text.iter().position(|&byte| byte == 0) {
-                line.notes.nul = true;
-                text = text.get(..end).unwrap_or_default();
-            }
+            line.notes.carriage_return |= end == End::CarriageReturn;
+            line.notes.nul |= end == End::Nul;
+            line.notes.split |= split;
             let slashes = text.iter().rev().take_while(|&&byte| byte == b'\\').count();
             let continues = slashes % 2 == 1;
             if !continues && trim_end(text).ends_with(b"\\") {
@@ -426,8 +464,37 @@ mod tests {
         assert!(line.notes.nul);
         assert_eq!(line.len, 1);
         let line = Reader::new(b"ab\r\n").next(&mut buffer).expect("a line");
-        assert!(line.notes.carriage_return);
+        assert!(line.notes.carriage_return && !line.notes.split);
         assert_eq!(line.len, 2);
+    }
+
+    /// Number, text and notes of every line: ends at NUL, ends with a carriage
+    /// return, divided in an unusual way.
+    fn ends(text: &str) -> Vec<(u32, String, [bool; 3])> {
+        let mut reader = Reader::new(text.as_bytes());
+        let mut buffer = [0u8; 64];
+        let mut all = Vec::new();
+        while let Some(line) = reader.next(&mut buffer) {
+            let text = String::from_utf8_lossy(&buffer[..line.len]).into_owned();
+            let notes = [line.notes.nul, line.notes.carriage_return, line.notes.split];
+            all.push((line.number, text, notes));
+        }
+        all
+    }
+
+    #[test]
+    fn unusual_line_ends() {
+        let line = |number: u32, text: &str, notes: [bool; 3]| (number, String::from(text), notes);
+        let split = [false, false, true];
+        let returned = [false, true, false];
+        // Text behind a comment is not hidden.
+        assert_eq!(ends("# a\rb\nc"), [line(1, "b", split), line(2, "c", [false; 3])]);
+        assert_eq!(ends("# a\0b"), [line(1, "b", split)]);
+        assert_eq!(ends("a\rb"), [line(1, "a", split), line(1, "b", split)]);
+        assert_eq!(ends("a\0b"), [line(1, "a", [true, false, true]), line(1, "b", split)]);
+        assert_eq!(ends("a\r\n\r\nb\r"), [line(1, "a", returned), line(3, "b", returned)]);
+        assert_eq!(ends("a\\\r\nb"), [line(1, "a b", returned)]);
+        assert_eq!(ends("a\n\u{feff}b"), [line(1, "a", [false; 3]), line(2, "b", split)]);
     }
 
     #[test]

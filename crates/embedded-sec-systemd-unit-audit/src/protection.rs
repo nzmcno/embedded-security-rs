@@ -170,14 +170,16 @@ pub enum ProtectionState {
     /// Another setting of the unit switches it on.
     Implied,
     /// A value could not be read, settings contradict each other, or a part of the
-    /// files was not evaluated.
+    /// files was not evaluated or may not be applied.
     Unclear,
 }
 
 /// The state of every [`Protection`].
 ///
-/// This is no rating. Commands with the prefix `+` run without most of them, and
-/// a kernel without the needed functions ignores some.
+/// This is no rating. Commands with the prefix `+` run without most of them, a
+/// kernel without the needed functions ignores some, and some have no effect on
+/// certain processors: by the manual `RestrictNamespaces` works on x86, MIPS, 64-bit
+/// PowerPC and s390 only, so not on ARM or RISC-V.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Protections {
     states: [ProtectionState; COUNT],
@@ -305,6 +307,7 @@ pub(crate) struct Tracker {
     slots: [Slot; COUNT],
     /// A namespace of another process is used instead of a private one.
     pub(crate) other_network: bool,
+    pub(crate) other_ipc: bool,
     pub(crate) other_users: bool,
 }
 
@@ -321,6 +324,7 @@ impl Tracker {
         Self {
             slots: [Slot::EMPTY; COUNT],
             other_network: false,
+            other_ipc: false,
             other_users: false,
         }
     }
@@ -366,6 +370,7 @@ impl Tracker {
         }
         for (other, protection) in [
             (self.other_network, P::PrivateNetwork),
+            (self.other_ipc, P::PrivateIpc),
             (self.other_users, P::PrivateUsers),
         ] {
             if other && all.state(protection) == S::On {

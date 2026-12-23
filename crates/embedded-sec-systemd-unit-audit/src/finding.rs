@@ -108,12 +108,15 @@ pub enum FindingKind {
     TooLarge,
     /// A line exceeds [`MAX_LINE_LEN`](crate::MAX_LINE_LEN) and was not evaluated.
     LongLine,
-    /// The line contains a NUL byte. It was evaluated up to there.
+    /// The line ends at a NUL byte. What follows was evaluated as another line.
     NulByte,
     /// Lines end with a carriage return. Reported for the first such line of a
     /// file.
     CarriageReturn,
-    /// The manual does not say whether this line continues.
+    /// The manual does not say where this line ends: whether it continues, or
+    /// whether a single carriage return divides it. A byte order mark in front of a
+    /// later line counts too. For the last two cases the first line of a file is
+    /// reported.
     LineUnclear,
     /// The line is not UTF-8. systemd probably ignores it; it was evaluated.
     InvalidText,
@@ -123,7 +126,8 @@ pub enum FindingKind {
     /// A section that this type of unit does not have, also because of its letter
     /// case. The settings in it are not applied and were not evaluated.
     SectionUnknown,
-    /// The line is neither a section nor a setting.
+    /// The line is neither a section nor a setting. If it starts with a bracket,
+    /// systemd may ignore the rest of the file.
     LineInvalid,
     /// A setting that this crate evaluates has another letter case or stands in the
     /// wrong section. systemd does not apply it.
@@ -191,7 +195,8 @@ pub enum FindingKind {
     /// behind a socket.
     ProgramNotJudged,
     /// The command could not be followed to the end, or a program gets the name of
-    /// a shell or of a listed service without a known meaning.
+    /// a shell or of a listed service without a known meaning. Also a credential
+    /// from elsewhere that may switch off the password of a login.
     CommandUnclear,
     /// The prefix `+`, `!` or `!!` lifts restrictions for one command.
     PrefixLiftsLimits {
@@ -256,6 +261,11 @@ pub enum FindingKind {
         /// All except the listed ones.
         nearly_all: bool,
     },
+    /// The setting gives the service more access than its protections leave, such
+    /// as `ReadWritePaths`, or restricts them to `ExecStart`, such as
+    /// `PermissionsStartOnly`. It was not judged. Reported for every such line, also
+    /// if a later one removes it.
+    ExceptionNotJudged,
     /// The unit has another root directory. Its programs are not those of the
     /// image.
     OtherRoot,
@@ -327,6 +337,7 @@ impl FindingKind {
             Self::NoProtection => "SUA-NO-PROTECTION",
             Self::RunsAsRoot => "SUA-ROOT",
             Self::GrantsCapabilities { .. } => "SUA-CAPABILITIES",
+            Self::ExceptionNotJudged => "SUA-EXCEPTION",
             Self::OtherRoot => "SUA-OTHER-ROOT",
             Self::NetworkFilterNotJudged => "SUA-FILTER",
         }
@@ -340,9 +351,9 @@ impl fmt::Display for FindingKind {
             Self::TooManyFiles => "too many files, none was evaluated",
             Self::TooLarge => "file is too large and was not evaluated",
             Self::LongLine => "line is too long and was not evaluated",
-            Self::NulByte => "line contains a NUL byte; evaluated up to it",
+            Self::NulByte => "line ends at a NUL byte",
             Self::CarriageReturn => "line ends with a carriage return",
-            Self::LineUnclear => "it is not documented whether this line continues",
+            Self::LineUnclear => "it is not documented where this line ends",
             Self::InvalidText => "line is not UTF-8 and probably ignored",
             Self::OutsideSection => "setting in front of the first section is not applied",
             Self::SectionUnknown => "unknown section; its settings are not applied",
@@ -427,6 +438,7 @@ impl fmt::Display for FindingKind {
             Self::RunsAsRoot => "service runs as root",
             Self::GrantsCapabilities { nearly_all: true } => "grants nearly all capabilities",
             Self::GrantsCapabilities { nearly_all: false } => "grants capabilities",
+            Self::ExceptionNotJudged => "makes an exception from protections, not judged",
             Self::OtherRoot => "unit has another root directory",
             Self::NetworkFilterNotJudged => "network filters are set, not judged",
         })

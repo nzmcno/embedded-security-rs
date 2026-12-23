@@ -47,7 +47,7 @@ assert_eq!(
 );
 ```
 
-- **`files`**: the unit file first, then its drop-in files in the order in which systemd applies them. The order decides the result, and the crate cannot check it. In short: all `*.conf` files from the `.d` directories of the unit, sorted by file name. Of files with the same name only one counts: `/etc` goes before `/run`, and `/run` before `/usr/lib`. The complete rules, also for templates (`foo@.service.d`), name prefixes (`foo-.service.d`) and whole types (`service.d`), are in systemd.unit(5). `systemctl cat` shows the files in this order on a running device.
+- **`files`**: the unit file first, then its drop-in files in the order in which systemd applies them. The order decides the result, and the crate cannot check it. In short: all `*.conf` files from the `.d` directories of the unit, sorted by file name. Of files with the same name only one counts: `/etc` goes before `/run`, and `/run` before `/usr/lib`. An empty drop-in file therefore switches off the files with the same name in the other directories: do not supply those. The complete rules, also for aliases, templates (`foo@.service.d`), name prefixes (`foo-.service.d`) and whole types (`service.d`, whose files count less than those of the unit), are in systemd.unit(5). `systemctl cat` shows the files in this order on a running device.
 - **`Activation`**: a unit file does not say whether it is started. Links in `.wants` directories, other units, timers, sockets and generators decide. `NotStarted` limits findings about what the unit does to Low, because the unit is still in the image: root or the kernel command line can start it. `Unknown` is judged like `Started`.
 - **`ImagePurpose`** is your statement too. `Development` turns findings about access at the console into Info.
 - `Report<N>` stores the first `N` findings. Look at `dropped()`. `highest_severity()` and `count()` include dropped ones. `visit_findings` passes on all findings without storing them.
@@ -66,7 +66,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | Code | Severity | Meaning |
 |---|---|---|
 | `SUA-CONSOLE-SHELL` | High | A shell without a login: with `StandardInput=tty` or similar, with the name of a terminal in its command text, or instead of the login program of a getty |
-| `SUA-AUTOLOGIN` | High | getty or login logs a user in without a password, by an option or by the credentials `agetty.autologin` and `login.noauth` |
+| `SUA-AUTOLOGIN` | High | getty or login logs a user in without a password, by an option or by the credentials `agetty.autologin` and `login.noauth` in `SetCredential` |
 | `SUA-SULOGIN-FORCE` | High | `sulogin --force` or `SYSTEMD_SULOGIN_FORCE=1`: a root shell without a password if the root account is locked |
 | `SUA-LOGIN-PROGRAM` | Medium | getty or telnetd starts something else than `login`. For telnetd it is Medium in every image |
 | `SUA-CONSOLE-LOGIN` | Info | A login at a terminal. It is as good as the accounts |
@@ -103,7 +103,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | `SUA-WRITABLE` | High | A program, script, library path, environment file or root directory below `/tmp`, `/var/tmp`, `/usr/tmp`, `/dev/shm`, `/dev/mqueue`, `/run/shm`, `/run/lock`, `/run/user` or `/var/lock` |
 | `SUA-SCRIPT` | Info | A script is started. **What it does was not checked** |
 | `SUA-PROGRAM` | Info | A program that was not judged |
-| `SUA-UNCLEAR` | Medium | The command could not be followed: a variable or specifier as the program or script, quotes that systemd may read differently, too much nesting, variables among the options of a getty |
+| `SUA-UNCLEAR` | Medium | The command could not be followed: a variable or specifier as the program or script, quotes that systemd may read differently, too much nesting, variables among the options of a getty. Also a credential from elsewhere that may switch off the password of a login: `ImportCredential=agetty.*` in usual getty units gives this finding |
 | `SUA-PREFIX` | Low | `+` runs a command with full privileges, `!` and `!!` leave the change of user to the program |
 | `SUA-ERRORS` | Info | `-` hides that the command failed |
 | `SUA-NO-COMMAND`, `SUA-SEVERAL` | Medium | No `ExecStart` and no `ExecStop`; several start commands without `Type=oneshot` |
@@ -121,6 +121,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | `SUA-NO-PROTECTION` | Info | None of the known protections is used, apart from the user |
 | `SUA-ROOT` | Info, Medium with `StandardInput=socket` | The service runs as root |
 | `SUA-CAPABILITIES` | Low, Medium for a list with `~` | `AmbientCapabilities` gives the program additional rights |
+| `SUA-EXCEPTION` | Low: `PermissionsStartOnly`, `RootDirectoryStartOnly`. Info: `ReadWritePaths`, `ExecPaths`, `BindPaths`, `DeviceAllow`, `Delegate`, `DelegateNamespaces`, `OpenFile` | Protections apply to `ExecStart` only, or the setting gives more access than they leave. It was not judged. Every such line is reported, also if a later one removes it |
 | `SUA-FILTER` | Info | `IPAddressDeny` and similar are used. They were not judged |
 | `SUA-SECRET` | Medium | Something looks like a password, key or token, also in a line that a later one removes. The manual says that `Environment=` is not suited for secrets |
 
@@ -131,16 +132,18 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | `SUA-NOT-SUPPLIED`, `SUA-TOO-MANY-FILES` | High | No file, or more than 32. Nothing was checked |
 | `SUA-TOO-LARGE` | High | Over 65,536 bytes or 2048 lines; the file was not evaluated |
 | `SUA-LONG-LINE` | High | Over 2048 bytes, continuation lines included; not evaluated |
-| `SUA-NUL` | High | NUL byte; the line was evaluated up to it |
+| `SUA-NUL` | High | A line ends at a NUL byte. What follows was evaluated as another line |
 | `SUA-CR` | Medium | Carriage return at the end of a line; first one of a file |
-| `SUA-LINE-UNCLEAR` | Medium | The manual does not say whether the line continues |
+| `SUA-LINE-UNCLEAR` | Medium | The manual does not say where the line ends: whether it continues, or whether a single carriage return divides it. Also a byte order mark in front of a later line |
 | `SUA-TEXT` | Medium | Not UTF-8. systemd probably ignores the line; it was evaluated |
-| `SUA-NO-SECTION`, `SUA-SECTION`, `SUA-LINE` | Medium | A setting in front of the first section, an unknown section, or no setting at all. Not applied |
+| `SUA-NO-SECTION`, `SUA-SECTION`, `SUA-LINE` | Medium | A setting in front of the first section, an unknown section, or no setting at all. Not applied. After a broken section such as `[Service` systemd may ignore the rest of the file |
 | `SUA-KEY` | Medium | A setting that this crate knows has another letter case or is in the wrong section. systemd does not apply it |
 | `SUA-VALUE` | Medium | A value that was not understood |
 | `SUA-RESET` | Info | An empty value removes earlier lines. Those were not judged |
 | `SUA-MASKED` | Info | The unit file is empty, so the unit cannot be started |
 | `SUA-ACTIVATION`, `SUA-CONDITION` | Info | You do not know whether the unit is started; the unit has conditions that were not evaluated |
+
+From a line on that systemd may read in another way (NUL byte, single carriage return, later byte order mark, broken section, line that is too long), and for a setting on a line that is not UTF-8, the crate is careful: commands are evaluated, but an empty value removes nothing, `protections()` gives "unclear" for everything, and there is no finding about a missing user, protection or command.
 
 ## Difference to `systemd-analyze security`
 
@@ -165,13 +168,18 @@ This crate gives no value. It looks at what the other tool does not judge: shell
 - **The systemd source code was not read**, because of its licence (LGPL-2.1-or-later). What the manual does not say, and what this crate then assumes, is in the specification.
 - The rules are those of version 263. Older versions do not know some values, and ignore settings that they do not know.
 - Settings of protections are read, but not weighed. `CapabilityBoundingSet=CAP_SYS_ADMIN` is "on". A kernel without the needed functions ignores some.
+- **"On" can mean "no effect" on your processor.** By the manual `RestrictNamespaces` works on x86, MIPS, 64-bit PowerPC and s390 only, so **not on ARM or RISC-V**. `RestrictAddressFamilies` has no effect on 32-bit x86, MIPS, PowerPC and s390.
+- A service with enough rights can undo protections of the file system. The manual recommends to combine them with `CapabilityBoundingSet=~CAP_SYS_ADMIN` or `SystemCallFilter=~@mount`. The crate does not check this.
+- `JoinsNamespaceOf` in `[Unit]` shares `/tmp`, network and IPC with another unit. `PrivateTmp`, `PrivateNetwork` and `PrivateIPC` are "on" all the same.
+- `DevicePolicy=auto` counts as "off", although `DeviceAllow` restricts the devices then.
 - Programs are recognised by name. A renamed or linked program gives only `SUA-PROGRAM`.
 - Variables are not looked up in `Environment=`. A name in place of a program is unclear, not harmless. Arguments that come from a variable are only reported for logins, telnetd and `ip`.
 - `PrivateTmp` gives a service its own `/tmp`. A program there is reported all the same.
 - Relative paths are only checked for scripts of a shell, with `WorkingDirectory`. `cd /tmp && ./x` gives `SUA-PROGRAM`.
 - Accounts other than `root` with UID 0 are not recognised.
 - Secrets are found by name. `-p VALUE`, unusual names, and values that start with `/`, `%`, `$`, `@` or `~` are missed. Comments are not evaluated; they can contain passwords.
-- `ImportCredential`, `BindPaths`, `PermissionsStartOnly` (an old setting) and most other settings are not evaluated.
+- Programs that change user or rights, such as `runuser`, `setpriv`, `unshare`, `nsenter`, `sudo` and `capsh`, are not followed. They give `SUA-PROGRAM`, or `SUA-UNCLEAR` if a shell is named in their arguments.
+- **Most settings are not known and give no finding.** Among them are some that restrict (`UMask`, `KeyringMode`, `NoExecPaths`, `ReadOnlyPaths`, `InaccessiblePaths`, `TemporaryFileSystem`, `RestrictFileSystems`, `IOUringFilter`, `PrivateBPF`, labels of SELinux, AppArmor and Smack) and some that give access (`Group`, `SupplementaryGroups`, `PAMName`, `SecureBits`, `MountImages`, `ExtensionImages`, `RootImagePolicy`, `StateDirectory` and similar). `systemd-analyze security` looks at more of them.
 
 ## Resource estimates (not measured)
 

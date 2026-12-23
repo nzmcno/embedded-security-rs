@@ -2234,10 +2234,16 @@
       "validation": "NOT_RUN",
       "commit": "249be2afd3a4dbcd203779252b77853805578f1c2979ad5c952aeae6a1491b53",
       "files": 33,
-      "tests": "41 unit, 60 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "43 unit, 64 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 42,
-        "tests": 60
+        "src": 43,
+        "tests": 64
+      },
+      "independent_review": {
+        "reviewer": "reviewer-70",
+        "definite_errors_fixed": "0 compile; 5 behaviour (settings behind unusual line ends not seen; commands hidden and protections shown as on after a broken section; IPCNamespacePath; settings that lift protections were silent; ImportCredential)",
+        "compile_confidence_estimate": "estimate: about 90 % compile unchanged, about 80 % all tests pass at first",
+        "report": "reports/reviewer-70.md"
       }
     },
     {
@@ -2311,7 +2317,7 @@
       "files": 38,
       "tests": "65 unit, 57 integration (4 property), 1 fuzz target",
       "test_functions": {
-        "src": 68,
+        "src": 65,
         "tests": 57
       },
       "independent_review": {

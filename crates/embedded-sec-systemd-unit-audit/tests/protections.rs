@@ -2,9 +2,10 @@
 
 mod common;
 
-use common::{findings, protections, service, whole};
+use common::{findings, protections, service, visited, whole};
 use embedded_sec_systemd_unit_audit::{
-    FindingKind, Protection, ProtectionState, Protections, UnitKind,
+    Activation, FindingKind, ImagePurpose, Protection, ProtectionState, Protections, Unit,
+    UnitKind,
 };
 
 #[test]
@@ -95,6 +96,32 @@ fn values_that_are_not_clear() {
         service(&["[Service]\nPrivateNetwork=yes\nNetworkNamespacePath=/run/x\n"]),
         ["medium PROTECTION-UNCLEAR 0:2"]
     );
+    assert_eq!(
+        service(&["[Service]\nPrivateIPC=yes\nIPCNamespacePath=/run/x\n"]),
+        ["medium PROTECTION-UNCLEAR 0:2"]
+    );
+}
+
+#[test]
+fn exceptions_are_mentioned() {
+    for key in ["PermissionsStartOnly", "RootDirectoryStartOnly"] {
+        let text = |value: &str| format!("[Service]\n{key}={value}\n");
+        assert_eq!(service(&[&text("yes")]), ["low EXCEPTION 0:2"], "{key}");
+        assert_eq!(service(&[&text("no")]), [""; 0], "{key}");
+    }
+    for (key, value) in [
+        ("ReadWritePaths", "/var"),
+        ("ExecPaths", "/opt"),
+        ("BindPaths", "/etc"),
+        ("DeviceAllow", "/dev/mem rw"),
+        ("DelegateNamespaces", "yes"),
+        ("Delegate", "yes"),
+        ("OpenFile", "/etc/x"),
+    ] {
+        let text = |value: &str| format!("[Service]\n{key}={value}\n");
+        assert_eq!(service(&[&text(value)]), ["info EXCEPTION 0:2"], "{key}");
+        assert_eq!(service(&[&text("")]), [""; 0], "{key}");
+    }
 }
 
 #[test]
@@ -167,11 +194,18 @@ fn unread_text_makes_every_state_unclear() {
     assert!(all_unclear(&protections(&[good, &long])));
     assert!(all_unclear(&protections(&[good, "[Service]\nX=a\0b\n"])));
     assert!(all_unclear(&protections(&[good, &"\n".repeat(3000)])));
+    // systemd may not read what follows a broken section.
+    assert!(all_unclear(&protections(&["[Service]\n[X\nPrivateTmp=yes\n"])));
+    assert!(all_unclear(&protections(&["[Service]\r[Service]\nPrivateTmp=yes\n"])));
     assert!(all_unclear(&protections(&[])));
     assert!(all_unclear(&protections(&[""])));
+    // systemd may ignore a line that is not UTF-8.
+    let files: [&[u8]; 1] = [b"[Service]\nPrivateTmp=yes \xFF\n"];
+    let unit = Unit::new(UnitKind::Service, &files, Activation::Started);
+    assert!(all_unclear(&visited(&unit, ImagePurpose::Release).1));
     // A cancelled protection is reported all the same.
     assert_eq!(
         service(&[good, "[Service]\nPrivateTmp=no\nX=a\0b\n"]),
-        ["high NUL 1:3", "medium CANCELLED 1:2"]
+        ["high NUL 1:3", "medium LINE 1:3", "medium CANCELLED 1:2"]
     );
 }

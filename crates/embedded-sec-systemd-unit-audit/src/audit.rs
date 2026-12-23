@@ -97,13 +97,17 @@ enum Key {
     SetCredential,
     /// The credential comes from elsewhere or is encrypted.
     HiddenCredential,
+    ImportCredential,
     StandardInput,
     InputData,
     WorkingDirectory,
     Root,
     OtherNetwork,
+    OtherIpc,
     OtherUsers,
     NetworkFilter,
+    /// Restricts the protections to `ExecStart`, or gives more access than they leave.
+    Exception(Severity),
     Type,
     Accept,
     BindIpv6Only,
@@ -120,7 +124,7 @@ enum Scope {
 }
 
 #[rustfmt::skip]
-static KEYS: [(&[u8], Scope, Key); 44] = [
+static KEYS: [(&[u8], Scope, Key); 55] = [
     (b"ExecStart", Scope::Service, Key::Exec(List::ExecStart)),
     (b"ExecStop", Scope::Service, Key::Exec(List::ExecStop)),
     (b"ExecCondition", Scope::Service, Key::Exec(List::ExecCondition)),
@@ -146,6 +150,7 @@ static KEYS: [(&[u8], Scope, Key); 44] = [
     (b"SetCredentialEncrypted", Scope::Both, Key::HiddenCredential),
     (b"LoadCredential", Scope::Both, Key::HiddenCredential),
     (b"LoadCredentialEncrypted", Scope::Both, Key::HiddenCredential),
+    (b"ImportCredential", Scope::Both, Key::ImportCredential),
     (b"StandardInput", Scope::Both, Key::StandardInput),
     (b"StandardInputText", Scope::Both, Key::InputData),
     (b"StandardInputData", Scope::Both, Key::InputData),
@@ -154,7 +159,17 @@ static KEYS: [(&[u8], Scope, Key); 44] = [
     (b"RootImage", Scope::Both, Key::Root),
     (b"RootMStack", Scope::Both, Key::Root),
     (b"NetworkNamespacePath", Scope::Both, Key::OtherNetwork),
+    (b"IPCNamespacePath", Scope::Both, Key::OtherIpc),
     (b"UserNamespacePath", Scope::Both, Key::OtherUsers),
+    (b"PermissionsStartOnly", Scope::Service, Key::Exception(Severity::Low)),
+    (b"RootDirectoryStartOnly", Scope::Service, Key::Exception(Severity::Low)),
+    (b"ReadWritePaths", Scope::Both, Key::Exception(Severity::Info)),
+    (b"ExecPaths", Scope::Both, Key::Exception(Severity::Info)),
+    (b"BindPaths", Scope::Both, Key::Exception(Severity::Info)),
+    (b"DeviceAllow", Scope::Both, Key::Exception(Severity::Info)),
+    (b"DelegateNamespaces", Scope::Both, Key::Exception(Severity::Info)),
+    (b"Delegate", Scope::Service, Key::Exception(Severity::Info)),
+    (b"OpenFile", Scope::Service, Key::Exception(Severity::Info)),
     (b"IPAddressAllow", Scope::Both, Key::NetworkFilter),
     (b"IPAddressDeny", Scope::Both, Key::NetworkFilter),
     (b"SocketBindAllow", Scope::Both, Key::NetworkFilter),
@@ -212,6 +227,9 @@ enum Entry {
     TooLong,
     Section,
     UnknownSection,
+    /// Starts with a bracket, but the name cannot be read. Which section follows is
+    /// not known; the one before is kept.
+    BrokenSection,
     Invalid,
     Setting {
         section: Section,
@@ -243,6 +261,7 @@ impl<'a> Entries<'a> {
         }
         let text = buffer.get(..line.len).unwrap_or_default();
         let entry = match statement(text) {
+            Statement::Section(_) if core::str::from_utf8(text).is_err() => Entry::BrokenSection,
             Statement::Section(name) => {
                 let name = name.of(text);
                 let main: &[u8] = match self.kind {
@@ -264,7 +283,8 @@ impl<'a> Entries<'a> {
                     Entry::Section
                 }
             }
-            Statement::BrokenSection | Statement::Other => Entry::Invalid,
+            Statement::BrokenSection => Entry::BrokenSection,
+            Statement::Other => Entry::Invalid,
             Statement::Setting { key, value } => Entry::Setting {
                 section: self.section,
                 key,
@@ -291,8 +311,11 @@ struct Setup {
     sulogin_force: bool,
     network_filter: bool,
     conditional: bool,
-    /// A part of the files was not evaluated.
+    /// A part of the files was not evaluated, or systemd may not apply it.
     incomplete: bool,
+    /// systemd may not apply the line that is being collected. It must not hide
+    /// anything that earlier lines do.
+    doubtful: bool,
     tracker: Tracker,
     /// Whether a list has lines that count. Indexed by `List`.
     filled: [bool; LISTS],
@@ -317,6 +340,7 @@ impl Setup {
             network_filter: false,
             conditional: false,
             incomplete: false,
+            doubtful: false,
             tracker: Tracker::new(),
             filled: [false; LISTS],
             emptied: [0; LISTS],
@@ -339,8 +363,11 @@ impl Setup {
     }
 
     /// Adds a line to a list, or empties the list. Returns whether this removes
-    /// earlier lines.
+    /// earlier lines. A doubtful line removes none.
     fn add(&mut self, list: List, is_empty: bool, position: u32) -> bool {
+        if is_empty && self.doubtful {
+            return false;
+        }
         let mut removes = false;
         if let Some(filled) = self.filled.get_mut(list as usize) {
             removes = is_empty && *filled;
@@ -435,9 +462,26 @@ fn split_credential(value: &[u8]) -> (&[u8], &[u8]) {
     (name, parts.next().unwrap_or_default())
 }
 
-/// Whether agetty or login read the credential and then ask for no password.
+/// Credentials that make agetty or login ask for no password.
+const LOGIN_CREDENTIALS: [&[u8]; 2] = [b"agetty.autologin", b"login.noauth"];
+
 fn skips_password(credential: &[u8]) -> bool {
-    credential == b"agetty.autologin" || credential == b"login.noauth"
+    LOGIN_CREDENTIALS.contains(&credential)
+}
+
+/// Whether `ImportCredential` can bring in one of these credentials: `NAME`, or
+/// `START*`, each with a new name or a new start of the name behind a colon.
+fn may_skip_password(value: &[u8]) -> bool {
+    let (source, renamed) = split_credential(value);
+    let start = source.strip_suffix(b"*");
+    let name = if renamed.is_empty() {
+        start.unwrap_or(source)
+    } else {
+        renamed
+    };
+    LOGIN_CREDENTIALS
+        .iter()
+        .any(|known| *known == name || (start.is_some() && known.starts_with(name)))
 }
 
 impl<F: FnMut(Finding)> Auditor<F> {
@@ -454,6 +498,8 @@ impl<F: FnMut(Finding)> Auditor<F> {
             }
             let mut carriage_return = false;
             let mut outside_section = false;
+            // Whether systemd may read the rest of the file in another way.
+            let mut doubtful = false;
             let mut entries = Entries::new(bytes, unit.kind);
             while let Some((line, entry)) = entries.next(buffer) {
                 position = position.saturating_add(1);
@@ -463,22 +509,32 @@ impl<F: FnMut(Finding)> Auditor<F> {
                     self.report_text(Severity::Medium, FindingKind::CarriageReturn);
                 }
                 if line.notes.nul {
-                    setup.incomplete = true;
                     self.report_text(Severity::High, FindingKind::NulByte);
                 }
-                if line.notes.unclear {
+                let divided = line.notes.split && !line.notes.nul && !doubtful;
+                if line.notes.unclear || divided {
                     self.report_text(Severity::Medium, FindingKind::LineUnclear);
                 }
+                doubtful |= line.notes.split;
+                setup.incomplete |= doubtful;
                 let Some(text) = buffer.get_mut(..line.len) else {
                     continue;
                 };
-                if !line.notes.too_long && core::str::from_utf8(text).is_err() {
+                let is_text = line.notes.too_long || core::str::from_utf8(text).is_ok();
+                if !is_text {
                     self.report_text(Severity::Medium, FindingKind::InvalidText);
                 }
                 match entry {
                     Entry::TooLong => {
+                        // It can be the start of a section.
+                        doubtful = true;
                         setup.incomplete = true;
                         self.report_text(Severity::High, FindingKind::LongLine);
+                    }
+                    Entry::BrokenSection => {
+                        doubtful = true;
+                        setup.incomplete = true;
+                        self.report_text(Severity::Medium, FindingKind::LineInvalid);
                     }
                     Entry::Section => {}
                     Entry::UnknownSection => {
@@ -515,6 +571,8 @@ impl<F: FnMut(Finding)> Auditor<F> {
                                     file,
                                     line: line.number,
                                 };
+                                setup.doubtful = doubtful || !is_text;
+                                setup.incomplete |= setup.doubtful;
                                 self.collect_setting(setup, key, value, place, position);
                             }
                         } else if Key::is_known(name) {
@@ -546,7 +604,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 match key {
                     Key::Exec(_) => valid = self.look_for_secrets(value, true, setup),
                     _ if list == List::Environment => {
-                        setup.sulogin_force &= !is_empty;
+                        setup.sulogin_force &= !is_empty || setup.doubtful;
                         valid = self.look_for_secrets(value, false, setup);
                     }
                     _ => {}
@@ -566,18 +624,20 @@ impl<F: FnMut(Finding)> Auditor<F> {
                     self.report_text(Severity::Medium, FindingKind::SecretLike);
                 }
             }
-            Key::HiddenCredential => {}
+            Key::HiddenCredential | Key::ImportCredential => {}
             Key::StandardInput => {
-                setup.input = if is_empty { None } else { read_input(value) };
-                if !is_empty && setup.input.is_none() {
-                    setup.input = Some(Origin::Unclear);
-                    valid = false;
+                let input = if is_empty { None } else { read_input(value) };
+                valid = is_empty || input.is_some();
+                let gives_access = matches!(setup.input, Some(Origin::Console | Origin::Network));
+                if !(setup.doubtful && gives_access) {
+                    setup.input = if valid { input } else { Some(Origin::Unclear) };
                 }
             }
             Key::InputData => setup.input_data = !is_empty,
             Key::WorkingDirectory => {
                 let path = value.strip_prefix(b"-").unwrap_or(value);
-                setup.writable_directory = is_writable_directory(path);
+                setup.writable_directory &= setup.doubtful;
+                setup.writable_directory |= is_writable_directory(path);
             }
             Key::Root => {
                 if !is_empty && *value != b"/"[..] {
@@ -589,7 +649,13 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 }
             }
             Key::OtherNetwork => setup.tracker.other_network = !is_empty,
+            Key::OtherIpc => setup.tracker.other_ipc = !is_empty,
             Key::OtherUsers => setup.tracker.other_users = !is_empty,
+            Key::Exception(severity) => {
+                if !is_empty && parse_bool(value) != Some(false) {
+                    self.report(severity, FindingKind::ExceptionNotJudged);
+                }
+            }
             Key::NetworkFilter => {
                 if !is_empty && !setup.network_filter {
                     setup.network_filter = true;
@@ -616,7 +682,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
             }
             Key::SocketMode => {
                 let open = read_mode(value);
-                setup.open_to_all = open.unwrap_or(true);
+                setup.open_to_all = setup.doubtful || open.unwrap_or(true);
                 valid = open.is_some();
             }
         }
@@ -639,7 +705,8 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 clear &= !found.unclear && !found.words.incomplete;
                 for word in (0..found.words.len()).filter_map(|index| found.words.get(index)) {
                     if let Some(force) = word.of(value).strip_prefix(b"SYSTEMD_SULOGIN_FORCE=") {
-                        setup.sulogin_force = parse_bool(force) != Some(false);
+                        setup.sulogin_force &= setup.doubtful;
+                        setup.sulogin_force |= parse_bool(force) != Some(false);
                     }
                 }
             }
@@ -716,6 +783,11 @@ impl<F: FnMut(Finding)> Auditor<F> {
             }
             Key::HiddenCredential => {
                 if skips_password(split_credential(value).0) {
+                    self.unclear();
+                }
+            }
+            Key::ImportCredential => {
+                if may_skip_password(value) {
                     self.unclear();
                 }
             }
@@ -818,11 +890,11 @@ impl<F: FnMut(Finding)> Auditor<F> {
     }
 
     fn summarize_service(&mut self, setup: &Setup, counts: &Counts, protections: &Protections) {
-        if counts.start > 1 && !setup.oneshot {
-            self.report_at(None, Severity::Medium, FindingKind::SeveralCommands);
-        }
         if setup.incomplete {
             return;
+        }
+        if counts.start > 1 && !setup.oneshot {
+            self.report_at(None, Severity::Medium, FindingKind::SeveralCommands);
         }
         if counts.start == 0 && counts.stop == 0 {
             self.report_at(None, Severity::Medium, FindingKind::NoCommand);
@@ -873,6 +945,23 @@ mod tests {
         assert!(Key::is_known(b"privatetmp"));
         assert!(Key::is_known(b"EXECSTART"));
         assert!(!Key::is_known(b"Restart"));
+    }
+
+    #[test]
+    fn imported_credentials() {
+        for value in [
+            "agetty.autologin",
+            "agetty.*",
+            "*",
+            "login.noauth*",
+            "a:login.noauth",
+            "a.*:agetty.",
+        ] {
+            assert!(may_skip_password(value.as_bytes()), "{value}");
+        }
+        for value in ["agetty", "agetty.x*", "agetty.*:a.", "agetty.autologin:a", "a:agetty."] {
+            assert!(!may_skip_password(value.as_bytes()), "{value}");
+        }
     }
 
     #[test]

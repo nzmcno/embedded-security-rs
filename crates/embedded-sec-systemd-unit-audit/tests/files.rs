@@ -85,7 +85,7 @@ fn unusual_lines() {
     );
     assert_eq!(
         service(&["[Service]\nExecStart=/usr/sbin/telnetd\0x\n"]),
-        ["high NUL 0:2", "high CLEAR-TEXT 0:2"]
+        ["high NUL 0:2", "medium LINE 0:2", "high CLEAR-TEXT 0:2"]
     );
     assert_eq!(
         service(&["[Service]\nExecStart=/usr/sbin/telnetd \\ \n"]),
@@ -94,6 +94,47 @@ fn unusual_lines() {
     assert_eq!(
         service(&["[Service]\nEnvironment=\"A=b\n"]),
         ["medium VALUE 0:2"]
+    );
+}
+
+#[test]
+fn text_behind_unusual_line_ends_is_not_hidden() {
+    for end in ["\r", "\0"] {
+        assert_eq!(
+            service(&[&format!("[Service]\n# a{end}ExecStart=/usr/sbin/telnetd\n")]),
+            ["medium LINE-UNCLEAR 0:2", "high CLEAR-TEXT 0:2"]
+        );
+    }
+    assert_eq!(
+        service(&["[Service]\n\u{feff}ExecStart=/usr/sbin/telnetd\n"]),
+        ["medium LINE-UNCLEAR 0:2", "high CLEAR-TEXT 0:2"]
+    );
+}
+
+/// What systemd may not apply must not hide what an earlier line does.
+#[test]
+fn doubtful_lines_remove_nothing() {
+    for (start, finding) in [
+        ("[Service]\n[X\n", "medium LINE 1:2"),
+        ("[Service]\n[Service] # a\n", "medium LINE 1:2"),
+        ("[Service]\n#\r\r#\nA=\rB=\n", "medium LINE-UNCLEAR 1:3"),
+    ] {
+        let drop_in = format!("{start}ExecStart=\n");
+        assert_eq!(
+            service(&[TELNET, &drop_in]),
+            [finding, "high CLEAR-TEXT 0:2"],
+            "{start:?}"
+        );
+    }
+    let console = "[Service]\nStandardInput=tty\nExecStart=/bin/sh\n";
+    assert_eq!(
+        service(&[console, "[Service]\n[X\nStandardInput=null\n"]),
+        ["medium LINE 1:2", "high CONSOLE-SHELL 0:3"]
+    );
+    // A later file is not concerned.
+    assert_eq!(
+        service(&[TELNET, "[Service]\n[X\n", "[Service]\nExecStart=\n"]),
+        ["medium LINE 1:2", "info RESET 2:2"]
     );
 }
 
@@ -107,6 +148,16 @@ fn text_that_is_not_utf_8() {
     assert!(kinds
         .iter()
         .any(|kind| matches!(kind, FindingKind::ClearText(_))));
+}
+
+#[test]
+fn section_that_is_not_utf_8_changes_nothing() {
+    let files: [&[u8]; 1] = [b"[Service]\n[X-\xFF]\nExecStart=/usr/sbin/telnetd\n"];
+    let unit = Unit::new(UnitKind::Service, &files, Activation::Started);
+    let (all, _) = visited(&unit, ImagePurpose::Release);
+    assert!(all
+        .iter()
+        .any(|finding| matches!(finding.kind, FindingKind::ClearText(_))));
 }
 
 #[test]

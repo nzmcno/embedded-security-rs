@@ -22,6 +22,7 @@ No hardware is needed. In a disposable virtual machine with systemd 263 and synt
 1. Lines: a blank behind a backslash, two backslashes at the end, an indented comment between joined lines, a line that is not UTF-8, blanks in front of a setting.
 2. Values: `Yes`, `y`, an empty value for `NoNewPrivileges`, `ListenFIFO=` after `ListenStream=80`, several lines of `RestrictAddressFamilies` and `SystemCallArchitectures`.
 3. `DynamicUser=yes` together with `ProtectSystem=no`.
+   Also: a single carriage return and a NUL byte behind a comment, a byte order mark in front of a later line, and what is applied after `[Service` and `[Service] # x`, in the unit and in a drop-in file.
 4. Commands: `ExecStart=/bin/a ; /bin/b`, a quote in the middle of a word, `!!`.
 5. Compare the order of files from `systemctl cat` with the description in the README.
 6. Measure the stack of `audit_unit` with nested `sh -c`.
@@ -43,4 +44,25 @@ Record the results in the specification.
 
 ## Static review
 
-By the author on 2026-12-23, reading only; see `../../../reports/agent-69.md`. An independent review is still needed.
+By the author on 2026-12-23, reading only; see `../../../reports/agent-69.md`.
+
+## Static review (independent)
+
+By reviewer-70 on 2026-12-23, reading only. Nothing was compiled or run. Details: `../../../reports/reviewer-70.md`.
+
+Checked: all source files, tests, example and fuzz target for compile errors, panics, endless loops and text of the files in the output; the reading rules against the manual pages of systemd 263 (systemd.syntax, unit, service, exec, socket, resource-control); `command.rs`, `program.rs` and `exec.rs` against `embedded-sec-init-service-audit`, without unintended differences.
+
+Corrected, with tests:
+
+- A setting behind a comment and a single carriage return or NUL byte was not seen.
+- After a broken section, an overlong line or unusual line ends, an empty value could hide a command, and protections were "on" that systemd may not apply. The same for protections on lines that are not UTF-8, and for a section name that is not UTF-8.
+- `IPCNamespacePath` makes `PrivateIPC` ineffective, which was not noticed.
+- Settings that lift protections gave no finding: now `SUA-EXCEPTION`.
+- `ImportCredential` can bring in the credentials that switch off a login: now `SUA-UNCLEAR`.
+- The README did not say that `RestrictNamespaces` has no effect on ARM, and named too few of the settings that are not evaluated.
+
+Open:
+
+- How systemd treats single carriage returns, NUL bytes, later byte order marks, broken sections and lines that are not UTF-8 is general knowledge of the reviewer, not from the manual. The crate reports these cases and is careful. Check them as described above.
+- `runuser`, `setpriv`, `unshare`, `nsenter`, `sudo` and `capsh` are not followed, here and in `init-service-audit`.
+- `JoinsNamespaceOf`, and `DeviceAllow` together with `DevicePolicy=auto`, are not judged.
