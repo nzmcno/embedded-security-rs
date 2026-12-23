@@ -457,7 +457,10 @@ reviewer contained a stray `rm -f /dev/null`; it ran without root rights and cha
 open here and in init-service-audit: `runuser`, `setpriv`, `unshare`, `nsenter`, `sudo` and `capsh`
 are not followed.
 
-Correction: the registry tool counts test functions in the working folder, so two earlier record
-commits could include unfinished edits of running agents (systemd-unit-audit was listed with 42 unit
-tests, main had 41). The coordinator now runs the tool on an export of main plus the paths of the
-commit.
+Correction: the registry tool counts test functions in the working folder. The commit that claimed
+lighttpd-config-audit therefore included unfinished edits of running agents and gave 7009 test
+functions in place of 7005. The coordinator now runs the tool on an export of main plus the paths of
+the commit.
+
+Maintenance of init-service-audit and systemd-unit-audit (agent-76, started 2026-12-23): follow
+programs that change user, rights or namespaces and then start another program.
