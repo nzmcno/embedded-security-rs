@@ -3622,6 +3622,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "smb-config-audit",
+      "package": "embedded-sec-smb-config-audit",
+      "priority": "P2",
+      "scope": "Audit of a Samba smb.conf or ksmbd.conf text from the owner's device: protocol versions, signing and encryption, guest access, writable shares, shares of system directories, interfaces that are served, password storage, commands that shares start",
+      "source": "wave-13 gap: crates found are SMB clients and bindings, none reads or judges smb.conf",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-78",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "swupdate-config-audit",
+      "package": "embedded-sec-swupdate-config-audit",
+      "priority": "P2",
+      "scope": "Audit of a SWUpdate swupdate.cfg and sw-description text from the owner's update setup: signature and encryption settings, hashes for each image, scripts, web server and update server access, hardware compatibility, version limits, fallback",
+      "source": "wave-13 gap: no crate found that reads or judges these files; companion to rauc-config-audit",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-79",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

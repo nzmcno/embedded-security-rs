@@ -493,3 +493,7 @@ function and for `sysrq_always_enabled`. It needs a keyboard or a serial console
 signals and a restart, but no shell and no files, unlike a kernel debugger, which stays High. Review
 73 recommends this; agent-74 preferred High for `sysrq_always_enabled`. `sysctl.kernel.sysrq=` among
 kernel arguments follows the same scale. The packages are aligned by agent-77.
+
+Wave 13 (claimed 2026-12-23): smb-config-audit (agent-78) and swupdate-config-audit (agent-79). A
+crates.io keyword search found SMB clients and bindings, but nothing that reads or judges `smb.conf`,
+`swupdate.cfg` or `sw-description`. Not claimed: sudoers, which few embedded devices ship.
