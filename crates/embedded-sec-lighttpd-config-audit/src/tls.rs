@@ -353,9 +353,11 @@ fn strict_transport(config: &Config<'_>, sockets: &Sockets, report: &mut dyn Rep
             if let Some((_, place)) = strict_header(config, option, holder) {
                 earlier = earlier.or(Some(place));
             } else if let (Some(own), Some(earlier)) = (own, earlier) {
+                // Also if every client is trusted as a proxy: one that lies about the
+                // scheme loses only its own header.
                 let is_plain = config
                     .chain(holder)
-                    .any(|(_, outer)| config.is_every_http(outer));
+                    .any(|(_, outer)| outer.is_every_http());
                 if !is_plain {
                     let kind = FindingKind::HstsLost;
                     let lost = finding(Severity::Medium, kind, option, own.place);
@@ -425,10 +427,9 @@ fn has_strict_header(config: &Config<'_>, sockets: &Sockets, socket: u8) -> bool
         strict_header(config, option, socket).is_some()
             || config.holders(option).any(|holder| {
                 let is_for_all = config.chain(holder).all(|(id, outer)| {
-                    let is_https = outer.is_https_only() && !outer.is_chained;
-                    (outer.is_socket() && sockets.opener(id) == socket)
-                        || outer.is_always_met()
-                        || (is_https && !config.trusts_everyone)
+                    let is_met = outer.is_https_only()
+                        || (outer.is_socket() && sockets.opener(id) == socket);
+                    (is_met && !outer.is_chained) || outer.is_always_met()
                 });
                 is_for_all && strict_header(config, option, holder).is_some()
             })

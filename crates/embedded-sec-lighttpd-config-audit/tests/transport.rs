@@ -42,15 +42,19 @@ fn a_block_with_the_same_address_is_one_socket() {
         list(&[BASE, text], &POLICY),
         ["low LTD-LISTEN-OUTSIDE 1:1", "info LTD-AUTH-NONE -"]
     );
-    let text = "$SERVER[\"socket\"] == \"[::]:443\" {\n}\n";
-    assert_eq!(
-        list(&[BASE, text], &POLICY),
-        [
-            "low LTD-LISTEN-OUTSIDE -",
-            "low LTD-LISTEN-OUTSIDE 1:1",
-            "info LTD-AUTH-NONE -"
-        ]
-    );
+    // Another address, and a port that cannot be read.
+    for address in ["[::]:443", ":443x"] {
+        let text = format!("$SERVER[\"socket\"] == \"{address}\" {{\n}}\n");
+        assert_eq!(
+            list(&[BASE, &text], &POLICY),
+            [
+                "low LTD-LISTEN-OUTSIDE -",
+                "low LTD-LISTEN-OUTSIDE 1:1",
+                "info LTD-AUTH-NONE -"
+            ],
+            "{address}"
+        );
+    }
     // The first block with an address opens the socket, with its own TLS setting.
     let second = |address: &str| {
         format!(
@@ -127,6 +131,9 @@ fn plain_http() {
         "url.redirect = (\"\" => \"https://a\")\n$HTTP[\"url\"] == \"/x\" {\nurl.redirect = ()\n}\n",
         // For the other socket.
         "$SERVER[\"socket\"] == \":443\" {\nurl.redirect = (\"\" => \"https://a\")\n}\n",
+        // Not for the host `a`.
+        "$HTTP[\"host\"] == \"a\" {\n} else $SERVER[\"socket\"] == \"*:80\" {\n\
+         url.redirect = (\"\" => \"https://a\")\n}\n",
     ] {
         let findings = list(&[BASE, &format!("{PLAIN}{redirect}")], &POLICY);
         assert!(
@@ -280,6 +287,10 @@ fn certificate_of_a_block() {
         &block("ssl.verifyclient.activate = 1\nssl.pemfile = \"/etc/ssl/b.pem\"\n"),
         &[outside],
     );
+    // lighttpd ignores this option since 1.4.68.
+    let old = block("ssl.use-sslv2 = \"disable\"\n");
+    check(&old, &["low LTD-OPTION-REMOVED 1:3", outside]);
+    check_with(&version(67), &old, &[outside, "medium LTD-TLS-CERT 1:3"]);
 }
 
 #[test]
@@ -323,6 +334,20 @@ fn strict_transport_security() {
     check(
         "$HTTP[\"url\"] =~ \"^/a/\" {\nsetenv.add-response-header += (\"X-A\" => \"1\")\n}\n",
         &[],
+    );
+    // In a second block for the address. After an `else`, it is not for the host `a`.
+    let second = |start: &str| {
+        format!(
+            "setenv.add-response-header := ()\n$SERVER[\"socket\"] == \"0.0.0.0:443\" {{\n}}\n\
+             {start}$SERVER[\"socket\"] == \"*:443\" {{\nsetenv.add-response-header = \
+             (\"Strict-Transport-Security\" => \"max-age=31536000\")\n}}\n"
+        )
+    };
+    let outside = "low LTD-LISTEN-OUTSIDE 1:2";
+    check(&second(""), &[outside]);
+    check(
+        &second("$HTTP[\"host\"] == \"a\" {\n} else "),
+        &[outside, "high LTD-HSTS-MISSING 0:8"],
     );
 }
 

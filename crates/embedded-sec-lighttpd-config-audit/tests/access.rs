@@ -283,16 +283,11 @@ fn forwarded_schemes() {
     let headers = "setenv.add-response-header := ()\n$HTTP[\"scheme\"] == \"https\" {\n\
                    setenv.set-response-header = \
                    (\"Strict-Transport-Security\" => \"max-age=31536000\")\n}\n";
+    // Whoever lies about the scheme misses the header, but nobody else does.
     check(&format!("{}{headers}", trust("192.168.1.5")), &[]);
-    check(
-        &format!("{}{headers}", trust("all")),
-        &["high LTD-HSTS-MISSING 0:8", forward],
-    );
+    check(&format!("{}{headers}", trust("all")), &[forward]);
     let lost = "$HTTP[\"scheme\"] == \"http\" {\n\
                 setenv.add-response-header = (\"X-A\" => \"1\")\n}\n";
     check(&format!("{}{lost}", trust("192.168.1.5")), &[]);
-    check(
-        &format!("{}{lost}", trust("all")),
-        &["medium LTD-HSTS-LOST 1:4", forward],
-    );
+    check(&format!("{}{lost}", trust("all")), &[forward]);
 }

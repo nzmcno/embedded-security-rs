@@ -705,3 +705,8 @@ agent-90 found that the claim of wpa-supplicant-config-audit was a mistake of th
 access point only. No package was written. The capability is now EXTEND with the specification of agent-90, and agent-92
 extends the existing package. One proposal is left out: a finding for every passphrase in the file would also be given for
 each correct configuration.
+
+reviewer-84 finished the narrow review of the changes in lighttpd-config-audit (agent-85): no compile error found, six wrong
+behaviours fixed, three of them dangers that gave no finding (above all a WebDAV share and programs on different hosts that
+serve one directory), and five wrong expected results in tests. The coordinator read the whole change and compared it with the
+functions it uses. Nobody has reviewed these corrections themselves. Nothing was compiled or run.

@@ -28,7 +28,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6o | Wave 15 gap (agent 81): time-sync-config-audit | PUSHED_UNVERIFIED, review 82 done |
 | 6p | Wave 16 gaps (agents 82–83): dbus-policy-audit (review 85 running), udev-rules-audit (review 86 running) | PUSHED_UNVERIFIED |
 | 6q | More kernel arguments in uboot-env-audit, device-tree-audit and kernel-config-audit (agent 84) | PUSHED_UNVERIFIED, review 83 done |
-| 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | PUSHED_UNVERIFIED, review 84 running |
+| 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | PUSHED_UNVERIFIED, review 84 done |
 | 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | IN PROGRESS |
 | 6s | Wave 17 gaps (agents 87–88): sudoers-audit, pam-config-audit | IN PROGRESS |
 | 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: agent 92 extends hostapd-config-audit), ipsec-config-audit | IN PROGRESS |

@@ -149,6 +149,19 @@ fn webdav() {
             "info LTD-CGI 1:4",
         ],
     );
+    // The end of a file name, although it begins with `/`. The other one is no file.
+    check(
+        &share("cgi.assign = (\"/run.cgi\" => \"\")\n"),
+        &[
+            "high LTD-WEBDAV-WRITE 1:3",
+            "high LTD-UPLOAD-RUNS 1:3",
+            "info LTD-CGI 1:4",
+        ],
+    );
+    check(
+        &share("cgi.assign = (\"/cgi-bin/\" => \"\")\n"),
+        &["high LTD-WEBDAV-WRITE 1:3", "info LTD-CGI 1:4"],
+    );
     // The list outside holds inside, too.
     check(
         &format!("{}cgi.assign = (\".pl\" => \"/usr/bin/perl\")\n", share("")),
@@ -200,14 +213,49 @@ fn programs_in_other_conditions() {
     check_programs(dav, "$HTTP[\"url\"] =~ \"^/cgi-bin/\"", None);
     check_programs(dav, "else", None);
     check_programs("$HTTP[\"url\"] =~ \"^/dav/\"", "else", None);
-    // Another host name, but the port makes no difference.
+    // Another host name can serve the same directory.
     let host = "$HTTP[\"host\"] == \"a\"";
-    check_programs(host, "$HTTP[\"host\"] == \"b\"", None);
-    check_programs(host, "else", None);
-    check_programs(host, "$HTTP[\"host\"] == \"a:8080\"", Some("medium"));
+    for programs in ["$HTTP[\"host\"] == \"b\"", "else", "$HTTP[\"host\"] == \"a:8080\""] {
+        check_programs(host, programs, Some("medium"));
+    }
     // The file can be run with another method than the one that wrote it.
     let put = "$HTTP[\"request-method\"] == \"PUT\"";
     check_programs(put, "else", Some("medium"));
+}
+
+/// A share for the host `a` in `/srv/a`, and programs for another host.
+#[test]
+fn a_share_with_a_directory_of_its_own() {
+    let root = "server.document-root = \"/srv/b\"\n";
+    let alias = "server.modules += (\"mod_alias\")\nalias.url = (\"/x\" => \"/srv/x\")\n";
+    let path = "$HTTP[\"url\"] =~ \"^/x/\" {\nserver.document-root = \"/srv/x\"\n}\n";
+    let write = "high LTD-WEBDAV-WRITE 1:4";
+    let runs = "medium LTD-UPLOAD-RUNS 1:4";
+    let cgi = "info LTD-CGI 1:7";
+    for (programs, more, is_apart) in [
+        ("$HTTP[\"host\"] == \"b\"", root.to_string(), true),
+        ("else", root.to_string(), true),
+        // The same host.
+        ("$HTTP[\"host\"] == \"a:8080\"", root.to_string(), false),
+        // One directory is a part of the other.
+        ("else", root.replace("/srv/b", "/srv/"), false),
+        ("else", root.replace("/srv/b", "/srv/a/b"), false),
+        // Both hosts can get files from somewhere else.
+        ("else", format!("{root}{alias}"), false),
+        ("else", format!("{root}{path}"), false),
+    ] {
+        let text = format!(
+            "server.modules += (\"mod_webdav\", \"mod_cgi\")\n\
+             $HTTP[\"host\"] == \"a\" {{\nserver.document-root = \"/srv/a\"\n\
+             webdav.activate = \"enable\"\n}}\n\
+             {programs} {{\ncgi.assign = (\".pl\" => \"/usr/bin/perl\")\n}}\n{more}"
+        );
+        if is_apart {
+            check(&text, &[write, cgi]);
+        } else {
+            check(&text, &[write, runs, cgi]);
+        }
+    }
 }
 
 #[test]
@@ -220,13 +268,26 @@ fn programs_on_other_sockets() {
              cgi.assign = (\".pl\" => \"/usr/bin/perl\")\n}}\n"
         )
     };
+    // Both sockets can serve the same directory.
+    let other = text("198.51.100.1:443");
     check(
-        &text("198.51.100.1:443"),
+        &other,
         &[
             "low LTD-LISTEN-OUTSIDE 1:2",
             "low LTD-LISTEN-OUTSIDE 1:5",
             "high LTD-WEBDAV-WRITE 1:3",
+            "medium LTD-UPLOAD-RUNS 1:3",
             "info LTD-CGI 1:6",
+        ],
+    );
+    let own = other.replace("webdav.", "server.document-root = \"/srv/a\"\nwebdav.");
+    check(
+        &format!("{own}server.document-root = \"/srv/b\"\n"),
+        &[
+            "low LTD-LISTEN-OUTSIDE 1:2",
+            "low LTD-LISTEN-OUTSIDE 1:6",
+            "high LTD-WEBDAV-WRITE 1:4",
+            "info LTD-CGI 1:7",
         ],
     );
     // The same address, written in another way.
@@ -275,6 +336,46 @@ fn a_rule_in_a_second_block_for_the_address() {
             attempts,
             "medium LTD-STATUS-OPEN 1:3",
         ],
+    );
+    // After an `else`, the second block is not used for the host `b`.
+    let second = "$SERVER[\"socket\"] == \"[]:443\"";
+    let chained = format!("$HTTP[\"host\"] == \"b\" {{\n}} else {second}");
+    check(
+        &text("[]:443").replace(second, &chained),
+        &[
+            first,
+            "low LTD-AUTH-CONDITIONAL 1:8",
+            "info LTD-AUTH-ATTEMPTS 1:8",
+            "medium LTD-STATUS-OPEN 1:3",
+        ],
+    );
+}
+
+/// The file can be run with a request that does not meet the condition with the empty
+/// list.
+#[test]
+fn programs_that_are_switched_off_for_some_requests() {
+    let text = |condition: &str, root: &str| {
+        format!(
+            "server.modules += (\"mod_webdav\", \"mod_cgi\")\n\
+             cgi.assign = (\".pl\" => \"/usr/bin/perl\")\n\
+             {condition} {{\nwebdav.activate = \"enable\"\ncgi.assign = ()\n{root}}}\n"
+        )
+    };
+    let cgi = "info LTD-CGI 1:2";
+    let host = "$HTTP[\"host\"] == \"a\"";
+    check(
+        &text(host, ""),
+        &["high LTD-WEBDAV-WRITE 1:4", "medium LTD-UPLOAD-RUNS 1:4", cgi],
+    );
+    // Others do not get these files.
+    check(
+        &text(host, "server.document-root = \"/srv/a\"\n"),
+        &["high LTD-WEBDAV-WRITE 1:4", cgi],
+    );
+    check(
+        &text("$HTTP[\"host\"] == \"b\" {\n} else $HTTP[\"url\"] =~ \"^/dav\"", ""),
+        &["high LTD-WEBDAV-WRITE 1:5", "medium LTD-UPLOAD-RUNS 1:5", cgi],
     );
 }
 

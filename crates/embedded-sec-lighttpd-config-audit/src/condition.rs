@@ -119,10 +119,10 @@ impl<'a> Context<'a> {
         self.field == Field::Socket && self.operator == Operator::Equal
     }
 
-    /// Whether the condition looks at the address of a file. Two requests for the same
-    /// file can differ in everything else, such as the method or the scheme.
-    pub(crate) const fn is_about_address(&self) -> bool {
-        matches!(self.field, Field::Url | Field::Host | Field::Socket)
+    /// Whether two requests for the same path give the same answer. They can differ in
+    /// everything else, such as the host name, the method or the scheme.
+    pub(crate) fn is_about_path(&self) -> bool {
+        self.field == Field::Url && !self.is_chained
     }
 
     /// Whether the two conditions are for different paths or host names for certain:

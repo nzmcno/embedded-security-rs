@@ -78,8 +78,10 @@ impl<'c, 'a> Guard<'c, 'a> {
         self.config.chain(context).all(|(id, outer)| {
             outer.covers(service.start, service.is_exact)
                 || self.config.chain(service.context).any(|(own, inner)| {
-                    // The conditions of two blocks for one address are met together.
+                    // The conditions of two blocks for one address are met together,
+                    // unless an `else` stands before the other block.
                     let is_same_socket = outer.is_socket()
+                        && !outer.is_chained
                         && inner.is_socket()
                         && self.sockets.opener(own) == self.sockets.opener(id);
                     own == id || is_same_socket
@@ -93,16 +95,27 @@ impl<'c, 'a> Guard<'c, 'a> {
         !start.starts_with(service.start) && !service.start.starts_with(start)
     }
 
-    /// Whether the condition is for another path, host name or socket than the service.
-    /// `false` if in doubt.
-    pub(crate) fn is_elsewhere(&self, context: u8, service: &Service<'_>) -> bool {
-        let config = self.config;
-        self.is_apart(context, service)
-            || self.sockets.are_apart(config, context, service.context)
-            || config.chain(context).any(|(_, outer)| {
-                config
-                    .chain(service.context)
-                    .any(|(_, own)| outer.is_apart_from(own))
+    /// Whether the condition is for other paths than the service. `false` if in doubt.
+    pub(crate) fn has_other_paths(&self, context: u8, service: &Service<'_>) -> bool {
+        self.is_apart(context, service) || self.excludes(context, service.context, Field::Url)
+    }
+
+    /// Whether two conditions are for different host names or sockets. `false` if in
+    /// doubt. Both can still serve the same files.
+    pub(crate) fn is_other_site(&self, first: u8, second: u8) -> bool {
+        self.sockets.are_apart(self.config, first, second)
+            || self.excludes(first, second, Field::Host)
+    }
+
+    /// Whether no request meets both conditions, because of what they say about `field`.
+    fn excludes(&self, first: u8, second: u8, field: Field) -> bool {
+        self.config
+            .chain(first)
+            .filter(|(_, outer)| outer.field == field)
+            .any(|(_, outer)| {
+                self.config
+                    .chain(second)
+                    .any(|(_, other)| outer.is_apart_from(other))
             })
     }
 

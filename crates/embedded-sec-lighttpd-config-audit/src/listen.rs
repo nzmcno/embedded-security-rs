@@ -91,8 +91,9 @@ fn is_unix(raw: &[u8]) -> bool {
     matches!(raw.first(), Some(b'/' | b'\\'))
 }
 
-/// Splits `host:port`. The port is `None` if it is missing or malformed.
-fn split(raw: &[u8], any: IpAddr) -> (Host, Option<u64>) {
+/// Splits `host:port`. Without a port, it is the main one. The port is `None` if it is
+/// malformed.
+fn split(raw: &[u8], any: IpAddr, main_port: Option<u64>) -> (Host, Option<u64>) {
     if is_unix(raw) {
         return (Host::Local, None);
     }
@@ -104,7 +105,7 @@ fn split(raw: &[u8], any: IpAddr) -> (Host, Option<u64>) {
             let port = port.get(1..).unwrap_or_default();
             (Host::new(host, any), text::number(port))
         }
-        _ => (Host::new(raw, any), None),
+        _ => (Host::new(raw, any), main_port),
     }
 }
 
@@ -141,13 +142,9 @@ impl Sockets {
             Answer::Is(value, _) => Host::new(value.raw(), any(GLOBAL)),
             Answer::Unclear(_) => Host::Unclear,
         };
-        // A block without a port has the main one.
-        let address = |id, context: &Context<'_>| {
-            let (host, port) = match context.value {
-                Some(value) => split(value.raw(), any(id)),
-                None => (Host::Unclear, None),
-            };
-            (host, port.or(main_port))
+        let address = |id, context: &Context<'_>| match context.value {
+            Some(value) => split(value.raw(), any(id), main_port),
+            None => (Host::Unclear, None),
         };
         let is_known = |(host, port): (Host, Option<u64>)| {
             matches!(host, Host::Address(_)) && port.is_some()
@@ -281,7 +278,7 @@ fn redirects(config: &Config<'_>, openers: &Openers, socket: u8) -> bool {
         let is_met = |(id, outer): (u8, &Context<'_>)| {
             config.is_every_http(outer)
                 || outer.is_always_met()
-                || (outer.is_socket() && openers.of(id) == socket)
+                || (outer.is_socket() && !outer.is_chained && openers.of(id) == socket)
         };
         if is_elsewhere(config, openers, holder, socket) {
             continue;
@@ -408,25 +405,28 @@ mod tests {
         let any = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
         let any6 = IpAddr::V6(Ipv6Addr::UNSPECIFIED);
         let v4 = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1));
+        let main = Some(8080);
         for (raw, host, port) in [
             (":443", Host::Address(any), Some(443)),
             ("*:443", Host::Address(any), Some(443)),
-            ("", Host::Address(any), None),
+            ("", Host::Address(any), main),
             ("0.0.0.0:80", Host::Address(any), Some(80)),
             ("192.0.2.1:80", Host::Address(v4), Some(80)),
-            ("192.0.2.1", Host::Address(v4), None),
+            ("192.0.2.1", Host::Address(v4), main),
             ("[::]:443", Host::Address(any6), Some(443)),
             ("[]:443", Host::Address(any6), Some(443)),
-            ("[::]", Host::Address(any6), None),
+            ("[::]", Host::Address(any6), main),
             ("localhost:80", Host::Local, Some(80)),
             ("/run/web.sock", Host::Local, None),
             ("printer:80", Host::Unclear, Some(80)),
+            // Not the main port.
             ("192.0.2.1:x", Host::Address(v4), None),
+            (":443x", Host::Address(any), None),
         ] {
-            assert!(split(raw.as_bytes(), any) == (host, port), "{raw}");
+            assert!(split(raw.as_bytes(), any, main) == (host, port), "{raw}");
         }
         // With `server.use-ipv6`.
-        assert!(split(b":443", any6) == (Host::Address(any6), Some(443)));
-        assert!(split(b"*:443", any6) == (Host::Address(any), Some(443)));
+        assert!(split(b":443", any6, main) == (Host::Address(any6), Some(443)));
+        assert!(split(b"*:443", any6, main) == (Host::Address(any), Some(443)));
     }
 }

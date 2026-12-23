@@ -147,8 +147,9 @@ struct Runner {
 
 /// Searches a list of programs that counts for files in a WebDAV share.
 ///
-/// Writing a file and running it are two requests. They have the path, the host and the
-/// socket in common, but the method, the scheme or the client can differ.
+/// Writing a file and running it are two requests. They have the path in common, but the
+/// method, the scheme or the client can differ. The host name and the socket can differ,
+/// too, unless the share has a directory of its own.
 fn runner(
     config: &Config<'_>,
     guard: &Guard<'_, '_>,
@@ -156,16 +157,27 @@ fn runner(
     share: &Service<'_>,
 ) -> Option<Runner> {
     let mut result: Option<Runner> = None;
+    let root = own_root(config, guard, share.context);
+    // `mod_cgi` compares the end of a file name, so `/run.cgi` can be an uploaded file.
+    // For the others, this is the start of a URL, whatever the name of the file.
+    let is_path = |key: Str<'_>| {
+        if option == Opt::CgiAssign {
+            key.raw().ends_with(b"/")
+        } else {
+            key.raw().starts_with(b"/")
+        }
+    };
     // The last condition that is met decides.
     for holder in config.holders(option) {
-        if guard.is_elsewhere(holder, share) {
+        if guard.has_other_paths(holder, share)
+            || root.is_some_and(|root| guard.is_other_site(holder, root))
+        {
             continue;
         }
         let is_certain = guard.covers(holder, share);
         let program = config
             .entries(option, holder)
-            // A path does not depend on the name of the file.
-            .find(|(entry, _)| !entry.key().is_some_and(|key| key.raw().starts_with(b"/")));
+            .find(|(entry, _)| !entry.key().is_some_and(is_path));
         if let Some((_, place)) = program {
             if is_certain || result.is_none() {
                 result = Some(Runner { is_certain, place });
@@ -173,8 +185,11 @@ fn runner(
         } else if is_certain {
             // Programs from before are switched off, if this holds for both requests.
             let is_off = config.is_readable(option, holder)
-                && config.chain(holder).all(|(_, outer)| {
-                    outer.is_about_address() || outer.is_always_met()
+                && config.chain(holder).all(|(id, outer)| {
+                    outer.is_about_path()
+                        || outer.is_always_met()
+                        // Requests that do not meet it have another directory.
+                        || root.is_some_and(|root| config.chain(root).any(|(own, _)| own == id))
                 });
             result = result.filter(|_| !is_off).map(|runner| Runner {
                 is_certain: false,
@@ -183,6 +198,50 @@ fn runner(
         }
     }
     result
+}
+
+/// The condition that gives a share a `server.document-root` which no other host name or
+/// socket serves. `None` if there is none, or in doubt.
+fn own_root(config: &Config<'_>, guard: &Guard<'_, '_>, share: u8) -> Option<u8> {
+    // These take files from other directories.
+    let has_other_ways = [
+        Module::Alias,
+        Module::Evhost,
+        Module::SimpleVhost,
+        Module::Userdir,
+        Module::Vhostdb,
+    ]
+    .into_iter()
+    .any(|module| config.may_be_loaded(module) && config.module_use(module).is_some());
+    if has_other_ways || config.is_incomplete {
+        return None;
+    }
+
+    let option = Opt::DocumentRoot;
+    let mut parts = config.parts(option, share);
+    let own = parts.next()?;
+    if parts.next().is_some() {
+        return None;
+    }
+    let directory = plain_directory(own.value)?;
+    let is_alone = config
+        .settings_of(option)
+        .filter(|other| other.context != own.context)
+        .all(|other| {
+            (other.context == GLOBAL || guard.is_other_site(other.context, own.context))
+                && plain_directory(other.value).is_some_and(|other| {
+                    !is_below(other, directory) && !is_below(directory, other)
+                })
+        });
+    is_alone.then_some(own.context)
+}
+
+/// A full path without variables and `..`.
+fn plain_directory(value: Value<'_>) -> Option<&[u8]> {
+    value
+        .text()
+        .map(Str::raw)
+        .filter(|path| path.starts_with(b"/") && !leaves_upwards(path))
 }
 
 fn listings(config: &Config<'_>, guard: &Guard<'_, '_>, report: &mut dyn Report) {

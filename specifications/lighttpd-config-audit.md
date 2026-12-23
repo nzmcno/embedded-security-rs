@@ -59,8 +59,8 @@ No code and no text was copied.
   2026-07-08: `configfile.c`, `configparser.y`, `configfile-glue.c`, `network.c`,
   `server.c`, `plugin.c`, `gw_backend.c` and the modules. Single files of 1.4.45,
   1.4.49, 1.4.50, 1.4.54, 1.4.55, 1.4.56, 1.4.59, 1.4.63, 1.4.64, 1.4.65, 1.4.67,
-  1.4.68, 1.4.69, 1.4.70, 1.4.77 and 1.4.84 for comparison, and `mod_extforward.c`
-  of 1.4.45 and 1.4.46.
+  1.4.68, 1.4.69, 1.4.70, 1.4.77 and 1.4.84 for comparison, `mod_extforward.c`
+  of 1.4.45 and 1.4.46, and `network.c` of 1.4.46.
 - **[NEWS]** the `NEWS` file of that tag, and the announcement of
   [1.4.68](https://www.lighttpd.net/2023/1/3/1.4.68/).
 - **[WIKI]** <https://redmine.lighttpd.net/projects/lighttpd/wiki>, read on
@@ -122,9 +122,11 @@ protections count although lighttpd may not read it.
 | Order | `mod_auth`, `mod_access`, `mod_redirect`, `mod_status`, `mod_proxy`, `mod_fastcgi`, `mod_scgi` answer in the order of `server.modules`. One that comes before `mod_auth` is not covered by it if it answers by URL | [SRC], [CONF] |
 | Sockets | default is all IPv4 addresses, port 80. `$SERVER["socket"] == "…"` opens **another** socket, the first one stays | [SRC], [WIKI] |
 | TLS | `ssl.engine` of the global part holds for sockets since 1.4.65. Up to 1.4.69, such a socket speaks TLS but its handshakes fail, by reading the source | [NEWS], [WIKI], [SRC] |
-| Same address twice | the first block opens the socket and sets TLS, before `server.bind`. The conditions of both blocks are met. 1.4.45 compared the strings only | [SRC] `network.c` |
-| Certificate of a block | a socket block with TLS that has other `ssl.*` options than `ssl.engine` needs its own `ssl.pemfile`. Otherwise lighttpd does not start (1.4.50 to 1.4.85, seven releases read) | [SRC] `mod_openssl.c` |
+| Same address twice | the first block opens the socket and sets TLS, before `server.bind`. The conditions of both blocks are met, unless one follows an `else`. 1.4.45 compared the strings only | [SRC] `network.c` |
+| Certificate of a block | a socket block with TLS that has other `ssl.*` options than `ssl.engine` needs its own `ssl.pemfile`. Otherwise lighttpd does not start (1.4.50 to 1.4.85, eight releases read). `ssl.use-sslv2` and `ssl.use-sslv3` count up to 1.4.67 | [SRC] `mod_openssl.c` |
 | Forwarded scheme | a trusted proxy can set it: `X-Forwarded-Proto` next to a header with addresses, `proto` in `Forwarded`, and TLS in version 2 of the PROXY protocol. If `extforward.forwarder` trusts everybody, the client chooses it | [SRC] `mod_extforward.c` |
+| `cgi.assign` | the key is the end of the path of a file on the device, also if it begins with `/`. In `fastcgi.server` and `scgi.server`, such a key is the start of a URL | [SRC] `mod_cgi.c`, `gw_backend.c` |
+| Host names and sockets | all serve the same `server.document-root` unless a condition sets another one | [SRC], [WIKI] |
 | Lowest TLS version | up to 1.4.55 whatever the TLS library allows; 1.4.56: TLS 1.2; 1.4.77: TLS 1.3 | [WIKI], [SRC] |
 | Ciphers | `CipherString` in `ssl.openssl.ssl-conf-cmd` gets an addition that takes out ciphers without encryption, without a certificate and for export. `ssl.cipher-list` goes to the TLS library as it stands | [SRC] `mod_openssl.c` |
 | Removed | in 1.4.64: `mod_authn_mysql`, `mod_cml`, `mod_flv_streaming`, `mod_geoip`, `mod_mysql_vhost`, `mod_trigger_b4_dl`; in 1.4.68: `mod_evasive`, `mod_secdownload`, `mod_uploadprogress`, `mod_usertrack`, `ssl.use-sslv2`, `ssl.use-sslv3`, `ssl.honor-cipher-order`, `ssl.dh-file`, `ssl.ec-curve`, `ssl.empty-fragments` | [SRC], [NEWS] |
@@ -248,6 +250,6 @@ status.status-url = "/server-status"
 
 ## Validation status
 
-NOT_RUN. The status `STATIC_REVIEWED` is for the package as reviewer-79 left it. The
-changes for the open points of that review were written later and have not been
-reviewed independently.
+NOT_RUN. reviewer-79 reviewed the package by reading. The changes for the open points
+of that review were written later. reviewer-84 reviewed those changes by reading and
+corrected them; nobody else has read these corrections.

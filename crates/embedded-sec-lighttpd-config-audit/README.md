@@ -202,9 +202,9 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 - Every list and switch is judged where it stands, with what it takes over from outside. One protected condition never makes another one count as protected.
 - A service counts as guarded only if the guard surely holds for its whole path: its own condition, `==`, `=^`, `^/path`, `^/path($|/)`, or a rule outside of all conditions, and if no later condition that could apply replaces it.
 - `$HTTP["remoteip"]` counts as a limit for networks from /8 on (IPv6: /32, private ones /7), and not if every client may name its address.
-- If `extforward.forwarder` trusts every client, the client can choose the scheme, too. No condition on `$HTTP["scheme"]` counts then: not for a redirect, not for Strict-Transport-Security, not for passwords.
-- Two socket blocks for one address are one socket. The first one decides whether it uses TLS. The other options of both count.
-- Programs matter for a WebDAV share unless their condition is surely for another path, another host name or another socket. A condition on the scheme, the method, a header or the client does not separate them, since a file can be written with one request and run with another.
+- If `extforward.forwarder` trusts every client, the client can choose the scheme, too. No condition on `$HTTP["scheme"]` counts for a redirect or for passwords then. It still counts for Strict-Transport-Security, since a client that lies about the scheme loses only its own header.
+- Two socket blocks for one address are one socket. The first one decides whether it uses TLS. The other options of both count, but those of a block after an `else` do not count as a protection.
+- Programs matter for a WebDAV share unless their condition is surely for another path. A condition on the scheme, the method, a header or the client does not separate them, since a file can be written with one request and run with another. Another host name or socket separates them only if the share has a `server.document-root` of its own: a full path that no other host or socket has, neither a part of another one nor around it, and no `alias.url`, `userdir.*`, `evhost.*`, `simple-vhost.*` or `vhostdb.*` in the texts.
 - Variables, joined strings and all other regular expressions are not evaluated.
 
 ## Limitations
@@ -217,7 +217,11 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 - Whether two different conditions mean the same is not recognised. Letter case of paths is compared as written; on a file system that ignores it, use `server.force-lowercase-filenames`.
 - Only the last value of a repeated option is judged together with others.
 - `include` patterns with `[` or `{` are not followed. A name that begins with `./` or `../` depends on the directory lighttpd was started in and gives `LTD-INCLUDE`.
-- `LTD-UPLOAD-RUNS` compares paths, host names and sockets, not directories. If the share and the programs reach one directory by different paths or hosts, for example with `alias.url`, nothing is reported. If the condition of the programs is in doubt, the finding can be one too many.
+- `LTD-UPLOAD-RUNS` compares the paths of URLs. If the share and the programs reach one directory by different paths, for example with `alias.url`, or by a link in the file system, nothing is reported. If the condition of the programs is in doubt, the finding can be one too many, for example for host names whose directories the texts do not show.
+- `fastcgi.server` and `scgi.server` with a key such as `"/app"` are not compared with the path of a WebDAV share. If the backend runs files by their path, look at this yourself.
+- If every client is trusted as a proxy, `LTD-HTTP-PLAIN` also appears where all honest clients are led to HTTPS. Repair `LTD-FORWARD-ALL` first.
+- A socket block after the `else` of another socket block always counts as not surely met, which can give a finding too many.
+- `server.use-ipv6` with a value that cannot be read counts as off when two addresses are compared. `LTD-VALUE-VARIABLE` or `LTD-VALUE-MALFORMED` appears then.
 - `LTD-DIR-LISTING` is Low in a condition that fits most requests but is not surely met by all, such as `!=` with one path.
 - `extforward.headers = ()` in a condition can switch the forwarded scheme off there. This is not followed, so conditions on the scheme are trusted less than they could be.
 - `LTD-TLS-CERT` in a socket block sees the judged options only, not for example `ssl.ca-file`, and not the second of two blocks for one address.
