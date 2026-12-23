@@ -73,7 +73,7 @@ SpdxTagValue::new(&inventory, header).write_to(&mut sink)?;
 | Serial number | UUID in 8-4-4-4-12 form, without `urn:uuid:` |
 | Namespace | URI with a scheme, RFC 3986 characters, no `#` |
 | SPDX single-line text | No line terminator, control character, `<text>` or `</text>` |
-| SPDX multi-line text | Written between `<text>` and `</text>`; an embedded `</text>` is an error because the format has no escape for it |
+| SPDX multi-line text | Written between `<text>` and `</text>`; an embedded `<text>` or `</text>` is an error because the format has no escape for them |
 
 An `Error` says what is wrong and which component, dependency, creator, tool or license it is
 in. If its kind is `ErrorKind::Write`, your sink failed and may hold part of the document.
@@ -107,6 +107,9 @@ with the square of the number of components. For a very large inventory, use a h
 - The SPDX project's Python reader (`spdx-tools`) trims spaces around values and gives words
   such as `NOASSERTION` a special meaning in every field. A component with such a name is
   written, but that reader may refuse the document.
+- SPDX gives a person or organization an optional `(email)` at the end. A supplier or creator
+  name that ends in parentheses, such as `Example Corp (Germany)`, is written unchanged, and a
+  reader takes the part in parentheses as the email address.
 - Unicode look-alikes and bidirectional controls in names are written unchanged. Sanitise
   them before you show an SBOM on a terminal.
 - No SPDX files, snippets, annotations or external documents. No CycloneDX services,

@@ -24,7 +24,7 @@ pub(crate) fn single_line(value: &str, field: Field) -> Result<(), ErrorKind> {
         }
     }
     // A leading `<text>` would make a reader swallow the lines that follow.
-    if contains_ignore_ascii_case(value, "<text>") || contains_ignore_ascii_case(value, "</text>") {
+    if has_text_delimiter(value) {
         return Err(ErrorKind::TextDelimiter(field));
     }
     Ok(())
@@ -39,11 +39,16 @@ pub(crate) fn delimited_text(value: &str, field: Field) -> Result<(), ErrorKind>
     {
         return Err(ErrorKind::ControlCharacter(field));
     }
-    // SPDX defines no escape for the closing delimiter.
-    if contains_ignore_ascii_case(value, "</text>") {
+    // SPDX defines no escape for the closing delimiter. The SPDX Java reader
+    // refuses the whole document if a later line of the text has a `<text>`.
+    if has_text_delimiter(value) {
         return Err(ErrorKind::TextDelimiter(field));
     }
     Ok(())
+}
+
+fn has_text_delimiter(value: &str) -> bool {
+    contains_ignore_ascii_case(value, "<text>") || contains_ignore_ascii_case(value, "</text>")
 }
 
 /// `needle` must not be empty.
@@ -251,10 +256,11 @@ mod tests {
     }
 
     #[test]
-    fn delimited_text_allows_lines_but_not_the_closing_delimiter() {
+    fn delimited_text_allows_lines_but_not_delimiters() {
         let field = Field::Description;
-        assert_eq!(delimited_text("a\n\tb\r\nPackageName: c <text>", field), Ok(()));
+        assert_eq!(delimited_text("a\n\tb\r\nPackageName: c", field), Ok(()));
         assert_eq!(delimited_text("a</text", field), Ok(()));
+        assert_eq!(delimited_text("a\nb <text>", field), Err(ErrorKind::TextDelimiter(field)));
         assert_eq!(delimited_text("a</text>b", field), Err(ErrorKind::TextDelimiter(field)));
         assert_eq!(delimited_text("a</TEXT>b", field), Err(ErrorKind::TextDelimiter(field)));
         assert_eq!(delimited_text("a\0b", field), Err(ErrorKind::ControlCharacter(field)));

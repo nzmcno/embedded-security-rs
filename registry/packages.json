@@ -1024,7 +1024,13 @@
       "validation": "NOT_RUN",
       "commit": "0fbf4f207a851e5c219811bead6e1a1f7a5c469718f5cb98f5f4f1a171e1575c",
       "files": 29,
-      "tests": "25 unit, 23 integration (exact minimal and full output in both formats, hostile strings, sink failing at every byte), 5 proptest properties, 1 fuzz target"
+      "tests": "25 unit, 23 integration (exact minimal and full output in both formats, hostile strings, sink failing at every byte), 5 proptest properties, 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-34",
+        "definite_errors_fixed": "0 compile; 1 definite behaviour (<text> inside SPDX multi-line text made the official Java reader refuse the document)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-34.md"
+      }
     },
     {
       "name": "embedded-sec-scope-policy",

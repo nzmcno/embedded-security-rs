@@ -117,7 +117,8 @@ omitted, which 7.13 and 7.17 define as equivalent to `NOASSERTION`.
    terminator, every other control character, and `<text>` / `</text>` in any letter case.
    `<text>` is used only for fields the specification describes as multi-line
    (`PackageDescription`, `ExtractedText`). The format has no escape for an embedded
-   `</text>`, so it is an error there.
+   `</text>`, and the SPDX Java reader refuses a document with a `<text>` on a later line of
+   such a text, so both are errors there.
 4. SPDX identifiers use only `[A-Za-z0-9.-]`. Each other character becomes one `-`. Two ids
    that sanitise to the same text are an error, never a silent rename.
 5. Every dependency end names a component in the inventory.

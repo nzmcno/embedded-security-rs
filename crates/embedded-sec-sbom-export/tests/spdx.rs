@@ -188,15 +188,18 @@ fn text_delimiters() {
     let error = write(&[Component::new("a", ComponentKind::Library, "<text>")]).unwrap_err();
     assert_eq!(error.kind, ErrorKind::TextDelimiter(Field::Name));
 
-    let error = write(&[library("a").with_description("x</text>\nPackageName: y")]).unwrap_err();
-    assert_eq!(error.kind, ErrorKind::TextDelimiter(Field::Description));
+    // The SPDX Java reader refuses a document with the second of these.
+    for description in ["x</text>\nPackageName: y", "x\ny <text>"] {
+        let error = write(&[library("a").with_description(description)]).unwrap_err();
+        assert_eq!(error.kind, ErrorKind::TextDelimiter(Field::Description));
+    }
 
-    let out = write(&[library("a").with_description("x\nPackageName: y <text>")]).unwrap();
+    let out = write(&[library("a").with_description("x\nPackageName: y")]).unwrap();
     let tags = read_tags(&out);
     assert_eq!(tags.iter().filter(|(tag, _)| tag == "PackageName").count(), 2);
     assert!(tags.contains(&(
         "PackageDescription".to_owned(),
-        "x\nPackageName: y <text>".to_owned()
+        "x\nPackageName: y".to_owned()
     )));
 }
 

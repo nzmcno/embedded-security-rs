@@ -20,6 +20,8 @@ way it does.
   validation problem half-way.
 - **Reject `</text>`.** SPDX 2.3 defines no escape. Changing the text silently would make the
   SBOM say something its source did not say, so the caller decides.
+- **Reject `<text>` inside multi-line text too.** The SPDX Java reader (`HandBuiltParser` in
+  `spdx-java-tagvalue-store`) refuses the document if a later line of the text contains it.
 - **Broad line-break set.** SPDX does not define line terminators. Readers based on Unicode
   line splitting also break on VT, FF, U+001C-U+001E, U+0085, U+2028 and U+2029.
 - **Case-insensitive delimiter check.** SPDX tags are case-sensitive. The wider check costs
