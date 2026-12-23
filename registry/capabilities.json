@@ -3950,6 +3950,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "ipsec-config-audit",
+      "package": "embedded-sec-ipsec-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of strongSwan configuration (swanctl.conf, ipsec.conf, ipsec.secrets, security settings of strongswan.conf) from the owner's device: weak or missing proposals, IKEv1 aggressive mode with a pre-shared key, peers that are not authenticated or not bound to a name, short secrets in plain text, traffic selectors that open everything, missing revocation checks, a control socket open to others",
+      "source": "wave-18 gap: openvpn-config-audit and wireguard-config-audit exist, IPsec is missing; crates.io queries for strongswan and swanctl give clients and bindings, but none that judges the configuration",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-91",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
