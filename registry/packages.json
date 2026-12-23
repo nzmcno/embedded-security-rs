@@ -283,7 +283,7 @@
       "tests": "31 unit, 43 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 31,
-        "tests": 43
+        "tests": 47
       }
     },
     {
@@ -1875,6 +1875,24 @@
       }
     },
     {
+      "name": "embedded-sec-suit-manifest-inspect",
+      "capability": "suit-manifest-inspect",
+      "path": "crates/embedded-sec-suit-manifest-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-suit-manifest-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "7cea5156a42bf7177e8f8a631f70c59baca5bd06ec085c571420a1d299baeb9d",
+      "files": 32,
+      "tests": "32 unit, 52 integration (5 property), 1 fuzz target",
+      "test_functions": {
+        "src": 32,
+        "tests": 52
+      }
+    },
+    {
       "name": "embedded-sec-thread-dataset-audit",
       "capability": "thread-dataset-audit",
       "path": "crates/embedded-sec-thread-dataset-audit",
@@ -2113,7 +2131,7 @@
       "files": 32,
       "tests": "36 unit, 52 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 36,
+        "src": 37,
         "tests": 52
       }
     },

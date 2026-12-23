@@ -171,6 +171,7 @@
         "embedded-sec-ssdp-observation",
         "embedded-sec-ssh-policy",
         "embedded-sec-stp-observation",
+        "embedded-sec-suit-manifest-inspect",
         "embedded-sec-thread-dataset-audit",
         "embedded-sec-usb-descriptor-audit",
         "embedded-sec-wifi-ie-analysis",
@@ -283,6 +284,7 @@
         "embedded-sec-ssdp-observation",
         "embedded-sec-ssh-policy",
         "embedded-sec-stp-observation",
+        "embedded-sec-suit-manifest-inspect",
         "embedded-sec-thread-dataset-audit",
         "embedded-sec-tls-policy",
         "embedded-sec-usb-descriptor-audit",
@@ -377,7 +379,8 @@
         "embedded-sec-artifact-digest",
         "embedded-sec-certificate-summary",
         "embedded-sec-coredump-inspect",
-        "embedded-sec-firmware-metadata"
+        "embedded-sec-firmware-metadata",
+        "embedded-sec-suit-manifest-inspect"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs (2026-12-23)"
     },

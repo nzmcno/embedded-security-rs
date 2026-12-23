@@ -2787,17 +2787,42 @@
       "priority": "P2",
       "scope": "SUIT manifest envelope metadata (IETF SUIT, CBOR) from supplied bytes: authentication wrapper, digests, sequence number, components, severed members; findings on missing authentication, digest mismatch and downgrade-prone manifests",
       "source": "wave-6 gap: crates exist that create (taylor) and sign (brody) SUIT manifests, none was found that inspects them; the format is the IETF answer to firmware updates on constrained devices",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://datatracker.ietf.org/doc/draft-ietf-suit-manifest/",
+        "https://crates.io/crates/dress-up",
+        "https://crates.io/crates/suit_validator",
+        "https://crates.io/crates/taylor",
+        "https://crates.io/crates/brody"
+      ],
+      "gap": "Existing crates execute, verify, write or sign SUIT manifests; none was found that lists commands and defects of an envelope without a heap.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-52",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-suit-manifest-inspect",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "7cea5156a42bf7177e8f8a631f70c59baca5bd06ec085c571420a1d299baeb9d"
     },
     {
       "id": "uboot-env-audit",
