@@ -333,8 +333,11 @@ pub enum FindingKind {
     /// A kernel protection is switched off or weakened. For dm-verity the name is the one of the
     /// option.
     ProtectionOff(&'static str),
-    /// Kernel debugger or SysRq is enabled.
+    /// A kernel debugger is enabled.
     KernelDebugger(&'static str),
+    /// Functions of the SysRq key are enabled. With a keyboard or a serial console it can print
+    /// dumps, send signals and restart the device, but it gives no shell.
+    KernelSysRq(&'static str),
     /// The kernel uses a console.
     KernelConsole(&'static str),
     /// The kernel prints more than usual.
@@ -443,6 +446,7 @@ impl FindingKind {
             Self::ValueEscaped => 78,
             Self::KernelConsoleDefault => 79,
             Self::KernelArgumentsLong => 80,
+            Self::KernelSysRq(_) => 81,
         }
     }
 
@@ -631,6 +635,7 @@ impl fmt::Display for FindingKind {
                 write!(f, "{name} switches a kernel protection off or weakens it")
             }
             Self::KernelDebugger(name) => write!(f, "{name} enables kernel debugging"),
+            Self::KernelSysRq(name) => write!(f, "{name} enables the SysRq key"),
             Self::KernelConsole(name) => write!(f, "{name} enables a kernel console"),
             Self::KernelVerbose(name) => write!(f, "{name} prints more kernel messages"),
             Self::KernelParameterNotJudged(name) => write!(f, "{name} is set and not judged"),
@@ -845,5 +850,8 @@ mod tests {
         assert_eq!(FindingKind::ValueEscaped.number(), 78);
         assert_eq!(FindingKind::KernelConsoleDefault.number(), 79);
         assert_eq!(FindingKind::KernelArgumentsLong.number(), 80);
+        assert_eq!(FindingKind::KernelSysRq("x").number(), 81);
+        // Unchanged since SysRq has a number of its own.
+        assert_eq!(FindingKind::KernelDebugger("x").number(), 70);
     }
 }

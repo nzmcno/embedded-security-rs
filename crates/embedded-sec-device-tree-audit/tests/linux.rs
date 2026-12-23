@@ -65,8 +65,9 @@ fn root_file_system() {
     assert_eq!(argument_codes("root=/dev/nfs rw"), ["DTA-040"]);
     let verity = "root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/a /dev/b\"";
     assert_eq!(argument_codes(verity), Vec::<&str>::new());
-    // Linux ignores `ro` with a value.
+    // Linux ignores `ro` and `rw` with a value.
     assert_eq!(argument_codes("root=/dev/mmcblk0p2 rw ro=1"), ["DTA-038"]);
+    assert_eq!(argument_codes("root=/dev/mmcblk0p2 rw=1"), ["DTA-039"]);
 }
 
 #[test]
@@ -78,6 +79,85 @@ fn dm_verity_that_accepts_changed_data() {
     .dtb();
     let report = audit(&dtb, LINUX, &Context::new()).unwrap();
     assert_eq!(found(&report), [("DTA-041", Severity::Medium), ("DTA-041", Severity::High)]);
+    // One finding for each option.
+    let subjects: Vec<_> = report.findings().map(|finding| finding.subject).collect();
+    assert_eq!(subjects, [Some("ignore_corruption"), Some("check_at_most_once")]);
+}
+
+#[test]
+fn values_without_a_documented_meaning() {
+    for arguments in ["selinux=no", "enforcing=off", "enforcing=2", "sysctl.kernel.sysrq=on"] {
+        let dtb = with_arguments(arguments).dtb();
+        let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+        assert_eq!(found(&report), [("DTA-055", Severity::Medium)], "{arguments}");
+    }
+    assert!(FindingKind::KernelValueUnclear.is_unknown());
+    assert_eq!(argument_codes("selinux=1 enforcing=0x1"), Vec::<&str>::new());
+}
+
+#[test]
+fn debugfs_tpm_and_parameters_that_need_more() {
+    for weak in ["debugfs=on", "riscv_nousercfi=bcfi", "tpm.disable_pcr_integrity=1"] {
+        let dtb = with_arguments(weak).dtb();
+        let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+        assert_eq!(found(&report), [("DTA-041", Severity::Medium)], "{weak}");
+    }
+    for unclear in ["clearcpuid=smap", "dm_verity.keyring_unsealed=1"] {
+        assert_eq!(argument_codes(unclear), ["DTA-045"], "{unclear}");
+    }
+    assert_eq!(argument_codes("debugfs=off"), Vec::<&str>::new());
+}
+
+#[test]
+fn sysrq_is_not_a_debugger() {
+    let severity = |arguments: &str, stage| {
+        let dtb = with_arguments(arguments).dtb();
+        let report = audit(&dtb, LINUX, &Context::new().with_stage(stage)).unwrap();
+        found(&report)
+    };
+    for (arguments, expected) in [
+        ("sysrq_always_enabled", Severity::Medium),
+        ("sysctl.kernel.sysrq=1", Severity::Medium),
+        ("sysctl/kernel/sysrq=\"510\"", Severity::Medium),
+        ("sysctl.kernel.sysrq=0x40", Severity::Medium),
+        ("sysctl.kernel.sysrq=4", Severity::Low),
+        ("sysctl.kernel.sysrq=176", Severity::Info),
+    ] {
+        for stage in [DeviceStage::Production, DeviceStage::Unknown] {
+            assert_eq!(severity(arguments, stage), [("DTA-054", expected)], "{arguments}");
+        }
+        let in_development = severity(arguments, DeviceStage::Development);
+        assert_eq!(in_development, [("DTA-054", Severity::Info)], "{arguments}");
+    }
+    assert_eq!(argument_codes("sysctl.kernel.sysrq=0"), Vec::<&str>::new());
+    for debugger in ["kgdbwait", "ekgdboc=kbd", "kgdboc_earlycon", "kgdbdbgp=0"] {
+        let in_development = severity(debugger, DeviceStage::Development);
+        assert_eq!(in_development, [("DTA-042", Severity::High)], "{debugger}");
+    }
+}
+
+#[test]
+fn settings_of_proc_sys() {
+    let dtb = with_arguments(
+        "sysctl.fs.suid_dumpable=1 sysctl.kernel.randomize_va_space=0 sysctl.vm.swappiness=40 \
+         sysctl/net/ipv4/ip_forward=1",
+    )
+    .dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    let shown: Vec<_> = report
+        .findings()
+        .map(|finding| (finding.kind.code(), finding.severity, finding.subject, finding.count))
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            ("DTA-041", Severity::High, Some("sysctl.fs.suid_dumpable"), 1),
+            ("DTA-041", Severity::Medium, Some("sysctl.kernel.randomize_va_space"), 1),
+            ("DTA-045", Severity::Info, Some("sysctl.*"), 2),
+        ]
+    );
+    let good = "sysctl.fs.suid_dumpable=0 sysctl.kernel.randomize_va_space=2";
+    assert_eq!(argument_codes(good), Vec::<&str>::new());
 }
 
 #[test]
@@ -113,6 +193,19 @@ fn secrets_are_reported_and_not_shown() {
     let text = format!("{report:?} {}", report.findings().next().unwrap());
     assert!(!text.contains("SYNTHETIC") && !text.contains("wifi"));
     assert_eq!(argument_codes("wifi_psk="), Vec::<&str>::new());
+
+    // A password inside a URL, wherever it stands.
+    for arguments in [
+        "server=https://user:SYNTHETIC@192.0.2.1/x",
+        "quiet -- https://user:SYNTHETIC@192.0.2.1/x",
+    ] {
+        let dtb = with_arguments(arguments).dtb();
+        let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+        assert_eq!(found(&report), [("DTA-034", Severity::High)], "{arguments}");
+        let text = format!("{report:?} {}", report.findings().next().unwrap());
+        assert!(!text.contains("SYNTHETIC"));
+    }
+    assert_eq!(argument_codes("server=https://192.0.2.1:443/x"), Vec::<&str>::new());
 }
 
 #[test]

@@ -100,6 +100,10 @@ main branch of `dtc` under BSD-2-Clause. U-Boot and Linux are GPL: facts only.
 | `rng-seed` of any content is mixed in, and counted as random unless `random.trust_bootloader` is off | Linux `drivers/of/fdt.c`, `drivers/char/random.c` |
 | Without `console=` and a console from the tree, the first console that registers is used | Linux `kernel/printk/printk.c` |
 | `ignore_corruption` and `check_at_most_once` weaken dm-verity, in any case of letters | Linux `drivers/md/dm-verity-target.c`; systemd-veritysetup-generator(8) |
+| `selinux=` and `enforcing=` take 0 or 1; defaults 1 and 0 | docs.kernel.org, `admin-guide/kernel-parameters`, v7.4.0 |
+| `sysctl.*=` writes a setting of `/proc/sys` before init starts; `.` and `/` are both separators. `sysrq_always_enabled` overrides `kernel.sysrq` | same |
+| `kernel.sysrq`: 0 off, 1 every function, otherwise a mask: 2 log level, 4 keyboard, 8 dumps, 16 sync, 32 read-only, 64 signals, 128 restart, 256 nicing. On a serial console the key is a break | docs.kernel.org, `admin-guide/sysrq`, v7.4.0 |
+| Values of `randomize_va_space`, `unprivileged_bpf_disabled`, `suid_dumpable`, `protected_symlinks`, `protected_hardlinks` | docs.kernel.org, `admin-guide/sysctl/kernel` and `fs`, v7.4.0 |
 | Kernel arguments: quotes, white space (0xA0 too), first `=` that is not the first character, `--` | Linux `lib/cmdline.c`, `init/main.c`, `lib/ctype.c` |
 | `bootargs` ends at the first NUL; without one it loses its last byte | Linux `drivers/of/fdt.c` |
 | `stdout-path`, then `linux,stdout-path`, selects the console if there is no `console=` | Linux `drivers/of/base.c`, `kernel/printk/printk.c` |
@@ -188,8 +192,8 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-038 | Root file system writable, no integrity check visible | Medium | |
 | DTA-039 | No integrity check of the root file system visible | Low | |
 | DTA-040 | Root file system on the network | High | |
-| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High | |
-| DTA-042 | Kernel debugger or SysRq | High | |
+| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High; `sysctl.*=`: see below | |
+| DTA-042 | Kernel debugger | High | |
 | DTA-043 | Kernel console | Stage | |
 | DTA-044 | Kernel prints more than usual | Info | |
 | DTA-045 | Kernel parameter not judged | Info | yes |
@@ -201,6 +205,29 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-051 | Reserved memory that Linux may not reserve | Medium | yes |
 | DTA-052 | Interface to secure firmware | Info | |
 | DTA-053 | Kernel arguments, but no console named: Linux takes the first one that registers | Stage | |
+| DTA-054 | SysRq key enabled | `sysrq_always_enabled`: Medium; `sysctl.kernel.sysrq=`: see below; development Info | |
+| DTA-055 | Value of a kernel parameter has no documented meaning | Medium | yes |
+
+`selinux=` and `enforcing=` with the number 0 give DTA-041, with the number 1 nothing. Numbers can be decimal,
+hexadecimal (`0x`) or octal (leading 0). Anything else (`2`, `no`, `on`, no value behind `=`) gives DTA-055, because only
+0 and 1 are documented.
+
+Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators. The severities are those of
+`sysctl-config-audit.md`:
+
+| Setting | Value: severity |
+|---|---|
+| `kernel.sysrq` | DTA-054. 0: nothing. 1, or a mask with 8 or 64: Medium. Mask of only 16, 32 and 128: Info. Other mask up to 511: Low |
+| `kernel.randomize_va_space` | DTA-041. 0: Medium. 1: Low. 2: nothing |
+| `kernel.unprivileged_bpf_disabled` | DTA-041. 0: Medium. 1, 2: nothing |
+| `fs.suid_dumpable` | DTA-041. 0: nothing. 1: High. 2: Low |
+| `fs.protected_symlinks`, `fs.protected_hardlinks` | DTA-041. 0: Medium. 1: nothing |
+
+Any other value of these settings gives DTA-055, also a number with a leading 0 whose octal and decimal readings differ.
+Other settings, and a setting without `=`, give DTA-045.
+
+DTA-034 is judged by the name of the argument, and for the whole list by a URL with a password or a private key in PEM
+form.
 
 The level "MD5, SHA-1 and RSA below 2048 bits are weak" follows `fit-image-inspect` (RFC 6151, NIST SP 800-131A Rev. 2; not
 opened again for this task).

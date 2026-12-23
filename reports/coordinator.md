@@ -543,3 +543,12 @@ skipped. The coordinator read the change in both packages, compared the two copi
 traced the unit tests by hand. Both packages hold three nearly equal modules; that is by design, because
 packages here do not depend on each other. An independent review of this change is open. Nothing was
 compiled or run.
+
+Agent-77 brought the rules for SysRq and for kernel arguments to one scale in sysctl-config-audit,
+uboot-env-audit, device-tree-audit and kernel-config-audit. SysRq is Medium at most and has findings of its
+own (`UEA-081`, `DTA-054`), so it no longer counts as a debugger. Values without a documented meaning, such
+as `selinux=no`, are unclear and no longer "off". `rw=1` no longer counts as a writable root in two
+packages. Six settings behind `sysctl.*=` are judged. The coordinator read the whole change of the source
+and the tests and found no mismatch. Decision of the coordinator on the open point: a kernel debugger is
+Info in the stage "development" in every package, High otherwise, because the caller names the stage. The
+review that follows applies it, and also aligns avb-vbmeta-inspect. Nothing was compiled or run.

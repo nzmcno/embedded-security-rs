@@ -33,7 +33,7 @@ let report = audit_sysctl::<64>(&files, Tool::SystemdSysctl, DeviceRole::Router)
 for finding in report.iter() {
     println!("{finding}");
 }
-assert_eq!(report.highest_severity(), Some(Severity::High));
+assert_eq!(report.highest_severity(), Some(Severity::Medium));
 ```
 
 What you state, because the files do not say it:
@@ -103,7 +103,7 @@ Severities are this crate's own judgement. Sources are in [`specifications/sysct
 | `protected_fifos`, `protected_regular` | 0: Low |
 | `suid_dumpable` | 1: High. 2: Low |
 | `core_pattern` | program or socket (`@`) in a directory that every user can write: High. Other program or socket: Low. File in such a directory: Low. Other file: note |
-| `sysrq` | 1, or a mask with every function (510, 511): High. Mask with 8 or 64 (dumps, signals): Medium. Other mask: Low |
+| `sysrq` | 1 (every function), or a mask with 8 or 64 (dumps, signals): Medium. Mask of only 16, 32 and 128 (sync, read-only, restart; together 176): note. Other mask: Low |
 | `yama.ptrace_scope` | 0: Low |
 | `unprivileged_bpf_disabled` | 0: Medium |
 | `bpf_jit_harden` | 0: Low |

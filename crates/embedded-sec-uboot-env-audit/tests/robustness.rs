@@ -36,6 +36,7 @@ fn fragments() -> impl Strategy<Value = Vec<u8>> {
         "'", "\"", "\\", " ", "\n", "\r\n", "=", "-- ", "root=", "init=", "rw ", "dhcp", "bootm ",
         "0x1#c", "-----BEGIN ", "-----END ", "Environment size:", "\0", "\x0b", "ro", "console=",
         "dm=", " verity ", "ignore_corruption", "roothash=", "selinux=",
+        "sysctl.kernel.sysrq=", "sysctl/", "0", "1",
     ];
     vec(proptest::sample::select(pieces), 0..60).prop_map(|parts| parts.concat().into_bytes())
 }

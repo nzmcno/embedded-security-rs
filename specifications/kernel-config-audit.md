@@ -60,6 +60,7 @@ Facts only; no text, table or code was copied.
 | kernel_lockdown(7), man-pages 6.20 | see man-pages | What lockdown restricts |
 | [Kernel Self Protection Project, Recommended Settings](https://kspp.github.io/Recommended_Settings) | GPL-2.0 (`LICENSE` in the repository of the page) | Which settings matter; the values 65536 and 32768. Facts only, because the license does not allow its list to be copied here |
 | Kernel arguments: `../crates/embedded-sec-uboot-env-audit/src/kernel.rs` | MIT OR Apache-2.0, this repository | Table of arguments |
+| Kernel documentation 7.4.0: `admin-guide/kernel-parameters`, `sysrq`, `sysctl/kernel`, `sysctl/fs`; `kernel-parameters` of 7.0 for `clearcpuid=` | GPL-2.0 | Values of `selinux=`, `sysctl.*=`, SysRq, debuggers and other arguments |
 
 kernel-hardening-checker (GPL-3.0) was not opened. The README of hardhat shows the names of two failing options and the
 number of checks; nothing was taken from it.
@@ -199,7 +200,8 @@ RELOCATABLE on x86, on MIPS and, since 7.2, on RISC-V; elsewhere it switches it 
   KEXEC_SIG_FORCE (5.4 and later, x86) or KEXEC_VERIFY_SIG (3.17 to 5.3). KEXEC_SIG alone still allows images without a
   signature: High.
 - **SysRq mask**: 1 (everything), or a bit for dumps (0x8) or signals (0x40): Medium. Only sync, read-only remount and
-  reboot (0xb0), or 0: Info. Others: Low. No mask in the text: Medium, not judged; the default is 1.
+  reboot (0xb0), or 0: Info. Others up to 0x1ff: Low. Above that nothing is documented: Medium. No mask in the text:
+  Medium, not judged; the default is 1.
 - **Lockdown** (5.4 and later): with SECURITY, SECURITY_LOCKDOWN_LSM, SECURITY_LOCKDOWN_LSM_EARLY and one of the two FORCE
   options all written as on, and LOCK_DOWN_KERNEL_FORCE_NONE not on, findings about module signatures, kexec, `/dev/mem`,
   `/dev/kmem`, `/dev/port`, MSRs, debugfs and hibernation are at most Low. KEXEC_FILE is lowered only with KEXEC_SIG:
@@ -245,6 +247,23 @@ a later `selinux=1` does not hide `selinux=0`. `rw` and `ro` count only without 
 DEBUG_FS_ALLOW_NONE. If the use is `Always` and no `console=` is there, Linux chooses a console itself; that counts like
 a console. Words longer than 512 bytes are judged by their beginning and reported,
 except for arguments that are not in the table and hold no URL, such as partition tables.
+
+`selinux=` and `enforcing=` take 0 (High) or 1 (fine), decimal, hexadecimal or octal. Anything else has no documented meaning:
+Medium, not judged. `sysrq_always_enabled` is Medium, Info in development. A debugger (`kgdboc`, `kgdboc_earlycon`, `ekgdboc`,
+`kgdbdbgp`, `kgdbwait`) is High, Info in development. `clearcpuid=` and `dm_verity.keyring_unsealed=` are named as not judged.
+
+Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators, by the severities of `sysctl-config-audit.md`:
+
+| Setting | Value: severity |
+|---|---|
+| `kernel.sysrq` | 0: nothing. 1, or a mask with 8 or 64: Medium. Mask of only 16, 32 and 128: Info. Other mask up to 511: Low. Development: Info |
+| `kernel.randomize_va_space` | 0: Medium. 1: Low. 2: nothing |
+| `kernel.unprivileged_bpf_disabled` | 0: Medium. 1, 2: nothing |
+| `fs.suid_dumpable` | 0: nothing. 1: High. 2: Low |
+| `fs.protected_symlinks`, `fs.protected_hardlinks` | 0: Medium. 1: nothing |
+
+Any other value of these settings has no documented meaning: Medium, not judged. That includes a number with a leading 0
+whose octal and decimal readings differ. Other settings, and a setting without `=`: Info, not judged.
 
 ## Public API
 

@@ -183,10 +183,11 @@ finding_kinds! {
     /// `DTA-040`: the root file system comes from the network.
     RootOnNetwork, "DTA-040", High, "root file system comes from the network";
     /// `DTA-041`: a kernel protection is switched off or weakened. High for access control and integrity
-    /// checks, Medium if dm-verity checks each block only once.
+    /// checks, Medium if dm-verity checks each block only once. For dm-verity the subject is the option. The
+    /// severity for settings of `/proc/sys` (`sysctl.*=`) depends on the value.
     ProtectionOff, "DTA-041", Medium, "kernel protection switched off";
-    /// `DTA-042`: kernel debugger or SysRq is enabled.
-    KernelDebugger, "DTA-042", High, "kernel debugger or SysRq enabled";
+    /// `DTA-042`: a kernel debugger is enabled.
+    KernelDebugger, "DTA-042", High, "kernel debugger enabled";
     /// `DTA-043`: the kernel uses a console. Medium in production, Info in development.
     KernelConsole, "DTA-043", Low, "kernel console";
     /// `DTA-044`: the kernel prints more than usual.
@@ -215,6 +216,13 @@ finding_kinds! {
     /// `DTA-053`: there are kernel arguments, but neither `console=` nor `stdout-path` names a console. Linux
     /// then uses the first one that registers, often a serial port. Medium in production, Info in development.
     ConsoleByDefault, "DTA-053", Low, "no console named, Linux takes the first one";
+    /// `DTA-054`: functions of the SysRq key are enabled. With a keyboard or a serial console it can print
+    /// dumps, send signals and restart the device, but it gives no shell. Medium for every function, dumps or
+    /// signals, Info for sync, read-only and restart alone, Low for the rest. Info in development.
+    KernelSysRq, "DTA-054", Medium, "SysRq key enabled";
+    /// `DTA-055`: the value of a kernel parameter has no documented meaning, such as `selinux=no`. The kernel
+    /// may keep its default.
+    KernelValueUnclear, "DTA-055", Medium, "value of a kernel parameter has no documented meaning";
 }
 
 impl FindingKind {
@@ -234,6 +242,7 @@ impl FindingKind {
                 | Self::EnvironmentLoaded
                 | Self::KernelArgumentsNotSeen
                 | Self::KernelParameterNotJudged
+                | Self::KernelValueUnclear
                 | Self::ReservedMemoryUnusable
         )
     }
@@ -432,7 +441,7 @@ mod tests {
 
     #[test]
     fn codes_follow_the_order_of_the_kinds() {
-        assert_eq!(FindingKind::ALL.len(), 53);
+        assert_eq!(FindingKind::ALL.len(), 55);
         for (index, kind) in FindingKind::ALL.iter().enumerate() {
             assert_eq!(kind.code(), format!("DTA-{:03}", index + 1));
             assert!(!kind.description().is_empty());

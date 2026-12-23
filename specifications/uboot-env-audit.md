@@ -79,9 +79,12 @@ can differ in other versions.
 | Commands may be abbreviated | DULG, UBootCommandLineInterface |
 | Legacy images cannot be signed and verified | docs.u-boot.org, "source command", "bootm command" |
 | Kernel parameters | docs.kernel.org, `admin-guide/kernel-parameters` |
-| `selinux=` and `enforcing=` take 0 or 1, defaults 1 and 0; `ro` and `rw` have no value; the command line is limited to between 256 and 4096 characters, depending on the architecture | the same, v7.0. That Linux ignores `ro` with a value: review of `embedded-sec-device-tree-audit` |
+| `selinux=` and `enforcing=` take 0 or 1, defaults 1 and 0; `ro` and `rw` have no value; the command line is limited to between 256 and 4096 characters, depending on the architecture | the same, v7.0. That Linux ignores `ro` and `rw` with a value: reviews of `embedded-sec-device-tree-audit` and `embedded-sec-kernel-config-audit` |
 | Without `console=` Linux takes the first device that can be a console, unless it is built with `CONFIG_NULL_TTY_DEFAULT_CONSOLE` | docs.kernel.org, `admin-guide/serial-console`, v7.0 |
 | `ignore_corruption` lets reads of damaged blocks succeed; `check_at_most_once` checks a data block only at its first read | docs.kernel.org, `admin-guide/device-mapper/verity`, v7.0 |
+| `sysctl.*=` writes a setting of `/proc/sys` before init starts; `.` and `/` are both separators. `sysrq_always_enabled` overrides `kernel.sysrq` | docs.kernel.org, `admin-guide/kernel-parameters`, v7.4.0 |
+| `kernel.sysrq`: 0 off, 1 every function, otherwise a mask: 2 log level, 4 keyboard, 8 dumps, 16 sync, 32 read-only, 64 signals, 128 restart, 256 nicing. On a serial console the key is a break. The value does not limit `/proc/sysrq-trigger` | docs.kernel.org, `admin-guide/sysrq`, v7.4.0 |
+| Values of `randomize_va_space`, `unprivileged_bpf_disabled`, `suid_dumpable`, `protected_symlinks`, `protected_hardlinks` | docs.kernel.org, `admin-guide/sysctl/kernel` and `fs`, v7.4.0 |
 | 0x0B, 0x0C and 0xA0 separate arguments like a space | general knowledge, and review of `embedded-sec-device-tree-audit` |
 | `emergency`, `rescue`, `single`, `systemd.unit`, `systemd.debug_shell`, `systemd.break` | kernel-command-line(7) of systemd |
 | `rd.break`; `break` | dracut.cmdline(7); initramfs-tools(7) |
@@ -267,17 +270,18 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-063 | InitShell | High | | `init=` or `rdinit=` names a shell |
 | UEA-064 | InitReplaced | Low; value not known: Medium | | `init=` or `rdinit=` names something else |
 | UEA-065 | MaintenanceShell | High | | Rescue parameters of systemd, dracut, initramfs-tools; `systemd.unit` with rescue, emergency or debug |
-| UEA-066 | RootWritable | Medium | | `rw` without a later `ro` (`ro` with a value does not count), no integrity hint, root not on the network |
+| UEA-066 | RootWritable | Medium | | `rw` without a later `ro` (with a value, both do not count), no integrity hint, root not on the network |
 | UEA-067 | RootIntegrityNotSeen | Low | | `root=` without `rw`, no integrity hint, root not on the network |
 | UEA-068 | RootOnNetwork | High | | `nfsroot`, `cifsroot`, `root=` with nfs or cifs |
-| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High | | Table in `kernel.rs`; weak options of dm-verity, see below |
-| UEA-070 | KernelDebugger | High | | `kgdboc`, `kgdbwait`, `sysrq_always_enabled` |
+| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High; `sysctl.*=`: see below | | Table in `kernel.rs`; weak options of dm-verity and settings of `/proc/sys`, see below |
+| UEA-070 | KernelDebugger | High | | `kgdboc`, `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `kgdbwait` |
 | UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole` |
 | UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
-| UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `sysctl.*`, other `systemd.unit` |
+| UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `clearcpuid`, `dm_verity.keyring_unsealed`, other `systemd.unit`, `sysctl.*` for settings that are not listed below or without `=` |
 | UEA-074 | KernelArgumentsNotSeen | Low | U | No list of arguments stored or set by a followed script, or only empty ones |
 | UEA-079 | KernelConsoleDefault | production: Medium; development: Info; not stated: Low | | `bootargs` has arguments but no `console=`, and every part of it is known. An empty value or `null` counts as named |
 | UEA-080 | KernelArgumentsLong | Low | | List of about 1024 bytes or more, with the lists that it refers to |
+| UEA-081 | KernelSysRq | `sysrq_always_enabled`: Medium; `sysctl.kernel.sysrq=`: see below; development: Info | | SysRq functions enabled |
 
 An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with a verity target. For
 `roothash=${x}` and `dm=${x}` the value of `x` counts; if it is not known, the argument is unresolved and no hint.
@@ -286,8 +290,23 @@ The weak options of dm-verity are `ignore_corruption` (High) and `check_at_most_
 hyphens or underscores. They are looked for in `dm-mod.create=`, `dm=`, `systemd.verity_root_options=` and
 `systemd.verity_usr_options=`, and in words without `=`. The integrity hint stays, because the check is there.
 
-`selinux=` and `enforcing=` with the number 0 give UEA-069. Another number is harmless. Anything else (`no`, `on`, no
-value behind `=`) is unresolved, because only 0 and 1 are documented.
+`selinux=` and `enforcing=` with the number 0 give UEA-069, with the number 1 nothing. Numbers can be decimal,
+hexadecimal (`0x`) or octal (leading 0). Anything else (`2`, `no`, `on`, no value behind `=`) is unresolved, because only
+0 and 1 are documented.
+
+Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators. The severities are those of
+`sysctl-config-audit.md`:
+
+| Setting | Value: severity |
+|---|---|
+| `kernel.sysrq` | UEA-081. 0: nothing. 1, or a mask with 8 or 64: Medium. Mask of only 16, 32 and 128: Info. Other mask up to 511: Low |
+| `kernel.randomize_va_space` | UEA-069. 0: Medium. 1: Low. 2: nothing |
+| `kernel.unprivileged_bpf_disabled` | UEA-069. 0: Medium. 1, 2: nothing |
+| `fs.suid_dumpable` | UEA-069. 0: nothing. 1: High. 2: Low |
+| `fs.protected_symlinks`, `fs.protected_hardlinks` | UEA-069. 0: Medium. 1: nothing |
+
+Any other value of these settings is unresolved, also a number with a leading 0 whose octal and decimal readings
+differ.
 
 ### Gaps in the audit
 

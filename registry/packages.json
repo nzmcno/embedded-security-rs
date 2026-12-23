@@ -657,10 +657,10 @@
       "validation": "NOT_RUN",
       "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f",
       "files": 32,
-      "tests": "47 unit, 53 integration (5 property), 1 fuzz target",
+      "tests": "54 unit, 57 integration (5 property), 1 fuzz target",
       "test_functions": {
-        "src": 47,
-        "tests": 53
+        "src": 54,
+        "tests": 57
       },
       "independent_review": {
         "reviewer": "reviewer-67",
@@ -1201,10 +1201,10 @@
       "validation": "NOT_RUN",
       "commit": "d4d4a10d3c5c687d793e82e446a519377963048ed163ec848e4461ab37a34aa2",
       "files": 27,
-      "tests": "34 unit, 46 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "40 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 34,
-        "tests": 46
+        "src": 40,
+        "tests": 47
       },
       "independent_review": {
         "reviewer": "reviewer-71",
@@ -2270,10 +2270,10 @@
       "validation": "NOT_RUN",
       "commit": "3e9794c3713ccc45823c5ad9c95fb8c3adccbaa0e4c6e43ce3093a0688c59ca7",
       "files": 28,
-      "tests": "37 unit, 34 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "37 unit, 35 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 37,
-        "tests": 34
+        "tests": 35
       },
       "independent_review": {
         "reviewer": "reviewer-73",
@@ -2375,10 +2375,10 @@
       "validation": "NOT_RUN",
       "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920",
       "files": 38,
-      "tests": "70 unit, 64 integration (4 property), 1 fuzz target",
+      "tests": "74 unit, 66 integration (4 property), 1 fuzz target",
       "test_functions": {
-        "src": 70,
-        "tests": 64
+        "src": 74,
+        "tests": 66
       },
       "independent_review": {
         "reviewer": "reviewer-58",

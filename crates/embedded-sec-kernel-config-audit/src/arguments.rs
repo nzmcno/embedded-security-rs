@@ -4,7 +4,7 @@
 //! `embedded-sec-uboot-env-audit`, so that both say the same about the same argument. Its
 //! source is `admin-guide/kernel-parameters` of the kernel documentation, except where a
 //! comment names another one. The rules for weak options of dm-verity and for a console that
-//! nobody names follow `embedded-sec-device-tree-audit`. `debugfs` is only here.
+//! nobody names follow `embedded-sec-device-tree-audit`. `docs/design.md` lists the differences.
 
 use crate::{ArgumentEffect, DeviceStage, Severity};
 
@@ -24,6 +24,9 @@ enum When {
     NotOff,
     /// The value means "off" for a yes/no parameter.
     Off,
+    /// The value is the number 0. The number 1 means "on". Nothing else has a documented meaning,
+    /// words such as "no" included: the kernel may keep its default.
+    Zero,
     /// The value begins with one of these.
     Starts(&'static [&'static str]),
     /// The value is none of these. Without `=` it does not match.
@@ -119,9 +122,13 @@ const RULES: &[Rule] = &[
     rule("audit", When::Off, WEAKER),
     // Kconfig help of HARDENED_USERCOPY_DEFAULT_ON.
     rule("hardened_usercopy", When::Off, WEAKER),
+    rule("riscv_nousercfi", When::Starts(&["all", "bcfi", "fcfi"]), WEAKER),
+    // Protects the bus to the TPM.
+    rule("tpm.disable_pcr_integrity", When::NotOff, WEAKER),
     // Access control and integrity.
-    rule("selinux", When::Off, NO_ACCESS_CONTROL),
-    rule("enforcing", When::Off, NO_ACCESS_CONTROL),
+    // Documented values of the next two: 0 and 1. The default of `enforcing` is 0, permissive.
+    rule("selinux", When::Zero, NO_ACCESS_CONTROL),
+    rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
     rule("apparmor", When::Off, NO_ACCESS_CONTROL),
     rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
@@ -131,8 +138,12 @@ const RULES: &[Rule] = &[
     rule("rd.systemd.verity", When::Off, NO_ACCESS_CONTROL),
     // Debugging.
     rule("kgdboc", When::Present, ArgumentEffect::Debugger),
+    rule("kgdboc_earlycon", When::Present, ArgumentEffect::Debugger),
+    rule("ekgdboc", When::Present, ArgumentEffect::Debugger),
+    rule("kgdbdbgp", When::Present, ArgumentEffect::Debugger),
     rule("kgdbwait", When::Present, ArgumentEffect::Debugger),
-    rule("sysrq_always_enabled", When::Present, ArgumentEffect::Debugger),
+    // Every function, whatever `kernel.sysrq` says.
+    rule("sysrq_always_enabled", When::Present, ArgumentEffect::SysRq),
     // Network root.
     rule("nfsroot", When::Present, ArgumentEffect::NetworkRoot),
     rule("cifsroot", When::Present, ArgumentEffect::NetworkRoot),
@@ -156,11 +167,36 @@ const RULES: &[Rule] = &[
     rule("lsm", When::Present, ArgumentEffect::NotJudged),
     rule("security", When::Present, ArgumentEffect::NotJudged),
     rule("bootconfig", When::Present, ArgumentEffect::NotJudged),
+    // User space can add keys. What that means depends on what it does before it closes the
+    // keyring.
+    rule("dm_verity.keyring_unsealed", When::NotOff, ArgumentEffect::NotJudged),
+    // Documented in 7.0, not in 7.4. The effect depends on the CPU feature that is named.
+    rule("clearcpuid", When::Present, ArgumentEffect::NotJudged),
     // Can set up a verified root file system.
     rule("dm_mod.create", When::Present, ArgumentEffect::NotJudged),
     rule("dm", When::Present, ArgumentEffect::NotJudged),
 ];
 
+const SYSRQ: &str = "sysctl.kernel.sysrq";
+const RANDOMIZE: &str = "sysctl.kernel.randomize_va_space";
+const BPF: &str = "sysctl.kernel.unprivileged_bpf_disabled";
+const DUMPABLE: &str = "sysctl.fs.suid_dumpable";
+const SYMLINKS: &str = "sysctl.fs.protected_symlinks";
+const HARDLINKS: &str = "sysctl.fs.protected_hardlinks";
+
+/// The settings of `/proc/sys` that are judged, with the severities of
+/// `embedded-sec-sysctl-config-audit`. One number decides each of them. The table is small on
+/// purpose; all other settings give "not judged", also some that are Medium in that crate.
+const SETTINGS: [&str; 6] = [SYSRQ, RANDOMIZE, BPF, DUMPABLE, SYMLINKS, HARDLINKS];
+
+/// All documented bits of `kernel.sysrq`, see `admin-guide/sysrq`.
+const SYSRQ_BITS: u32 = 0x1FF;
+/// Dumps of processes, and signals to them.
+const SYSRQ_STRONG_BITS: u32 = 8 | 64;
+/// Sync, remount read-only, restart: for a clean end of a system that hangs.
+const SYSRQ_RESTART_BITS: u32 = 16 | 32 | 128;
+
+/// Usual severity of an effect. Settings of `/proc/sys` have their own, see [`judge_setting`].
 const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
     let is_development = matches!(stage, DeviceStage::Development);
     match effect {
@@ -176,7 +212,15 @@ const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
                 Severity::High
             }
         }
+        ArgumentEffect::SysRq => {
+            if is_development {
+                Severity::Info
+            } else {
+                Severity::Medium
+            }
+        }
         ArgumentEffect::ProtectionOff
+        | ArgumentEffect::ValueUnclear
         | ArgumentEffect::RootWritable
         | ArgumentEffect::TooLong => Severity::Medium,
         ArgumentEffect::InitReplaced | ArgumentEffect::RootIntegrityNotSeen => Severity::Low,
@@ -192,6 +236,28 @@ const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
 /// A finding about one argument: severity, parameter, effect.
 pub(crate) type ArgumentFinding = (Severity, Option<&'static str>, ArgumentEffect);
 
+/// Hands the findings on.
+struct Output<F> {
+    sink: F,
+    stage: DeviceStage,
+}
+
+impl<F: FnMut(ArgumentFinding)> Output<F> {
+    /// With the usual severity of the effect.
+    fn report(&mut self, name: Option<&'static str>, effect: ArgumentEffect) {
+        (self.sink)((severity(effect, self.stage), name, effect));
+    }
+
+    /// With a severity that depends on the value.
+    fn report_as(&mut self, name: &'static str, effect: ArgumentEffect, by_value: Severity) {
+        // In development, SysRq is expected with any function.
+        let is_expected =
+            effect == ArgumentEffect::SysRq && matches!(self.stage, DeviceStage::Development);
+        let severity = if is_expected { Severity::Info } else { by_value };
+        (self.sink)((severity, Some(name), effect));
+    }
+}
+
 /// Judges a command line, given as the inner part of the string in the configuration.
 /// `is_alone` means that the boot loader cannot add arguments. Returns `false` if there are more
 /// than [`MAX_ARGUMENTS`].
@@ -199,11 +265,9 @@ pub(crate) fn judge_arguments(
     text: &[u8],
     is_alone: bool,
     stage: DeviceStage,
-    mut sink: impl FnMut(ArgumentFinding),
+    sink: impl FnMut(ArgumentFinding),
 ) -> bool {
-    let mut report = |name: Option<&'static str>, effect: ArgumentEffect| {
-        sink((severity(effect, stage), name, effect));
-    };
+    let mut output = Output { sink, stage };
     let mut bytes = Unescaped(text.iter());
     let mut root = false;
     let mut network_root = false;
@@ -220,9 +284,14 @@ pub(crate) fn judge_arguments(
             return false;
         }
         let (name, value) = word.parts();
+        // Also in words for init, because the running system shows them as well.
+        let has_secret = has_secret_value(name) || value.is_some_and(has_secret_value);
         if for_init {
+            if has_secret {
+                output.report(None, ArgumentEffect::Secret);
+            }
             if let Some(known) = init_word(name).filter(|_| value.is_none()) {
-                report(Some(known), SHELL);
+                output.report(Some(known), SHELL);
             }
             continue;
         }
@@ -230,10 +299,8 @@ pub(crate) fn judge_arguments(
             for_init = true;
             continue;
         }
-        if value.is_some_and(|value| !value.is_empty())
-            && (is_secret_name(name) || value.is_some_and(has_url_password))
-        {
-            report(None, ArgumentEffect::Secret);
+        if has_secret || (value.is_some_and(|value| !value.is_empty()) && is_secret_name(name)) {
+            output.report(None, ArgumentEffect::Secret);
         }
         // The kernel ignores `rw` and `ro` with a value.
         if value.is_none() && same_name(name, "rw") {
@@ -251,8 +318,13 @@ pub(crate) fn judge_arguments(
             integrity |= word.is_cut
                 || value.is_some_and(|value| value.windows(8).any(|part| part == b" verity "));
         }
-        if let Some((known, effect)) = value.and_then(|value| weak_verity(name, value)) {
-            report(Some(known), effect);
+        let verity = VERITY_OPTIONS
+            .into_iter()
+            .find(|known| same_name(name, known));
+        if verity.is_some() {
+            for (option, effect) in weak_verity(value.unwrap_or(&[])) {
+                output.report(Some(option), effect);
+            }
         }
         let init = ["init", "rdinit"]
             .into_iter()
@@ -261,27 +333,30 @@ pub(crate) fn judge_arguments(
             match value {
                 None | Some([]) => {}
                 Some(path) if is_shell_path(path) => {
-                    report(Some(known), ArgumentEffect::InitShell);
+                    output.report(Some(known), ArgumentEffect::InitShell);
                 }
-                Some(_) => report(Some(known), ArgumentEffect::InitReplaced),
+                Some(_) => output.report(Some(known), ArgumentEffect::InitReplaced),
             }
             Some(known)
-        } else if name.starts_with(b"sysctl.") {
-            report(Some("sysctl.*"), ArgumentEffect::NotJudged);
-            Some("sysctl.*")
+        } else if let Some([b'.' | b'/', ..]) = name.strip_prefix(b"sysctl") {
+            let (known, found) = judge_sysctl(name, value);
+            if let Some((effect, by_value)) = found {
+                output.report_as(known, effect, by_value);
+            }
+            Some(known)
         } else if let Some(rule) = RULES.iter().find(|rule| same_name(name, rule.name)) {
             if rule.effect == ArgumentEffect::NotJudged
                 && rule.name.ends_with("systemd.unit")
                 && value.is_some_and(is_maintenance_unit)
             {
-                report(Some(rule.name), SHELL);
-            } else if matches(rule.when, value) {
-                report(Some(rule.name), rule.effect);
-                network_root |= rule.effect == ArgumentEffect::NetworkRoot;
+                output.report(Some(rule.name), SHELL);
+            } else if let Some(effect) = effect_of(rule, value) {
+                output.report(Some(rule.name), effect);
+                network_root |= effect == ArgumentEffect::NetworkRoot;
             }
             Some(rule.name)
         } else {
-            None
+            verity
         };
         // The end of an unknown argument matters if its name was cut, or a URL that can hold a
         // password. Long partition tables should not be reported.
@@ -290,50 +365,134 @@ pub(crate) fn judge_arguments(
             Some(value) => known.is_some() || value.windows(3).any(|part| part == b"://"),
         };
         if word.is_cut && is_end_needed {
-            report(known, ArgumentEffect::TooLong);
+            output.report(known, ArgumentEffect::TooLong);
         }
     }
 
     if !network_root && !integrity {
         if writable {
-            report(Some("rw"), ArgumentEffect::RootWritable);
+            output.report(Some("rw"), ArgumentEffect::RootWritable);
         } else if root {
-            report(Some("root"), ArgumentEffect::RootIntegrityNotSeen);
+            output.report(Some("root"), ArgumentEffect::RootIntegrityNotSeen);
         }
     }
     if is_alone && !names_console {
-        report(Some("console"), ArgumentEffect::ConsoleByDefault);
+        output.report(Some("console"), ArgumentEffect::ConsoleByDefault);
     }
     true
 }
 
-/// An option that weakens dm-verity: it goes on with changed data, or it checks each block only
-/// once. The kernel ignores the case. The first two parameters hold a device mapper table, the
-/// others a list for systemd-veritysetup-generator(8).
-fn weak_verity(name: &[u8], value: &[u8]) -> Option<(&'static str, ArgumentEffect)> {
-    let known = [
-        "dm_mod.create",
-        "dm",
-        "systemd.verity_root_options",
-        "systemd.verity_usr_options",
-    ]
-    .into_iter()
-    .find(|known| same_name(name, known))?;
-    let has = |option: &str| {
+/// Parameters that hold options of dm-verity: a device mapper table, or a list for
+/// systemd-veritysetup-generator(8).
+const VERITY_OPTIONS: [&str; 4] = [
+    "dm_mod.create",
+    "dm",
+    "systemd.verity_root_options",
+    "systemd.verity_usr_options",
+];
+
+/// Options that weaken dm-verity: it goes on with changed data, or it checks each block only
+/// once.
+const WEAK_OPTIONS: [(&str, ArgumentEffect); 2] = [
+    ("ignore_corruption", NO_ACCESS_CONTROL),
+    ("check_at_most_once", WEAKER),
+];
+
+/// The weak options of dm-verity in `value`, in any case and with hyphens or underscores.
+fn weak_verity(value: &[u8]) -> impl Iterator<Item = (&'static str, ArgumentEffect)> + '_ {
+    WEAK_OPTIONS.into_iter().filter(move |(option, _)| {
         value.windows(option.len()).any(|part| {
             part.iter().zip(option.as_bytes()).all(|(&one, &other)| {
                 let one = if one == b'-' { b'_' } else { one };
                 one.eq_ignore_ascii_case(&other)
             })
         })
+    })
+}
+
+/// Name, and effect with severity unless the value is good. `sysctl.NAME=VALUE` writes to
+/// `/proc/sys` before init starts. `name` includes `sysctl`.
+fn judge_sysctl(
+    name: &[u8],
+    value: Option<&[u8]>,
+) -> (&'static str, Option<(ArgumentEffect, Severity)>) {
+    let setting = SETTINGS
+        .into_iter()
+        .find(|known| same_setting(name, known));
+    let (Some(setting), Some(value)) = (setting, value) else {
+        return ("sysctl.*", Some((ArgumentEffect::NotJudged, Severity::Info)));
     };
-    if has("ignore_corruption") {
-        Some((known, NO_ACCESS_CONTROL))
-    } else if has("check_at_most_once") {
-        Some((known, WEAKER))
+    let found = match setting_number(value) {
+        Some(number) => judge_setting(setting, number),
+        None => Some((ArgumentEffect::ValueUnclear, Severity::Medium)),
+    };
+    (setting, found)
+}
+
+/// `setting` is an entry of [`SETTINGS`]. `None` for a good value.
+fn judge_setting(setting: &'static str, number: u32) -> Option<(ArgumentEffect, Severity)> {
+    Some(match (setting, number) {
+        (SYSRQ | DUMPABLE, 0)
+        | (RANDOMIZE, 2)
+        | (BPF, 1 | 2)
+        | (SYMLINKS | HARDLINKS, 1) => return None,
+        (SYSRQ, 1..=SYSRQ_BITS) => (ArgumentEffect::SysRq, sysrq_severity(number)),
+        (RANDOMIZE | BPF | SYMLINKS | HARDLINKS, 0) => (WEAKER, Severity::Medium),
+        (RANDOMIZE, 1) | (DUMPABLE, 2) => (WEAKER, Severity::Low),
+        // The kernel documentation calls it insecure.
+        (DUMPABLE, 1) => (WEAKER, Severity::High),
+        _ => (ArgumentEffect::ValueUnclear, Severity::Medium),
+    })
+}
+
+/// Severity of a value of `kernel.sysrq` that is not 0. The key needs a keyboard or a serial
+/// console and gives no shell, so it is Medium at most.
+const fn sysrq_severity(mask: u32) -> Severity {
+    if mask == 1 || mask & SYSRQ_STRONG_BITS != 0 {
+        Severity::Medium
+    } else if mask & !SYSRQ_RESTART_BITS != 0 {
+        Severity::Low
     } else {
-        None
+        Severity::Info
     }
+}
+
+/// The number in a kernel parameter: decimal, `0x` for hexadecimal, or a leading 0 for octal.
+/// `None` if the text is no such number, or needs more than 32 bits.
+fn kernel_number(value: &[u8]) -> Option<u32> {
+    let (radix, digits) = match value {
+        [b'0', b'x' | b'X', hex @ ..] => (16, hex),
+        [b'0', octal @ ..] if !octal.is_empty() => (8, octal),
+        _ => (10, value),
+    };
+    if digits.is_empty() {
+        return None;
+    }
+    let mut number = 0u32;
+    for &byte in digits {
+        let digit = char::from(byte).to_digit(radix)?;
+        number = number.checked_mul(radix)?.checked_add(digit)?;
+    }
+    Some(number)
+}
+
+/// The number for a file in `/proc/sys`. With a zero in front it is accepted only if octal and
+/// decimal agree, because the base is not documented.
+fn setting_number(value: &[u8]) -> Option<u32> {
+    let is_octal = matches!(value, [b'0', second, ..] if second.is_ascii_digit());
+    kernel_number(value).filter(|&number| !is_octal || number < 8)
+}
+
+/// Effect of a parameter of the table, or `None` if the value is harmless.
+fn effect_of(rule: &Rule, value: Option<&[u8]>) -> Option<ArgumentEffect> {
+    if let (When::Zero, Some(value)) = (rule.when, value) {
+        return match kernel_number(value) {
+            Some(0) => Some(rule.effect),
+            Some(1) => None,
+            _ => Some(ArgumentEffect::ValueUnclear),
+        };
+    }
+    matches(rule.when, value).then_some(rule.effect)
 }
 
 fn matches(when: When, value: Option<&[u8]>) -> bool {
@@ -342,6 +501,8 @@ fn matches(when: When, value: Option<&[u8]>) -> bool {
         (When::NotOff, Some(value)) => !is_no(value),
         (_, None) => false,
         (When::Off, Some(value)) => is_no(value),
+        // For anything but 0, see `effect_of`.
+        (When::Zero, Some(value)) => kernel_number(value) == Some(0),
         (When::Starts(list), Some(value)) => {
             list.iter().any(|start| value.starts_with(start.as_bytes()))
         }
@@ -356,7 +517,7 @@ fn init_word(word: &[u8]) -> Option<&'static str> {
     RULES
         .iter()
         .take_while(|rule| rule.effect == SHELL)
-        .find(|rule| matches!(rule.when, When::Present) && rule.name.as_bytes() == word)
+        .find(|rule| matches!(rule.when, When::Present) && same_name(word, rule.name))
         .map(|rule| rule.name)
 }
 
@@ -368,6 +529,16 @@ fn same_name(name: &[u8], known: &str) -> bool {
             .iter()
             .zip(known.as_bytes())
             .all(|(&one, &other)| plain(one) == plain(other))
+}
+
+/// Compares names of settings with `.` and `/` taken as equal. A hyphen is no underscore here,
+/// because the name is that of a file.
+fn same_setting(name: &[u8], known: &str) -> bool {
+    name.len() == known.len()
+        && name
+            .iter()
+            .zip(known.as_bytes())
+            .all(|(&one, &other)| one == other || (one == b'/' && other == b'.'))
 }
 
 /// "No" for a yes/no parameter, by its first letters.
@@ -384,7 +555,7 @@ fn is_maintenance_unit(unit: &[u8]) -> bool {
         .iter()
         .any(|known| {
             unit.windows(known.len())
-                .any(|window| window == known.as_bytes())
+                .any(|window| window.eq_ignore_ascii_case(known.as_bytes()))
         })
 }
 
@@ -430,6 +601,15 @@ fn is_secret_name(name: &[u8]) -> bool {
         })
 }
 
+/// Whether the text itself shows that it holds a secret: a private key in PEM form, or a URL with
+/// a password.
+fn has_secret_value(text: &[u8]) -> bool {
+    const PEM: &[u8] = b"PRIVATE KEY-----";
+    text.windows(PEM.len())
+        .any(|window| window.eq_ignore_ascii_case(PEM))
+        || has_url_password(text)
+}
+
 /// `scheme://user:password@host`
 fn has_url_password(value: &[u8]) -> bool {
     value.windows(3).enumerate().any(|(at, window)| {
@@ -437,7 +617,10 @@ fn has_url_password(value: &[u8]) -> bool {
             return false;
         }
         let rest = value.get(at.saturating_add(3)..).unwrap_or(&[]);
-        let authority = rest.split(|&byte| byte == b'/').next().unwrap_or(rest);
+        let authority = rest
+            .split(|&byte| is_space(byte) || matches!(byte, b'/' | b'\'' | b'"' | b';'))
+            .next()
+            .unwrap_or(rest);
         let user = authority
             .iter()
             .rposition(|&byte| byte == b'@')
@@ -668,17 +851,169 @@ mod tests {
         assert_eq!(table("1 restart_on_corruption"), [present]);
         assert_eq!(
             table("1 Ignore_Corruption"),
-            [(Some("dm_mod.create"), AccessControlOff), present]
+            [(Some("ignore_corruption"), AccessControlOff), present]
         );
         assert_eq!(
             table("1 check_at_most_once"),
-            [(Some("dm_mod.create"), ProtectionOff), present]
+            [(Some("check_at_most_once"), ProtectionOff), present]
         );
+        // Both, and with mixed spellings.
         assert_eq!(
-            found("systemd.verity_root_options=ignore-corruption"),
-            [(Some("systemd.verity_root_options"), AccessControlOff)]
+            found("systemd.verity_root_options=check-at_most-once,ignore-corruption"),
+            [
+                (Some("ignore_corruption"), AccessControlOff),
+                (Some("check_at_most_once"), ProtectionOff),
+            ]
         );
         assert!(found("board.note=ignore_corruption").is_empty());
+        // The end of a long list is not known.
+        let long = "x".repeat(MAX_WORD_LEN);
+        assert_eq!(
+            found(&std::format!("systemd.verity_usr_options={long},ignore-corruption")),
+            [(Some("systemd.verity_usr_options"), ArgumentEffect::TooLong)]
+        );
+    }
+
+    /// Severity, name and effect of the only finding, or `None` without one.
+    fn only(text: &str, stage: DeviceStage) -> Option<ArgumentFinding> {
+        let mut all = Vec::new();
+        judge_arguments(text.as_bytes(), false, stage, |finding| all.push(finding));
+        assert!(all.len() < 2, "{text}");
+        all.pop()
+    }
+
+    #[test]
+    fn selinux_takes_a_number() {
+        use ArgumentEffect::{AccessControlOff, ValueUnclear};
+        for name in ["selinux", "enforcing"] {
+            for value in ["0", "00", "0x0"] {
+                let off = [(Some(name), AccessControlOff)];
+                assert_eq!(found(&std::format!("{name}={value}")), off, "{value}");
+            }
+            for value in ["1", "01", "0x1"] {
+                assert!(found(&std::format!("{name}={value}")).is_empty(), "{value}");
+            }
+            for value in ["no", "off", "on", "false", "08", "2", "-1", ""] {
+                let unclear = [(Some(name), ValueUnclear)];
+                assert_eq!(found(&std::format!("{name}={value}")), unclear, "{value}");
+            }
+            assert!(found(name).is_empty());
+        }
+    }
+
+    #[test]
+    fn kernel_numbers() {
+        for (text, number) in [
+            ("0", 0),
+            ("0X00", 0),
+            ("10", 10),
+            ("010", 8),
+            ("0x1fF", 511),
+            ("4294967295", u32::MAX),
+        ] {
+            assert_eq!(kernel_number(text.as_bytes()), Some(number), "{text}");
+        }
+        for bad in ["", "no", "-1", "+1", "08", "0x", "0x1g", "4294967296"] {
+            assert_eq!(kernel_number(bad.as_bytes()), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn sysrq_has_one_scale() {
+        use Severity::{Info, Low, Medium};
+        for (text, name, by_value) in [
+            ("sysrq_always_enabled", "sysrq_always_enabled", Medium),
+            ("sysctl.kernel.sysrq=1", SYSRQ, Medium),
+            ("sysctl/kernel/sysrq=0x1ff", SYSRQ, Medium),
+            ("sysctl.kernel.sysrq=510", SYSRQ, Medium),
+            ("sysctl.kernel.sysrq=8", SYSRQ, Medium),
+            ("sysctl.kernel.sysrq=64", SYSRQ, Medium),
+            // The lowest bit has no documented meaning in a mask.
+            ("sysctl.kernel.sysrq=17", SYSRQ, Low),
+            // Everything but 8, 64 and the lowest bit.
+            ("sysctl.kernel.sysrq=0x1b6", SYSRQ, Low),
+            ("sysctl.kernel.sysrq=176", SYSRQ, Info),
+        ] {
+            let expected = |severity| Some((severity, Some(name), ArgumentEffect::SysRq));
+            for stage in [DeviceStage::Production, DeviceStage::Unknown] {
+                assert_eq!(only(text, stage), expected(by_value), "{text}");
+            }
+            assert_eq!(only(text, DeviceStage::Development), expected(Info), "{text}");
+        }
+        assert_eq!(only("sysctl.kernel.sysrq=0", DeviceStage::Production), None);
+        for value in ["", "512", "-1", "on", "010"] {
+            let text = std::format!("sysctl.kernel.sysrq={value}");
+            let unclear = Some((Medium, Some(SYSRQ), ArgumentEffect::ValueUnclear));
+            assert_eq!(only(&text, DeviceStage::Development), unclear, "{text}");
+        }
+    }
+
+    #[test]
+    fn settings_with_one_number() {
+        use Severity::{High, Low, Medium};
+        for (setting, severities) in [
+            (RANDOMIZE, [Some(Medium), Some(Low), None]),
+            (BPF, [Some(Medium), None, None]),
+            (DUMPABLE, [None, Some(High), Some(Low)]),
+        ] {
+            for (value, by_value) in ["0", "1", "2"].into_iter().zip(severities) {
+                let text = std::format!("{setting}={value}");
+                let expected = by_value.map(|severity| (severity, Some(setting), WEAKER));
+                assert_eq!(only(&text, DeviceStage::Production), expected, "{text}");
+            }
+        }
+        for setting in [SYMLINKS, HARDLINKS] {
+            let of = |value: &str| {
+                only(&std::format!("{setting}={value}"), DeviceStage::Production)
+            };
+            assert_eq!(of("0"), Some((Medium, Some(setting), WEAKER)));
+            assert_eq!(of("1"), None);
+            let unclear = (Medium, Some(setting), ArgumentEffect::ValueUnclear);
+            assert_eq!(of("2"), Some(unclear));
+        }
+        for text in [
+            "sysctl.vm.swappiness=1",
+            "sysctl/vm/swappiness=1",
+            "sysctl.fs.suid-dumpable=1",
+            "sysctl.kernel.sysrq",
+        ] {
+            let other = (Severity::Info, Some("sysctl.*"), ArgumentEffect::NotJudged);
+            assert_eq!(only(text, DeviceStage::Production), Some(other), "{text}");
+        }
+        assert_eq!(only("sysctlx.kernel.sysrq=1", DeviceStage::Production), None);
+    }
+
+    #[test]
+    fn tpm_keyring_and_cpu_features() {
+        use ArgumentEffect::{NotJudged, ProtectionOff};
+        for value in ["all", "bcfi", "fcfi"] {
+            let weaker = [(Some("riscv_nousercfi"), ProtectionOff)];
+            assert_eq!(found(&std::format!("riscv_nousercfi={value}")), weaker);
+        }
+        let tpm = [(Some("tpm.disable_pcr_integrity"), ProtectionOff)];
+        assert_eq!(found("tpm.disable_pcr_integrity=1"), tpm);
+        assert_eq!(found("tpm.disable_pcr_integrity"), tpm);
+        assert_eq!(
+            found("dm-verity.keyring_unsealed=1 clearcpuid=smap"),
+            [
+                (Some("dm_verity.keyring_unsealed"), NotJudged),
+                (Some("clearcpuid"), NotJudged),
+            ]
+        );
+        assert!(found("tpm.disable_pcr_integrity=0 dm_verity.keyring_unsealed=0").is_empty());
+    }
+
+    #[test]
+    fn debuggers() {
+        for (text, name) in [
+            ("kgdboc=ttyS0", "kgdboc"),
+            ("kgdboc_earlycon", "kgdboc_earlycon"),
+            ("ekgdboc=kbd", "ekgdboc"),
+            ("kgdbdbgp=0", "kgdbdbgp"),
+            ("kgdbwait", "kgdbwait"),
+        ] {
+            assert_eq!(found(text), [(Some(name), ArgumentEffect::Debugger)], "{text}");
+        }
     }
 
     #[test]
@@ -726,10 +1061,19 @@ mod tests {
             "board.KEY=x",
             "url=http://user:x@192.0.2.1/a",
             "adminPassword=\\\"x y\\\"",
+            "http://user:x@192.0.2.1/a",
+            "-- http://user:x@192.0.2.1/a",
+            concat!("note=\\\"-----BEGIN ", "PRIVATE KEY-----\\\""),
         ] {
             assert_eq!(found(text), secret, "{text}");
         }
-        for text in ["wifi_psk=", "keyboard=x", "hotkey=x", "url=http://192.0.2.1:80/a@b"] {
+        for text in [
+            "wifi_psk=",
+            "keyboard=x",
+            "hotkey=x",
+            "url=http://192.0.2.1:80/a@b",
+            "note=\\\"http://192.0.2.1:80 a@b\\\"",
+        ] {
             assert!(found(text).is_empty(), "{text}");
         }
     }

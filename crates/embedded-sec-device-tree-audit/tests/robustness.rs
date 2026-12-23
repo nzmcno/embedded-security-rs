@@ -243,7 +243,8 @@ const PROPERTIES: [&str; 18] = [
     "reg",
 ];
 
-const VALUES: [&[u8]; 14] = [
+const VALUES: [&[u8]; 15] = [
+    b"sysctl.kernel.sysrq=1 sysctl/fs/x selinux=no dm=ignore_corruption a://b:c@d\0",
     b"",
     b"conf\0",
     b"image",

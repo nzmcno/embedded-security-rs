@@ -17,7 +17,9 @@ Read for facts, not copied:
 | kernel_lockdown(7), https://man7.org/linux/man-pages/man7/kernel_lockdown.7.html | see man-pages |
 | https://crates.io/crates/kcheck 0.2.1, `src/kconfig.rs` | MPL-2.0 |
 
-From this repository (MIT OR Apache-2.0): the table of kernel arguments in `src/arguments.rs` follows `embedded-sec-uboot-env-audit`; the rules for weak options of dm-verity and unnamed consoles follow `embedded-sec-device-tree-audit`.
+From this repository (MIT OR Apache-2.0): the table of kernel arguments in `src/arguments.rs` follows `embedded-sec-uboot-env-audit`; the rules for weak options of dm-verity and unnamed consoles follow `embedded-sec-device-tree-audit`. The rules for `sysctl.*=` and for numbers in `selinux=` are the same as in both.
+
+agent-77 read the kernel documentation v7.4.0 (kernel-parameters, sysrq, sysctl/kernel, sysctl/fs) and, for `clearcpuid=`, `kernel-parameters` of v5.10, v6.1, v6.12, v6.18 and v7.0; all GPL-2.0, for facts. No C source was opened for that change.
 
 Not opened: kernel-hardening-checker (GPL-3.0) and its rule files. Of `hardhat` 0.1.0 (GPL-3.0-only) only the README and the manifest were read.
 

@@ -27,12 +27,14 @@ No hardware is needed. In a disposable virtual machine with synthetic files:
 
 ## Authored tests
 
+37 unit tests, 35 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
+
 - `src/setting.rs`: order, names, rules, sets. `src/input.rs`: files and order for each tool, `Debug` output.
 - `src/name.rs`: every name in both forms, interfaces, patterns, unusual names, likely mistakes and names that are none.
 - `src/value.rs`: numbers, bases, paths. `src/lines.rs`: parts of a line, encodings, misleading characters.
 - `src/judge.rs`: roles, forwarding, ranges, masks of `sysrq`, `core_pattern`, helper programs, unclear values.
 - `src/audit.rs`: table of the rules for `all` and an interface. `src/finding.rs`: capacity 0 and 1, message format.
-- `tests/files.rs`: which line counts for each tool, values that cannot be taken back, replaced files, spellings, lines that are not evaluated, unclear values, limits at the boundary, dropped findings.
+- `tests/files.rs`: which line counts for each tool, values that cannot be taken back, replaced files, spellings, lines that are not evaluated, masks of `sysrq`, unclear values, limits at the boundary, dropped findings.
 - `tests/network.rs`: each rule with `all`, `default`, named interfaces and patterns; roles; router advertisements; `ip_forward` after other settings; a usual gateway without findings.
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes and text; any number and any spelling for one setting.
 - `fuzz/fuzz_targets/sysctl_files.rs`: report and visitor agree.
@@ -65,5 +67,8 @@ Reviewer: reviewer-73. Date: 2026-12-23. By reading and by tracing expected resu
 - Whether a later exclusion takes back an earlier line, and whether `net.ipv4.conf.all.forwarding` resets settings like `ip_forward`: not documented, test on a running system.
 - `accept_redirects` switched off for `all` and `default`, but on for one interface: that line is reported, a weak `secure_redirects` is not.
 - `SCA-RESET` names only the first change of `ip_forward`.
-- Severity of `sysrq`: 1 is High here and Medium in `kernel-config-audit`; 176 is Low here and Info there.
 - The refusal of numbers over 32 bits is assumed, not documented in the sources read.
+
+## Later changes
+
+2026-12-23, agent-77: the scale of `sysrq` (see `CHANGELOG.md`), which this review had left open. Expected results that changed, on purpose: `sysrq_masks` and `unclear_values_count_like_the_worst` in `src/judge.rs`; `spellings_of_a_line`, `unclear_values`, `limits` and `dropped_findings_are_counted` in `tests/files.rs`; the example in the README. Traced by hand, nothing was run, and no second person has reviewed it.

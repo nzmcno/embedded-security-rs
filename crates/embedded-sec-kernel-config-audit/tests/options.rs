@@ -380,6 +380,9 @@ fn sysrq_masks() {
         ("0x1", "medium"),
         ("0x8", "medium"),
         ("0x40", "medium"),
+        ("0x1ff", "medium"),
+        // No documented function.
+        ("0x200", "medium"),
         ("0x1ffffffff", "medium"),
     ] {
         let line = format!("CONFIG_MAGIC_SYSRQ_DEFAULT_ENABLE={mask}");

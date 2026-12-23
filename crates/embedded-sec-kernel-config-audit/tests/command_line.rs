@@ -138,3 +138,32 @@ fn weak_integrity_check_of_the_root_file_system() {
         ["medium ARG CMDLINE"]
     );
 }
+
+#[test]
+fn sysrq_settings_and_unclear_values() {
+    for (argument, expected) in [
+        ("sysrq_always_enabled", "medium ARG CMDLINE"),
+        ("sysctl.kernel.sysrq=1", "medium ARG CMDLINE"),
+        ("sysctl/kernel/sysrq=4", "low ARG CMDLINE"),
+        ("sysctl.kernel.sysrq=176", "info ARG CMDLINE"),
+        ("sysctl.fs.suid_dumpable=1", "high ARG CMDLINE"),
+        ("sysctl.vm.swappiness=1", "info ARG CMDLINE"),
+        ("selinux=no", "medium ARG CMDLINE"),
+        ("kgdbwait", "high ARG CMDLINE"),
+    ] {
+        let line = format!("CONFIG_CMDLINE=\"console=null {argument}\"");
+        assert_eq!(changed(&[("CMDLINE", &line)]), [expected], "{argument}");
+    }
+
+    let unclear = FindingKind::Argument {
+        name: Some("enforcing"),
+        effect: ArgumentEffect::ValueUnclear,
+    };
+    assert!(unclear.is_unknown());
+    assert_eq!(
+        unclear.to_string(),
+        "enforcing has a value without a documented meaning"
+    );
+    let text = with(&[("CMDLINE", "CONFIG_CMDLINE=\"console=null enforcing=on\"")]);
+    assert!(common::kinds(&text, &Context::new()).contains(&unclear));
+}

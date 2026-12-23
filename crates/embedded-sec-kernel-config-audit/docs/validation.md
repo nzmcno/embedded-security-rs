@@ -29,11 +29,11 @@ No hardware is needed. With a kernel source tree:
 
 - `src/context.rs`: versions and architectures from text. `src/symbol.rs`: consistency of the table, first releases per architecture.
 - `src/scan.rs`: values of each type, duplicates, comments, line ends, headings, end of the file.
-- `src/arguments.rs`: division into words, protections, root and init, weak dm-verity, unnamed console, secrets, long words, limit at the boundary.
+- `src/arguments.rs`: division into words, protections, numbers, SysRq, settings of `/proc/sys`, debuggers, root and init, weak dm-verity, unnamed console, secrets, long words, limit at the boundary.
 - `src/audit.rs`: numbers, order of the reasons, choice between old and new names. `src/finding.rs`: full report, capacity 0, message format.
 - `tests/options.rs`: each protection off, `=n` and missing; risks; states; reasons; old names; stack protector, `/dev/mem`, kexec, modules, SysRq, debug interfaces, lockdown, no MMU, SELinux, x86 mitigations, differences between architectures.
 - `tests/text.rs`: complete or not, other projects, unknown and contradictory facts, duplicates, values without effect, ignored lines, CRLF, size limit, full report.
-- `tests/command_line.rs`: use of the text, arguments, escaped quotes, unnamed console, weak dm-verity, limit.
+- `tests/command_line.rs`: use of the text, arguments, escaped quotes, unnamed console, weak dm-verity, SysRq and settings, unclear values, limit.
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes, configurations and command lines; a weak last line is always found.
 - `fuzz/fuzz_targets/config_text.rs`: report and visitor agree.
 
@@ -66,3 +66,10 @@ No compile error was found. Fixed:
 9. Documentation: what is not seen, and what `is_incomplete() == false` means.
 
 Tests were added or changed for items 1 to 8. Open: see `reports/reviewer-71.md` in the repository.
+
+## Maintenance after the review
+
+- agent-77, 2026-12-23. Kernel arguments aligned with the related packages. Seven tests added. Expected results that changed, on
+  purpose: `weak_options_of_dm_verity` (the finding names the option). `secrets` and `sysrq_masks` have more cases.
+  `Word::read`, `Word::parts` and `without_last_quote` were not touched. **Not compiled or run**, and not reviewed
+  independently. See `../../../reports/agent-77.md`.

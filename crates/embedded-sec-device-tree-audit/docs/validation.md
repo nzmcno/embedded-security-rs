@@ -44,7 +44,8 @@ measure stack use, which is the main risk (two copies of about 3.4 KiB).
   of findings, 50,000 nested nodes, hostile names, trees in an image; five properties with random input.
 - `fuzz/fuzz_targets/audit_tree.rs`.
 
-Every finding code occurs in the integration tests.
+54 unit tests and 57 integration tests (control 20, linux 21, robustness 16; 5 of them are properties), one fuzz target.
+Counted by `#[test]`, not run. Every finding code occurs in the integration tests.
 
 ## Static review (independent)
 
@@ -70,3 +71,15 @@ No compile error was found. Fixed:
     change can stop a device from booting.
 
 Tests were added or changed for items 1 to 9. Open: see `reports/reviewer-67.md` in the repository.
+
+## Maintenance after the review
+
+- agent-77, 2026-12-23. SysRq, `sysctl.*=`, numbers in `selinux=`, more parameters, comparison with
+  `embedded-sec-uboot-env-audit` and `embedded-sec-kernel-config-audit`. New codes `DTA-054` and `DTA-055`. Eleven tests
+  added. Expected results that changed, on purpose:
+  - `off_has_many_spellings`: `selinux` was replaced by `apparmor`, because `selinux=no` is unclear now.
+  - `consoles_units_and_sysctl`: renamed to `consoles_and_units`; `sysctl.kernel.sysrq=1` is judged now.
+  - `weak_options_of_dm_verity`: the function returns each option by its name.
+  - `codes_follow_the_order_of_the_kinds`: 55 kinds instead of 53.
+
+  **Not compiled or run**, and not reviewed independently. See `../../../reports/agent-77.md`.

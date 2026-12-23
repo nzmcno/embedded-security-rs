@@ -155,7 +155,7 @@ pub enum ArgumentEffect {
     ProtectionOff,
     /// Switches access control, a signature check or an integrity check off.
     AccessControlOff,
-    /// Kernel debugger or SysRq.
+    /// Kernel debugger.
     Debugger,
     /// The root file system comes from the network.
     NetworkRoot,
@@ -176,6 +176,11 @@ pub enum ArgumentEffect {
     NotJudged,
     /// The word is too long. It was judged by its beginning.
     TooLong,
+    /// Enables functions of the SysRq key. With a keyboard or a serial console it can print dumps,
+    /// send signals and restart the device, but it gives no shell.
+    SysRq,
+    /// The value has no documented meaning, such as `selinux=no`. The kernel may keep its default.
+    ValueUnclear,
 }
 
 impl fmt::Display for ArgumentEffect {
@@ -196,6 +201,8 @@ impl fmt::Display for ArgumentEffect {
             Self::Secret => "looks like a secret",
             Self::NotJudged => "was not judged",
             Self::TooLong => "is too long, only its beginning was judged",
+            Self::SysRq => "enables the SysRq key",
+            Self::ValueUnclear => "has a value without a documented meaning",
         })
     }
 }
@@ -388,9 +395,10 @@ impl FindingKind {
             Self::KernelDebugger { serial } => serial.is_none(),
             Self::SysRq { mask } => mask.is_none(),
             Self::CommandLine(usage) => matches!(usage, CommandLineUse::Unknown),
-            Self::Argument { effect, .. } => {
-                matches!(effect, ArgumentEffect::NotJudged | ArgumentEffect::TooLong)
-            }
+            Self::Argument { effect, .. } => matches!(
+                effect,
+                ArgumentEffect::NotJudged | ArgumentEffect::TooLong | ArgumentEffect::ValueUnclear
+            ),
             Self::Duplicate { .. }
             | Self::LockdownForced
             | Self::NoMmu

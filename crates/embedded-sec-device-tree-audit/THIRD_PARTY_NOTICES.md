@@ -33,6 +33,10 @@ Also read by reviewer-67, for facts: U-Boot `boot/image-fit.c`, `boot/bootm.c`, 
 `drivers/core/of_access.c` (GPL-2.0+); Linux `drivers/md/dm-verity-target.c`, `drivers/md/dm-init.c`, `init/do_mounts.c`,
 all at v7.3 (GPL-2.0); the manual page systemd-veritysetup-generator(8) (LGPL-2.1-or-later).
 
+Read by agent-77, for facts: the Linux kernel documentation v7.4.0 (GPL-2.0), pages admin-guide/kernel-parameters, sysrq,
+sysctl/kernel and sysctl/fs, and kernel-parameters also of v5.10, v6.1, v6.12, v6.18 and v7.0. No C source was opened for this change. The code for `sysctl.*=` and for numbers was
+written for this change and is the same in `embedded-sec-uboot-env-audit`.
+
 Because the author read GPL sources, reviewer-67 compared `src/control.rs`, `src/key.rs`, `src/linux.rs`, `src/memory.rs`
 and `src/kernel.rs` with them on 2026-12-23. No wording, comment or table was taken over. The splitting of
 arguments went through the text in the same steps as Linux, so it was written anew from the rules. See

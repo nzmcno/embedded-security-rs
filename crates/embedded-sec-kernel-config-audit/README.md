@@ -88,9 +88,9 @@ Severities are this crate's own judgement. Sources and versions of the options a
 | `KCA-RISK-MISSING` | Info | Not in the text, not judged |
 | `KCA-KGDB` | High with a serial console, else Medium | Kernel debugger |
 | `KCA-DEBUGFS` | Medium, or Low if it cannot be mounted | debugfs. Nothing is reported with `DEBUG_FS_ALLOW_NONE`, but `debugfs=on` from the boot loader undoes it |
-| `KCA-SYSRQ` | Medium: everything, memory dumps or signals, or not shown. Info: only sync, read-only remount and reboot, or nothing. Low: others | Magic SysRq key, functions at boot |
+| `KCA-SYSRQ` | Medium: everything, memory dumps or signals, not shown, or above 0x1ff. Info: only sync, read-only remount and reboot, or nothing. Low: others | Magic SysRq key, functions at boot |
 
-With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKDTM` are Info.
+With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKDTM` are Info, and so are arguments that enable a debugger or SysRq.
 
 ### Command line
 
@@ -99,7 +99,7 @@ With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKD
 | `KCA-CMDLINE` | Info | There is a built-in command line, and when it is used |
 | `KCA-CMDLINE-MISSING` | Info | The text does not show whether there is one |
 | `KCA-BOOT-ARGS` | Info | The boot loader can add or replace arguments, for example `nokaslr`. Check what protects them |
-| `KCA-ARG` | High: shell instead of init, rescue mode, access control or integrity check off (also dm-verity with `ignore_corruption`), debugger, network root, secret. Medium: protection off, dm-verity with `check_at_most_once`, writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. Console, or no console named if the built-in text is the only one: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
+| `KCA-ARG` | High: shell instead of init, rescue mode, access control or integrity check off (also dm-verity with `ignore_corruption`), debugger, network root, secret. Medium: protection off, dm-verity with `check_at_most_once`, `sysrq_always_enabled`, value without a documented meaning (`selinux=no`), writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. `sysctl.kernel.sysrq=`: like `KCA-SYSRQ`, but nothing for 0. Other `sysctl.*=`: by the value, see [Limitations](#limitations). Console, or no console named if the built-in text is the only one: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
 | `KCA-ARG-LIMIT` | Medium | More than 1024 arguments |
 
 ### Text
@@ -139,6 +139,9 @@ The built-in command line can contain passwords. A finding carries names from th
 - **Signatures by other means are not seen.** `module.sig_enforce=1`, in the built-in command line or from the boot loader, or an IMA policy can require signatures too. `KCA-OFF` for `MODULE_SIG_FORCE` stays.
 - **Lockdown by other means is not seen.** `CONFIG_LSM`, `lsm=` and `lockdown=` are not judged. Findings that lockdown would lower stay as they are.
 - **Settings at run time** are not visible: `sysctl`, `kernel.modules_disabled`, `kernel.kexec_load_disabled`, mount options.
+- **Of `sysctl.*=` in the command line, six settings are judged:** `kernel.sysrq`, `kernel.randomize_va_space` (0 Medium, 1 Low), `kernel.unprivileged_bpf_disabled` (0 Medium), `fs.suid_dumpable` (1 High, 2 Low), `fs.protected_symlinks` and `fs.protected_hardlinks` (0 Medium). All others are "not judged", even if the value is weak. Files of the running system can change them again; `embedded-sec-sysctl-config-audit` looks at those files.
+- **Some arguments are only named, not judged:** `clearcpuid=` (it can switch off a protection of the CPU, such as `smap`) and `dm_verity.keyring_unsealed=1` (user space can add keys until it closes the keyring).
+- **A quote that is never closed gives no finding.** The text behind it is judged as one argument, as the kernel does.
 - **A line that looks right is believed.** The crate does not see whether the file belongs to the kernel on the device.
 
 Differences to Kconfig:

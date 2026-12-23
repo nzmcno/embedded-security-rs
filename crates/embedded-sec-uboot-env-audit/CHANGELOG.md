@@ -13,3 +13,13 @@
   - An empty `bootargs` counts as "not seen". Blanks in the value of a referenced variable end the argument, and
     all white space of the kernel separates arguments.
   - Text around a reference is no longer searched again for each variable of the same name.
+- Kernel arguments, aligned with `embedded-sec-device-tree-audit` and `embedded-sec-sysctl-config-audit`. Not compiled
+  or run.
+  - New: `UEA-081` (`KernelSysRq`). `sysrq_always_enabled` has this code and is Medium, Info in development; it was
+    `UEA-070`, High. `UEA-070` now means a kernel debugger only.
+  - `sysctl.*=` is judged for six settings, among them `kernel.sysrq` and `fs.suid_dumpable`. `/` is accepted as a
+    separator; `sysctl/...=` gave no finding before.
+  - `selinux=` and `enforcing=`: only 0 and 1 have a meaning. Other numbers are unresolved; they counted as "on".
+  - `rw=1` no longer counts as `rw`. Linux ignores it.
+  - New in the table: `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `hardened_usercopy`, `debugfs=on`, `riscv_nousercfi`,
+    `tpm.disable_pcr_integrity`; not judged: `clearcpuid`, `dm_verity.keyring_unsealed`.

@@ -30,6 +30,7 @@ Find out what the `sysctl.conf` and `sysctl.d` files of one's own Linux image se
 - **Names close to a known one** are reported, others only counted. Without the count, a wrong name would be silent; with a finding for each, every file would be full of them.
 - **A leading zero** is accepted when octal and decimal agree, because then the base does not matter.
 - **Severities follow `embedded-sec-uboot-env-audit`** where the kernel command line has the same switch.
+- **`sysrq` is Medium at most.** It needs a keyboard or a serial console and gives dumps, signals and a restart, but no shell and no files. Dumps and signals (8, 64) reach processes, so they weigh as much as every function. 16, 32 and 128 only end a system that hangs. The scale is repeated in `uboot-env-audit` and `device-tree-audit`, where the setting can stand on the kernel command line.
 
 ## Invariants
 

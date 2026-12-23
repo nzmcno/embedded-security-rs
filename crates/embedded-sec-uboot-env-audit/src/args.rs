@@ -269,9 +269,9 @@ impl<'a> Auditor<'a, '_> {
             }
         }
         if same_name(name, "rw") {
-            scan.writable = true;
+            // `rw` and `ro` take no value, and Linux ignores `rw=1` and `ro=1`.
+            scan.writable |= value == ArgValue::Missing;
         } else if same_name(name, "ro") {
-            // `ro` takes no value, and Linux ignores `ro=1`.
             scan.writable &= value != ArgValue::Missing;
         } else if same_name(name, "root") {
             scan.root = true;
@@ -347,6 +347,12 @@ impl<'a> Auditor<'a, '_> {
             Effect::MaintenanceShell => (FindingKind::MaintenanceShell(name), Severity::High),
             Effect::ProtectionOff(severity) => (FindingKind::ProtectionOff(name), severity),
             Effect::Debugger => (FindingKind::KernelDebugger(name), Severity::High),
+            Effect::SysRq(severity) => {
+                // Wanted in development, like a console.
+                let is_wanted = self.context.stage() == DeviceStage::Development;
+                let severity = if is_wanted { Severity::Info } else { severity };
+                (FindingKind::KernelSysRq(name), severity)
+            }
             Effect::NetworkRoot => {
                 scan.network_root = true;
                 (FindingKind::RootOnNetwork(name), Severity::High)

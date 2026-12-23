@@ -78,7 +78,7 @@ is a guess, and such values get a finding. Where you can, prefer the raw block.
 
 | Fact | Effect if stated |
 |---|---|
-| Stage: development or production | Severity of console and network settings |
+| Stage: development or production | Severity of console, SysRq and network settings. A kernel debugger is High at every stage |
 | Access from Linux | Whether the running system can change the boot configuration. State `ReadOnly` only if hardware or the kernel enforces it |
 | Keyed autoboot | Whether any key stops the boot |
 | Boot delay in the device tree | Replaces `bootdelay` |
@@ -100,7 +100,7 @@ The full table with conditions is in `../../specifications/uboot-env-audit.md`. 
 | UEA-033 to 041 | Image checks, unsigned formats, menus |
 | UEA-042 to 056 | Boot from network, USB, serial line; device modes; scripts; changed or missing boot commands |
 | UEA-057 to 061 | Consoles, network settings, stored secrets |
-| UEA-062 to 074, 079, 080 | Kernel arguments |
+| UEA-062 to 074, 079 to 081 | Kernel arguments. SysRq is `UEA-081`, a debugger `UEA-070` |
 | UEA-075 to 078 | Parts that were not judged, cycles, limits, values with backslashes |
 
 Findings from boot commands say how the command is reached: `direct`, `fallback` (a boot command comes before
@@ -154,6 +154,12 @@ Kernel arguments:
 
 - Only parameters in the table in `src/kernel.rs` are judged. Unknown parameters give no finding. Android
   parameters are not covered.
+- Of `sysctl.*=`, only `kernel.sysrq`, `kernel.randomize_va_space`, `kernel.unprivileged_bpf_disabled`,
+  `fs.suid_dumpable`, `fs.protected_symlinks` and `fs.protected_hardlinks` are judged. All others give `UEA-073`, even
+  if the value is weak. These settings take effect before init starts, so files of the running system can change them
+  again; `embedded-sec-sysctl-config-audit` looks at those files. `sysrq_always_enabled` overrides `kernel.sysrq`.
+- `clearcpuid=` (it can switch off a protection of the CPU, such as `smap`) and `dm_verity.keyring_unsealed=1` (user
+  space can add keys until it closes the keyring) give `UEA-073`, because their effect depends on more than the argument.
 - A value put together from text and a variable (`root=/dev/${x}`) is unresolved, not computed.
 - An integrity check that is set up in another variable, in the initramfs or in the kernel is not seen, so
   `UEA-066` and `UEA-067` can be wrong.
@@ -162,7 +168,8 @@ Kernel arguments:
   found. A stored list keeps its quotes and does not have this problem.
 - `UEA-079` looks at each `bootargs` by itself. If a later `setenv` adds `console=`, the first list is still reported.
   It does not know `stdout-path` in the device tree.
-- `UEA-080` begins at 1024 bytes, counted before U-Boot replaces the references. The kernel documentation says that
+- `UEA-080` begins at 1024 bytes, counted before U-Boot replaces the references and with one blank for each word.
+  Repeated blanks are not counted, so a list with many of them can be longer than it seems. The kernel documentation says that
   the limit is between 256 and 4096 characters, depending on the architecture. Check the value for yours.
 - A quote that is never closed gives no finding. The text behind it is judged as one argument, as the kernel does.
 

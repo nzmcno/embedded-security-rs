@@ -31,14 +31,52 @@ fn arguments_and_their_findings() {
         ("selinux=0", K::ProtectionOff("selinux"), High),
         ("selinux=no", unclear, Medium),
         ("enforcing=on", unclear, Medium),
+        ("selinux=2", unclear, Medium),
+        ("hardened-usercopy=off", K::ProtectionOff("hardened_usercopy"), Medium),
+        ("debugfs=on", K::ProtectionOff("debugfs"), Medium),
+        ("riscv_nousercfi=all", K::ProtectionOff("riscv_nousercfi"), Medium),
+        (
+            "tpm.disable_pcr_integrity=1",
+            K::ProtectionOff("tpm.disable_pcr_integrity"),
+            Medium,
+        ),
+        ("clearcpuid=smap", K::KernelParameterNotJudged("clearcpuid"), Info),
+        (
+            "dm_verity.keyring_unsealed=1",
+            K::KernelParameterNotJudged("dm_verity.keyring_unsealed"),
+            Info,
+        ),
+        ("sysctl.kernel.sysrq=1", K::KernelSysRq("sysctl.kernel.sysrq"), Medium),
+        ("sysctl/kernel/sysrq=0x1ff", K::KernelSysRq("sysctl.kernel.sysrq"), Medium),
+        ("sysctl.kernel.sysrq=\"1\"", K::KernelSysRq("sysctl.kernel.sysrq"), Medium),
+        ("sysctl.kernel.sysrq=4", K::KernelSysRq("sysctl.kernel.sysrq"), Low),
+        ("sysctl.kernel.sysrq=176", K::KernelSysRq("sysctl.kernel.sysrq"), Info),
+        ("sysctl.kernel.sysrq=yes", unclear, Medium),
+        ("sysctl.kernel.sysrq=${x}", unknown, Medium),
+        (
+            "sysctl.fs.suid_dumpable=1",
+            K::ProtectionOff("sysctl.fs.suid_dumpable"),
+            High,
+        ),
+        (
+            "sysctl.kernel.randomize_va_space=0",
+            K::ProtectionOff("sysctl.kernel.randomize_va_space"),
+            Medium,
+        ),
+        ("sysctl.vm.swappiness=40", K::KernelParameterNotJudged("sysctl.*"), Info),
         ("quiet\x0binit=/bin/sh", K::InitShell("init"), High),
         ("root=/dev/nfs", K::RootOnNetwork("root"), High),
         ("root=/dev/mmcblk0p2 rw", K::RootWritable, Medium),
         ("root=/dev/mmcblk0p2 ro", K::RootIntegrityNotSeen, Low),
         ("root=/dev/mmcblk0p2 rw ro", K::RootIntegrityNotSeen, Low),
         ("root=/dev/mmcblk0p2 rw ro=1", K::RootWritable, Medium),
+        ("root=/dev/mmcblk0p2 rw=1", K::RootIntegrityNotSeen, Low),
         ("console=ttyS0,115200", K::KernelConsole("console"), Low),
         ("kgdboc=ttyS0", K::KernelDebugger("kgdboc"), High),
+        ("kgdboc_earlycon", K::KernelDebugger("kgdboc_earlycon"), High),
+        ("ekgdboc=kbd", K::KernelDebugger("ekgdboc"), High),
+        ("kgdbdbgp=0", K::KernelDebugger("kgdbdbgp"), High),
+        ("sysrq_always_enabled", K::KernelSysRq("sysrq_always_enabled"), Medium),
         ("debug", K::KernelVerbose("debug"), Info),
         ("lsm=x", K::KernelParameterNotJudged("lsm"), Info),
         ("wifi_psk=abc", K::SecretInKernelArguments, High),
@@ -60,7 +98,9 @@ fn hardened_arguments_have_no_finding() {
     for arguments in [
         "console=null root=/dev/dm-0 roothash=00ff ro quiet",
         "console=null root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2\"",
-        "mitigations=auto pti=on console=null l1tf=full selinux=1 enforcing=1",
+        "mitigations=auto pti=on console=null l1tf=full selinux=1 enforcing=1 debugfs=off",
+        "console=null sysctl.kernel.sysrq=0 sysctl.kernel.randomize_va_space=2",
+        "console=null sysctl/fs/protected_symlinks=1 sysctl.fs.suid_dumpable=0",
     ] {
         let text = format!("bootdelay=-2\nbootcmd=reset\nbootargs={arguments}\n");
         assert_eq!(
@@ -84,6 +124,51 @@ fn console_severity_follows_the_stage() {
     assert_eq!(with(DeviceStage::Production), Some(Severity::Medium));
     assert_eq!(with(DeviceStage::Development), Some(Severity::Info));
     assert_eq!(with(DeviceStage::Unknown), Some(Severity::Low));
+}
+
+#[test]
+fn sysrq_is_wanted_in_development_and_a_debugger_is_not() {
+    let text = b"bootargs=sysrq_always_enabled sysctl.kernel.sysrq=4 kgdbwait\n";
+    for (stage, always, mask) in [
+        (DeviceStage::Production, Severity::Medium, Severity::Low),
+        (DeviceStage::Unknown, Severity::Medium, Severity::Low),
+        (DeviceStage::Development, Severity::Info, Severity::Info),
+    ] {
+        let report = audit_text(text, &Context::new().with_stage(stage));
+        let severity = |kind| severity(&report, kind);
+        assert_eq!(
+            severity(FindingKind::KernelSysRq("sysrq_always_enabled")),
+            Some(always),
+            "{stage:?}"
+        );
+        assert_eq!(
+            severity(FindingKind::KernelSysRq("sysctl.kernel.sysrq")),
+            Some(mask),
+            "{stage:?}"
+        );
+        assert_eq!(
+            severity(FindingKind::KernelDebugger("kgdbwait")),
+            Some(Severity::High),
+            "{stage:?}"
+        );
+    }
+}
+
+#[test]
+fn settings_from_variables() {
+    let kind = FindingKind::KernelSysRq("sysctl.kernel.sysrq");
+    let text = "bootargs=sysctl.kernel.sysrq=${keys}\nkeys=64\n";
+    assert_eq!(severity(&audit(text), kind), Some(Severity::Medium));
+
+    // A setting that is not in the table is not judged, whether its value is known or not.
+    let report = audit("bootargs=sysctl.vm.swappiness=${x}\n");
+    assert!(has(&report, FindingKind::KernelParameterNotJudged("sysctl.*")));
+    assert!(!has(&report, FindingKind::Unresolved(UnresolvedReason::KernelArgument)));
+
+    // The value is too long to be read.
+    let text = format!("bootargs=sysctl.kernel.sysrq={}1\n", "0".repeat(64));
+    let too_long = FindingKind::Unresolved(UnresolvedReason::WordTooLong);
+    assert_eq!(severity(&audit(&text), too_long), Some(Severity::Medium));
 }
 
 #[test]

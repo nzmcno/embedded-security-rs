@@ -93,15 +93,34 @@ fn spellings_of_a_line() {
     ] {
         let found = host(text);
         assert_eq!(found.len(), 1, "{text}");
-        assert!(found[0].starts_with("high WEAK"), "{text}");
+        assert!(found[0].starts_with("medium WEAK"), "{text}");
     }
-    assert_eq!(host("/kernel/sysrq = 1"), ["medium NAME 1", "high WEAK 1"]);
-    assert_eq!(host("- kernel.sysrq = 1"), ["low DASH 1", "high WEAK 1"]);
-    assert_eq!(host("kernel.sysrq = 1\r\n"), ["medium CR 1", "high WEAK 1"]);
+    assert_eq!(host("/kernel/sysrq = 1"), ["medium NAME 1", "medium WEAK 1"]);
+    assert_eq!(host("- kernel.sysrq = 1"), ["low DASH 1", "medium WEAK 1"]);
+    assert_eq!(host("kernel.sysrq = 1\r\n"), ["medium CR 1", "medium WEAK 1"]);
     assert_eq!(
         host("\u{FEFF}kernel.sysrq = 1"),
-        ["medium BOM 1", "high WEAK 1"]
+        ["medium BOM 1", "medium WEAK 1"]
     );
+}
+
+#[test]
+fn masks_of_sysrq() {
+    for (value, expected) in [
+        ("0", None),
+        ("1", Some("medium WEAK 1")),
+        ("0x1ff", Some("medium WEAK 1")),
+        ("510", Some("medium WEAK 1")),
+        ("64", Some("medium WEAK 1")),
+        ("0x1b6", Some("low WEAK 1")),
+        ("176", Some("info NOTE 1")),
+        ("0xB0", Some("info NOTE 1")),
+        ("0x200", Some("medium VALUE 1")),
+    ] {
+        let found = host(&format!("kernel.sysrq = {value}"));
+        assert_eq!(found.first().map(String::as_str), expected, "{value}");
+        assert!(found.len() <= 1, "{value}");
+    }
 }
 
 #[test]
@@ -136,7 +155,7 @@ fn lines_that_are_not_evaluated() {
 #[test]
 fn unclear_values() {
     for value in ["", "\"0\"", "0 # off", "0 0", "no", "+0", "512", "-1"] {
-        assert_eq!(host(&format!("kernel.sysrq = {value}")), ["high VALUE 1"], "{value}");
+        assert_eq!(host(&format!("kernel.sysrq = {value}")), ["medium VALUE 1"], "{value}");
     }
     assert_eq!(host("fs.protected_fifos = yes"), ["low VALUE 1"]);
     assert_eq!(host("kernel.randomize_va_space = 3"), ["medium VALUE 1"]);
@@ -178,7 +197,7 @@ fn limits() {
 
     let mut text = String::from("kernel.sysrq=1\n");
     text.push_str(&"#".repeat(MAX_TOTAL_LEN - text.len()));
-    assert_eq!(host(&text), ["high WEAK 1"]);
+    assert_eq!(host(&text), ["medium WEAK 1"]);
     text.push('#');
     assert_eq!(host(&text), ["high LIMIT -"]);
 
@@ -197,6 +216,6 @@ fn dropped_findings_are_counted() {
     let report = audit_sysctl::<1>(&files, Tool::ProcpsLoad, DeviceRole::Host);
     // Two weak values and the number of missing settings.
     assert_eq!((report.len(), report.dropped()), (1, 2));
-    assert_eq!(report.highest_severity(), Some(Severity::High));
+    assert_eq!(report.highest_severity(), Some(Severity::Medium));
     assert_eq!(report.count(Severity::Low), 1);
 }

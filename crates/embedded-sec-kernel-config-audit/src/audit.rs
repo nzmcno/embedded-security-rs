@@ -13,6 +13,8 @@ use crate::{
 const SYSRQ_STRONG: u32 = 0x48;
 /// Sync, read-only remount and reboot.
 const SYSRQ_HARMLESS: u32 = 0xb0;
+/// All documented bits. Larger values have no documented meaning.
+const SYSRQ_LAST: u32 = 0x1ff;
 /// Options without a dependency, from the beginning, the middle and the end of the file. The build
 /// always writes a line for them.
 const ALWAYS_WRITTEN: [Symbol; 3] = [Symbol::Modules, Symbol::Net, Symbol::DebugKernel];
@@ -935,7 +937,7 @@ impl<F: FnMut(Finding)> Audit<F> {
             .map(|text| number(hexadecimal_digits(text), 16));
         let severity = match mask {
             Some(mask) if mask & !SYSRQ_HARMLESS == 0 => Severity::Info,
-            Some(mask) if mask != 1 && mask & SYSRQ_STRONG == 0 => Severity::Low,
+            Some(mask @ 2..=SYSRQ_LAST) if mask & SYSRQ_STRONG == 0 => Severity::Low,
             _ => Severity::Medium,
         };
         let severity = self.unless_development(severity);

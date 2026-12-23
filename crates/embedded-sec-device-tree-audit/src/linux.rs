@@ -1,10 +1,11 @@
 //! Checks of the tree that Linux gets: `/chosen` and the devices.
 
 use crate::audit::{Auditor, Paid};
+use crate::context::DeviceStage;
 use crate::finding::{FindingKind, Place, Severity};
 use crate::kernel::{
-    is_integrity_hint, is_secret, is_shell_path, judge, judge_init_word, same_name, weak_verity,
-    Argument, Arguments, Effect,
+    has_secret_value, is_integrity_hint, is_secret, is_shell_path, judge, judge_init_word,
+    same_name, weak_verity, Argument, Arguments, Effect,
 };
 use crate::text::{contains_ignore_case, Text};
 use crate::tree::{Node, Step};
@@ -88,6 +89,10 @@ impl<'a> Auditor<'a> {
         if list.len() >= SHORT_COMMAND_LINE {
             self.add(FindingKind::KernelArgumentsLong, place);
         }
+        // In the whole list, because the running system shows words for init as well.
+        if has_secret_value(list) {
+            self.add(FindingKind::SecretInKernelArguments, place);
+        }
         let mut seen = Seen::default();
         for argument in Arguments::new(list) {
             self.argument(&argument, &mut seen, place);
@@ -126,7 +131,8 @@ impl<'a> Auditor<'a> {
                 return;
             }
         }
-        if same_name(name, "rw") {
+        // Linux ignores `rw` and `ro` with a value.
+        if same_name(name, "rw") && value.is_none() {
             seen.writable = true;
         } else if same_name(name, "ro") && value.is_none() {
             seen.writable = false;
@@ -140,8 +146,8 @@ impl<'a> Auditor<'a> {
         if is_secret(name) && !text.is_empty() {
             self.add(FindingKind::SecretInKernelArguments, place);
         }
-        if let Some((known, severity)) = weak_verity(name, text) {
-            self.report(FindingKind::ProtectionOff, severity, Some(known), place);
+        for (option, severity) in weak_verity(name, text) {
+            self.report(FindingKind::ProtectionOff, severity, Some(option), place);
         }
         let Some((known, effect)) = judge(name, value) else {
             return;
@@ -150,6 +156,12 @@ impl<'a> Auditor<'a> {
             Effect::MaintenanceShell => (FindingKind::MaintenanceShell, Severity::High),
             Effect::ProtectionOff(severity) => (FindingKind::ProtectionOff, severity),
             Effect::Debugger => (FindingKind::KernelDebugger, Severity::High),
+            Effect::SysRq(severity) => {
+                // Wanted in development, like a console.
+                let is_wanted = self.context.stage() == DeviceStage::Development;
+                let severity = if is_wanted { Severity::Info } else { severity };
+                (FindingKind::KernelSysRq, severity)
+            }
             Effect::NetworkRoot => {
                 seen.network_root = true;
                 (FindingKind::RootOnNetwork, Severity::High)
@@ -157,6 +169,7 @@ impl<'a> Auditor<'a> {
             Effect::Console => (FindingKind::KernelConsole, self.by_stage()),
             Effect::Verbose => (FindingKind::KernelVerbose, Severity::Info),
             Effect::NotJudged => (FindingKind::KernelParameterNotJudged, Severity::Info),
+            Effect::ValueUnclear => (FindingKind::KernelValueUnclear, Severity::Medium),
         };
         self.report(kind, severity, Some(known), place);
     }

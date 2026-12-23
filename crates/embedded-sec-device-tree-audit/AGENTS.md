@@ -8,7 +8,7 @@
 - Look nodes and properties up through `Auditor::find_node`, `value`, `text` and `number`: first match as in libfdt, and a finding for a second one.
 - Pay with `Auditor::pay` or `pay_units` before a walk. A refusal is `DTA-009`, never silence.
 - Never print kernel arguments, boot commands or property values. `Finding::subject` comes from tables of this crate.
-- Finding codes `DTA-001`..`DTA-053` are stable: add new ones at the end of the table in `src/finding.rs`, never reuse or renumber. Update README and specification with them.
-- Severities and the table in `src/kernel.rs` agree with `embedded-sec-uboot-env-audit` (except for the options of dm-verity, which it does not know), those of the keys with `embedded-sec-fit-image-inspect`. Report a difference to the coordinator instead of editing the other package.
+- Finding codes `DTA-001`..`DTA-055` are stable: add new ones at the end of the table in `src/finding.rs`, never reuse or renumber. Update README and specification with them.
+- Severities and the table in `src/kernel.rs` agree with `embedded-sec-uboot-env-audit` (`docs/design.md` lists the differences and why they exist), the scale for SysRq and the settings of `sysctl.*=` with `embedded-sec-sysctl-config-audit`, those of the keys with `embedded-sec-fit-image-inspect`. Report a difference to the coordinator instead of editing the other package.
 - U-Boot and Linux are GPL: take facts, no code, comments or text. Record what you read in `THIRD_PARTY_NOTICES.md`.
 - Update `CHANGELOG.md`, `docs/design.md` and `THIRD_PARTY_NOTICES.md` with every change.

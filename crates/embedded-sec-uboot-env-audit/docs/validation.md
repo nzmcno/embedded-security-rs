@@ -29,6 +29,8 @@ In a separate environment, with synthetic values only:
 
 ## Authored tests
 
+74 unit tests, 66 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
+
 - Unit (`src/`): CRC check value and split updates; flag schemes; size search; entries, end marker, text rules;
   name redaction; lexer; tables without duplicates; kernel parameter values; list capacity.
 - `tests/image.rs`: stated, detected and wrong layouts; both byte orders; every selection row; truncation at every
@@ -38,7 +40,7 @@ In a separate environment, with synthetic values only:
   no listing; limit of the duplicate check; backslashes in values.
 - `tests/commands.rs`: each command class; commands without a finding; reach; roots; `run`; values set by scripts;
   cycles; depth, visit, set and lookup limits at the limit and one above; escaped line ends; parentheses.
-- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; references; circles; word limit;
+- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; SysRq and settings of `/proc/sys`; references; circles; word limit;
   parentheses; root hash from a variable; `systemd.verity`; lookup limit; weak dm-verity options, also from
   variables; blanks in stored values; lists without a console, empty lists, long lists; many equal names.
 - `tests/disclosure.rs`: a marker in every value never appears in `Debug` or `Display`.
@@ -73,3 +75,7 @@ In a separate environment, with synthetic values only:
 - agent-74, 2026-12-23. Rules for kernel arguments corrected after the review of `embedded-sec-device-tree-audit`. New
   codes `UEA-079` and `UEA-080`. **Not compiled or run**, and not reviewed independently. See
   `../../../reports/agent-74.md`.
+- agent-77, 2026-12-23. SysRq, `sysctl.*=`, numbers in `selinux=`, more parameters, comparison with
+  `embedded-sec-device-tree-audit` and `embedded-sec-kernel-config-audit`. New code `UEA-081`. Expected results that
+  changed, on purpose: `kernel_numbers` (the function returns the number now) and `units_and_sysctl`
+  (renamed to `units`; `sysctl.kernel.sysrq=1` is judged). **Not compiled or run**, and not reviewed independently. See `../../../reports/agent-77.md`.

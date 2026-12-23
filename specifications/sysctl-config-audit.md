@@ -190,7 +190,7 @@ Severities are this package's own judgement. "R" is a router or an unknown role,
 | `protected_fifos`, `protected_regular` | 0: Low |
 | `suid_dumpable` | 1: High (the documentation calls it insecure). 2: Low |
 | `core_pattern` | pipe to a program, or socket (`@`, `@@`; `systemd-coredump(8)`), in a directory that every user can write: High. Other pipe or socket: Low; `/bin/false` and `/bin/true`: nothing. File in such a directory: Low. Other file: Info |
-| `sysrq` | 1: High, as `sysrq_always_enabled` in `uboot-env-audit`; the same for a mask with every function (510, 511). Mask with 8 (dumps) or 64 (signals): Medium. Other mask: Low |
+| `sysrq` | 1 (every function), or a mask with 8 (dumps) or 64 (signals): Medium, as `sysrq_always_enabled` and `sysctl.kernel.sysrq=` in `uboot-env-audit` and `device-tree-audit`. It needs a keyboard or a serial console and gives no shell. Mask of only 16, 32 and 128 (sync, read-only, restart; together 176): Info. Other mask: Low |
 | `yama.ptrace_scope` | 0: Low |
 | `unprivileged_bpf_disabled` | 0: Medium |
 | `bpf_jit_harden` | 0: Low |

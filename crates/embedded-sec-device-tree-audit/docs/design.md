@@ -71,6 +71,44 @@ The layout was estimated by hand; the compiler may choose another one.
 - **Two key nodes with the same name give no finding.** U-Boot goes through all subnodes to find the required keys, so
   both count.
 - **Regions with several `reg` entries give `DTA-051`,** because Linux v7.3 reserves only the first one.
+- **`selinux=` and `enforcing=` take a number.** The kernel documents 0 and 1 only. Another number, or a word such as `no`
+  or `on`, is not judged as off or on; it gives `DTA-055`. The kernel may keep its default, which is permissive for
+  `enforcing`. `embedded-sec-avb-vbmeta-inspect` still counts other numbers as "on".
+- **SysRq is Medium at most and has its own code.** It needs a keyboard or a serial console and gives dumps, signals and
+  a restart, but no shell and no files. A debugger can change memory, so it stays High (`DTA-042`). In development SysRq is
+  Info, like a console. For masks: 1, or a mask with 8 (dumps) or 64 (signals), is Medium; only 16, 32 and 128 (sync,
+  read-only, restart) is Info; anything else is Low. `embedded-sec-sysctl-config-audit` has the same scale.
+- **A small table for `sysctl.*=`.** It has six settings that one number decides, with the severities of
+  `embedded-sec-sysctl-config-audit`. The crates have no path dependencies on each other, so the table is repeated. All
+  other settings stay "not judged", which is a finding. A value without a documented meaning is Medium like every unclear
+  argument; that crate has High for `suid_dumpable`, its worst value. A hyphen in the name of a setting is not an
+  underscore, because the name is that of a file.
+- **A weak dm-verity is still an integrity check.** `DTA-038` and `DTA-039` say that no check is visible, which would be
+  wrong. `DTA-041` names the option.
+
+## Compared with `embedded-sec-uboot-env-audit`
+
+Both crates judge kernel arguments. The table of parameters, the severities, the shells, the blanks, `ro` and `rw` with a value,
+`selinux=`, `sysctl.*=`, the weak options of dm-verity and the words after `--` are the same. If you change one of them
+here, change it there too. The remaining differences have a reason:
+
+| Point | Here | There | Reason |
+|---|---|---|---|
+| Value that is not known | does not occur | Unresolved, Medium; `init=` Medium | Only an environment has references, and words are cut at 64 bytes |
+| Quotes | read as the kernel does | in a `setenv` all quotes are dropped, single quotes too; elsewhere double quotes are removed everywhere in a word | The shell of U-Boot takes a level of quotes away first |
+| Weak options of dm-verity | only in the value of the parameter | also in words without `=` | Without its quotes, a table falls apart into words |
+| Length from which the list may be cut | bytes of the property | sum of the words with one blank each | The list there is put together from several variables |
+| No console named | also looks at `stdout-path` | only for `bootargs` with every part known | `stdout-path` is in the device tree |
+| Secret in a URL | `DTA-034` on the argument list | on the variable | The value of every variable is searched there |
+| `bootstopkey...`, `bootdelaykey...` | a secret by name | not a secret by name, they have their own findings | They are variables of U-Boot, not kernel parameters |
+
+Neither crate reports a quote that is never closed. The README says so.
+
+`embedded-sec-kernel-config-audit` has the same table for the built-in command line. Its design notes list what differs
+there, for example that a debugger is Info in development.
+
+`clearcpuid=` and `dm_verity.keyring_unsealed=` are "not judged" in all three crates. The first depends on the CPU feature
+that it names, the second on what user space does before it closes the keyring.
 
 ## Error model
 

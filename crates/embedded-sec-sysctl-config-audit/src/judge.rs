@@ -16,8 +16,8 @@ const MAX_CORE_PATTERN_LEN: usize = 127;
 const SYSRQ_BITS: i64 = 0x1FF;
 /// Dumps of processes, and signals to them.
 const SYSRQ_STRONG_BITS: i64 = 8 | 64;
-/// Every function: as a mask the same as the value 1.
-const SYSRQ_ALL_FUNCTIONS: i64 = SYSRQ_BITS & !1;
+/// Sync, remount read-only, restart: for a clean end of a system that hangs.
+const SYSRQ_RESTART_BITS: i64 = 16 | 32 | 128;
 
 /// Whether the device forwards packets, as far as the files show it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -246,14 +246,15 @@ fn judge_number(setting: Setting, value: i64, context: &Context) -> Judgement {
         (S::SuidDumpable, 2) => Weak(Low),
 
         (S::Sysrq, 0) => Fine,
-        (S::Sysrq, 1) => Weak(High),
+        // Every function. It needs a keyboard or a serial console and gives no shell.
+        (S::Sysrq, 1) => Weak(Medium),
         (S::Sysrq, 2..=SYSRQ_BITS) => {
-            if value & SYSRQ_ALL_FUNCTIONS == SYSRQ_ALL_FUNCTIONS {
-                Weak(High)
-            } else if value & SYSRQ_STRONG_BITS == 0 {
+            if value & SYSRQ_STRONG_BITS != 0 {
+                Weak(Medium)
+            } else if value & !SYSRQ_RESTART_BITS != 0 {
                 Weak(Low)
             } else {
-                Weak(Medium)
+                Note
             }
         }
 
@@ -429,17 +430,25 @@ mod tests {
     fn sysrq_masks() {
         for (value, expected) in [
             (0, Fine),
-            (1, Weak(Severity::High)),
-            (16, Weak(Severity::Low)),
-            // 128 + 32 + 16: restart, read-only, sync.
-            (176, Weak(Severity::Low)),
+            (1, Weak(Severity::Medium)),
+            (2, Weak(Severity::Low)),
+            (4, Weak(Severity::Low)),
             (8, Weak(Severity::Medium)),
+            (16, Note),
+            // The lowest bit has no documented meaning in a mask.
+            (17, Weak(Severity::Low)),
+            (32, Note),
             (64, Weak(Severity::Medium)),
-            // Without nicing of tasks.
+            (128, Note),
+            // 128 + 32 + 16: restart, read-only, sync.
+            (176, Note),
+            // 256 + 128 + 32 + 16 + 4 + 2: all but dumps and signals.
+            (438, Weak(Severity::Low)),
             (254, Weak(Severity::Medium)),
+            (256, Weak(Severity::Low)),
             // Every function, as with 1.
-            (510, Weak(Severity::High)),
-            (511, Weak(Severity::High)),
+            (510, Weak(Severity::Medium)),
+            (511, Weak(Severity::Medium)),
             (512, Unclear(ValueProblem::OutOfRange)),
             (-1, Unclear(ValueProblem::OutOfRange)),
         ] {
@@ -495,7 +504,7 @@ mod tests {
     fn unclear_values_count_like_the_worst() {
         let severity = |setting, problem| severity_if_unclear(setting, problem, &UNKNOWN);
         let problem = ValueProblem::NotANumber;
-        assert_eq!(severity(Setting::Sysrq, problem), Severity::High);
+        assert_eq!(severity(Setting::Sysrq, problem), Severity::Medium);
         assert_eq!(severity(Setting::SuidDumpable, problem), Severity::High);
         assert_eq!(severity(Setting::PerfEventParanoid, problem), Severity::Medium);
         assert_eq!(severity(Setting::AcceptRa, problem), Severity::Medium);

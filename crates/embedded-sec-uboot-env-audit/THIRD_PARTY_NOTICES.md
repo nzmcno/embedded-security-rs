@@ -37,7 +37,8 @@ Other projects:
 - Linux kernel documentation (GPL-2.0): admin-guide/kernel-parameters, device-mapper/dm-init; read again by agent-74
   in v7.0 with admin-guide/serial-console and device-mapper/verity. No C source of Linux was opened. agent-74 also
   compared the splitter in `src/shell.rs` with what is known of `next_arg` in the kernel: it does not follow its
-  steps, so it was not rewritten
+  steps, so it was not rewritten. agent-77 read v7.4.0 of admin-guide/kernel-parameters, sysrq, sysctl/kernel and
+  sysctl/fs, kernel-parameters also of v5.10, v6.1, v6.12, v6.18 and v7.0, and no C source
 - Manual pages: systemd kernel-command-line(7), systemd-veritysetup-generator(8), dracut.cmdline(7), Debian initramfs-tools(7)
 - CRC-32/ISO-HDLC: published parameters and check value
 

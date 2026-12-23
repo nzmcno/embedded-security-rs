@@ -3,7 +3,7 @@
 //! Source: `admin-guide/kernel-parameters` of the kernel documentation, except where a comment
 //! names another one. The severities are this crate's own.
 
-use crate::bytes::{contains_ignore_case, is_no, is_zero_number};
+use crate::bytes::{contains_ignore_case, is_no, kernel_number};
 use crate::finding::Severity;
 
 /// What a matching parameter means.
@@ -13,8 +13,10 @@ pub(crate) enum Effect {
     MaintenanceShell,
     /// A protection is switched off.
     ProtectionOff(Severity),
-    /// Kernel debugger or SysRq.
+    /// Kernel debugger.
     Debugger,
+    /// Functions of the SysRq key, with the severity of the strongest one.
+    SysRq(Severity),
     /// The root file system comes from the network.
     NetworkRoot,
     /// A kernel console.
@@ -34,8 +36,8 @@ enum When {
     NotOff,
     /// The value means "off" for a boolean parameter.
     Off,
-    /// The value is the number 0. Any other number is harmless. Words such as "no" have no
-    /// documented meaning here: the kernel may keep its default.
+    /// The value is the number 0. The number 1 means "on". Nothing else has a documented meaning,
+    /// words such as "no" included: the kernel may keep its default.
     Zero,
     /// The value begins with one of these.
     Starts(&'static [&'static str]),
@@ -125,6 +127,12 @@ const RULES: &[Rule] = &[
     rule("hash_pointers", When::Starts(&["never"]), WEAKER),
     rule("vsyscall", When::Starts(&["emulate", "native"]), WEAKER),
     rule("iomem", When::Starts(&["relaxed"]), WEAKER),
+    rule("hardened_usercopy", When::Off, WEAKER),
+    rule("riscv_nousercfi", When::Starts(&["all", "bcfi", "fcfi"]), WEAKER),
+    // Protects the bus to the TPM.
+    rule("tpm.disable_pcr_integrity", When::NotOff, WEAKER),
+    // Every function, also if the kernel was built with a stricter default.
+    rule("debugfs", When::Starts(&["on"]), WEAKER),
     rule("audit", When::Off, WEAKER),
     // Access control and integrity.
     // Documented values of the next two: 0 and 1. The default of `enforcing` is 0, permissive.
@@ -139,8 +147,12 @@ const RULES: &[Rule] = &[
     rule("rd.systemd.verity", When::Off, NO_ACCESS_CONTROL),
     // Debugging.
     rule("kgdboc", When::Present, Effect::Debugger),
+    rule("kgdboc_earlycon", When::Present, Effect::Debugger),
+    rule("ekgdboc", When::Present, Effect::Debugger),
+    rule("kgdbdbgp", When::Present, Effect::Debugger),
     rule("kgdbwait", When::Present, Effect::Debugger),
-    rule("sysrq_always_enabled", When::Present, Effect::Debugger),
+    // Every function, whatever `kernel.sysrq` says.
+    rule("sysrq_always_enabled", When::Present, Effect::SysRq(Severity::Medium)),
     // Network root.
     rule("nfsroot", When::Present, Effect::NetworkRoot),
     rule("cifsroot", When::Present, Effect::NetworkRoot),
@@ -158,7 +170,31 @@ const RULES: &[Rule] = &[
     rule("lsm", When::Present, Effect::NotJudged),
     rule("security", When::Present, Effect::NotJudged),
     rule("bootconfig", When::Present, Effect::NotJudged),
+    // User space can add keys. What that means depends on what it does before it closes the
+    // keyring.
+    rule("dm_verity.keyring_unsealed", When::NotOff, Effect::NotJudged),
+    // Documented in 7.0, not in 7.4. The effect depends on the CPU feature that is named.
+    rule("clearcpuid", When::Present, Effect::NotJudged),
 ];
+
+const SYSRQ: &str = "sysctl.kernel.sysrq";
+const RANDOMIZE: &str = "sysctl.kernel.randomize_va_space";
+const BPF: &str = "sysctl.kernel.unprivileged_bpf_disabled";
+const DUMPABLE: &str = "sysctl.fs.suid_dumpable";
+const SYMLINKS: &str = "sysctl.fs.protected_symlinks";
+const HARDLINKS: &str = "sysctl.fs.protected_hardlinks";
+
+/// The settings of `/proc/sys` that are judged, with the severities of
+/// `embedded-sec-sysctl-config-audit`. One number decides each of them. The table is small on
+/// purpose; all other settings give "not judged", also some that are Medium in that crate.
+const SETTINGS: [&str; 6] = [SYSRQ, RANDOMIZE, BPF, DUMPABLE, SYMLINKS, HARDLINKS];
+
+/// All documented bits of `kernel.sysrq`, see `admin-guide/sysrq`.
+const SYSRQ_BITS: u32 = 0x1FF;
+/// Dumps of processes, and signals to them.
+const SYSRQ_STRONG_BITS: u32 = 8 | 64;
+/// Sync, remount read-only, restart: for a clean end of a system that hangs.
+const SYSRQ_RESTART_BITS: u32 = 16 | 32 | 128;
 
 /// Value of a parameter, as far as it is known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -184,8 +220,8 @@ pub(crate) enum Verdict {
 
 /// Judge a parameter by the table. Hyphen and underscore are equal in names.
 pub(crate) fn judge(name: &[u8], value: ArgValue<'_>) -> Verdict {
-    if same_start(name, "sysctl.") {
-        return Verdict::Match("sysctl.*", Effect::NotJudged);
+    if let Some([b'.' | b'/', ..]) = name.strip_prefix(b"sysctl") {
+        return judge_sysctl(name, value);
     }
     for unit in ["systemd.unit", "rd.systemd.unit"] {
         if same_name(name, unit) {
@@ -205,9 +241,10 @@ pub(crate) fn judge(name: &[u8], value: ArgValue<'_>) -> Verdict {
         }
         (_, ArgValue::Missing) => false,
         (When::Off, ArgValue::Known(value)) => is_no(value),
-        (When::Zero, ArgValue::Known(value)) => match is_zero_number(value) {
-            Some(zero) => zero,
-            None => return Verdict::ValueUnclear,
+        (When::Zero, ArgValue::Known(value)) => match kernel_number(value) {
+            Some(0) => true,
+            Some(1) => false,
+            _ => return Verdict::ValueUnclear,
         },
         (When::Starts(list), ArgValue::Known(value)) => list
             .iter()
@@ -235,6 +272,59 @@ fn judge_unit(name: &'static str, value: ArgValue<'_>) -> Verdict {
         }
         _ => Verdict::Match(name, Effect::NotJudged),
     }
+}
+
+/// `sysctl.NAME=VALUE` writes to `/proc/sys` before init starts. `name` includes `sysctl`.
+fn judge_sysctl(name: &[u8], value: ArgValue<'_>) -> Verdict {
+    const NOT_JUDGED: Verdict = Verdict::Match("sysctl.*", Effect::NotJudged);
+
+    let Some(setting) = SETTINGS.into_iter().find(|known| same_setting(name, known)) else {
+        return NOT_JUDGED;
+    };
+    match value {
+        ArgValue::Missing => NOT_JUDGED,
+        ArgValue::Unknown => Verdict::ValueUnknown,
+        ArgValue::Known(value) => match setting_number(value) {
+            Some(number) => judge_setting(setting, number),
+            None => Verdict::ValueUnclear,
+        },
+    }
+}
+
+/// `setting` is an entry of [`SETTINGS`].
+fn judge_setting(setting: &'static str, number: u32) -> Verdict {
+    let effect = match (setting, number) {
+        (SYSRQ | DUMPABLE, 0)
+        | (RANDOMIZE, 2)
+        | (BPF, 1 | 2)
+        | (SYMLINKS | HARDLINKS, 1) => return Verdict::Nothing,
+        (SYSRQ, 1..=SYSRQ_BITS) => Effect::SysRq(sysrq_severity(number)),
+        (RANDOMIZE | BPF | SYMLINKS | HARDLINKS, 0) => WEAKER,
+        (RANDOMIZE, 1) | (DUMPABLE, 2) => Effect::ProtectionOff(Severity::Low),
+        // The kernel documentation calls it insecure.
+        (DUMPABLE, 1) => Effect::ProtectionOff(Severity::High),
+        _ => return Verdict::ValueUnclear,
+    };
+    Verdict::Match(setting, effect)
+}
+
+/// Severity of a value of `kernel.sysrq` that is not 0. The key needs a keyboard or a serial
+/// console and gives no shell, so it is Medium at most.
+const fn sysrq_severity(mask: u32) -> Severity {
+    if mask == 1 || mask & SYSRQ_STRONG_BITS != 0 {
+        Severity::Medium
+    } else if mask & !SYSRQ_RESTART_BITS != 0 {
+        Severity::Low
+    } else {
+        Severity::Info
+    }
+}
+
+/// The number for a file in `/proc/sys`. With a zero in front it is accepted only if octal and
+/// decimal agree, because the base is not documented.
+fn setting_number(value: &[u8]) -> Option<u32> {
+    let is_octal = matches!(value, [b'0', second, ..] if second.is_ascii_digit());
+    kernel_number(value).filter(|&number| !is_octal || number < 8)
 }
 
 /// Parameters with a device mapper table: the one of the kernel, and an older form.
@@ -295,6 +385,16 @@ pub(crate) fn is_shell_path(path: &[u8]) -> bool {
 /// Compare names with hyphen and underscore taken as equal.
 pub(crate) fn same_name(name: &[u8], known: &str) -> bool {
     name.len() == known.len() && same_start(name, known)
+}
+
+/// Compare names of settings with `.` and `/` taken as equal. A hyphen is no underscore here,
+/// because the name is that of a file.
+fn same_setting(name: &[u8], known: &str) -> bool {
+    name.len() == known.len()
+        && name
+            .iter()
+            .zip(known.as_bytes())
+            .all(|(&a, &b)| a == b || (a == b'/' && b == b'.'))
 }
 
 /// The byte with a hyphen turned into an underscore.
@@ -382,8 +482,10 @@ mod tests {
             for value in ["0", "00", "0x0"] {
                 assert!(matches!(known(name, value), Verdict::Match(_, NO_ACCESS_CONTROL)));
             }
-            assert_eq!(known(name, "1"), Verdict::Nothing);
-            for value in ["no", "off", "on", "false", "08", ""] {
+            for value in ["1", "01", "0x1"] {
+                assert_eq!(known(name, value), Verdict::Nothing);
+            }
+            for value in ["no", "off", "on", "false", "08", "2", "-1", ""] {
                 assert_eq!(known(name, value), Verdict::ValueUnclear);
             }
             assert_eq!(judge(name.as_bytes(), ArgValue::Unknown), Verdict::ValueUnknown);
@@ -402,7 +504,28 @@ mod tests {
     }
 
     #[test]
-    fn units_and_sysctl() {
+    fn debugfs_tpm_keyring_and_cpu_features() {
+        let weaker = |name| Verdict::Match(name, WEAKER);
+        let not_judged = |name| Verdict::Match(name, Effect::NotJudged);
+        assert_eq!(known("debugfs", "on"), weaker("debugfs"));
+        for value in ["off", "no-mount", ""] {
+            assert_eq!(known("debugfs", value), Verdict::Nothing);
+        }
+        for value in ["all", "bcfi", "fcfi"] {
+            assert_eq!(known("riscv_nousercfi", value), weaker("riscv_nousercfi"));
+        }
+        let tpm = "tpm.disable_pcr_integrity";
+        assert_eq!(known(tpm, "1"), weaker(tpm));
+        assert_eq!(bare(tpm), weaker(tpm));
+        assert_eq!(known(tpm, "0"), Verdict::Nothing);
+        let keyring = "dm_verity.keyring_unsealed";
+        assert_eq!(known("dm-verity.keyring_unsealed", "1"), not_judged(keyring));
+        assert_eq!(known(keyring, "0"), Verdict::Nothing);
+        assert_eq!(known("clearcpuid", "smap"), not_judged("clearcpuid"));
+    }
+
+    #[test]
+    fn units() {
         assert_eq!(
             known("systemd.unit", "rescue.target"),
             Verdict::Match("systemd.unit", Effect::MaintenanceShell)
@@ -411,10 +534,80 @@ mod tests {
             known("systemd.unit", "multi-user.target"),
             Verdict::Match("systemd.unit", Effect::NotJudged)
         );
-        assert_eq!(
-            known("sysctl.kernel.sysrq", "1"),
-            Verdict::Match("sysctl.*", Effect::NotJudged)
-        );
+    }
+
+    #[test]
+    fn sysrq_has_one_scale() {
+        use Severity::{Info, Low, Medium};
+        let every_function = Verdict::Match("sysrq_always_enabled", Effect::SysRq(Medium));
+        assert_eq!(bare("sysrq_always_enabled"), every_function);
+
+        assert_eq!(known(SYSRQ, "0"), Verdict::Nothing);
+        for (value, severity) in [
+            ("1", Medium),
+            ("0x1", Medium),
+            ("8", Medium),
+            ("64", Medium),
+            ("510", Medium),
+            ("0x1ff", Medium),
+            ("2", Low),
+            // The lowest bit has no documented meaning in a mask.
+            ("17", Low),
+            // Everything but 8, 64 and the lowest bit.
+            ("0x1b6", Low),
+            ("16", Info),
+            ("176", Info),
+        ] {
+            let expected = Verdict::Match(SYSRQ, Effect::SysRq(severity));
+            assert_eq!(known(SYSRQ, value), expected, "{value}");
+        }
+        for value in ["", "512", "-1", "on", "010", "1 1"] {
+            assert_eq!(known(SYSRQ, value), Verdict::ValueUnclear, "{value}");
+        }
+    }
+
+    #[test]
+    fn settings_with_one_number() {
+        use Severity::{High, Low, Medium};
+        for (setting, severities) in [
+            (RANDOMIZE, [Some(Medium), Some(Low), None]),
+            (BPF, [Some(Medium), None, None]),
+            (DUMPABLE, [None, Some(High), Some(Low)]),
+        ] {
+            for (value, severity) in ["0", "1", "2"].into_iter().zip(severities) {
+                let expected = severity.map_or(Verdict::Nothing, |severity| {
+                    Verdict::Match(setting, Effect::ProtectionOff(severity))
+                });
+                assert_eq!(known(setting, value), expected, "{setting} {value}");
+            }
+            assert_eq!(known(setting, "3"), Verdict::ValueUnclear, "{setting}");
+        }
+        for setting in [SYMLINKS, HARDLINKS] {
+            assert_eq!(known(setting, "0"), Verdict::Match(setting, WEAKER));
+            assert_eq!(known(setting, "1"), Verdict::Nothing);
+            assert_eq!(known(setting, "2"), Verdict::ValueUnclear);
+        }
+    }
+
+    #[test]
+    fn names_of_settings() {
+        for name in ["sysctl/fs/suid_dumpable", "sysctl.fs/suid_dumpable"] {
+            let expected = Verdict::Match(DUMPABLE, Effect::ProtectionOff(Severity::High));
+            assert_eq!(known(name, "1"), expected, "{name}");
+        }
+        let not_judged = Verdict::Match("sysctl.*", Effect::NotJudged);
+        for name in [
+            "sysctl.vm.swappiness",
+            "sysctl.fs.suid-dumpable",
+            "sysctl.kernel.sysrq2",
+            "sysctl/",
+        ] {
+            assert_eq!(known(name, "1"), not_judged, "{name}");
+        }
+        assert_eq!(bare(SYSRQ), not_judged);
+        assert_eq!(judge(SYSRQ.as_bytes(), ArgValue::Unknown), Verdict::ValueUnknown);
+        assert_eq!(known("sysctl", "1"), Verdict::Nothing);
+        assert_eq!(known("sysctlx.kernel.sysrq", "1"), Verdict::Nothing);
     }
 
     #[test]
