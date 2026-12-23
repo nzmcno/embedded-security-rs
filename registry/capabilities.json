@@ -3699,6 +3699,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "bluez-config-audit",
+      "package": "embedded-sec-bluez-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of BlueZ main.conf, input.conf and network.conf from the owner's device: pairing without confirmation, permanent discoverability, unauthenticated input devices and network connections, Secure Connections, privacy, settings that the version does not know",
+      "source": "wave-14 gap: a crates.io query for bluez main.conf gives nothing; the BlueZ crates found are clients of the running service",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-80",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

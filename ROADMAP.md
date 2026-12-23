@@ -24,6 +24,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6k | Wave 11 gaps (agents 72–73): openvpn-config-audit, fstab-audit | PUSHED_UNVERIFIED, reviews 74 and 75 running |
 | 6l | Wave 12 gap (agent 75): lighttpd-config-audit | IN PROGRESS |
 | 6m | Wave 13 gaps (agents 78–79): smb-config-audit, swupdate-config-audit | IN PROGRESS |
+| 6n | Wave 14 gap (agent 80): bluez-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
