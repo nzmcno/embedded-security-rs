@@ -2371,17 +2371,36 @@
       "priority": "P2",
       "scope": "Thread operational dataset TLV decoding with key redaction; findings on security policy flags, default or weak credentials and timestamps",
       "source": "wave-4 gap from the Zigbee/802.15.4 family: zigbee-metadata does not cover Thread commissioning data",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/rs-thread-meshcop",
+        "https://crates.io/crates/openthread",
+        "https://crates.io/crates/openthread-sys",
+        "https://crates.io/crates/tpt-protocol-matter-thread",
+        "https://github.com/openthread/openthread/tree/v2026.12.0"
+      ],
+      "gap": "Existing dataset types return both secrets, need Rust 1.86 or later, and report no configuration findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-42",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-thread-dataset-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "6c38b7eb75c6f0d36477ddb902eacdaac36f38a58f32beb65bf01c39712e9e84"
     },
     {
       "id": "coredump-inspect",

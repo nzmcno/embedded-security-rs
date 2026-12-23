@@ -16,7 +16,7 @@
       "validation": "NOT_RUN",
       "commit": "4e153c4aa0b080dba6bc789e4eb78dcfaff798d7e39eb01df61992a373c2adaa",
       "files": 24,
-      "tests": "all semver.org §11 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
+      "tests": "all semver.org \u00a711 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
       "independent_review": {
         "reviewer": "reviewer-30",
         "definite_errors_fixed": "0 compile; 6 definite defects (4 false negatives in matching, 1 work-budget gap, 1 test model sharing the bug)",
@@ -1292,6 +1292,20 @@
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-21.md"
       }
+    },
+    {
+      "name": "embedded-sec-thread-dataset-audit",
+      "capability": "thread-dataset-audit",
+      "path": "crates/embedded-sec-thread-dataset-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-thread-dataset-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "6c38b7eb75c6f0d36477ddb902eacdaac36f38a58f32beb65bf01c39712e9e84",
+      "files": 30,
+      "tests": "36 unit, 47 integration, 7 proptest properties, 1 fuzz target"
     },
     {
       "name": "embedded-sec-tls-policy",
