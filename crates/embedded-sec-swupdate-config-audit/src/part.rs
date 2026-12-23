@@ -36,6 +36,8 @@ const HANDLERS: [(&str, Role, bool); 44] = [
     ("flash", Role::Plain, false),
     ("flash-hamming1", Role::Plain, false),
     ("ubivol", Role::Plain, false),
+    // Writes into a partition, and leaves the partitions as they are.
+    ("gptpart", Role::Plain, false),
     ("rdiff_image", Role::Plain, false),
     ("rdiff_file", Role::Plain, false),
     ("btrfs-receive", Role::Plain, false),
@@ -71,7 +73,6 @@ const HANDLERS: [(&str, Role, bool); 44] = [
     ("ubipartition", Role::Layout, true),
     ("diskpart", Role::Layout, true),
     ("diskformat", Role::Layout, true),
-    ("gptpart", Role::Layout, true),
     ("btrfs", Role::Layout, true),
 ];
 
@@ -139,6 +140,8 @@ mod tests {
     fn handlers() {
         assert_eq!(handler(text("raw")), Some((Role::Plain, false)));
         assert_eq!(handler(text("ubiswap")), Some((Role::Switch, true)));
+        assert_eq!(handler(text("gptpart")), Some((Role::Plain, false)));
+        assert_eq!(handler(text("diskpart")), Some((Role::Layout, true)));
         assert_eq!(handler(text("Raw")), None);
         assert_eq!(handler(text("")), None);
         for (index, (name, _, _)) in HANDLERS.iter().enumerate() {

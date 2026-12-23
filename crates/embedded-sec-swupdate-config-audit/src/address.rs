@@ -73,10 +73,19 @@ fn is_loopback(rest: Bytes<'_>) -> bool {
     is_port && (host.eq_ignore_ascii_case(b"localhost") || is_loopback_v4(host))
 }
 
-/// `127.0.0.0/8`, with four numbers.
+/// `127.0.0.0/8`, with four decimal numbers. Anything else may be a name.
 fn is_loopback_v4(host: &[u8]) -> bool {
     let is_number = |part: &[u8]| {
-        (1..=3).contains(&part.len()) && part.iter().all(u8::is_ascii_digit)
+        let has_right_form = match part {
+            [b'0'] => true,
+            [b'1'..=b'9', rest @ ..] => rest.len() < 3 && rest.iter().all(u8::is_ascii_digit),
+            _ => false,
+        };
+        let value = part.iter().fold(0u32, |value, byte| {
+            let digit = u32::from(byte.saturating_sub(b'0'));
+            value.saturating_mul(10).saturating_add(digit)
+        });
+        has_right_form && value <= 255
     };
     host.starts_with(b"127.")
         && host.split(|byte| *byte == b'.').count() == 4
@@ -107,6 +116,10 @@ mod tests {
             ("http://[::1]:8080/", Protection::Loopback),
             ("http://127.0.0.1.example.com", Protection::None),
             ("http://127.0.0", Protection::None),
+            ("http://127.255.0.255", Protection::Loopback),
+            ("http://127.0.0.256", Protection::None),
+            ("http://127.0.0.01", Protection::None),
+            ("http://127.0.0.", Protection::None),
             ("http://localhost.example.com", Protection::None),
             ("http://localhost@example.com", Protection::None),
             ("http://localhost:80@example.com", Protection::None),

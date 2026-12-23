@@ -21,7 +21,7 @@ A mistake can leave devices in the field that accept no further update.
 
 1. Try the new software on a device that you can reach. Install it, start it, and then install **one more** update from there. Only the second update uses the new configuration.
 2. The program that is on the device now installs the next image. An image can use only what the old program knows.
-3. Update SWUpdate itself. Versions before 2026.05.2 have known errors in the check of signatures. This crate reports two of them, and only for setups that they concern.
+3. Update SWUpdate itself. Versions before 2026.05.2 have known errors in the check of signatures. This crate reports three of them, and only for setups that they concern. If you use GnuPG with `gpgme-protocol = "cms"`, prepare the device first: the repaired versions accept a signature only if the root certificate is imported and listed in `trustlist.txt` in the GnuPG directory. Without that entry, no update works any more.
 4. Change one thing at a time:
 
 | Change | What can go wrong |
@@ -30,7 +30,7 @@ A mistake can leave devices in the field that accept no further update.
 | `sha256` for each file | nothing for devices; a tool should insert the hashes when it builds the image |
 | `crl-path` | needs 2026.12. Updates stop if a list is missing or expired, or if the clock of the device is wrong. Plan how new lists reach devices that are rarely online |
 | `cert-purpose = "codeSigning"` | your signing certificate needs this extended key usage. Check it first |
-| `forced-signer-name` | the next certificate needs the same name |
+| `forced-signer-name` | the next certificate needs the same name. Set it only with 2026.05.2 or newer: in older versions an image without a valid signature can then crash SWUpdate, or perhaps do more |
 | `no-downgrading` | each image needs a version that can be compared. You can no longer go back to an older one by an update |
 | `userid`, `groupid` for a process | it may no longer be able to read its keys and tokens. Check who owns the files |
 | `https` and `cafile` | needs a correct clock, and the new authority on the device before the server changes |
@@ -120,7 +120,8 @@ The severities are this crate's own. High: anybody may be able to install softwa
 | `SWU-SETTING-MISSING` | High | no key for the stated kind of signature: `public-key-file`, or `gpg-home-dir` and `gpgme-protocol` |
 | `SWU-KEY-UNUSED` | Medium | a key is named, but signatures are not required |
 | `SWU-ANY-CERTIFICATE` | High | `gpgme-protocol = "cms"` with 2023.12 to 2026.05.1, or without a version (GHSA-p837-xh6v-hmff) |
-| `SWU-SIGNER-NAME-BYPASS` | Medium | `forced-signer-name` before 2026.05.2, or without a version (GHSA-9r86-v62q-p96r) |
+| `SWU-SETTING-UNUSED` | Medium | `cert-purpose`, `forced-signer-name`, `crl-path` or `crl-check-all` with `Rsa` or `Gpg`. They are for CMS only |
+| `SWU-SIGNER-NAME-BYPASS` | High | `forced-signer-name` before 2026.05.2, or without a version. Another signer of the authority can get past the name (GHSA-9r86-v62q-p96r), and an image without a valid signature can crash SWUpdate or perhaps do more (GHSA-68fx-rv4m-vh4r). Update SWUpdate. Removing the setting avoids both errors, but then every signer of the authority is accepted |
 | `SWU-SIGNERS-NOT-LIMITED` | Low | certificates, no `forced-signer-name`, and `cert-purpose` is missing or `emailProtection`. Fine if the authority exists only for updates |
 | `SWU-NO-REVOCATION-CHECK` | Medium | certificates, no `crl-path` |
 | `SWU-REVOCATION-PARTIAL` | Low | `crl-path` without `crl-check-all` |
@@ -172,14 +173,14 @@ The severities are this crate's own. High: anybody may be able to install softwa
 | `SWU-TYPE-MISSING`, `SWU-HANDLER-UNKNOWN` | Low, count | |
 | `SWU-LINK` | Medium, count | `ref`; what it brings is not looked up |
 | `SWU-EMBEDDED-SCRIPT` | Low | Lua code that can change everything judged here |
-| `SWU-HOOKS` | Low, count | parts with `hook`, `preinstall` or `postinstall` |
+| `SWU-HOOKS` | Low, count | entries of any list with `hook`, `preinstall` or `postinstall` |
 | `SWU-SCRIPTS` | Info, count | Lua scripts, also an entry of `scripts` without a type |
 | `SWU-SHELL-SCRIPTS`, `SWU-EXECUTOR` | Low, count | |
 | `SWU-REMOTE` | Info, count | another program installs the part |
 | `SWU-FORWARDED` | Low, count | the part goes to another device, which has to check it again |
 | `SWU-DELTA` | Info, count | content is downloaded and checked against hashes in the header |
 | `SWU-COPIED` | Info, count | content from the device itself, without a hash |
-| `SWU-PARTITIONS` | Low, count | the layout of the storage changes |
+| `SWU-PARTITIONS` | Low, count | the layout of the storage changes. Not for handlers that only write into a partition or check it |
 | `SWU-STREAMED` | Info, count | `installed-directly`: written before the hash is known to be right |
 | `SWU-KEY-IN-TEXT` | Medium | `aes-key` |
 | `SWU-IV-MISSING` | Low, count | encrypted without its own `ivt` |
@@ -222,8 +223,8 @@ About 8 KB of stack for a description and 6 KB for a configuration on a 32-bit t
 
 - options of the command line, and files in `conf.d` that build them. They can replace the file, for example `-k` for the key and `-N` for the lowest version. They can also start the web server or a client for which the file has no section;
 - how the signing keys are kept, and what certificates and revocation lists contain;
-- errors of the program, other than the two above. Use 2026.12.1 or newer, and follow the advisories of the project;
-- who can write to the files that are named, and who can reach the sockets of SWUpdate. The directory for temporary files comes from the environment (`TMPDIR`);
+- errors of the program, other than the three above. For example, versions before 2026.05.2 could run a `postfailure` script that was not verified. Use 2026.12.1 or newer, and follow the advisories of the project;
+- who can write to the files that are named, and who can reach the sockets of SWUpdate. The directory for temporary files comes from the environment (`TMPDIR`). It must belong to SWUpdate alone. In `/tmp`, which is used if nothing better is there, another local user may change files after the signature was checked;
 - the content of scripts, hooks, handlers and programs. Each can undo what was judged;
 - the boot loader, its attempt counter and a watchdog. `recovery_status` and other variables are not judged.
 
@@ -236,6 +237,10 @@ About 8 KB of stack for a description and 6 KB for a configuration on a 32-bit t
 - Whether two parts share an `ivt`, and whether `size` or `offset` overlap.
 - Two modes that share only some of their targets, and more than four different modes in one collection.
 - Two names for one device, such as a link in `/dev/disk`.
+- Whether one set of images is safe for another reason: a link that always leads to the copy that is not running, or a UBI volume that replaces another one at the end. `SWU-ONE-COPY` appears all the same.
+- Which mode a switch belongs to: boot loader variables in one board or in `software` count for all, so `SWU-NO-SWITCH` can be missing for another board.
+- The user of the process that downloads for `delta`.
+- Addresses and names inside of `properties`, such as the `url` of a `delta` part.
 - `rdiff` handlers: `sha256` covers the difference, not the result.
 - Revocation with GnuPG.
 - Regular expressions beyond what the table says.

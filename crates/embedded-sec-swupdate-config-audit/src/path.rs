@@ -92,7 +92,12 @@ impl Walk {
             if self.first.length == 0 {
                 self.first = part;
             } else if self.second.length == 0 {
-                self.second = part;
+                if self.first.is("var") && part.is("run") {
+                    // Usually another name of `/run`.
+                    self.first = part;
+                } else {
+                    self.second = part;
+                }
             }
         }
     }
@@ -184,6 +189,10 @@ mod tests {
             ("/var/tmp/x", Place::Temporary),
             ("/dev/shm/x", Place::Temporary),
             ("/run/lock", Place::Temporary),
+            ("/var/run/lock/x", Place::Temporary),
+            ("/var/run/shm", Place::Temporary),
+            ("/var/run/x", Place::Other),
+            ("/var/run", Place::Other),
             ("/usr/lib/x", Place::System),
             ("/lib64/x", Place::System),
             ("/tmpfiles/x", Place::Other),

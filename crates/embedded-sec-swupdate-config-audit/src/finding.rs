@@ -91,9 +91,12 @@ pub enum FindingKind {
     SettingMissing(Setting),
     /// A key is named, but images do not have to be signed.
     KeyUnused(Setting),
+    /// The setting is about certificates, but the stated kind of signature has none
+    /// or does not look at it.
+    SettingUnused(Setting),
     /// GHSA-p837-xh6v-hmff.
     AnyCertificateAccepted,
-    /// GHSA-9r86-v62q-p96r.
+    /// GHSA-9r86-v62q-p96r and GHSA-68fx-rv4m-vh4r.
     SignerNameBypass,
     /// Every certificate for e-mail of the authority can sign.
     SignersNotLimited,
@@ -337,6 +340,11 @@ impl FindingKind {
                 Some(*setting),
                 "a key is set, but signatures are not required",
             ),
+            Self::SettingUnused(setting) => (
+                "SWU-SETTING-UNUSED",
+                Some(*setting),
+                "only for signatures made with certificates (CMS), has no effect here",
+            ),
             Self::AnyCertificateAccepted => (
                 "SWU-ANY-CERTIFICATE",
                 Some(Setting::GpgmeProtocol),
@@ -345,7 +353,7 @@ impl FindingKind {
             Self::SignerNameBypass => (
                 "SWU-SIGNER-NAME-BYPASS",
                 Some(Setting::ForcedSignerName),
-                "versions before 2026.05.2 can be tricked into accepting another signer",
+                "before 2026.05.2, the name can be bypassed and an unsigned image can crash SWUpdate",
             ),
             Self::SignersNotLimited => (
                 "SWU-SIGNERS-NOT-LIMITED",

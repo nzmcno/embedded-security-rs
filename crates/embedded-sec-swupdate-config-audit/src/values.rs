@@ -65,7 +65,8 @@ impl<'a> Settings<'a> {
         }
     }
 
-    /// Checks a value and keeps it. A setting that has no effect is not kept.
+    /// Checks a value and keeps it. A setting that has no effect is not kept, and
+    /// neither is an earlier one with the same name.
     pub(crate) fn add(
         &mut self,
         entry: &Entry,
@@ -74,8 +75,9 @@ impl<'a> Settings<'a> {
         setup: Setup,
         report: &mut Report<'_>,
     ) {
-        if let Some(held) = check(entry, value, line, setup, report) {
-            self.put(entry.setting, held, line);
+        let held = check(entry, value, line, setup, report);
+        if let Some(place) = self.places.get_mut(entry.setting as usize) {
+            *place = held.map(|held| (held, line));
         }
     }
 }

@@ -20,7 +20,24 @@ fn the_caller_states_whether_signatures_are_required() {
         in_config(CONFIG, setup(Signatures::NotRequired, NEWEST)),
         "high SIGNATURES-NOT-REQUIRED 0, medium KEY-UNUSED(public-key-file) 3"
     );
-    assert_eq!(in_config(CONFIG, setup(Signatures::Rsa, NEWEST)), "");
+}
+
+/// A public RSA key has no name, purpose or revocation list, and GnuPG gets none.
+#[test]
+fn settings_for_certificates_only() {
+    let unused = "medium SETTING-UNUSED(forced-signer-name) 4, medium SETTING-UNUSED(crl-path) 5, \
+                  medium SETTING-UNUSED(crl-check-all) 6";
+    assert_eq!(in_config(CONFIG, setup(Signatures::Rsa, NEWEST)), unused);
+    let text = at(
+        CONFIG,
+        &[(3, "gpg-home-dir = \"/etc/gpg\"; gpgme-protocol = \"cms\"; digest-provider = \"GPG\";")],
+    );
+    assert_eq!(in_config(&text, setup(Signatures::Gpg, NEWEST)), unused);
+    let text = at(CONFIG, &[(4, "cert-purpose = \"codeSigning\";"), (5, ""), (6, "")]);
+    assert_eq!(
+        in_config(&text, setup(Signatures::Rsa, NEWEST)),
+        "medium SETTING-UNUSED(cert-purpose) 4"
+    );
 }
 
 #[test]
@@ -84,12 +101,17 @@ fn signers() {
         config_at(&[(4, "cert-purpose = \"serverAuth\";")]),
         "medium VALUE-UNKNOWN(cert-purpose) 4"
     );
-    let bypass = "medium SIGNER-NAME-BYPASS(forced-signer-name) 4, info REVOCATION-LIST-NEEDED 5";
+    // High, since a crafted image without a valid signature is enough for a crash.
+    let bypass = "high SIGNER-NAME-BYPASS(forced-signer-name) 4, info REVOCATION-LIST-NEEDED 5";
     assert_eq!(in_config(CONFIG, Setup::new(Signatures::Cms)), bypass);
     let text = at(CONFIG, &[(5, ""), (6, "")]);
     assert_eq!(
         in_config(&text, setup(Signatures::Cms, (2026, 5, 1))),
-        "medium SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0"
+        "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0"
+    );
+    assert_eq!(
+        in_config(&text, setup(Signatures::Cms, (2026, 5, 2))),
+        "medium NO-REVOCATION-CHECK 0"
     );
 }
 

@@ -29,7 +29,7 @@ The text is read once. The reader sends events and keeps no tree. Only the setti
 - **Escapes are replaced while a text is compared.** `"\x73ha256"` is `sha256` without a buffer.
 - **Reading goes on after a syntax error.** SWUpdate refuses the text, but the owner should see everything in one run. Only the first error is reported, since one often causes others.
 - **Targets are compared by a sum of hashes.** The order of the images does not matter then, and no list is needed. The hash (FNV-1a) is not cryptographic. The text belongs to the caller, who gains nothing from a collision.
-- **Names repeated in open groups only.** 128 places are shared by all groups that are open, and are free again when a group ends.
+- **Names repeated in open groups only.** 128 places are shared by all groups that are open, and are free again when a group ends. Names in quotes, a syntax error in libconfig, are not compared: long comments between the pieces of such names would be read again for each comparison.
 
 ## Severities compared
 
@@ -38,7 +38,8 @@ The text is read once. The reader sends events and keeps no tree. Only the setti
 - Both are equal, because a connection without a check of the certificate is not better than none against an active attacker.
 - A web server without a password and one with half of the settings are equal, since it is not documented what half of them does.
 - `SWU-NO-REVOCATION-CHECK`, `SWU-OLDER-IMAGES`, `SWU-PATH-*`, `SWU-SIGNERS-NOT-LIMITED`, `SWU-DECRYPTION-KEY` and `SWU-ONE-COPY` have the severities of the same situations in `embedded-sec-rauc-config-audit`.
-- `SWU-ANY-CERTIFICATE` is High: with it, anybody can sign. `SWU-SIGNER-NAME-BYPASS` is Medium, since the certificate still has to come from the trusted authority. Without `forced-signer-name` this holds as well, and is Low, because then nobody relies on the name.
+- `SWU-ANY-CERTIFICATE` is High: with it, anybody can sign. `SWU-SIGNER-NAME-BYPASS` is High. The bypass alone would be Medium, since the certificate still has to come from the trusted authority. But the same setting and versions have a double free before the signature is checked, which needs no key at all. One finding covers both, because they always appear together and have the same remedy. Without `forced-signer-name` neither error exists, and `SWU-SIGNERS-NOT-LIMITED` is Low, because then nobody relies on the name.
+- `SWU-SETTING-UNUSED` is Medium: a protection that is written down and has no effect. It needs a stated `Rsa` or `Gpg`; nothing is said for `Required`.
 - Lua scripts are Info, shell scripts Low, because the documentation of SWUpdate advises against the latter. An embedded script is Low: it is covered by the signature, but it can change what this crate judged.
 
 ## Alternatives not chosen

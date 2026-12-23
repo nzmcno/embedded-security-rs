@@ -349,11 +349,30 @@ impl<'a> Config<'a> {
             Signatures::Gpg => (false, true),
             _ => (has_key || !is_for_gpg, is_for_gpg),
         };
+        if matches!(self.setup.signatures(), Signatures::Rsa | Signatures::Gpg) {
+            self.judge_unused(report);
+        }
         if may_be_gpg {
             self.judge_gpg(report);
         }
         if may_be_cms {
             self.judge_certificates(report);
+        }
+    }
+
+    /// Settings that look like a protection, but are only for CMS.
+    fn judge_unused(&self, report: &mut Report<'_>) {
+        for setting in [
+            Setting::CertPurpose,
+            Setting::ForcedSignerName,
+            Setting::CrlPath,
+            Setting::CrlCheckAll,
+        ] {
+            if self.settings.has(setting) {
+                let kind = FindingKind::SettingUnused(setting);
+                let line = self.settings.line(setting);
+                report(Finding::new(Severity::Medium, kind, line));
+            }
         }
     }
 
@@ -387,7 +406,8 @@ impl<'a> Config<'a> {
             if self.setup.may_be_older(CMS_REPAIRED) {
                 let line = self.settings.line(Setting::ForcedSignerName);
                 let kind = FindingKind::SignerNameBypass;
-                report(Finding::new(Severity::Medium, kind, line));
+                // One of the two errors needs no valid signature.
+                report(Finding::new(Severity::High, kind, line));
             }
         } else if !is_other_purpose {
             let kind = FindingKind::SignersNotLimited;
@@ -613,7 +633,7 @@ fn has_weak_cipher(list: Text<'_>) -> bool {
     let mut is_start = true;
     let mut is_removed = false;
     for byte in list.bytes() {
-        if matches!(byte, b':' | b',' | b' ') {
+        if matches!(byte, b':' | b',' | b';' | b' ') {
             last = [0; 10];
             is_start = true;
             continue;
@@ -649,6 +669,7 @@ mod tests {
             ("DEFAULT@SECLEVEL=0", true),
             ("DEFAULT@SECLEVEL=2", false),
             ("!RC4 NULL-SHA256", true),
+            ("!MD5;RC4-SHA", true),
             ("R:C4", false),
             ("", false),
         ] {

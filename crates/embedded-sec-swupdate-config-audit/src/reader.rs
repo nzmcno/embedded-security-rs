@@ -230,9 +230,15 @@ impl<'a> Reader<'a> {
         };
         let kind = FindingKind::IncludeNotFollowed;
         report(Finding::new(severity, kind, line));
+        let before = self.lexer.clone();
         let (token, line) = self.lexer.next();
-        if !matches!(token, Token::Quoted(_)) || self.style == Style::Json {
+        let has_path = matches!(token, Token::Quoted(_));
+        if !has_path || self.style == Style::Json {
             self.syntax_error(line, report);
+        }
+        if !has_path {
+            // It may be a bracket, which must not get lost.
+            self.lexer = before;
         }
     }
 
@@ -244,6 +250,10 @@ impl<'a> Reader<'a> {
         report: &mut Report<'_>,
     ) -> Option<(Event<'a>, u32)> {
         self.start_value(line, report);
+        // An error in libconfig. Comments may stand between the pieces of such a
+        // name, and comparing it with all others would read them again and again.
+        let is_wrongly_quoted =
+            matches!(first, Token::Quoted(_)) && self.style == Style::Libconfig;
         let name = match first {
             Token::Word(word) => {
                 let is_right = self.style == Style::Libconfig && is_name(word);
@@ -256,7 +266,7 @@ impl<'a> Reader<'a> {
                 Text::new(word, Style::Bare)
             }
             Token::Quoted(text) => {
-                if self.style == Style::Libconfig {
+                if is_wrongly_quoted {
                     self.syntax_error(line, report);
                 }
                 escapes(text, line, report);
@@ -268,7 +278,9 @@ impl<'a> Reader<'a> {
                 return self.value(None, token, line, line, report);
             }
         };
-        self.remember(name, line, report);
+        if !is_wrongly_quoted {
+            self.remember(name, line, report);
+        }
         let (mut token, mut value_line) = self.lexer.next();
         match token {
             Token::Sign(sign @ (b'=' | b':')) => {
@@ -599,6 +611,10 @@ mod tests {
         assert_eq!(findings, [(FindingKind::NameWithDot, Some(1))]);
         let (_, findings) = read("{\"a\": 1, \"\\u0061\": 1}", Kind::Description);
         assert_eq!(findings, [(repeated, Some(1))]);
+        // Names in quotes are an error in libconfig, and are not compared.
+        let (events, findings) = read("\"a\" = 1;\n\"a\" = 2;", Kind::Config);
+        assert_eq!(events, "a@1=1 a@2=2");
+        assert_eq!(findings, [(FindingKind::SyntaxError, Some(1))]);
     }
 
     #[test]
@@ -641,6 +657,10 @@ mod tests {
             assert_eq!(findings, [(FindingKind::IncludeNotFollowed, Some(1))]);
         }
         assert_eq!(read("@include x", Kind::Config).1.len(), 2);
+        // The bracket still closes the group.
+        let (events, findings) = read("a = { @include }; b = 1;", Kind::Config);
+        assert_eq!(events, "a@1={ . b@1=1");
+        assert_eq!(findings.len(), 2);
     }
 
     #[test]

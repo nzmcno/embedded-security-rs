@@ -16,7 +16,8 @@ pub(crate) enum Token<'a> {
     End,
 }
 
-/// Reads the input once from front to back.
+/// Reads the input once from front to back. A copy can go back by one token.
+#[derive(Clone)]
 pub(crate) struct Lexer<'a> {
     rest: &'a [u8],
     line: u32,

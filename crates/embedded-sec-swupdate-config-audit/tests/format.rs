@@ -95,6 +95,11 @@ fn names() {
         config_at(&[(8, "no-downgrading = \"0\";")]),
         "high NAME-REPEATED 8, medium OLDER-IMAGES 8"
     );
+    // Also if it is empty, which counts like a missing one.
+    assert_eq!(
+        config_at(&[(8, "no-downgrading = \"\";")]),
+        "high NAME-REPEATED 8, low SETTING-EMPTY(no-downgrading) 8, medium OLDER-IMAGES 0"
+    );
     assert_eq!(
         description_at(&[(16, "copy-1 = {")]),
         "high NAME-REPEATED 16"
@@ -170,6 +175,16 @@ fn links() {
             CMS
         ),
         "medium LINK 2 x2"
+    );
+    // The list may stand next to the link.
+    let list = "list = ( { filename = \"a\"; } );";
+    assert_eq!(
+        description_at(&[(5, &format!("files = {{ ref = \"#./list\"; {list} }};"))]),
+        "high HASH-MISSING 5, medium LINK 5"
+    );
+    assert_eq!(
+        description_at(&[(5, &format!("files = {{ {list} ref = \"#./list\"; }};"))]),
+        "high HASH-MISSING 5, medium LINK 5"
     );
     // Groups that are no links.
     assert_eq!(
@@ -278,7 +293,7 @@ fn versions() {
     let text = at(CONFIG, &[(5, ""), (6, ""), (10, "update-types = ( );")]);
     assert_eq!(
         in_config(&text, setup(Signatures::Cms, (2025, 5, 0))),
-        "medium SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0, \
+        "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0, \
          medium SETTING-TOO-NEW(update-types) 10"
     );
 }

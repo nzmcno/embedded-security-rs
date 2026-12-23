@@ -613,3 +613,9 @@ initramfs-tools (GPL and LGPL) for facts; the coordinator saw no steps, names or
 new code, which is an impression from reading and not a comparison. Inline Python was used for text in
 documents and documentation comments, against the brief. The open list of parameters that weaken something and
 give no finding goes to agent-84. Nothing was compiled or run.
+
+Review 80 (swupdate-config-audit): the coordinator read the whole difference of source, tests and README and saw
+no mistake in it. Thirteen errors in the code were fixed and two in the advice of the README. The heaviest one in
+the advice: it recommended `forced-signer-name` without a version, although that setting opens a double free before
+2026.05.2. An own script compared the codes again: 85, unique, each expected in a test and each in the README. The
+list of settings of `swupdate.cfg` is still incomplete. Nothing was compiled or run.

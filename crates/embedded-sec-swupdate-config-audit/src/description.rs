@@ -54,6 +54,8 @@ enum Node {
     Hardware,
     /// A group where a value or a list belongs. Only a link is right here.
     Link(Option<Setting>),
+    /// The same where a list belongs, after the link.
+    LinkedList,
     /// Names and values are free here, or not known.
     Free,
 }
@@ -239,7 +241,7 @@ impl<'a> Description<'a> {
             }
             Node::Hardware => self.hardware_entries = 0,
             Node::Link(_) => self.link_line = line,
-            Node::Top | Node::Parts(_) | Node::Free => {}
+            Node::Top | Node::Parts(_) | Node::LinkedList | Node::Free => {}
         }
     }
 
@@ -264,7 +266,7 @@ impl<'a> Description<'a> {
                     None => section_unknown(self.link_line, report),
                 }
             }
-            Node::Top | Node::Parts(_) | Node::Free => {}
+            Node::Top | Node::Parts(_) | Node::LinkedList | Node::Free => {}
         }
     }
 
@@ -293,7 +295,11 @@ impl<'a> Description<'a> {
                 report(invalid(Setting::HardwareCompatibility, line));
                 return Node::Free;
             }
-            (Node::Free | Node::Link(_), _) => return Node::Free,
+            // The link may lead to a list right here. Its files need hashes, too.
+            (Node::Link(None) | Node::LinkedList, _) if shape == Shape::List => {
+                return Node::Parts(List::Unknown);
+            }
+            (Node::Free | Node::Link(_) | Node::LinkedList, _) => return Node::Free,
             _ => {}
         }
         section_unknown(line, report);
@@ -402,7 +408,10 @@ impl<'a> Description<'a> {
                 self.hardware_entries = self.hardware_entries.saturating_add(1);
                 judge_hardware(value, line, report);
             }
-            (Node::Free | Node::Link(_) | Node::Parts(List::Unknown), _) => {}
+            (
+                Node::Free | Node::Link(_) | Node::LinkedList | Node::Parts(List::Unknown),
+                _,
+            ) => {}
             (Node::Parts(_), _) => section_unknown(line, report),
             _ => name_unknown(line, report),
         }
@@ -421,12 +430,11 @@ impl<'a> Description<'a> {
                 self.is_part_linked = true;
                 self.level().has_link = true;
             }
-            Node::Link(setting) => {
-                if setting.is_none() {
-                    self.level().has_link = true;
-                }
-                // Nothing is missing when the group ends.
-                self.nodes[self.depth.min(MAX_DEPTH)] = Node::Free;
+            // Nothing is missing when the group ends.
+            Node::Link(Some(_)) => self.nodes[self.depth.min(MAX_DEPTH)] = Node::Free,
+            Node::Link(None) => {
+                self.level().has_link = true;
+                self.nodes[self.depth.min(MAX_DEPTH)] = Node::LinkedList;
             }
             _ => {}
         }
@@ -478,20 +486,26 @@ impl<'a> Description<'a> {
                 }
             }
             // Volumes are described here, usually without a file from the image.
-            List::Partitions => self.tallies.partitions.add(self.part_line),
-            List::OwnVariables | List::Unknown => {}
-            List::Images | List::Files | List::Scripts => {
-                self.judge_handler(list, report);
-                self.judge_attributes(report);
-                if list == List::Images {
-                    self.add_target();
+            List::Partitions => {
+                let name = self.settings.text(Setting::Type);
+                let known = name.and_then(|(name, _)| handler(name));
+                // `uniqueuuid` only checks.
+                if !matches!(known, Some((Role::Plain, _))) {
+                    self.tallies.partitions.add(self.part_line);
                 }
-                return;
             }
+            List::OwnVariables | List::Unknown => {}
+            List::Images | List::Files | List::Scripts => self.judge_handler(list, report),
         }
-        // No file belongs here, but if there is one, it needs a hash as well.
-        if self.settings.has(Setting::Filename) && !self.is_part_linked {
+        let is_judged = matches!(list, List::Images | List::Files | List::Scripts);
+        // No file belongs elsewhere, but if there is one, it needs a hash as well.
+        if !is_judged && self.settings.has(Setting::Filename) && !self.is_part_linked {
             self.judge_hash(report);
+        }
+        // Functions can run for every kind of entry.
+        self.judge_attributes(report);
+        if list == List::Images {
+            self.add_target();
         }
     }
 

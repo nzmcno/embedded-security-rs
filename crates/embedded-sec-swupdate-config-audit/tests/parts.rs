@@ -95,6 +95,13 @@ fn parts_without_a_file() {
     assert_eq!(part("scripts", "type = \"ubiswap\";"), "");
     assert_eq!(part("files", "type = \"copy\"; device = \"/dev/a\";"), "info COPIED 5");
     assert_eq!(part("partitions", "type = \"diskpart\"; device = \"/dev/a\";"), "low PARTITIONS 5");
+    // It only checks, and changes no partition.
+    assert_eq!(part("partitions", "type = \"uniqueuuid\";"), "");
+    // It writes a file into a partition that exists.
+    assert_eq!(
+        part("files", "type = \"gptpart\"; device = \"/dev/a\"; volume = \"b\";"),
+        "medium FILE-MISSING 5"
+    );
     // A file is judged all the same.
     assert_eq!(
         part("scripts", "type = \"ubiswap\"; filename = \"a\";"),
@@ -112,6 +119,7 @@ fn handlers() {
     let file = format!("filename = \"a\"; {SHA}");
     for (kind, expected) in [
         ("type = \"archive\";", ""),
+        ("type = \"gptpart\"; volume = \"b\";", ""),
         ("", "low TYPE-MISSING 5"),
         ("type = \"my-handler\";", "low HANDLER-UNKNOWN 5"),
         ("type = \"Raw\";", "low HANDLER-UNKNOWN 5"),
@@ -131,6 +139,15 @@ fn handlers() {
     // Reported once.
     let two = format!("{file} }}, {{ {file}");
     assert_eq!(part("files", &two), "low TYPE-MISSING 5 x2");
+}
+
+/// Functions of the embedded script can run for every kind of entry.
+#[test]
+fn hooks_in_other_lists() {
+    let entry = "name = \"a\"; hook = \"f\";";
+    assert_eq!(part("bootenv", entry), "low HOOKS 5");
+    assert_eq!(part("vars", entry), "low HOOKS 5");
+    assert_eq!(part("partitions", entry), "low HOOKS 5, low PARTITIONS 5");
 }
 
 #[test]

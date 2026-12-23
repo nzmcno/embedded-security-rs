@@ -2366,10 +2366,16 @@
       "validation": "NOT_RUN",
       "commit": "798852e02656d711504cc41c0d4799674b988cbc7e1e2f8e0dae55ac7074412e",
       "files": 37,
-      "tests": "34 unit, 61 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "34 unit, 63 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 34,
-        "tests": 61
+        "tests": 63
+      },
+      "independent_review": {
+        "reviewer": "reviewer-80",
+        "definite_errors_fixed": "0 compile; 13 behaviour; 2 in the advice of the README",
+        "compile_confidence_estimate": "estimate: medium to high",
+        "report": "reports/reviewer-80.md"
       }
     },
     {

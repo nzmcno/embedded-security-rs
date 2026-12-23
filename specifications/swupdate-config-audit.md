@@ -89,6 +89,7 @@ following were not found in the documentation as names in the file:
 |---|---|
 | `public-key-file`, `ca-path`, `aes-key-file`, `forced-signer-name`, `verbose`, `syslog`, `userid`, `groupid` in `globals` | the task (`forced-signer-name` also from an advisory) |
 | `crl-path`, `allowed-origin` | option of the same name |
+| `digest-provider` | an advisory, and option of the same name |
 | `document-root`, `port`, `global-auth-file`, `auth-domain`, `timeout` | the task, and options of the same name |
 | names that start with `ssl` in `webserver` | options; reported as not checked |
 | `authentication`, `timeout` in `download` | options of the downloader |

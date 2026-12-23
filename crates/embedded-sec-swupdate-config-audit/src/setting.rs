@@ -111,6 +111,7 @@ settings! {
     ForcedSignerName "forced-signer-name" Text [Globals] None;
     CrlPath "crl-path" Text [Globals] since(2026, 12);
     CrlCheckAll "crl-check-all" Flag [Globals] since(2026, 12);
+    DigestProvider "digest-provider" Text [Globals] None;
     GpgHomeDir "gpg-home-dir" Text [Globals] None;
     GpgmeProtocol "gpgme-protocol" Text [Globals] None;
     AesKeyFile "aes-key-file" Text [Globals] None;
