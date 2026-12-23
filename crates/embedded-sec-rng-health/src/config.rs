@@ -42,8 +42,9 @@ impl MinEntropy {
 ///
 /// It applies per tested sample for the repetition count test and per window for
 /// the adaptive proportion test, so a fast source needs a larger exponent. The
-/// second one is not a strict bound: for sources with much entropy per sample the
-/// actual rate is many times higher, see [`Config::proportion_cutoff`].
+/// second one is not a strict bound by default: for sources with much entropy per
+/// sample the actual rate is many times higher, see [`Config::proportion_cutoff`]
+/// and [`Config::with_strict_proportion_cutoff`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FalseAlarmRate(u32);
 
@@ -141,6 +142,35 @@ impl Config {
         Ok(self)
     }
 
+    /// The same configuration with a proportion cutoff that keeps the false alarm
+    /// rate per window at or below `alpha`.
+    ///
+    /// The published formula, which [`Config::new`] uses, ignores that the first
+    /// sample of a window always matches itself; see
+    /// [`proportion_cutoff`](Self::proportion_cutoff) for the consequences. This
+    /// cutoff takes it into account and is equal or one higher, so the test needs at
+    /// most one more occurrence to fail. It fits the text of SP 800-90B section 4.4.2
+    /// but does not reproduce Table 2 there.
+    ///
+    /// Use it for samples with much entropy, about 12 bits and more, where the
+    /// published formula gives many times more false alarms than `alpha`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::EntropyTooLow`] if `min_entropy` times one less than the window
+    /// length is smaller than the false alarm exponent.
+    pub const fn with_strict_proportion_cutoff(mut self) -> Result<Self, Error> {
+        let Some(cutoff) = cutoff::strict_proportion(
+            self.window,
+            self.min_entropy.millibits(),
+            self.false_alarm_rate.exponent(),
+        ) else {
+            return Err(Error::EntropyTooLow);
+        };
+        self.proportion_cutoff = cutoff;
+        Ok(self)
+    }
+
     /// Sample width in bits.
     #[must_use]
     pub const fn sample_bits(&self) -> u32 {
@@ -176,13 +206,14 @@ impl Config {
     /// The adaptive proportion test fails when the first value of a window occurs
     /// this many times in it, itself included.
     ///
-    /// This is the formula of SP 800-90B section 4.4.2, footnote 10, which
+    /// Unless [`with_strict_proportion_cutoff`](Self::with_strict_proportion_cutoff)
+    /// was used, this is the formula of SP 800-90B section 4.4.2, footnote 10, which
     /// reproduces Table 2 there, with a minimum of 2. Rounding in the computation
     /// can only raise it, which favours a missed failure over a false alarm; it
     /// matters only if the exact probability is within a factor of `1 + 2^-37` of
     /// `alpha`.
     ///
-    /// The formula ignores that the first sample always matches itself, although the
+    /// That formula ignores that the first sample always matches itself, although the
     /// text of section 4.4.2 asks for a bound on the count that includes it. The
     /// false alarm rate per window can therefore exceed `alpha`, and by far for
     /// large `H`:

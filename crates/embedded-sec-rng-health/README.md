@@ -91,6 +91,8 @@ configures some on the ESP32-S31); prefer those where they exist.
   window instead of 9.5e-7 for `H = 8`, `alpha = 2^-20`; 3.0e-5 for `H = 16`, `alpha = 2^-20`; 1.2e-7 instead of
   9.1e-13 for `H = 32`, `alpha = 2^-40`. From about `H = 28.5` a larger exponent does not help, because the cutoff is
   2 for all of them. Details in `docs/design.md`.
+- **`with_strict_proportion_cutoff()` keeps the rate at or below `alpha`.** It counts the first sample and gives the
+  same cutoff or one more. Use it for samples with about 12 bits of entropy or more. It no longer matches Table 2.
 
 ## Resource use (estimates, not measurements)
 

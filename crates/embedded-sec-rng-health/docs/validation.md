@@ -73,5 +73,13 @@ There is no fuzz target: the input is a stream of integers without structure, wh
   of `observe_all` with iterators that panic or never end; the reason for the tolerance in `tests/properties.rs`.
 - Open:
   - Decide whether to use the corrected cutoff formula. The text of section 4.4.2 supports it; footnote 10 and Table 2
-    do not.
-  - `LICENSE-APACHE` is not the official text of the Apache License 2.0. The same file is in every package.
+    do not. (Now available as an option, see below.)
+  - `LICENSE-APACHE` is not the official text of the Apache License 2.0. The same file is in every package. (Replaced
+    everywhere by the official text on 2026-12-23.)
+
+## Change after the review (coordinator, 2026-12-23)
+
+`Config::with_strict_proportion_cutoff` was added, with two unit tests, one behaviour test and one property test. The
+loop of `cutoff::proportion` moved to `smallest_count`, which takes the number of trials and the lowest result; the power
+`p^trials` is now computed for any number of trials instead of powers of two. Not independently reviewed, not compiled
+and not run.

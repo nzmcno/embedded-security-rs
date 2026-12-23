@@ -19,44 +19,80 @@ pub(crate) const fn repetition(millibits: u32, alpha_exponent: u32) -> u32 {
 /// `None` if a window of identical samples is more likely than `alpha`, so that
 /// no cutoff within the window meets the bound.
 ///
-/// `window` must be a power of two and `millibits` must not be zero.
+/// Neither `window` nor `millibits` may be zero.
 pub(crate) const fn proportion(
     window: u32,
     millibits: u32,
     alpha_exponent: u32,
+) -> Option<u32> {
+    smallest_count(window, millibits, alpha_exponent, 2)
+}
+
+/// Cutoff of the adaptive proportion test that counts the first sample of a window,
+/// which always matches itself: the smallest `C >= 2` with `P(1 + X >= C) <= alpha`
+/// for `X ~ Binomial(window - 1, 2^-H)`.
+///
+/// Equal to [`proportion`] or one higher. `None` if no cutoff within the window
+/// meets the bound. `window` must be at least 2, `millibits` must not be zero.
+pub(crate) const fn strict_proportion(
+    window: u32,
+    millibits: u32,
+    alpha_exponent: u32,
+) -> Option<u32> {
+    match smallest_count(window - 1, millibits, alpha_exponent, 1) {
+        Some(others) => Some(others + 1),
+        None => None,
+    }
+}
+
+/// The smallest `k >= lowest` with `P(X >= k) <= alpha` for
+/// `X ~ Binomial(trials, 2^-H)`, or `None` if even `P(X = trials)` exceeds `alpha`.
+///
+/// `lowest`, `trials` and `millibits` must not be zero.
+const fn smallest_count(
+    trials: u32,
+    millibits: u32,
+    alpha_exponent: u32,
+    lowest: u32,
 ) -> Option<u32> {
     // From here on `p` is the parameter of the distribution. It is not below
     // 2^-H, and P(X >= C) grows with p, so the result is not below the exact one.
     let p = max_probability(millibits);
     let odds = p.one_minus().div(p);
 
-    // P(X = window) = p^window, by repeated squaring.
-    let mut term = p;
-    let mut squarings = window.trailing_zeros();
-    while squarings > 0 {
-        term = term.mul(term);
-        squarings -= 1;
+    // P(X = trials) = p^trials, by repeated squaring. Multiplying by one is exact.
+    let mut term = Upward::ONE;
+    let mut square = p;
+    let mut remaining = trials;
+    while remaining > 0 {
+        if remaining % 2 == 1 {
+            term = term.mul(square);
+        }
+        remaining /= 2;
+        if remaining > 0 {
+            square = square.mul(square);
+        }
     }
     let mut tail = term;
     if tail.exceeds_power(alpha_exponent) {
         return None;
     }
 
-    // Invariant: `term >= P(X = cutoff)`, `tail >= P(X >= cutoff)`, `tail <= alpha`.
-    let mut cutoff = window;
-    while cutoff > 2 {
-        // P(X = k-1) = P(X = k) * k / (window - k + 1) * (1 - p) / p
+    // Invariant: `term >= P(X = count)`, `tail >= P(X >= count)`, `tail <= alpha`.
+    let mut count = trials;
+    while count > lowest {
+        // P(X = k-1) = P(X = k) * k / (trials - k + 1) * (1 - p) / p
         term = term
             .mul(odds)
-            .mul_int(cutoff)
-            .div_int(window - cutoff + 1);
+            .mul_int(count)
+            .div_int(trials - count + 1);
         tail = tail.add(term);
         if tail.exceeds_power(alpha_exponent) {
             break;
         }
-        cutoff -= 1;
+        count -= 1;
     }
-    Some(cutoff)
+    Some(count)
 }
 
 /// `2^-H`, the probability of the most likely sample, rounded up.
@@ -183,6 +219,28 @@ mod tests {
         // H = 28.498, where S(3) = 2^-61 is too small to matter.
         assert_eq!(proportion(512, 28_500, 40), Some(2));
         assert_eq!(proportion(512, 28_498, 40), Some(3));
+    }
+
+    #[test]
+    fn strict_cutoffs_by_hand() {
+        // The first sample is certain, so C - 1 matches among 511 samples are needed.
+        // H = 8: P(X >= 12) = 1.22e-6 is above 2^-20 = 9.54e-7 (docs/design.md), and
+        // P(X >= 13) is below 1.17 * 1.6e-7 (see `eight_bits_by_hand`).
+        assert_eq!(strict_proportion(512, 8000, 20), Some(14));
+        // H = 16: P(X >= 2) = 2^-15.0, P(X >= 3) < C(512, 3) * 2^-48 = 2^-23.6.
+        assert_eq!(strict_proportion(512, 16_000, 20), Some(4));
+        // H = 32: P(X >= 1) = 511 * 2^-32 = 2^-23.0, P(X >= 2) < 2^-47.
+        assert_eq!(strict_proportion(512, 32_000, 20), Some(2));
+        assert_eq!(strict_proportion(512, 32_000, 40), Some(3));
+    }
+
+    #[test]
+    fn strict_cutoff_needs_a_little_more_entropy() {
+        // 512 * 0.043 = 22.016 is enough for alpha = 2^-22, 511 * 0.043 = 21.973 is not.
+        assert!(proportion(512, 43, 22).is_some());
+        assert_eq!(strict_proportion(512, 43, 22), None);
+        // 511 * 0.044 = 22.484
+        assert!(strict_proportion(512, 44, 22).is_some());
     }
 
     #[test]

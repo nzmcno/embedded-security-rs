@@ -135,6 +135,10 @@ window can exceed `alpha` by a factor of roughly `C / (W * 2^-H)`:
 
 A larger exponent helps only while it raises `C`. From about `H = 28.5`, `C = 2` for every accepted exponent.
 
+`Config::with_strict_proportion_cutoff` replaces the cutoff by the smallest `C >= 2` with
+`P(1 + Binomial(W - 1, 2^-H) >= C) <= alpha`. It is equal or one higher, keeps `alpha` as a bound and does not
+reproduce Table 2. If `(W - 1) * H < a`, it is refused as `EntropyTooLow`.
+
 ## Invariants
 
 - **Nothing looks healthy too early.** `Operational` and `is_operational() == true` occur only after at least

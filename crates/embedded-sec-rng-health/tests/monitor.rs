@@ -1,7 +1,7 @@
 //! Behaviour of the monitor with hand-derived sample sequences.
 
 use embedded_sec_rng_health::{
-    Config, Failure, FalseAlarmRate, HealthMonitor, MinEntropy, Readiness,
+    Config, Error, Failure, FalseAlarmRate, HealthMonitor, MinEntropy, Readiness,
 };
 
 fn config(sample_bits: u32, millibits: u32, exponent: u32) -> Config {
@@ -160,6 +160,28 @@ fn proportion_boundary() {
     assert_eq!(
         first_failure(&mut bytes(), &window_with(0, &positions)),
         Some((300, Failure::AdaptiveProportion))
+    );
+}
+
+#[test]
+fn the_strict_cutoff_allows_one_more_occurrence() {
+    // 14 instead of 13, see `strict_cutoffs_by_hand` in src/cutoff.rs.
+    let strict = config(8, 8000, 20).with_strict_proportion_cutoff().unwrap();
+    assert_eq!(strict.proportion_cutoff(), 14);
+    let mut positions: Vec<u32> = (0..13).map(|i| i * 10).collect();
+    let mut monitor = HealthMonitor::new(strict);
+    assert_eq!(first_failure(&mut monitor, &window_with(0, &positions)), None);
+
+    positions.push(300);
+    assert_eq!(
+        first_failure(&mut HealthMonitor::new(strict), &window_with(0, &positions)),
+        Some((300, Failure::AdaptiveProportion))
+    );
+
+    // 512 * 0.043 bits meet alpha = 2^-22, 511 * 0.043 bits do not.
+    assert_eq!(
+        config(8, 43, 22).with_strict_proportion_cutoff(),
+        Err(Error::EntropyTooLow)
     );
 }
 

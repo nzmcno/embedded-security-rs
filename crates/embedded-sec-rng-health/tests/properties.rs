@@ -197,6 +197,36 @@ proptest! {
     }
 
     #[test]
+    fn strict_cutoff_bounds_the_count_with_the_first_sample(
+        (bits, millibits) in prop_oneof![
+            (Just(1u32), 25u32..=1000),
+            (Just(32u32), 81u32..=3000),
+            (Just(32u32), 81u32..=32_000),
+        ],
+        exponent in 20u32..=40,
+    ) {
+        // The tolerance is that of the test above.
+        let alpha = (-f64::from(exponent)).exp2();
+        let (low, high) = (alpha * (1.0 - 1e-8), alpha * (1.0 + 1e-8));
+        // Entropy below the limit is refused by `Config::new` and not of interest here.
+        prop_assume!(bits != 1 || millibits * 1023 >= 1000 * exponent);
+        let base = config(bits, millibits, exponent).unwrap();
+        let strict = base.with_strict_proportion_cutoff().unwrap();
+        let cutoff = strict.proportion_cutoff();
+        let others = base.window() - 1;
+        prop_assert!((2..=base.window()).contains(&cutoff));
+        prop_assert!(binomial_tail(others, millibits, cutoff - 1) <= high);
+        if cutoff > 2 {
+            prop_assert!(binomial_tail(others, millibits, cutoff - 2) > low);
+        }
+        let step = cutoff - base.proportion_cutoff();
+        prop_assert!(step <= 1);
+        // Nothing else changes, and doing it twice makes no difference.
+        prop_assert_eq!(strict.repetition_cutoff(), base.repetition_cutoff());
+        prop_assert_eq!(strict.with_strict_proportion_cutoff(), Ok(strict));
+    }
+
+    #[test]
     fn repetition_cutoff_is_the_smallest_sufficient(
         millibits in 80u32..=32_000,
         exponent in 20u32..=40,

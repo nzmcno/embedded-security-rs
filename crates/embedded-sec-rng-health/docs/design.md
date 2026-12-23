@@ -78,6 +78,10 @@ The excess is a factor of roughly `C / (W p)` and becomes large when `p` is smal
 A larger exponent helps only if it raises `C`. For `H >= 28.5`, `P(Bin(512) >= 2) <= 130816 * 2^-57 < 2^-40`, so `C = 2`
 for every accepted exponent and the rate stays at `511 * 2^-H`; at `H = 28.5` that is 2^-19.5, above even 2^-20.
 
+`Config::with_strict_proportion_cutoff` computes the smallest `C >= 2` with `P(1 + Bin(W - 1) >= C) <= alpha` instead:
+14, 4 and 3 for the rows above. It is equal to the default cutoff `D` or one higher: `1 + Bin(W - 1)` is never below
+`Bin(W)`, so `C >= D`, and `P(1 + Bin(W - 1) >= D + 1) = P(Bin(W - 1) >= D) <= P(Bin(W) >= D) <= alpha`, so `C <= D + 1`.
+
 The publication is not consistent on this point. The text of section 4.4.2 defines `C` by `Pr(B >= C) <= alpha`, where
 the procedure starts `B` at 1. Footnote 10 and Table 2 do not meet that condition in general. NIST's errata list (last
 updated 2025-05-29) has two entries, for sections 5.2.4 and 6.3.1, and none for section 4.
@@ -119,8 +123,8 @@ See the specification. The tests are no defence against an attacker who controls
 
 ## Open questions
 
-- Whether to offer the corrected formula as an option, or to use it by default. It is the only way to keep `alpha` as
-  a bound for wide samples with much entropy.
+- Whether `with_strict_proportion_cutoff` should be the default. It keeps `alpha` as a bound. The formula of footnote 10
+  stays the default for now because users will compare the cutoffs with Table 2.
 - Whether to add the `W - B >= C` check for binary sources, which finds a bias towards the other value in the first
   window. It doubles the false alarm rate of the test at most.
 - Time and stack use of `Config::new` on an ESP32-S3.
