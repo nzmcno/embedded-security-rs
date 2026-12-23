@@ -690,3 +690,8 @@ kernel-config-audit. The coordinator read the changes to source and tests of all
 documentation that a first letter `d` means off. Nobody has reviewed the fixes themselves. Nothing was compiled or run.
 
 The dependency `xmlparser` of dbus-policy-audit was missing in `registry/dependencies.json`; the coordinator added it.
+
+reviewer-82 finished the first review of time-sync-config-audit: 20 wrong behaviours fixed, 11 of them dangers that gave no
+finding, and one new code (`TSC-START-OPEN`, 78 codes now). The coordinator read all changes to source and tests, found no
+mismatch, and accepts the two bounds that the reviewer chose for a useful limit (one day, 100 updates); the README names
+them as this crate's own. Nobody has reviewed the fixes themselves. Nothing was compiled or run.

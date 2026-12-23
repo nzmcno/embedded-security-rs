@@ -21,7 +21,7 @@ fn the_example() {
              next to authenticated ones",
             "[medium] TSC-STEP-ANYTIME: file 0, line 5: makestep: clock can jump by any amount \
              at any time",
-            "[info] TSC-NO-LIMIT: maxchange: no limit for the size of a correction",
+            "[info] TSC-NO-LIMIT: maxchange: no useful limit for the size of a correction",
             "[medium] TSC-SERVER-OPEN: file 0, line 7: allow: time service answers everybody",
             "[high] TSC-INCLUDE: file 0, line 8: include: more settings are read here, their \
              text can change every result",

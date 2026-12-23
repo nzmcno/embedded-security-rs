@@ -104,6 +104,7 @@ kinds! {
     NoSource "TSC-NO-SOURCE" "no usable time source in the given text";
     NoAuthentication "TSC-NO-AUTH" "no time source is authenticated, who is on the way can set the clock";
     PartlyAuthenticated "TSC-PARTLY-AUTH" "time source without authentication next to authenticated ones";
+    StartOpen "TSC-START-OPEN" "servers asked only at the start have no authentication, they can set the clock by any amount";
     NeverSelected "TSC-NEVER-SELECTED" "no or too few sources can be selected, the clock is never set";
     KeyUnusable "TSC-KEY-UNUSABLE" "source names a key, but no key file is set or the key is not trusted";
     PeerOpen "TSC-PEER-OPEN" "symmetric peer without a key";
@@ -115,7 +116,7 @@ kinds! {
     Autokey "TSC-AUTOKEY" "Autokey is broken and should not be used";
     CertificateUnchecked "TSC-CERT-UNCHECKED" "certificate of the server is not checked";
     CertificateTime "TSC-CERT-TIME" "expired certificates are accepted after the start";
-    CertificateNoRoots "TSC-CERT-NO-ROOTS" "system certificates are off and no others are named, NTS cannot work";
+    CertificateNoRoots "TSC-CERT-NO-ROOTS" "set of trusted certificates is empty, NTS cannot work";
     CertificateAdded "TSC-CERT-ADDED" "certificates are trusted in addition to those of the system";
     TlsOld "TSC-TLS-OLD" "TLS versions before 1.3 are allowed for NTS";
     SharedMemory "TSC-SHARED-MEMORY" "clock is read from shared memory, which other programs may write";
@@ -129,7 +130,7 @@ kinds! {
     StepUndocumented "TSC-STEP-UNDOCUMENTED" "manual does not say how far the clock may jump";
     NoStep "TSC-NO-STEP" "clock never jumps, a large error after the start remains for long";
     GivesUp "TSC-GIVES-UP" "large error after the start is refused, the clock stays wrong";
-    NoLimit "TSC-NO-LIMIT" "no limit for the size of a correction";
+    NoLimit "TSC-NO-LIMIT" "no useful limit for the size of a correction";
     ClockNotSet "TSC-CLOCK-NOT-SET" "clock is not set";
 
     ServerOpen "TSC-SERVER-OPEN" "time service answers everybody";

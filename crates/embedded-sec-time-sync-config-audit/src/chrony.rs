@@ -5,12 +5,16 @@ use core::net::IpAddr;
 use crate::finding::{Finding, FindingKind, Place, Report, Severity, Tally};
 use crate::policy::{Policy, Program, Version};
 use crate::reader;
-use crate::sources::{Minimum, Mix, Protection, Sources, POOL};
+use crate::sources::{Minimum, Mix, Protection, Sources, LARGEST_LIMIT, POOL};
 use crate::tables::Settings;
 use crate::text::{self, Words};
 
 /// Default of `maxdistance`, in thousandths of a second.
 const MAX_DISTANCE: i64 = 3000;
+
+/// Updates after which `maxchange` still counts as a limit, in thousandths: 100. This
+/// crate's own judgement.
+const LATEST_START: i64 = 100_000;
 
 /// Largest value of `maxsources`.
 const MAX_POOL: u32 = 16;
@@ -101,11 +105,21 @@ fn close(slot: &mut Option<(Place, u8)>, is_override: bool) {
 
 struct State {
     sources: Sources,
-    has_nts: bool,
+    /// `initstepslew` with servers, which cannot have authentication.
+    start_servers: Tally,
+    /// Lines with `nts` that use set 0 of the certificates, and those with another set.
+    nts: [Option<Place>; 2],
+    /// Lines with `ntstrustedcerts` for set 0 and for other sets.
+    certificates: [Option<Place>; 2],
+    /// Whether a source with authentication has both `require` and `trust`.
+    has_anchor: bool,
+    /// Whether a source without authentication has `trust`.
+    trusts_open: bool,
     mix: Option<Mix>,
     minimum: Option<u32>,
     makestep_limit: Option<i64>,
-    maxchange_start: Option<i64>,
+    /// `maxchange`: the offset and the number of updates before it counts.
+    max_change: Option<(i64, i64)>,
     max_distance: Option<i64>,
     unchecked_updates: Option<i64>,
     is_server_off: bool,
@@ -122,11 +136,15 @@ pub(crate) fn audit(files: &[&[u8]], policy: &Policy, report: &mut dyn Report) {
     let mut settings = Settings::new(*policy);
     let mut state = State {
         sources: Sources::NONE,
-        has_nts: false,
+        start_servers: Tally::NONE,
+        nts: [None; 2],
+        certificates: [None; 2],
+        has_anchor: false,
+        trusts_open: false,
         mix: None,
         minimum: None,
         makestep_limit: None,
-        maxchange_start: None,
+        max_change: None,
         max_distance: None,
         unchecked_updates: None,
         is_server_off: false,
@@ -151,7 +169,7 @@ pub(crate) fn audit(files: &[&[u8]], policy: &Policy, report: &mut dyn Report) {
                 state.source(&mut settings, place, name, words, report);
                 true
             }
-            "refclock" => state.clock(place, words, report),
+            "refclock" => state.clock(&mut settings, place, words, report),
             _ => state.line(place, name, words),
         };
         if !is_understood {
@@ -210,8 +228,11 @@ impl State {
         let mut protection = Protection::None;
         let mut servers = if name == "pool" { POOL } else { 1 };
         let mut has_key = false;
+        let mut has_nts = false;
+        let mut has_other_set = false;
         let mut is_used = true;
         let mut is_trusted = false;
+        let mut is_required = false;
         let mut is_unknown = false;
         while let Some(word) = words.next() {
             let Some(option) = settings.source_option(place, word, report) else {
@@ -244,21 +265,31 @@ impl State {
                         .is_some_and(|version| version < Version::new(4, 0, 0));
                     if !is_too_old {
                         protection = Protection::Good;
-                        self.has_nts = true;
+                        has_nts = true;
                     }
                 }
                 "key" if number.is_some_and(|key| key > 0) => {
                     protection = Protection::Good;
                     has_key = true;
                 }
+                "maxsources" if name != "pool" => add(FindingKind::WithoutEffect),
                 "maxsources" if number.is_some() => {
                     servers = number.unwrap_or(POOL).min(MAX_POOL);
                 }
-                "key" | "maxsources" if value.is_some() => add(FindingKind::ValueMalformed),
+                "certset" if number.is_some() => has_other_set = number != Some(0),
+                "certset" | "key" | "maxsources" if value.is_some() => {
+                    add(FindingKind::ValueMalformed);
+                }
                 "noselect" => is_used = false,
+                "require" => is_required = true,
                 "trust" => is_trusted = true,
                 _ => {}
             }
+        }
+        if has_nts {
+            let [first_set, other_sets] = &mut self.nts;
+            let slot = if has_other_set { other_sets } else { first_set };
+            *slot = slot.or(Some(place));
         }
         let finding = |severity, kind| Finding::new(severity, kind).at(Some(place)).option(name);
         if is_unknown {
@@ -274,6 +305,9 @@ impl State {
             return;
         }
         self.sources.add(place, name, protection, servers);
+        let is_open = protection == Protection::None;
+        self.has_anchor |= !is_open && is_trusted && is_required;
+        self.trusts_open |= is_open && is_trusted;
         if is_trusted {
             let severity = if protection == Protection::Good {
                 Severity::Low
@@ -285,12 +319,20 @@ impl State {
     }
 
     /// Follows a `refclock` line. The answer is `false` if the driver is not known.
-    fn clock(&mut self, place: Place, mut words: Words<'_>, report: &mut dyn Report) -> bool {
+    fn clock(
+        &mut self,
+        settings: &mut Settings,
+        place: Place,
+        mut words: Words<'_>,
+        report: &mut dyn Report,
+    ) -> bool {
         let driver = words.next().unwrap_or_default();
         let parameter = words.next().unwrap_or_default();
         let is = |name: &[u8]| driver.eq_ignore_ascii_case(name);
         let mut options = parameter.split(|byte| *byte == b':');
         let start = options.next().unwrap_or_default();
+        // Pulses alone do not tell the time.
+        let mut has_time = !is(b"PPS");
         if is(b"SHM") {
             // Without the option, only the owner can write.
             let may_others_write = options
@@ -308,12 +350,38 @@ impl State {
             );
         } else if is(b"SOCK") {
             reader::check_path(start, place, "refclock", Severity::High, report);
-        } else if !is(b"PHC") && !is(b"PPS") && !is(b"RTC") && !is(b"SENSOR") {
+        } else if is(b"PHC") {
+            has_time = !options.any(|option| option.eq_ignore_ascii_case(b"extpps"));
+        } else if !is(b"PPS") && !is(b"RTC") && !is(b"SENSOR") {
             return false;
         }
-        let is_used = !words.any(|word| word.eq_ignore_ascii_case(b"noselect"));
-        // Pulses alone do not tell the time.
-        if is_used && !is(b"PPS") {
+
+        let finding = |kind| {
+            Finding::new(Severity::Medium, kind)
+                .at(Some(place))
+                .option("refclock")
+        };
+        let mut is_used = true;
+        let mut is_unknown = false;
+        while let Some(word) = words.next() {
+            let Some(option) = settings.clock_option(place, word, report) else {
+                is_unknown = true;
+                continue;
+            };
+            if option.has_value() && words.next().is_none() {
+                report.add(finding(FindingKind::ValueMissing));
+            }
+            match option.name {
+                "noselect" => is_used = false,
+                // The second one only steadies the clock and is never selected.
+                "pps" | "local" => has_time = false,
+                _ => {}
+            }
+        }
+        if is_unknown {
+            report.add(finding(FindingKind::WordUnknown));
+        }
+        if is_used && has_time {
             self.sources.add_clock(place, "refclock");
         }
         true
@@ -366,10 +434,36 @@ impl State {
                 read(&mut threshold, words.next()) & read(&mut self.makestep_limit, words.next())
             }
             "maxchange" => {
-                let mut other = None;
-                read(&mut other, words.next())
-                    & read(&mut self.maxchange_start, words.next())
-                    & read(&mut other, words.next())
+                let mut next = || words.next().and_then(text::thousandths);
+                let (offset, start, ignored) = (next(), next(), next());
+                let (Some(offset), Some(start), Some(_)) = (offset, start, ignored) else {
+                    return false;
+                };
+                self.max_change = Some((offset, start));
+                true
+            }
+            "initstepslew" => {
+                let is_read = words.next().and_then(text::thousandths).is_some();
+                // Without a server, nothing is measured.
+                if words.next().is_some() {
+                    self.start_servers.add(place, name);
+                }
+                is_read
+            }
+            "ntstrustedcerts" => {
+                // One word is the file, two are a set and the file.
+                let first = words.next();
+                let mut set = Some(0);
+                if words.next().is_some() {
+                    set = first.and_then(text::number);
+                }
+                let [first_set, other_sets] = &mut self.certificates;
+                match set {
+                    Some(0) => *first_set = Some(place),
+                    Some(_) => *other_sets = Some(place),
+                    None => return false,
+                }
+                true
             }
             "maxdistance" => read(&mut self.max_distance, words.next()),
             "nocerttimecheck" => read(&mut self.unchecked_updates, words.next()),
@@ -403,12 +497,18 @@ impl State {
         // that the version is newer.
         let is_new = match settings.policy().version() {
             Some(version) => version >= Version::new(4, 0, 0),
-            None => self.has_nts || self.mix.is_some(),
+            None => self.nts.iter().any(Option::is_some) || self.mix.is_some(),
         };
-        if is_new {
+        let mix = if is_new {
             self.mix.unwrap_or(Mix::Checked)
         } else {
             Mix::Ignored
+        };
+        // `mix` does nothing but set these options, which can also be in the lines.
+        if mix == Mix::Ignored && self.has_anchor && !self.trusts_open {
+            Mix::Checked
+        } else {
+            mix
         }
     }
 
@@ -421,6 +521,7 @@ impl State {
             largest: number,
         };
         self.sources.report(mix, minimum, report);
+        self.start_servers.report(Severity::Medium, FindingKind::StartOpen, report);
         if !settings.has("keyfile") {
             let kind = FindingKind::KeyUnusable;
             self.sources.keyed.report(Severity::Medium, kind, report);
@@ -431,31 +532,47 @@ impl State {
         if self.is_port_fixed {
             settings.report("acquisitionport", Severity::Low, FindingKind::FixedPort, report);
         }
-        if self.has_nts {
-            let without_system = settings.has("nosystemcert");
-            let has_list = settings.has("ntstrustedcerts");
-            if without_system && !has_list {
-                let kind = FindingKind::CertificateNoRoots;
-                settings.report("nosystemcert", Severity::Medium, kind, report);
-            }
-            if !without_system {
-                let kind = FindingKind::CertificateAdded;
-                settings.report("ntstrustedcerts", Severity::Info, kind, report);
-            }
-            if self.unchecked_updates.is_some_and(|updates| updates > 0) {
-                let severity = if without_system && has_list {
-                    Severity::Low
-                } else {
-                    Severity::Medium
-                };
-                let kind = FindingKind::CertificateTime;
-                settings.report("nocerttimecheck", severity, kind, report);
-            }
+        self.judge_certificates(settings, report);
+    }
+
+    fn judge_certificates(&self, settings: &Settings, report: &mut dyn Report) {
+        let [first_set, other_sets] = self.nts;
+        if first_set.is_none() && other_sets.is_none() {
+            return;
+        }
+        let [first_list, other_lists] = self.certificates;
+        // Set 0 has the certificates of the system, other sets start empty.
+        let without_system = settings.has("nosystemcert");
+        let none = FindingKind::CertificateNoRoots;
+        if first_set.is_some() && without_system && first_list.is_none() {
+            settings.report("nosystemcert", Severity::Medium, none, report);
+        }
+        if other_sets.is_some() && other_lists.is_none() {
+            let finding = Finding::new(Severity::Medium, none).at(other_sets);
+            report.add(finding.option("certset"));
+        }
+        if first_set.is_some() && !without_system && first_list.is_some() {
+            let finding = Finding::new(Severity::Info, FindingKind::CertificateAdded);
+            report.add(finding.at(first_list).option("ntstrustedcerts"));
+        }
+        if self.unchecked_updates.is_some_and(|updates| updates > 0) {
+            // Few certificates are trusted then.
+            let is_limited = first_set.is_none() || (without_system && first_list.is_some());
+            let severity = if is_limited {
+                Severity::Low
+            } else {
+                Severity::Medium
+            };
+            let kind = FindingKind::CertificateTime;
+            settings.report("nocerttimecheck", severity, kind, report);
         }
     }
 
     fn judge_clock(&self, settings: &Settings, report: &mut dyn Report) {
-        let has_limit = settings.has("maxchange");
+        // A limit of years, or one that starts after days, prevents nothing.
+        let has_limit = self
+            .max_change
+            .is_some_and(|(offset, start)| offset <= LARGEST_LIMIT && start <= LATEST_START);
         let steps = self.makestep_limit.unwrap_or(0);
         if steps < 0 {
             let is_protected = self.sources.is_protected(self.mix(settings));
@@ -467,16 +584,17 @@ impl State {
             settings.report("makestep", severity, FindingKind::StepAnytime, report);
         }
         if let Some(severity) = settings.policy().after_start() {
-            if steps == 0 && !settings.has("initstepslew") {
+            if steps == 0 && self.start_servers.is_empty() {
                 let finding = Finding::new(severity, FindingKind::NoStep);
                 report.add(finding.at(settings.place("makestep")).option("makestep"));
             }
-            if self.maxchange_start.is_some_and(|start| start <= 0) {
+            if self.max_change.is_some_and(|(_, start)| start <= 0) {
                 settings.report("maxchange", severity, FindingKind::GivesUp, report);
             }
         }
         if !has_limit {
-            report.add(Finding::new(Severity::Info, FindingKind::NoLimit).option("maxchange"));
+            let finding = Finding::new(Severity::Info, FindingKind::NoLimit);
+            report.add(finding.at(settings.place("maxchange")).option("maxchange"));
         }
     }
 

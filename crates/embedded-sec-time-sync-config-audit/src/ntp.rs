@@ -3,7 +3,7 @@
 use crate::finding::{Finding, FindingKind, Place, Report, Severity, Tally};
 use crate::policy::{Policy, Program, Version};
 use crate::reader;
-use crate::sources::{Minimum, Mix, Protection, Sources, POOL};
+use crate::sources::{Minimum, Mix, Protection, Sources, LARGEST_LIMIT, POOL};
 use crate::tables::Settings;
 use crate::text::{self, Words};
 
@@ -116,10 +116,12 @@ struct State {
     defaults: [Option<Restriction>; 2],
     /// Lines for a very large part of all addresses, or for everybody at one port.
     broad: [Option<Restriction>; 2],
+    /// Lines for everybody at port 123.
+    one_port: [Option<Restriction>; 2],
     /// Flags that `unrestrict default` takes away.
     withdrawn: [u16; 2],
     /// `restrict source`.
-    for_sources: Option<u16>,
+    for_sources: Option<Restriction>,
     /// Addresses with rules of their own that let time through.
     has_exceptions: bool,
     /// Whether there is a line with `server` or `peer`.
@@ -153,6 +155,7 @@ pub(crate) fn audit(files: &[&[u8]], policy: &Policy, report: &mut dyn Report) {
         many_keys: Tally::NONE,
         defaults: [None; 2],
         broad: [None; 2],
+        one_port: [None; 2],
         withdrawn: [0; 2],
         for_sources: None,
         has_exceptions: false,
@@ -179,6 +182,12 @@ pub(crate) fn audit(files: &[&[u8]], policy: &Policy, report: &mut dyn Report) {
         let Some(name) = words.next() else {
             continue;
         };
+        // The manual of ntp.org also has `logconfig=syncstatus`.
+        let name = if name.starts_with(b"logconfig=") {
+            b"logconfig".as_slice()
+        } else {
+            name
+        };
         let Some(name) = settings.find(place, name, words.clone(), report) else {
             continue;
         };
@@ -202,12 +211,6 @@ fn family(word: &[u8]) -> Option<[bool; 2]> {
 /// Skips words that choose an address family, and returns the next one.
 fn address<'a>(words: &mut Words<'a>) -> Option<&'a [u8]> {
     words.find(|word| family(word).is_none())
-}
-
-/// The number in the word after `name`.
-fn number_after(mut words: Words<'_>, name: &[u8]) -> Option<u32> {
-    words.find(|word| *word == name)?;
-    words.next().and_then(text::number)
 }
 
 /// Whom the words after `restrict` are about. `None` if that cannot be read.
@@ -243,6 +246,19 @@ fn target(
     } else {
         Target::Listed
     })
+}
+
+/// Notes a line that holds for a large part of all packets.
+fn note(slots: &mut [Option<Restriction>; 2], place: Place, flags: u16, families: [bool; 2]) {
+    for (slot, is_meant) in slots.iter_mut().zip(families) {
+        if is_meant {
+            let known = slot.map_or(u16::MAX, |restriction| restriction.flags);
+            *slot = Some(Restriction {
+                place: Some(place),
+                flags: known & flags,
+            });
+        }
+    }
 }
 
 /// Single numbers and ranges such as `(1 ... 9)` in a line.
@@ -353,14 +369,19 @@ impl State {
             return;
         };
         if name == "refclock" {
-            self.clock(place, name, host, words, report);
+            let kind = match host {
+                b"local" => 1,
+                b"pps" => 22,
+                b"shm" => 28,
+                _ => 0,
+            };
+            self.clock(settings, place, name, (kind, 0), words, report);
             return;
         }
         let old_style = text::network(host).map(|network| network.address);
         if let Some(core::net::IpAddr::V4(address)) = old_style {
             if let [127, 127, kind, unit] = address.octets() {
-                let mode = number_after(words.clone(), b"mode");
-                self.old_clock(place, name, (kind, unit, mode), report);
+                self.clock(settings, place, name, (kind, unit), words, report);
                 return;
             }
         }
@@ -457,48 +478,58 @@ impl State {
         self.many_keys.add_line(place);
     }
 
-    /// Follows `refclock` of NTPsec.
+    /// Follows `server 127.127.kind.unit ...`, and `refclock` of NTPsec, which has the
+    /// unit among the options.
     fn clock(
         &mut self,
+        settings: &mut Settings,
         place: Place,
         name: &'static str,
-        driver: &[u8],
-        words: Words<'_>,
+        (kind, unit): (u8, u8),
+        mut words: Words<'_>,
         report: &mut dyn Report,
     ) {
-        let unit = number_after(words.clone(), b"unit").unwrap_or(0);
-        let mode = number_after(words, b"mode");
-        let kind = match driver {
-            b"local" => 1,
-            b"pps" => 22,
-            b"shm" => 28,
-            _ => 0,
-        };
-        let unit = u8::try_from(unit).unwrap_or(u8::MAX);
-        self.old_clock(place, name, (kind, unit, mode), report);
-    }
-
-    /// Follows `server 127.127.kind.unit mode ...`.
-    fn old_clock(
-        &mut self,
-        place: Place,
-        name: &'static str,
-        (kind, unit, mode): (u8, u8, Option<u32>),
-        report: &mut dyn Report,
-    ) {
+        let finding = |kind| Finding::new(Severity::Medium, kind).at(Some(place)).option(name);
+        let mut unit = u32::from(unit);
+        let mut mode = 0;
+        let mut is_used = true;
+        let mut is_unknown = false;
+        while let Some(word) = words.next() {
+            let option = if name == "refclock" {
+                settings.clock_option(place, word, report)
+            } else {
+                settings.source_option(place, word, report)
+            };
+            let Some(option) = option else {
+                is_unknown = true;
+                continue;
+            };
+            let value = if option.has_value() { words.next() } else { None };
+            if option.has_value() && value.is_none() {
+                report.add(finding(FindingKind::ValueMissing));
+            }
+            let number = value.and_then(text::number);
+            match option.name {
+                // A number that cannot be read is judged like the worse case.
+                "unit" => unit = number.unwrap_or(u32::MAX),
+                "mode" => mode = number.unwrap_or(0),
+                "noselect" => is_used = false,
+                _ => {}
+            }
+        }
+        if is_unknown {
+            report.add(finding(FindingKind::WordUnknown));
+        }
         match kind {
+            _ if !is_used => {}
             1 => self.local_clock.add(place, name),
             // Pulses alone do not tell the time.
             22 => {}
             _ => self.sources.add_clock(place, name),
         }
         // Units 0 and 1 belong to the owner alone, others only with bit 0 of the mode.
-        if kind == 28 && unit >= 2 && mode.unwrap_or(0) & 1 == 0 {
-            report.add(
-                Finding::new(Severity::Medium, FindingKind::SharedMemory)
-                    .at(Some(place))
-                    .option(name),
-            );
+        if kind == 28 && unit >= 2 && mode & 1 == 0 {
+            report.add(finding(FindingKind::SharedMemory));
         }
     }
 
@@ -532,7 +563,10 @@ impl State {
                 };
             let is_zero = number == Some(0);
             match name {
-                b"panic" if is_zero => self.panic_off = Some(place),
+                // Years are no limit.
+                b"panic" if is_zero || number.is_some_and(|limit| limit > LARGEST_LIMIT) => {
+                    self.panic_off = Some(place);
+                }
                 b"step" if is_zero => self.no_step[0] = Some(place),
                 b"stepback" if is_zero => self.no_step[1] = Some(place),
                 b"stepfwd" if is_zero => self.no_step[2] = Some(place),
@@ -643,7 +677,8 @@ impl State {
         match target {
             // Restricts nothing for other ports, but can open what is closed.
             Target::Everybody(families) if is_added && flags & ONE_PORT != 0 => {
-                self.add_broad(place, flags, families);
+                note(&mut self.broad, place, flags, families);
+                note(&mut self.one_port, place, flags, families);
             }
             Target::Everybody(families) => {
                 let slots = self.defaults.iter_mut().zip(&mut self.withdrawn);
@@ -671,9 +706,16 @@ impl State {
             }
             _ if !is_added => self.not_judged.add(place, name),
             Target::Sources => {
-                self.for_sources = Some(self.for_sources.map_or(flags, |known| known & flags));
+                let known = self.for_sources.map_or(u16::MAX, |known| known.flags);
+                self.for_sources = Some(Restriction {
+                    place: Some(place),
+                    flags: known & flags,
+                });
+                if flags & (IGNORE | NO_QUERY) == 0 {
+                    self.queries.add(place, name);
+                }
             }
-            Target::Broad(families) => self.add_broad(place, flags, families),
+            Target::Broad(families) => note(&mut self.broad, place, flags, families),
             Target::Loopback => {}
             Target::Listed => {
                 self.has_exceptions |= flags & (IGNORE | NO_SERVE) == 0;
@@ -683,19 +725,6 @@ impl State {
             }
         }
         true
-    }
-
-    /// Notes a line that holds for a large part of all packets.
-    fn add_broad(&mut self, place: Place, flags: u16, families: [bool; 2]) {
-        for (slot, is_meant) in self.broad.iter_mut().zip(families) {
-            if is_meant {
-                let known = slot.map_or(u16::MAX, |restriction| restriction.flags);
-                *slot = Some(Restriction {
-                    place: Some(place),
-                    flags: known & flags,
-                });
-            }
-        }
     }
 
     /// The flags that hold for everybody, for IPv4 and IPv6.
@@ -820,6 +849,54 @@ impl State {
         }
     }
 
+    /// The restriction that refuses the answers of the sources, if there is one. Low if
+    /// it holds for one address family only: which one the sources have is not known.
+    fn blocks_sources(&self, restrictions: [Restriction; 2]) -> Option<(Severity, Restriction)> {
+        // Answers come from port 123, and a line for this port is the more specific one.
+        let [v4, v6] = restrictions;
+        let [port_v4, port_v6] = self.one_port;
+        let defaults = [port_v4.unwrap_or(v4), port_v6.unwrap_or(v6)];
+        let by_default = |flags: u16| -> Option<(Severity, Restriction)> {
+            let mut blocking = defaults.iter().filter(|given| given.flags & flags != 0);
+            let first = *blocking.next()?;
+            let severity = if blocking.next().is_some() {
+                Severity::Medium
+            } else {
+                Severity::Low
+            };
+            Some((severity, first))
+        };
+
+        let mut closed = IGNORE | NO_SERVE;
+        if self.sources.has_open() {
+            // Only answers with authentication pass.
+            closed |= NO_TRUST;
+        }
+        let has_pool = self.program == Program::Ntpd && self.pool.is_some();
+        let mut found = match self.for_sources {
+            // This line holds for the address of each source.
+            Some(given) if given.flags & closed != 0 => Some((Severity::Medium, given)),
+            Some(_) => None,
+            // The listed addresses may be those of the sources.
+            None if self.has_exceptions => None,
+            None => by_default(closed),
+        };
+        if !self.has_server && !has_pool {
+            found = None;
+        }
+        // The servers of a pool are new associations.
+        let new = match self.for_sources {
+            _ if !has_pool => None,
+            Some(given) if given.flags & NO_PEER == 0 => None,
+            Some(_) => by_default(NO_PEER),
+            None => by_default(closed | NO_PEER),
+        };
+        match found {
+            Some((Severity::Medium, _)) => found,
+            _ => new.or(found),
+        }
+    }
+
     fn judge_services(&self, settings: &Settings, report: &mut dyn Report) {
         let policy = settings.policy();
         let restrictions = self.restrictions(policy);
@@ -869,24 +946,8 @@ impl State {
             }
         }
 
-        // Answers of the sources need a rule of their own then.
-        let are_blocked = restrictions
-            .iter()
-            .all(|restriction| restriction.flags & (IGNORE | NO_SERVE) != 0);
-        let lets_through = |flags: u16| self.for_sources.is_some_and(|given| given & flags == 0);
-        let is_source_blocked = are_blocked
-            && self.has_server
-            && !self.has_exceptions
-            && !lets_through(IGNORE | NO_SERVE);
-        let is_pool_blocked = self.program == Program::Ntpd
-            && self.pool.is_some()
-            && restrictions
-                .iter()
-                .all(|restriction| restriction.flags & (IGNORE | NO_SERVE | NO_PEER) != 0)
-            && !lets_through(IGNORE | NO_SERVE | NO_PEER);
-        if is_source_blocked || is_pool_blocked {
-            let [first, _] = restrictions;
-            add(Severity::Medium, FindingKind::SourcesBlocked, &first);
+        if let Some((severity, blocking)) = self.blocks_sources(restrictions) {
+            add(severity, FindingKind::SourcesBlocked, &blocking);
         }
 
         let severity = if queries.is_some() {

@@ -35,10 +35,12 @@ fn time_span(value: &[u8]) -> Option<u64> {
         let is_number = |byte: &u8| byte.is_ascii_digit() || *byte == b'.';
         let (number, after) = split_while(rest, is_number)?;
         let number = u64::try_from(text::thousandths(number)?).ok()?;
-        let (unit, after) = split_while(text::trim_start(after), u8::is_ascii_alphabetic)?;
+        let is_unit = |byte: &u8| byte.is_ascii_alphabetic() || !byte.is_ascii();
+        let (unit, after) = split_while(text::trim_start(after), is_unit)?;
         rest = text::trim_start(after);
         let factor = match unit {
-            b"us" | b"usec" => {
+            // Also with the Greek letter and with the micro sign, in UTF-8.
+            b"us" | b"usec" | b"\xCE\xBCs" | b"\xC2\xB5s" => {
                 // Less than a millisecond, unless there are many.
                 sum = sum.checked_add(number / 1_000_000)?;
                 continue;
@@ -278,6 +280,9 @@ mod tests {
             ("1M", Some(2_630_016_000)),
             ("999us", Some(0)),
             ("2000us", Some(2)),
+            ("1s 3000\u{3bc}s", Some(1_003)),
+            ("4000 \u{b5}s", Some(4)),
+            ("5\u{e9}", None),
             ("infinity", Some(u64::MAX)),
             ("", None),
             ("-5", None),

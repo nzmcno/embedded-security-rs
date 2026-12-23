@@ -22,13 +22,16 @@ enum Strength {
     Unknown,
 }
 
-/// What this crate thinks of the type of a key. `AES128CMAC` is the name that the manual
-/// of ntpq uses.
-fn strength(name: &[u8]) -> Strength {
+/// What this crate thinks of the type of a key. A type that the documentation of the
+/// program does not name is unknown: the program may refuse the key. `AES128CMAC` is the
+/// name that the manual of ntpq uses.
+fn strength(name: &[u8], program: Program) -> Strength {
+    let is_chrony = program == Program::Chrony;
+    let is_ntpsec = program == Program::Ntpsec;
     let mut upper = [0_u8; 12];
-    let name = match name.split_at_checked(5) {
-        Some((start, rest)) if start.eq_ignore_ascii_case(b"HMAC-") => rest,
-        _ => name,
+    let (is_hmac, name) = match name.split_at_checked(5) {
+        Some((start, rest)) if is_ntpsec && start.eq_ignore_ascii_case(b"HMAC-") => (true, rest),
+        _ => (false, name),
     };
     let Some(upper) = upper.get_mut(..name.len()) else {
         return Strength::Unknown;
@@ -36,13 +39,32 @@ fn strength(name: &[u8]) -> Strength {
     upper.copy_from_slice(name);
     upper.make_ascii_uppercase();
     match &*upper {
-        // `M` is an old name in ntp.keys.
-        b"MD5" | b"M" => Strength::Md5,
-        b"SHA1" | b"SHA-1" | b"SHA" => Strength::Sha1,
-        b"AES" | b"AES128" | b"AES-128" | b"AES192" | b"AES-192" | b"AES256" | b"AES-256"
-        | b"AES128CMAC" | b"SHA224" | b"SHA256" | b"SHA384" | b"SHA512" | b"SHA3-224"
-        | b"SHA3-256" | b"SHA3-384" | b"SHA3-512" | b"TIGER" | b"WHIRLPOOL" => Strength::Good,
+        b"MD5" => Strength::Md5,
+        // An old name in ntp.keys.
+        b"M" if !is_chrony => Strength::Md5,
+        b"SHA1" => Strength::Sha1,
+        b"SHA" if !is_chrony => Strength::Sha1,
+        b"SHA-1" if is_ntpsec => Strength::Sha1,
+        b"SHA256" | b"SHA384" | b"SHA512" | b"SHA3-224" | b"SHA3-256" | b"SHA3-384"
+        | b"SHA3-512" | b"WHIRLPOOL" => Strength::Good,
+        b"AES128" | b"AES256" | b"TIGER" if is_chrony => Strength::Good,
+        b"AES" | b"AES-128" | b"AES-192" | b"AES-256" if is_ntpsec && !is_hmac => Strength::Good,
+        b"AES128CMAC" if !is_chrony && !is_ntpsec => Strength::Good,
+        b"RIPEMD160" | b"RMD160" | b"SHA224" if !is_chrony => Strength::Good,
         _ => Strength::Unknown,
+    }
+}
+
+/// Number of bytes that chrony requires for a key of this type, if it does.
+fn exact_length(name: &[u8], program: Program) -> Option<usize> {
+    if program != Program::Chrony {
+        None
+    } else if name.eq_ignore_ascii_case(b"AES128") {
+        Some(16)
+    } else if name.eq_ignore_ascii_case(b"AES256") {
+        Some(32)
+    } else {
+        None
     }
 }
 
@@ -93,10 +115,10 @@ pub(crate) fn audit(text: &[u8], policy: &Policy, report: &mut dyn Report) {
             malformed.add_line(place);
             continue;
         }
-        let (kind, key) = match (words.next(), words.next()) {
+        let (name, key) = match (words.next(), words.next()) {
             // Without a type, chrony takes MD5.
-            (Some(key), None) if program == Program::Chrony => (Strength::Md5, key),
-            (Some(name), Some(key)) => (strength(name), key),
+            (Some(key), None) if program == Program::Chrony => (b"MD5".as_slice(), key),
+            (Some(name), Some(key)) => (name, key),
             _ => {
                 malformed.add_line(place);
                 continue;
@@ -106,14 +128,18 @@ pub(crate) fn audit(text: &[u8], policy: &Policy, report: &mut dyn Report) {
         if words.next().is_some() && program != Program::Ntpd {
             malformed.add_line(place);
         }
-        match kind {
+        match strength(name, program) {
             Strength::Md5 => md5.add_line(place),
             Strength::Sha1 => sha1.add_line(place),
             Strength::Unknown => unknown.add_line(place),
             Strength::Good => {}
         }
-        match key_length(key, program) {
+        let length = key_length(key, program);
+        let exact = exact_length(name, program);
+        match length {
             None => malformed.add_line(place),
+            // The key does not fit the cipher.
+            Some(_) if exact.is_some() && exact != length => malformed.add_line(place),
             Some(length) if length < SHORT => short.add_line(place),
             Some(length) if length < RECOMMENDED => shorter_than_recommended.add_line(place),
             Some(_) => {}
@@ -133,20 +159,30 @@ mod tests {
 
     #[test]
     fn types() {
+        use Strength::{Good, Md5, Sha1, Unknown};
+        // For chrony, ntpd and NTPsec.
         for (name, expected) in [
-            ("md5", Strength::Md5),
-            ("HMAC-MD5", Strength::Md5),
-            ("M", Strength::Md5),
-            ("Sha-1", Strength::Sha1),
-            ("AES128", Strength::Good),
-            ("aes", Strength::Good),
-            ("SHA3-256", Strength::Good),
-            ("hmac-sha256", Strength::Good),
-            ("DES", Strength::Unknown),
-            ("", Strength::Unknown),
-            ("a-very-long-name", Strength::Unknown),
+            ("md5", [Md5, Md5, Md5]),
+            ("HMAC-MD5", [Unknown, Unknown, Md5]),
+            ("M", [Unknown, Md5, Md5]),
+            ("SHA1", [Sha1, Sha1, Sha1]),
+            ("SHA", [Unknown, Sha1, Sha1]),
+            ("Sha-1", [Unknown, Unknown, Sha1]),
+            ("AES128", [Good, Unknown, Unknown]),
+            ("aes", [Unknown, Unknown, Good]),
+            ("AES-128", [Unknown, Unknown, Good]),
+            ("AES128CMAC", [Unknown, Good, Unknown]),
+            ("SHA3-256", [Good, Good, Good]),
+            ("hmac-sha256", [Unknown, Unknown, Good]),
+            ("HMAC-AES-128", [Unknown, Unknown, Unknown]),
+            ("RMD160", [Unknown, Good, Good]),
+            ("DES", [Unknown, Unknown, Unknown]),
+            ("", [Unknown, Unknown, Unknown]),
+            ("a-very-long-name", [Unknown, Unknown, Unknown]),
         ] {
-            assert_eq!(strength(name.as_bytes()), expected, "{name}");
+            let programs = [Program::Chrony, Program::Ntpd, Program::Ntpsec];
+            let found = programs.map(|program| strength(name.as_bytes(), program));
+            assert_eq!(found, expected, "{name}");
         }
     }
 

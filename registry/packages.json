@@ -2530,10 +2530,16 @@
       "validation": "NOT_RUN",
       "commit": "e951cefc7b350a97fe304dc7ae9f0480ff5247ae45f815e8aefe208bf87390ba",
       "files": 36,
-      "tests": "26 unit, 45 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "26 unit, 46 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 26,
-        "tests": 45
+        "tests": 46
+      },
+      "independent_review": {
+        "reviewer": "reviewer-82",
+        "definite_errors_fixed": "20 wrong behaviours fixed, 11 of them dangers without a finding (limits that limit nothing, initstepslew without authentication, own servers blocked by restrict, empty certificate sets, clocks that only give pulses, key types and AES key lengths). No compile error found, no test that contradicted the code. The fixes have not been reviewed independently",
+        "compile_confidence_estimate": "high (estimate from reading)",
+        "report": "reports/reviewer-82.md"
       }
     },
     {

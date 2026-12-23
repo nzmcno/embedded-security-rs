@@ -56,10 +56,11 @@ fn line() -> impl Strategy<Value = String> {
     let name = prop::sample::select(vec![
         "server", "pool", "peer", "refclock", "allow", "deny all", "cmdallow", "bindcmdaddress",
         "makestep", "maxchange", "minsources", "authselectmode", "nocerttimecheck",
-        "ntstrustedcerts", "user", "include", "restrict", "unrestrict", "restrict default",
-        "restrict source", "trustedkey", "keys", "tos", "tinker", "enable", "disable", "nts",
-        "crypto", "manycastclient", "[Time]", "NTP=", "FallbackNTP=", "RootDistanceMaxSec=",
-        "PollIntervalMinSec=", "-p", "-l", "-k", "keyno:", "7", "#", "other",
+        "initstepslew", "logconfig=", "ntstrustedcerts", "user", "include", "restrict",
+        "unrestrict", "restrict default", "restrict source", "trustedkey", "keys", "tos",
+        "tinker", "enable", "disable", "nts", "crypto", "manycastclient",
+        "[Time]", "NTP=", "FallbackNTP=", "RootDistanceMaxSec=", "PollIntervalMinSec=",
+        "-p", "-l", "-k", "keyno:", "7", "#", "other",
     ]);
     let value = prop_oneof![
         prop::sample::select(vec![

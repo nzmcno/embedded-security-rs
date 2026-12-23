@@ -239,22 +239,31 @@ x
 0 SHA256 abcdefghijklmnop
 8 SHA256 HEX:001
 9 SHA256 abcdefghijklmnop more
+10 SHA256 abc
 ";
     assert_eq!(
         keys(text, Program::Chrony),
         [
-            "medium TSC-KEY-MALFORMED 0:6",
+            // An AES128 key has 16 bytes, not 2.
+            "medium TSC-KEY-MALFORMED 0:3",
             "medium TSC-KEY-TYPE 0:5",
             "medium TSC-KEY-MD5 0:1",
             "low TSC-KEY-SHA1 0:2",
-            "medium TSC-KEY-SHORT 0:3",
+            "medium TSC-KEY-SHORT 0:10",
             "low TSC-KEY-SHORT 0:4",
         ]
     );
+    let aes = "1 AES128 abcdefghijklmnop\n2 AES256 HEX:00112233445566778899AABBCCDDEEFF\n";
+    assert_eq!(keys(aes, Program::Chrony), ["medium TSC-KEY-MALFORMED 0:2"]);
+    // The names of the types are not the same everywhere.
+    let aes = "1 AES-128 abcdefghijklmnop\n";
+    assert!(keys(aes, Program::Ntpsec).is_empty());
+    assert_eq!(keys(aes, Program::Ntpd), ["medium TSC-KEY-TYPE 0:1"]);
+    assert_eq!(keys(aes, Program::Chrony), ["medium TSC-KEY-TYPE 0:1"]);
 
     let text = "1 MD5 abcdefghijklmnop # comment
-2 AES 00112233445566778899AABBCCDDEEFF00112233 192.0.2.1
-70000 AES abcdefghijklmnop
+2 SHA256 00112233445566778899AABBCCDDEEFF00112233 192.0.2.1
+70000 SHA256 abcdefghijklmnop
 3 abcdefghijklmnop
 ";
     assert_eq!(

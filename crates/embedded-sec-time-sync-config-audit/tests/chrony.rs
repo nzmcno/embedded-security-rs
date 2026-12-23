@@ -61,6 +61,11 @@ fn authentication() {
                 "server e.example\nauthselectmode ignore\n",
                 &["medium TSC-PARTLY-AUTH 1:1"],
             ),
+            // The options in the line do what `mix` would do.
+            (
+                "server e.example\nauthselectmode ignore\nserver f.example nts trust require\n",
+                &["low TSC-SOURCE-TRUSTED 1:3", "low TSC-PARTLY-AUTH 1:1"],
+            ),
             (
                 "authselectmode sometimes\n",
                 &["medium TSC-VALUE-MALFORMED 1:1"],
@@ -168,7 +173,25 @@ fn number_of_sources() {
             "refclock PHC /dev/ptp0\n",
             &["low TSC-FEW-SOURCES 0:1"],
         ),
+        // Only `pool` has this option.
+        (
+            "server a.example maxsources 4\n",
+            &[
+                "medium TSC-NO-EFFECT 0:1",
+                "low TSC-FEW-SOURCES 0:1",
+                "medium TSC-NO-AUTH 0:1",
+            ],
+        ),
+        // These give pulses or steady the clock and do not tell the time.
         ("refclock PPS /dev/pps0\n", &["medium TSC-NO-SOURCE -"]),
+        ("refclock PHC /dev/ptp0:extpps\n", &["medium TSC-NO-SOURCE -"]),
+        ("refclock PHC /dev/ptp0 pps\n", &["medium TSC-NO-SOURCE -"]),
+        ("refclock PHC /dev/ptp0 local\n", &["medium TSC-NO-SOURCE -"]),
+        // Here, the word is a value.
+        (
+            "refclock PHC /dev/ptp0 refid pps\n",
+            &["low TSC-FEW-SOURCES 0:1"],
+        ),
         ("server a.example noselect\n", &["medium TSC-NO-SOURCE -"]),
     ] {
         let text = format!("{sources}{rest}");
@@ -199,6 +222,14 @@ fn clocks_and_limits() {
                 &["high TSC-FILE-REPLACEABLE 1:1"],
             ),
             (
+                "refclock PHC /dev/ptp0 unknown\n",
+                &["medium TSC-WORD-UNKNOWN 1:1"],
+            ),
+            (
+                "refclock PHC /dev/ptp0 poll\n",
+                &["medium TSC-VALUE-MISSING 1:1"],
+            ),
+            (
                 "refclock OTHER /dev/other\n",
                 &["medium TSC-VALUE-MALFORMED 1:1"],
             ),
@@ -222,9 +253,31 @@ fn certificates() {
                 "ntstrustedcerts /etc/pki/time.pem\n",
                 &["info TSC-CERT-ADDED 1:1"],
             ),
+            // No source uses set 1.
             (
                 "ntstrustedcerts 1 /tmp/time.pem\n",
-                &["high TSC-FILE-REPLACEABLE 1:1", "info TSC-CERT-ADDED 1:1"],
+                &["high TSC-FILE-REPLACEABLE 1:1"],
+            ),
+            (
+                "nosystemcert\nntstrustedcerts 1 /etc/pki/time.pem\n",
+                &["medium TSC-CERT-NO-ROOTS 1:1"],
+            ),
+            (
+                "ntstrustedcerts one /etc/pki/time.pem\n",
+                &["medium TSC-VALUE-MALFORMED 1:1"],
+            ),
+            // Sets other than 0 start empty.
+            (
+                "server e.example nts certset 1\n",
+                &["medium TSC-CERT-NO-ROOTS 1:1"],
+            ),
+            (
+                "server e.example nts certset 1\nntstrustedcerts 1 /etc/pki/time.pem\n",
+                &[],
+            ),
+            (
+                "server e.example nts certset one\n",
+                &["medium TSC-VALUE-MALFORMED 1:1"],
             ),
             ("nocerttimecheck 1\n", &["medium TSC-CERT-TIME 1:1"]),
             ("nocerttimecheck 0\n", &[]),
@@ -275,7 +328,24 @@ fn steps() {
         (
             "initstepslew 30 a.example\nmaxchange 100 1 1\n",
             without,
-            &[],
+            &["medium TSC-START-OPEN 1:1"],
+        ),
+        // Without a server, it measures nothing.
+        (
+            "initstepslew 30\nmaxchange 100 1 1\n",
+            without,
+            &["medium TSC-NO-STEP -"],
+        ),
+        // More than a day, or after more than 100 updates, is no limit.
+        (
+            "makestep 1 -1\nmaxchange 100000000 1 1\n",
+            policy,
+            &["medium TSC-STEP-ANYTIME 1:1", "info TSC-NO-LIMIT 1:2"],
+        ),
+        (
+            "makestep 1 -1\nmaxchange 100 1000000 1\n",
+            policy,
+            &["medium TSC-STEP-ANYTIME 1:1", "info TSC-NO-LIMIT 1:2"],
         ),
     ] {
         let findings = list(&[sources, text], policy);

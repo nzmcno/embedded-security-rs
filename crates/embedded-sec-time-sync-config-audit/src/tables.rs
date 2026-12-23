@@ -109,7 +109,7 @@ static CHRONY: [Entry; LARGEST] = [
     once("leapsectz", 1, 1),
     once("local", 0, ANY),
     once("lock_all", 0, 0),
-    once("log", 1, ANY),
+    once("log", 0, ANY),
     once("logbanner", 1, 1),
     once("logchange", 1, 1),
     once("logdir", 1, 1),
@@ -172,7 +172,7 @@ static CHRONY: [Entry; LARGEST] = [
 
 /// `ntp.conf`, ntpd 4.2.8 and NTPsec 1.1.3 to 1.2.5.
 static NTP: [Entry; 56] = [
-    once("automax", 1, ANY).only(Program::Ntpd),
+    once("automax", 0, ANY).only(Program::Ntpd),
     many("broadcast", 1, ANY).only(Program::Ntpd),
     once("broadcastclient", 0, ANY).only(Program::Ntpd),
     once("broadcastdelay", 1, ANY).only(Program::Ntpd),
@@ -195,7 +195,7 @@ static NTP: [Entry; 56] = [
     once("leapfile", 1, ANY),
     once("leapsmearinterval", 1, ANY),
     many("limit", 1, ANY).only(Program::Ntpsec),
-    many("logconfig", 1, ANY),
+    many("logconfig", 0, ANY),
     once("logfile", 1, ANY),
     many("manycastclient", 1, ANY).only(Program::Ntpd),
     many("manycastserver", 1, ANY).only(Program::Ntpd),
@@ -207,14 +207,14 @@ static NTP: [Entry; 56] = [
     many("nts", 1, ANY).only(Program::Ntpsec).since(1, 2, 0),
     many("peer", 1, ANY),
     many("phone", 1, ANY),
-    once("pidfile", 1, ANY).only(Program::Ntpd),
-    many("pollskewlist", 1, ANY).only(Program::Ntpd),
+    once("pidfile", 1, ANY),
+    many("pollskewlist", 0, ANY).only(Program::Ntpd),
     many("pool", 1, ANY),
     many("refclock", 1, ANY).only(Program::Ntpsec),
     once("requestkey", 1, ANY).only(Program::Ntpd),
     many("reset", 1, ANY),
     many("restrict", 1, ANY),
-    once("revoke", 1, ANY).only(Program::Ntpd),
+    once("revoke", 0, ANY).only(Program::Ntpd),
     many("rlimit", 1, ANY),
     once("saveconfigdir", 1, ANY).only(Program::Ntpd),
     many("server", 1, ANY),
@@ -280,6 +280,57 @@ static CHRONY_SOURCE: [Entry; 37] = [
     flag("trust"),
     value("version"),
     flag("xleave"),
+];
+
+/// Options of `refclock` in chrony.
+static CHRONY_CLOCK: [Entry; 24] = [
+    value("delay"),
+    value("dpoll"),
+    value("filter"),
+    flag("local").since(4, 3, 0),
+    value("lock"),
+    value("maxdispersion"),
+    value("maxlockage"),
+    value("maxsamples"),
+    value("maxunreach").since(4, 8, 0),
+    value("minsamples"),
+    flag("noselect"),
+    value("offset"),
+    flag("optional").since(4, 9, 0),
+    value("poll"),
+    flag("pps"),
+    value("precision"),
+    flag("prefer"),
+    value("rate"),
+    value("refid"),
+    flag("require"),
+    value("stratum"),
+    flag("tai"),
+    flag("trust"),
+    value("width"),
+];
+
+/// Options of `refclock` in NTPsec. `noselect` and `true` are options of all sources.
+static NTP_CLOCK: [Entry; 19] = [
+    value("baud"),
+    value("flag1"),
+    value("flag2"),
+    value("flag3"),
+    value("flag4"),
+    value("maxpoll"),
+    value("minpoll"),
+    value("mode"),
+    flag("noselect"),
+    value("path"),
+    value("ppspath"),
+    flag("prefer"),
+    value("refid"),
+    value("stratum"),
+    value("subtype"),
+    value("time1"),
+    value("time2"),
+    flag("true"),
+    value("unit"),
 ];
 
 /// Options of the lines of `ntp.conf` that name a source.
@@ -414,12 +465,37 @@ impl Settings {
         word: &[u8],
         report: &mut dyn Report,
     ) -> Option<&'static Entry> {
-        let program = self.policy.program();
-        let options: &'static [Entry] = if program == Program::Chrony {
+        let options: &'static [Entry] = if self.policy.program() == Program::Chrony {
             &CHRONY_SOURCE
         } else {
             &NTP_SOURCE
         };
+        self.option(options, place, word, report)
+    }
+
+    /// Looks up an option in a line with `refclock`.
+    pub(crate) fn clock_option(
+        &mut self,
+        place: Place,
+        word: &[u8],
+        report: &mut dyn Report,
+    ) -> Option<&'static Entry> {
+        let options: &'static [Entry] = if self.policy.program() == Program::Chrony {
+            &CHRONY_CLOCK
+        } else {
+            &NTP_CLOCK
+        };
+        self.option(options, place, word, report)
+    }
+
+    fn option(
+        &mut self,
+        options: &'static [Entry],
+        place: Place,
+        word: &[u8],
+        report: &mut dyn Report,
+    ) -> Option<&'static Entry> {
+        let program = self.policy.program();
         let entry = options
             .iter()
             .find(|entry| entry.fits(program) && is_same(entry.name, word, program))?;
@@ -495,7 +571,15 @@ mod tests {
 
     #[test]
     fn tables_are_sorted_and_unique() {
-        let all: [&[Entry]; 5] = [&CHRONY, &NTP, &TIMESYNCD, &CHRONY_SOURCE, &NTP_SOURCE];
+        let all: [&[Entry]; 7] = [
+            &CHRONY,
+            &NTP,
+            &TIMESYNCD,
+            &CHRONY_SOURCE,
+            &CHRONY_CLOCK,
+            &NTP_SOURCE,
+            &NTP_CLOCK,
+        ];
         for entries in all {
             assert!(entries.len() <= LARGEST);
             assert!(entries.windows(2).all(|pair| pair[0].name < pair[1].name));
@@ -537,6 +621,10 @@ mod tests {
         assert_eq!(kinds(ntpd, &["nts enable"]), [(Medium, OptionForeign)]);
         assert_eq!(kinds(ntpsec, &["nts enable"]), [(Info, OptionVersion)]);
         assert_eq!(kinds(ntpsec, &["trap a"]), [(Medium, OptionForeign)]);
+        assert!(kinds(ntpsec, &["pidfile /run/ntpd.pid"]).is_empty());
+        // The manuals show these without a value.
+        assert!(kinds(chrony, &["log"]).is_empty());
+        assert!(kinds(ntpd, &["automax", "revoke", "pollskewlist"]).is_empty());
 
         let twice = ["port 1", "port 2"];
         assert_eq!(kinds(chrony, &twice), [(Medium, OptionRepeated)]);

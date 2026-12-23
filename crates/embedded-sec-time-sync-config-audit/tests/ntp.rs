@@ -107,6 +107,16 @@ fn clocks() {
             ("server 127.127.28.0\n", &[]),
             ("server 127.127.28.2\n", &["medium TSC-SHARED-MEMORY 1:1"]),
             ("server 127.127.28.2 minpoll 4 mode 1\n", &[]),
+            // A clock that is not selected does not serve its own time.
+            ("server 127.127.1.0 noselect\n", &[]),
+            (
+                "server 127.127.28.0 perfer\n",
+                &["medium TSC-WORD-UNKNOWN 1:1"],
+            ),
+            (
+                "server 127.127.28.0 minpoll\n",
+                &["medium TSC-VALUE-MISSING 1:1"],
+            ),
         ],
     );
 }
@@ -151,6 +161,13 @@ fn restrictions() {
         "low TSC-MODIFY-OPEN -",
         "low TSC-ASSOCIATIONS -",
     ];
+    let open_and_half_blocked: &[&str] = &[
+        "medium TSC-SERVER-OPEN -",
+        "high TSC-QUERY-OPEN -",
+        "low TSC-MODIFY-OPEN -",
+        "low TSC-ASSOCIATIONS -",
+        "low TSC-SOURCES-BLOCKED 1:1",
+    ];
     check(
         NTP_SOURCES,
         ntpd(),
@@ -164,9 +181,12 @@ fn restrictions() {
                 "restrict default limited nomodify notrap nopeer\n",
                 &["low TSC-SERVER-OPEN 1:1", "high TSC-QUERY-OPEN 1:1"],
             ),
-            // IPv6 stays open.
-            ("restrict -4 default ignore\n", all_open),
-            ("restrict 0.0.0.0 mask 0.0.0.0 ignore\n", all_open),
+            // IPv6 stays open, and only sources with IPv4 are blocked.
+            ("restrict -4 default ignore\n", open_and_half_blocked),
+            (
+                "restrict 0.0.0.0 mask 0.0.0.0 ignore\n",
+                open_and_half_blocked,
+            ),
             (
                 "restrict default ignore\n",
                 &["medium TSC-SOURCES-BLOCKED 1:1"],
@@ -197,8 +217,17 @@ fn restrictions() {
                 "restrict default ignore\nrestrict 128.0.0.0 mask 128.0.0.0 noquery limited\n",
                 &["low TSC-SERVER-OPEN 1:2", "low TSC-ASSOCIATIONS 1:2"],
             ),
-            // Holds only for packets from port 123.
-            ("restrict default ignore ntpport\n", all_open),
+            // Holds only for packets from port 123, as the answers of the sources are.
+            (
+                "restrict default ignore ntpport\n",
+                &[
+                    "medium TSC-SERVER-OPEN -",
+                    "high TSC-QUERY-OPEN -",
+                    "low TSC-MODIFY-OPEN -",
+                    "low TSC-ASSOCIATIONS -",
+                    "medium TSC-SOURCES-BLOCKED 1:1",
+                ],
+            ),
             (
                 "restrict default ignore\nrestrict default noquery nopeer ntpport\n",
                 &["medium TSC-SERVER-OPEN 1:2"],
@@ -234,6 +263,60 @@ fn restrictions() {
                 &["medium TSC-VALUE-MALFORMED 1:1"],
             ),
             ("delrestrict default\n", &["low TSC-NOT-JUDGED 1:1"]),
+        ],
+    );
+}
+
+#[test]
+fn restrictions_that_block_the_sources() {
+    check(
+        NTP,
+        ntpd(),
+        &[
+            // `ignore` also holds in the line for the sources.
+            (
+                "restrict source ignore\n",
+                &["medium TSC-SOURCES-BLOCKED 1:1"],
+            ),
+            (
+                "restrict source noserve noquery\n",
+                &["medium TSC-SOURCES-BLOCKED 1:1"],
+            ),
+            // Sources with a key pass, others do not.
+            ("restrict source notrust noquery\n", &[]),
+            (
+                "restrict source notrust noquery\nserver e.example\n",
+                &[
+                    "medium TSC-PARTLY-AUTH 1:2",
+                    "medium TSC-SOURCES-BLOCKED 1:1",
+                ],
+            ),
+            (
+                "restrict source nomodify\n",
+                &["info TSC-QUERY-NETWORK 1:1"],
+            ),
+            // The servers of a pool need a line without `nopeer`.
+            (
+                "pool p.example\nrestrict source nopeer noquery\n",
+                &[
+                    "medium TSC-PARTLY-AUTH 1:1",
+                    "medium TSC-SOURCES-BLOCKED 0:8",
+                ],
+            ),
+        ],
+    );
+    check(
+        NTP_SOURCES,
+        ntpd(),
+        &[
+            ("restrict default notrust noquery nopeer notrap\n", &[]),
+            (
+                "restrict default notrust noquery nopeer notrap\nserver e.example\n",
+                &[
+                    "medium TSC-PARTLY-AUTH 1:2",
+                    "medium TSC-SOURCES-BLOCKED 1:1",
+                ],
+            ),
         ],
     );
 }
@@ -280,6 +363,13 @@ fn steps() {
     let without = ntpd().with_clock(Clock::NoBattery);
     for (text, policy, expected) in [
         ("tinker panic 0\n", ntpd(), &["low TSC-STEP-ANYTIME 1:1"][..]),
+        ("tinker panic 86400\n", ntpd(), &[]),
+        // More than a day is no limit.
+        (
+            "tinker panic 100000000\n",
+            ntpd(),
+            &["low TSC-STEP-ANYTIME 1:1"],
+        ),
         ("tinker step 0\n", ntpd(), &[]),
         ("tinker step 0.5\n", without, &["low TSC-GIVES-UP -"]),
         (
@@ -335,6 +425,8 @@ fn files_and_names() {
             ("nts enable\n", &["medium TSC-OPTION-FOREIGN 1:1"]),
             ("SERVER e.example\n", &["medium TSC-OPTION-UNKNOWN 1:1"]),
             ("enable stats\n", &[]),
+            ("logconfig =syncstatus +sysevents\n", &[]),
+            ("logconfig=syncstatus +sysevents\n", &[]),
             ("enable nonsense\n", &["medium TSC-WORD-UNKNOWN 1:1"]),
             (
                 "leapfile /etc/a\nleapfile /etc/b\n",
@@ -397,6 +489,11 @@ fn nts_of_ntpsec() {
                 &["medium TSC-SHARED-MEMORY 1:1"],
             ),
             ("refclock shm unit 0 refid GPS\n", &[]),
+            ("refclock local noselect\n", &[]),
+            (
+                "refclock nmea unit 0 speed 9600\n",
+                &["medium TSC-WORD-UNKNOWN 1:1"],
+            ),
             ("disable auth\n", &["medium TSC-AUTH-OFF 1:1"]),
             ("broadcastclient\n", &["medium TSC-OPTION-FOREIGN 1:1"]),
             // Flags of the same address add up.

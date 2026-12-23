@@ -8,6 +8,10 @@ pub(crate) const POOL: u32 = 4;
 /// Sources that are needed to find a wrong one, by RFC 8633, section 3.2.
 const ENOUGH: u32 = 4;
 
+/// Largest correction that still counts as limited, in thousandths of a second: one
+/// day. The programs suggest 1000 seconds. The judgement is this crate's own.
+pub(crate) const LARGEST_LIMIT: i64 = 86_400_000;
+
 /// How the answers of a source are protected.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Protection {
@@ -105,6 +109,11 @@ impl Sources {
 
     pub(crate) const fn is_empty(&self) -> bool {
         self.first.is_none()
+    }
+
+    /// Whether a source has no authentication.
+    pub(crate) const fn has_open(&self) -> bool {
+        !self.open.is_empty()
     }
 
     /// Whether nobody on the way can forge an answer that is used.

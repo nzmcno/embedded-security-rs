@@ -66,11 +66,12 @@ alphabetical order.
 - **[NO]** documentation of ntp.org 4.2.8,
   `https://www.ntp.org/documentation/4.2.8-series/`, pages `confopt`, `authopt`,
   `accopt`, `miscopt`, `monopt`, `comdex`, `access`, `discover`, `ntpd`, `ntp.conf`,
-  `ntpq`; `accopt` and `miscopt` of the 4.2.6 series; driver 28.
+  `ntpq`; `accopt` and `miscopt` of the 4.2.6 series; driver 28; ntp.keys(5) of the
+  Debian packages of 4.2.8p12 and 4.2.8p15 on <https://manpages.debian.org>.
 - **[NS]** documentation of NTPsec, `https://docs.ntpsec.org/latest/`: `ntp_conf`,
-  `ntp_keys`, `ntpd`, `accopt`, `miscopt`, `authentic`, `nts`, `ntpsec`; ntp.conf(5)
-  of the Debian packages of 1.1.3, 1.2.0, 1.2.2, 1.2.3 and 1.2.5 on
-  <https://manpages.debian.org>.
+  `ntp_keys`, `ntpd`, `accopt`, `miscopt`, `authentic`, `nts`, `ntpsec`, the quick
+  start for NTS; ntp.conf(5) of the Debian packages of 1.1.3, 1.2.0, 1.2.2, 1.2.3 and
+  1.2.5 and ntp.keys(5) of three of them, on <https://manpages.debian.org>.
 - **[TS]** timesyncd.conf(5), systemd-timesyncd(8), systemd.syntax(7),
   systemd.time(7), systemd.network(5) of systemd 263 on
   <https://www.freedesktop.org/software/systemd/man/latest/>.
@@ -120,9 +121,10 @@ nosystemcert ntsdumpdir ntsntpserver ntsport ntsprocesses ntsratelimit ntsrefres
 ntsrotate ntsservercert ntsserverkey ntstrustedcerts sourcedir`, options `nts
 ntsport`; **4.1** options `certset copy`; **4.2** `ptpport`, option `extfield`;
 **4.3** option `maxdelayquant`; **4.4** `hwtstimeout refresh`; **4.6** `leapseclist
-ptpdomain`, options `ipv4 ipv6`; **4.6.1** `ntsaeads` (first on the page of 4.7);
+ptpdomain`, options `ipv4 ipv6`; **4.6.1** `ntsaeads`;
 **4.7** `opencommands`; **4.8** option `maxunreach`; **4.9** `maxstratum maxtxbuffers
-minstratum`, option `maxntsretry`. timesyncd: `NTP`, `FallbackNTP` 216;
+minstratum`, option `maxntsretry`. Options of `refclock`: `local` 4.3, `maxunreach`
+4.8, `optional` 4.9. timesyncd: `NTP`, `FallbackNTP` 216;
 `RootDistanceMaxSec`, `PollIntervalMinSec`, `PollIntervalMaxSec` 236;
 `ConnectionRetrySec` 248; `SaveIntervalSec` 250.
 
@@ -132,16 +134,26 @@ mode 7, `saveconfigdir`; `peer` means `server` there [NS].
 ## Judgement
 
 - **No authentication: Medium** when no source has it. If some have it: Info when
-  chrony ignores the others (`require`, `prefer`), Low with `mix`, else Medium.
+  chrony ignores the others (`require`, `prefer`), Low with `mix`, else Medium. An
+  authenticated source with the options `require` and `trust` has the effect of `mix`
+  [CC].
+- **`initstepslew` with servers: Medium.** It sets the clock at the start from servers
+  that cannot have authentication.
 - **Autokey** and **NTS without a certificate check** are Medium themselves and are
   not counted as "without authentication" again, so that weak protection never looks
   worse than none.
 - **Fewer than four sources: Low.** RFC 8633 section 3.2 recommends four.
 - **`nosystemcert` is no weakness.** It limits trust to the listed certificates. It
   gives a finding only if no list exists. `nocerttimecheck` is Medium, and Low with
-  a limited list, as [CC] recommends.
+  a limited list, as [CC] recommends. Certificate sets other than 0 start empty [CC];
+  a source that uses one without any list for such a set cannot work.
 - **Steps at any time: Medium**, Low if all sources are authenticated or `maxchange`
-  limits them.
+  limits them. `maxchange` and `tinker panic` count as a limit up to one day, and
+  `maxchange` only if it begins within the first 100 updates. [CC] and [NO] use 1000
+  seconds; the two bounds are this crate's own.
+- **Restrictions that refuse the answers of the own servers: Medium**, Low if only one
+  address family is closed. `restrict source` decides if it is there. `notrust`
+  counts if a source has no authentication, `nopeer` for a `pool` of ntpd.
 - **No battery-backed clock** and no way to correct a large error: Medium; Low if the
   caller does not say whether there is one.
 - **Time service for everybody: Medium**, Low with a rate limit or a firewall. An
@@ -149,9 +161,11 @@ mode 7, `saveconfigdir`; `peer` means `server` there [NS].
 - **Queries for everybody in ntpd: High**, Low with a firewall. The answers are
   longer than the requests, and they describe the device.
 - **`ntpport` is a condition, not a protection** [NO], [NS]. `restrict default ignore
-  ntpport` holds only for packets from port 123, so everything counts as open.
+  ntpport` holds only for packets from port 123, so everything counts as open. The
+  answers of servers come from this port and are refused.
 - **Key files** have a function of their own. MD5 is Medium (RFC 8573), SHA-1 Low, a
-  key below 80 bits Medium, below 128 bits Low.
+  key below 80 bits Medium, below 128 bits Low. Names of types count only for the
+  program whose documentation has them.
 
 ## Public API (sketch)
 
@@ -218,8 +232,9 @@ documentation ranges.
 - four `nts` servers, `makestep 1 3`, `maxchange 100 1 1`, `user chrony`: nothing above Info.
 - `allow` alone: open to everybody. `allow 0/1` and `allow 128/1`: the same.
 - empty `ntp.conf`: queries open for everybody, for ntpd; for NTPsec 1.2.0 not.
-- `restrict default ignore` for IPv4 only: IPv6 remains open.
-- `restrict default ignore ntpport`: everything remains open.
+- `restrict default ignore` for IPv4 only: IPv6 remains open, servers with IPv4 are blocked.
+- `restrict default ignore ntpport`: everything remains open, and the servers are blocked.
+- `makestep 1 -1` with `maxchange 100000000 1 1`: steps of any size, no useful limit.
 - `trustedkey (1 ... 5)` with `key 7`: the key cannot be used.
 - `NTP=a.example` followed by `NTP=`: no server.
 - every value replaced by another name: the same findings.
@@ -234,9 +249,13 @@ documentation ranges.
    advisory page could not be read.
 6. Whether the ntpd of BusyBox limits the size of a step. The manual page does not say.
 7. The list of fallback servers that a distribution built into timesyncd.
-8. The type names in the key file of ntpd 4.2.8: the page about it answered 404. The
-   name `AES128CMAC` is taken from the page of `ntpq`, the others from the pages of
-   NTPsec and chrony.
+8. Settled in the independent review: ntp.keys(5) in the Debian packages of ntpd 4.2.8
+   names MD5, SHA, SHA1, RMD160 and every digest of OpenSSL, and an optional list of
+   addresses after the key. The name `AES128CMAC` is taken from the page of `ntpq`. What
+   a given build accepts depends on its OpenSSL.
+9. Whether NTPsec lets the answers of its own servers through a closed default
+   restriction. Its manual says so for pools; for servers, only a log in the quick start
+   for NTS points to it.
 
 ## Validation status
 NOT_RUN.
