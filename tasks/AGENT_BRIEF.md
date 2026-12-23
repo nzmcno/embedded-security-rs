@@ -13,7 +13,7 @@ HARD RULES (authoring-only phase):
 - Fixtures synthetic only. No real MAC addresses of real vendors' devices beyond locally-administered/synthetic ones (use e.g. 02:00:00:00:00:01), no real SSIDs of real networks, no real captures.
 
 RESEARCH (keep it focused, ~10-20 min of effort per capability, then code):
-- Search crates.io / docs.rs / lib.rs / GitHub for existing Rust crates covering your capability (use WebSearch/WebFetch, or `curl -s -A "crate-research/0.1" "https://crates.io/api/v1/crates?q=<terms>&per_page=20"` — never send personal info). Note name, version, URL, license, no_std support (verify from Cargo.toml/lib.rs, do not infer from the name), what is missing. Record evidence URLs and date 2026-12-19 in the spec. Negative search results are not proof of absence; say so.
+- Search crates.io / docs.rs / lib.rs / GitHub for existing Rust crates covering your capability (use WebSearch/WebFetch, or `curl -s -A "crate-research/0.1" "https://crates.io/api/v1/crates?q=<terms>&per_page=20"` — never send personal info). Note name, version, URL, license, no_std support (verify from Cargo.toml/lib.rs, do not infer from the name), what is missing. Record evidence URLs and the date of the search in the spec. Negative search results are not proof of absence; say so.
 - Decide REUSE / WRAP / EXTEND / CREATE. If a suitable crate already fully covers the capability, decide REUSE, write only the spec documenting it (no crate), and move on. Analysis/policy layers over existing parsers are legitimate CREATE gaps.
 - If you depend on a crate, verify the exact API you use against its docs.rs page for the pinned version (or local source in ~/.cargo/registry/src/*/ which has: sha2-0.10.9, sha2-0.11.x, digest-0.10.7, digest-0.11.3, hmac-0.13.0, httparse-1.10.1, subtle-2.6.1, zeroize-1.9.x, crc-3.4.0, nom-8.0.0, serde-1.0.230, proptest-1.12.0). Prefer ZERO non-dev dependencies unless a dependency is the established implementation (crypto, DER/X.509). Parser-crate bridges (etherparse, x509-cert, etc.) go behind an optional Cargo feature so the core stays dependency-free. Record every dependency in THIRD_PARTY_NOTICES.md with SPDX, version req, URL, and whether the license was checked.
 
@@ -31,6 +31,19 @@ CODE QUALITY (you cannot compile, so be meticulous):
 - Mentally type-check every line: imports, trait bounds, lifetimes, exhaustive matches, integer types in comparisons, const generic usage (no generic_const_exprs), derive requirements (e.g. Default on arrays of non-Default types; arrays > 32 don't derive Default — use explicit constructors / `[const { X }; N]` or `[X; N]` for Copy types). Doc examples use ```rust,ignore or are correct.
 - Tests: unit tests per module + tests/*.rs integration; malformed/truncated input, boundaries (0, 1, max-1, max, max+1), unknown values, capacity exhaustion, overflow, round trips; proptest "never panics" where it fits (dev-dependency proptest = "1"). Known-answer values only when derivable from a cited public spec or from hand-derivation shown in a comment. Do not invent unverifiable expectations.
 - Keep APIs small and useful (YAGNI) but deliver a COMPLETE vertical slice — no stubs/todo!()/unimplemented!() masquerading as features. Document unsupported cases.
+
+WHAT EARLIER REVIEWS FOUND (45 reviews; these errors passed the author's own check, so look for them on purpose)
+- The worst error is a silent "fine": input that the code cannot judge must give a finding or an explicit unknown, never nothing. For each finding ask how somebody avoids it with a slightly different spelling (range 1 to 65535 for "any port", two /1 prefixes for "any address", other letter case, a comment, a duplicate key, an escape).
+- Read input the way its real consumer does. Find the consumer's source or specification, compare case by case (whitespace, quotes, comments, duplicates, over-long values, trailing bytes), and list every remaining difference in the README.
+- Say which value is used if something appears twice, and check it against the consumer: first, last, or error.
+- A redaction promise holds only while the framing is intact. With a damaged length byte, a secret can be read as another field. Test it, or state the limit.
+- Advice in the README is part of the product. Work through it with the default settings as a user would; several recommended setups were unsafe or locked the user out.
+- Numbers: recompute every table value, RAM estimate and example by hand; say "rounded" where it applies. Quote severity and thresholds of your own as your own, not as a standard's.
+- Compile errors that slipped through: E0716 (a temporary dropped while borrowed: `let x = parse(&make()).unwrap();` with a later use of `x`), wrong integer widths in tests, private items used from `tests/`, `compile_fail` tests that fail for another reason (name the error code).
+- LICENSE-MIT and LICENSE-APACHE: copy the root files with `cp`, never retype them.
+- Licence facts already checked on 2026-12-23: proptest 1.12.0 MIT OR Apache-2.0 (both texts included); libfuzzer-sys 0.4.13 `(MIT OR Apache-2.0) AND NCSA` (no NCSA text file included).
+
+STYLE of all texts (README, docs, comments, reports): plain, short English; concrete statements; no advertising, no filler; say what was not checked.
 
 STATIC SELF-REVIEW (mandatory at the end): re-read every file you wrote top to bottom as a strict reviewer and compiler; fix type errors, missing imports, unused imports, borrow errors, missing docs, inconsistent names between README/examples/tests and the actual API. Record findings in reports/<agent-id>.md.
 

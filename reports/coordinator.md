@@ -101,3 +101,47 @@ Perl helpers to edit text or read crates.io JSON; reviewer-34 wrote two
 documents with a shell heredoc. No project code was executed. The coordinator
 ran a script that compared the source citations of boot-log-posture with the
 ESP-IDF v6.1.1 files; every cited line contains the quoted message.
+
+## Wave 4 review results (2026-12-23)
+
+Static reading only; nothing was compiled or run.
+
+| Crate | Reviewer | Definite errors fixed |
+|---|---|---|
+| rng-health | reviewer-40 | 0 in the code; the documented false alarm rate of the proportion test was too low |
+| auth-throttle | reviewer-41 | 0 in the code; 3 wrong guarantees or advice |
+| mud-policy | reviewer-42 | 3, all ways to avoid a finding, and 1 in the documented JSON mapping |
+| thread-dataset-audit | reviewer-43 | 2: one severity, and published keys that were not recognised |
+
+reviewer-39 compared config-audit, dependency-manifest and http-policy with the
+programs that read the same input and fixed 16 differences.
+
+**LICENSE-APACHE was not the official text.** The coordinator had written a
+shortened, reworded version at the start of the project, and every package
+copied it. reviewer-40 noticed. All copies were replaced with the official text
+(commit 56c37f69), and the static check now compares them.
+
+Changes the coordinator made after a review, not independently reviewed when
+pushed: an optional strict cutoff in rng-health, the sdkconfig reader in
+config-audit, and the CSP rules for `script-src-elem`, `script-src-attr` and
+`'strict-dynamic'` in http-policy. reviewer-46 is assigned to them.
+
+auth-throttle: the coordinator corrected the advice on one bucket per interface
+before the first push. An outdated uptime reading can still end a wait early;
+this stays documented, because remembering the earlier start would only catch a
+single outdated reading.
+
+Licences: the files of all direct dependencies were read at exact versions, in
+local copies or on docs.rs. `etherparse` 0.21.1 and `hash32-derive` 0.1.1 ship
+no licence file, `byte` only the MIT text, `libfuzzer-sys` no NCSA text.
+audit-records had listed `generic-array` as dual-licensed; it is MIT only.
+
+Scripts run by the coordinator: small Python helpers that edited auth-throttle,
+rng-health, http-policy, the licence rows and the registry, a loop that copied
+the licence text, and readers for crates.io JSON and the CSP text. No project
+code was executed.
+
+Wave 5 (claimed 2026-12-23): mcuboot-inspect, radius-observation,
+stp-observation, account-file-audit, eap-policy, wireguard-config-audit.
+crates.io has parsers for MCUboot, RADIUS, EAP and WireGuard files; no findings
+layer was found in a keyword search. Each author repeats that research first.
