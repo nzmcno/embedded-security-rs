@@ -771,3 +771,25 @@ its text scans, compared the 85 codes with tests and README, counted the tables,
 expected values of the integration tests by hand; the specification was not read in full. No compile error was found. One test had a
 synthetic key header that the commit guard refused; it was split in another place. The agent ran two scripts of its own and used
 `cp` for the licence files, both told in its report. Nothing of the repository was compiled or run. reviewer-91 reviews it next.
+
+agent-93 delivered mender-config-audit (`mender.conf` and `mender-connect.conf`, 60 codes). The coordinator ran its text scans,
+compared the codes with tests and README, and read all source and test files, the example and the fuzz target; the specification was
+read in part. No compile error was found. Known gap, written in the README of the package where it matters: a missing
+`RetryPollIntervalSeconds` has no finding. Nothing was compiled or run. reviewer-92 reviews it next.
+
+agent-94 delivered package-source-audit (sources of opkg, apt and apk, 57 codes). The coordinator ran its text scans, compared the
+codes with tests and README, read all source and test files and traced the expected values by hand; the specification was not read in
+full. No error was found. While searching the web, the author saw a few lines of patches and of an option table under the GPL that a
+search result quoted; no such file was opened, and only names of options were used, as THIRD_PARTY_NOTICES.md says. Two options of
+opkg (`force_signature`, `no_check_certificate`) rest on weak evidence and are marked so. Nothing was compiled or run. reviewer-93
+reviews it next.
+
+agent-95 delivered miniupnpd-config-audit (`miniupnpd.conf`, 58 codes; the author's report says 59). The coordinator ran its text
+scans, compared the codes with tests and README, read all source and test files and traced nearly all expected values by hand; the
+two tests at the limits of the rule comparison were followed only in outline, and the specification was not read in full. No error was
+found. Nothing was compiled or run. reviewer-94 reviews it next.
+
+reviewer-89 reviewed sudoers-audit as a whole: no compile error found, 17 errors in behaviour fixed, most of them dangers that were
+rated too mildly or gave no finding. The coordinator ran its text scans, checked with a script of its own that nine tables are sorted
+and have the stated size, and read the full diff. No further error was found. Nothing was compiled or run. 42 unit and 48
+integration tests now.

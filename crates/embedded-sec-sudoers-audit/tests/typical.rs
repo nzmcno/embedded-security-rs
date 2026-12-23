@@ -69,5 +69,5 @@ fn results_beyond_the_room() {
     assert_eq!((findings.len(), findings.dropped()), (0, 2));
     assert_eq!(findings.highest_severity(), Some(Severity::High));
     assert_eq!(findings.contains(FindingKind::AllNoPassword), None);
-    assert!(audit_doas::<1>(b"permit nopass root", &POLICY).is_empty());
+    assert!(audit_doas::<1>(b"permit nopass root\n", &POLICY).is_empty());
 }

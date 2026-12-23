@@ -129,6 +129,15 @@ fn the_last_global_setting_counts() {
             "medium SDO-DEFAULT-VALUE 0:3",
         ],
     );
+    // sudo drops the whole second line, also its first setting.
+    defaults(
+        "!authenticate\nDefaults authenticate, insults=\nbob ALL=/usr/bin/vi",
+        &[
+            "high SDO-AUTH-OFF 0:2 authenticate",
+            "high SDO-COMMAND-FULL-NOPASSWD 0:4 vi",
+            "high SDO-SYNTAX 0:3",
+        ],
+    );
     defaults("env_keep+=LD_PRELOAD\nDefaults env_keep=LANG", &[]);
     defaults(
         "env_keep+=LD_PRELOAD\nDefaults env_keep+=LANG",

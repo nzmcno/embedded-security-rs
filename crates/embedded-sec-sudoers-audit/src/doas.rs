@@ -15,31 +15,38 @@ const MAX_WORD: usize = 1023;
 /// Rules with `deny` that are compared with later ones.
 const MAX_REFUSED: usize = 32;
 
-const KEYWORDS: [&[u8]; 10] = [
-    b"args", b"as", b"cmd", b"deny", b"keepenv", b"nolog", b"nopass", b"permit", b"persist",
-    b"setenv",
+const KEYWORDS: [&str; 10] = [
+    "args", "as", "cmd", "deny", "keepenv", "nolog", "nopass", "permit", "persist", "setenv",
 ];
 
 /// A word with its quotes and escapes. No `Debug`, since it holds text from the input.
 #[derive(Clone, Copy)]
-struct Word<'a>(&'a [u8]);
+struct Word<'a> {
+    raw: &'a [u8],
+    /// Whether it has a quote or goes on in the next line. Then it is no keyword.
+    /// Another escape changes nothing about that.
+    is_name: bool,
+}
 
 impl<'a> Word<'a> {
     fn bytes(self) -> Bytes<'a> {
-        Bytes(self.0)
+        Bytes(self.raw)
     }
 
     fn is(self, text: &str) -> bool {
         self.bytes().eq(text.bytes())
     }
 
-    /// Words with quotes or escapes are never keywords.
-    fn is_keyword(self) -> bool {
-        KEYWORDS.contains(&self.0)
+    fn keyword(self) -> Option<&'static str> {
+        if self.is_name {
+            return None;
+        }
+        KEYWORDS.into_iter().find(|keyword| self.is(keyword))
     }
 
     fn is_root(self) -> bool {
-        self.is("root") || self.is("0")
+        // The user ID can have leading zeros.
+        self.is("root") || self.bytes().next().is_some() && self.bytes().all(|b| b == b'0')
     }
 
     fn is_same(self, other: Word<'_>) -> bool {
@@ -93,14 +100,18 @@ impl<'a> Lexer<'a> {
         self.rest = self.rest.get(count..).unwrap_or_default();
     }
 
-    /// Goes behind the next line feed.
-    fn skip_line(&mut self) {
+    /// Goes behind the next line feed. `false` if there is none.
+    fn skip_line(&mut self) -> bool {
         match self.rest.iter().position(|&b| b == b'\n') {
             Some(end) => {
                 self.skip(end + 1);
                 self.line = self.line.saturating_add(1);
+                true
             }
-            None => self.rest = &[],
+            None => {
+                self.rest = &[];
+                false
+            }
         }
     }
 
@@ -134,6 +145,7 @@ impl<'a> Lexer<'a> {
         let mut length = 0_usize;
         let mut is_quoted = false;
         let mut has_quote = false;
+        let mut is_joined = false;
         let mut is_wrong = false;
         loop {
             match text.get(at..).unwrap_or_default() {
@@ -147,6 +159,7 @@ impl<'a> Lexer<'a> {
                 }
                 [b'\\', b'\n', ..] => {
                     is_wrong |= is_quoted;
+                    is_joined = true;
                     self.line = self.line.saturating_add(1);
                     at += 2;
                 }
@@ -170,16 +183,25 @@ impl<'a> Lexer<'a> {
         if is_wrong || length > MAX_WORD {
             return Err(Fault);
         }
-        let word = Word(text.get(..at).unwrap_or_default());
+        let word = Word {
+            raw: text.get(..at).unwrap_or_default(),
+            is_name: has_quote || is_joined,
+        };
         Ok((length > 0 || has_quote).then_some(word))
     }
 
     /// A word that is no keyword.
     fn name(&mut self) -> Result<Word<'a>, Fault> {
         match self.token()? {
-            Token::Word(word) if !word.is_keyword() => Ok(word),
+            Token::Word(word) if word.keyword().is_none() => Ok(word),
             _ => Err(Fault),
         }
+    }
+}
+
+impl Token<'_> {
+    fn is(&self, keyword: &str) -> bool {
+        matches!(self, Self::Word(word) if word.keyword() == Some(keyword))
     }
 }
 
@@ -211,10 +233,11 @@ struct Rule<'a> {
 
 impl<'a> Rule<'a> {
     fn read(lexer: &mut Lexer<'a>, first: Word<'a>) -> Result<Self, Fault> {
-        let is_permit = first.0 == b"permit";
-        if !is_permit && first.0 != b"deny" {
-            return Err(Fault);
-        }
+        let is_permit = match first.keyword() {
+            Some("permit") => true,
+            Some("deny") => false,
+            _ => return Err(Fault),
+        };
         let mut is_nopass = false;
         let mut is_persist = false;
         let mut is_nolog = false;
@@ -224,25 +247,25 @@ impl<'a> Rule<'a> {
             let Token::Word(word) = lexer.token()? else {
                 return Err(Fault);
             };
-            if !word.is_keyword() {
+            let Some(keyword) = word.keyword() else {
                 break word;
-            }
+            };
             if !is_permit {
                 return Err(Fault);
             }
-            match word.0 {
-                b"nopass" => is_nopass = true,
-                b"persist" => is_persist = true,
-                b"nolog" => is_nolog = true,
-                b"keepenv" => is_keepenv = true,
-                b"setenv" if setenv.is_none() => {
+            match keyword {
+                "nopass" => is_nopass = true,
+                "persist" => is_persist = true,
+                "nolog" => is_nolog = true,
+                "keepenv" => is_keepenv = true,
+                "setenv" if setenv.is_none() => {
                     let Token::Open = lexer.token()? else {
                         return Err(Fault);
                     };
                     setenv = Some(List(*lexer));
                     loop {
                         match lexer.token()? {
-                            Token::Word(word) if !word.is_keyword() => {}
+                            Token::Word(word) if word.keyword().is_none() => {}
                             Token::Close => break,
                             _ => return Err(Fault),
                         }
@@ -263,19 +286,19 @@ impl<'a> Rule<'a> {
             args: None,
         };
         let mut token = lexer.token()?;
-        if matches!(token, Token::Word(Word(b"as"))) {
+        if token.is("as") {
             rule.target = Some(lexer.name()?);
             token = lexer.token()?;
         }
-        if matches!(token, Token::Word(Word(b"cmd"))) {
+        if token.is("cmd") {
             rule.command = Some(lexer.name()?);
             token = lexer.token()?;
-            if matches!(token, Token::Word(Word(b"args"))) {
+            if token.is("args") {
                 rule.args = Some(List(*lexer));
                 loop {
                     token = lexer.token()?;
                     match token {
-                        Token::Word(word) if !word.is_keyword() => {}
+                        Token::Word(word) if word.keyword().is_none() => {}
                         _ => break,
                     }
                 }
@@ -417,12 +440,16 @@ pub(crate) fn audit(text: &[u8], policy: &Policy<'_>, report: &mut dyn Report) {
             Ok(Token::Open | Token::Close) | Err(Fault) => Err(Fault),
         };
         has_rule = true;
+        let has_line_feed = lexer.skip_line();
+        // The grammar of doas wants a line feed behind every rule, also the last one.
+        if rule.is_err() || !has_line_feed {
+            audit.tallies.syntax.add(place);
+        }
         match rule {
             Ok(rule) if rule.is_permit => audit.permit(&rule, place),
             Ok(rule) => audit.deny(&rule, place),
-            Err(Fault) => audit.tallies.syntax.add(place),
+            Err(Fault) => {}
         }
-        lexer.skip_line();
     }
     if !has_rule {
         audit
@@ -623,6 +650,9 @@ mod tests {
             "permit bob cmd a args",
             "deny bob as root cmd a",
             "permit \"nopass\"",
+            // An escaped letter does not make a name of a keyword, a joined line does.
+            "\\permit no\\pass bob",
+            "permit no\\\npass",
         ] {
             assert!(is_rule(text), "{text}");
         }
@@ -631,6 +661,7 @@ mod tests {
             "\"permit\" bob",
             "permit",
             "permit nopass",
+            "permit \\nopass",
             "permit nopass persist bob",
             "permit setenv { A } setenv { B } bob",
             "permit setenv A bob",

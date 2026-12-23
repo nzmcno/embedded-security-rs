@@ -27,6 +27,11 @@ fn everything() {
         ("bob ALL=(www) NOPASSWD: ALL", "medium SDO-ALL-NOPASSWD 0:2"),
         ("bob ALL=(:disk) NOPASSWD: ALL", "medium SDO-ALL-NOPASSWD 0:2"),
         ("bob ALL=(www, root) ALL", "medium SDO-ALL-PASSWORD 0:2"),
+        // Other ways to name root.
+        ("bob ALL=(#00) ALL", "medium SDO-ALL-PASSWORD 0:2"),
+        ("bob ALL=(%root) ALL", "medium SDO-ALL-PASSWORD 0:2"),
+        ("bob ALL=(%#0) ALL", "medium SDO-ALL-PASSWORD 0:2"),
+        ("bob ALL=(ALL, !%#0) ALL", "low SDO-ALL-PASSWORD 0:2"),
     ] {
         check(rule, &[finding]);
     }
@@ -71,6 +76,16 @@ fn commands() {
         ("ls", "high SDO-COMMAND-PATH 0:2"),
     ] {
         command(text, &[finding]);
+    }
+    for (text, finding) in [
+        ("/usr/bin/systemctl status web", "high SDO-COMMAND-FULL-NOPASSWD 0:2 systemctl"),
+        ("/usr/bin/tee /etc/sudoers", "high SDO-COMMAND-FULL-NOPASSWD 0:2 tee"),
+        ("/usr/bin/dpkg -i /tmp/a.deb", "high SDO-COMMAND-WRITABLE 0:2"),
+        ("/usr/bin/vim.basic", "high SDO-COMMAND-FULL-NOPASSWD 0:2 vim"),
+        ("/usr/bin/python3*", "high SDO-COMMAND-FULL-NOPASSWD 0:2 python"),
+        ("/opt/bin/sync", "low SDO-COMMAND-UNKNOWN 0:2"),
+    ] {
+        command(&format!("NOPASSWD: {text}"), &[finding]);
     }
     command("/sbin/reboot", &[]);
     command("/bin/cat /etc/motd", &[]);
@@ -134,11 +149,53 @@ fn environment_and_directories() {
     command("CHROOT=/srv/x /sbin/reboot", &["low SDO-RULE-CHROOT 0:2"]);
     command("CWD=* /sbin/reboot", &["low SDO-RULE-CWD 0:2"]);
     command("CWD=/srv /sbin/reboot", &[]);
+    // A user who takes part in it can reach the flaw of these versions.
+    let pty = "low SDO-PTY-OFF -";
+    for (level, severity) in [(1, "medium"), (2, "low")] {
+        check_with(
+            &version(9, 13, level),
+            "bob ALL=CHROOT=/srv/x /sbin/reboot",
+            &[pty, &format!("{severity} SDO-RULE-CHROOT 0:2")],
+        );
+    }
     command(
         "FOLLOW: sudoedit /etc/motd",
         &[
             "medium SDO-DEFAULT-WEAK 0:2 FOLLOW",
             "low SDO-COMMAND-REVIEW 0:2 sudoedit",
+        ],
+    );
+}
+
+/// A finding comes again if a later command of the list makes it more serious.
+#[test]
+fn a_later_command_can_be_worse() {
+    let carried = "info SDO-NOPASSWD-CARRIED 0:2";
+    command(
+        "SETENV: /sbin/reboot, NOPASSWD: /sbin/halt, /sbin/poweroff",
+        &[
+            "medium SDO-RULE-ENVIRONMENT 0:2",
+            "high SDO-RULE-ENVIRONMENT 0:2",
+            carried,
+        ],
+    );
+    command(
+        "CHROOT=* /sbin/reboot, NOPASSWD: /sbin/halt, /sbin/poweroff",
+        &[
+            "medium SDO-RULE-CHROOT 0:2",
+            "high SDO-RULE-CHROOT 0:2",
+            carried,
+        ],
+    );
+    let (vulnerable, pty) = ("high SDO-VERSION-VULNERABLE -", "low SDO-PTY-OFF -");
+    check_with(
+        &version(8, 27, 0),
+        "bob ALL=(ALL, !root) /sbin/reboot, NOPASSWD: /sbin/halt",
+        &[
+            vulnerable,
+            pty,
+            "medium SDO-RUNAS-NOT-ROOT 0:2",
+            "high SDO-RUNAS-NOT-ROOT 0:2",
         ],
     );
 }
@@ -170,6 +227,11 @@ fn refusals() {
         &["medium SDO-ALL-PASSWORD 0:3", "medium SDO-REFUSAL 0:3"],
     );
     check("root ALL=ALL, !/bin/su", &[]);
+    // These rules give nobody a right back.
+    check(
+        "ALL ALL=ALL, !/bin/su\nroot ALL=ALL\nALL ALL=() ALL",
+        &["high SDO-ALL-EVERYONE 0:2", refusal],
+    );
 }
 
 #[test]

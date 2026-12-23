@@ -7,7 +7,7 @@ use crate::alias::{Expansion, Item, Kind};
 use crate::command::{self, Command, Fault};
 use crate::finding::Severity::{self, High, Low, Medium};
 use crate::finding::{Finding, FindingKind, Place};
-use crate::judge::{Password, Power, Subject};
+use crate::judge::{is_root, Password, Power, Subject};
 use crate::path::is_writable;
 use crate::policy::{Program, Version};
 use crate::rules::Audit;
@@ -126,7 +126,7 @@ impl Globals {
             Role::Authenticate => self.authenticate = is_on,
             Role::Setenv => self.setenv = is_on,
             Role::RunasDefault => {
-                self.runas = if value == b"root" || value == b"#0" {
+                self.runas = if is_root(value.iter().copied()) {
                     Power::Root
                 } else {
                     Power::Other

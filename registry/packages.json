@@ -1492,6 +1492,42 @@
       }
     },
     {
+      "name": "embedded-sec-mender-config-audit",
+      "capability": "mender-config-audit",
+      "path": "crates/embedded-sec-mender-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mender-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "9a4076c1864f954cc6a8758e48e9b47fe67864722831379487db49cabead37df",
+      "files": 38,
+      "tests": "38 unit, 70 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 38,
+        "tests": 70
+      }
+    },
+    {
+      "name": "embedded-sec-miniupnpd-config-audit",
+      "capability": "miniupnpd-config-audit",
+      "path": "crates/embedded-sec-miniupnpd-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-miniupnpd-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "0e90c21ca84dd1ea7df33e0b82a94979b1b12e108e636bf9db09b989d4069553",
+      "files": 34,
+      "tests": "37 unit, 35 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 37,
+        "tests": 35
+      }
+    },
+    {
       "name": "embedded-sec-modbus-observation",
       "capability": "modbus-observation",
       "path": "crates/embedded-sec-modbus-observation",
@@ -1825,6 +1861,24 @@
       "test_functions": {
         "src": 55,
         "tests": 50
+      }
+    },
+    {
+      "name": "embedded-sec-package-source-audit",
+      "capability": "package-source-audit",
+      "path": "crates/embedded-sec-package-source-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-package-source-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ec0765cd9ad13d2d30f24c68f8ec029f78e688a5aadfed53fbb7a3b7afda8d82",
+      "files": 40,
+      "tests": "28 unit, 51 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 28,
+        "tests": 51
       }
     },
     {
@@ -2458,10 +2512,16 @@
       "validation": "NOT_RUN",
       "commit": "7907c5803a06b1915989428add27ec6def96892bf1076d63528bd1e3bf632d00",
       "files": 41,
-      "tests": "40 unit, 46 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "42 unit, 48 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 40,
-        "tests": 46
+        "src": 42,
+        "tests": 48
+      },
+      "independent_review": {
+        "reviewer": "reviewer-89",
+        "definite_errors_fixed": "no compile error found; 17 errors in behaviour fixed: fixed arguments that open an editor or pager, 194 more programs, SETENV/CHROOT/(ALL, !root) before a later NOPASSWD, other names of root, broken Defaults lines, CVE-2023-27320, last line feed of doas.conf, %h in includes",
+        "compile_confidence_estimate": "85 %",
+        "report": "reports/reviewer-89.md"
       }
     },
     {

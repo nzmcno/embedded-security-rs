@@ -105,8 +105,8 @@ One step lower if the command runs as another user than root, whose rights are n
 | `SDO-COMMAND-WRITABLE` | full | program or script below `/tmp`, `/var/tmp`, `/usr/tmp`, `/home`, `/media`, `/dev/shm`, `/dev/mqueue`, `/run/user`, `/run/lock`, `/run/media`, `/run/shm`, `/var/lock` or the same in `/var/run` |
 | `SDO-EDIT-FULL` | full | `sudoedit` for any file, a relative one, one in such a directory, or one that decides about rights |
 | `SDO-EDIT-VERSION` | full | `sudoedit` for another file, with sudo 1.8.0 to 1.9.12p1 (CVE-2023-22809) |
-| `SDO-RULE-ENVIRONMENT` | full | `SETENV`, `setenv`, a kept dangerous variable, or `keepenv` and `setenv` of doas, on a command that is otherwise limited. Once per rule for sudo |
-| `SDO-RULE-CHROOT` | full for `CHROOT=*` or a writable directory; High for the same in `runchroot`; else Low | sudo has called this support outdated since 1.9.17p1 |
+| `SDO-RULE-ENVIRONMENT` | full | `SETENV`, `setenv`, a kept dangerous variable, or `keepenv` and `setenv` of doas, on a command that is otherwise limited. Once per rule for sudo, and again if a later command makes it more serious |
+| `SDO-RULE-CHROOT` | full, at least Low, for `CHROOT=*`, a writable directory, or any `CHROOT` with sudo 1.9.8 to 1.9.13p1 (CVE-2023-27320); High for the first two in `runchroot`; else Low | sudo has called this support outdated since 1.9.17p1 |
 | `SDO-RUNAS-NOT-ROOT` | full, as root | `(ALL, !root)` before sudo 1.8.28 (CVE-2019-14287) |
 | `SDO-COMMAND-READS` | full, one step lower | program that shows files: any, or one that usually holds secrets |
 | `SDO-COMMAND-NOT-JUDGED` | full, one step lower | regular expression as path, a path with `..`, `.` or `//`, or longer than 512 bytes |
@@ -158,10 +158,10 @@ For options, the last global setting counts. Settings for a user, host, command 
 | Code | Severity | When |
 |---|---|---|
 | `SDO-NO-FILE`, `SDO-UTF16` | High | no text; UTF-16 text, not judged |
-| `SDO-SYNTAX` | High | the line cannot be read, or a file includes itself. What stands before the error is judged, and so are the next lines. Older sudo and doas refuse everything |
+| `SDO-SYNTAX` | High | the line cannot be read, or a file includes itself. What stands before the error is judged, and so are the next lines; the settings of such a line do not count for the rules. Older sudo and doas refuse everything. For doas, also a last rule without a line feed behind it |
 | `SDO-COMMAND-PATH` | High | command without `/` |
 | `SDO-LIMIT` | High | more than 64 texts, 64 aliases, 32 refusals, 16 includes or aliases inside each other, 4 MiB read again for aliases, or 512 bytes in the value of an option. Also for a text that is included twice: it is read only the first time, but its settings count again later |
-| `SDO-INCLUDE` | High; Info with `with_all_files` | the text of an include was not given |
+| `SDO-INCLUDE` | High; Info with `with_all_files`, but not for a path with `%h` | the text of an include was not given. sudo puts the name of the host in for `%h`; the crate does not know it. Give the text a name with `%h`, too |
 | `SDO-INCLUDE-DIR` | Low; none with `with_all_files` | the directory can hold more files than were given |
 | `SDO-INCLUDE-COMMENT` | Medium | `#include` with blanks in front of it or without one behind it |
 | `SDO-FILE-SKIPPED` | Medium | the name has a dot or ends in `~`, so sudo does not read the file. Not judged |
@@ -185,19 +185,27 @@ For options, the last global setting counts. Settings for a user, host, command 
 
 ## How commands are judged
 
-The table has 206 programs. It is this crate's own and says only **that** a program leads to more rights.
+The table has 400 programs. It is this crate's own and says only **that** a program leads to more rights.
 
 | Category | Examples | Full rights |
 |---|---|---|
-| editors, pagers, programs with commands of their own | `vi`, `less`, `gdb` | always |
-| shells, interpreters | `sh`, `python` | unless the first argument is a fixed script |
+| editors, pagers, programs with commands of their own | `vi`, `less`, `gdb` | always, except for pagers with a fixed `--no-pager` |
+| shells, interpreters | `sh`, `python` | unless the first argument is a fixed script, or a shell starts a fixed program |
 | changing user, accounts | `su`, `passwd` | unless fixed arguments name another user than root |
-| writing files, packages, services, containers, kernel and boot, network | `cp`, `tar`, `apt`, `systemctl`, `docker`, `mount`, `curl` | without arguments in the rule, or with a wildcard. Fixed ones: review |
+| writing files, packages, services, containers, kernel and boot, network | `cp`, `tar`, `apt`, `systemctl`, `docker`, `mount`, `curl` | without arguments in the rule, or with a wildcard. Fixed ones: review, with the exceptions below |
 | starting other programs | `env`, `find`, `timeout`, `busybox` | the same, and if a fixed argument is such a shell or editor |
 | showing files | `cat`, `grep` | reading only |
 | harmless | `reboot`, `id` | never |
 
-`""` behind a command allows no arguments. A version at the end of a name does not count: `python3.11` is `python`. `NOEXEC` and `INTERCEPT` never lower a severity, since they do not work with every program.
+Fixed arguments give full rights if they
+
+- open an editor or a pager: `systemctl status`, `systemctl edit`, `crontab -e`, `git log` and similar. `--no-pager` makes a pager one to review;
+- let `tee` write a file that decides about rights;
+- take something from a place where users can write into the system: a package, a kernel module, a service, or a copy to such a file. Not for `mount`.
+
+`""` behind a command allows no arguments. A few programs, such as `systemctl` and `crontab`, lead to full rights even then.
+
+Names: a version or a variant at the end does not count, so `python3.11` is `python`, `vim.tiny` is `vim` and `mkfs.ext4` is `mkfs`; `su.sh` is a script and unknown. A program counts as harmless only below `/bin`, `/sbin`, `/usr/bin` and `/usr/sbin`; in other directories the same name is unknown. `NOEXEC` and `INTERCEPT` never lower a severity, since they do not work with every program.
 
 ## Limitations
 
@@ -212,6 +220,9 @@ The table has 206 programs. It is this crate's own and says only **that** a prog
 - `env_keep -=` does not take back an earlier `+=` in the result.
 - Refusals are compared with later rules by names and paths. Two different users count as different, also if they are the same person; a group can hold anybody.
 - `[…]` in a wildcard counts as any character.
+- **Fixed arguments are judged only roughly.** Low for `SDO-COMMAND-REVIEW` does not mean that they are safe.
+- A regular expression as a path can fit every program and is only one step below full rights.
+- A checksum lowers a program in a writable place to Low. The manual of sudo warns that a user who can write the program itself may replace it between the check and the start.
 - Regular expressions in arguments count like a wildcard for known programs.
 - Secrets are guessed from names. A password without a telling name is not found.
 - OpenDoas 6.8.2 is the model for doas. The doas of OpenBSD has the same grammar by its manual page; its source was not read. `persist` gives no finding.
@@ -228,7 +239,7 @@ Estimates from the source for a 32-bit target, not measured.
 | Heap | none |
 | `Findings<32>` | about 1.3 KB (40 bytes each) |
 | Other stack | about 12 KB: 2.5 KB for 64 aliases, perhaps twice if the compiler copies them, 2 KB for 32 refusals, 1 KB for open includes, 0.7 KB for options, up to 2 KB for copies of a path, arguments and a value, the rest for aliases inside each other and calls. Too much for the default main task of many ESP32 projects; give it a task of its own |
-| Flash | about 5 KB for codes and messages and 10 KB for the tables with their names, plus code |
+| Flash | about 5 KB for codes and messages and 15 KB for the tables with their names, plus code |
 | Time | the texts are read twice. Aliases are read again where they are used, up to 4 MiB in all. Each allowed command is compared with up to 32 refusals, each unknown path with the table |
 
 The texts have to be in memory as a whole.

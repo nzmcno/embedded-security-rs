@@ -87,6 +87,7 @@ Read to learn the rules. No text, no table in its order and no code was copied.
 | `#include`, `#includedir` | only at the very start of a line and with a blank behind; otherwise a comment | [SRC] | the same, and a finding for the comment |
 | `@include`, `@includedir` | since 1.9.1 | [NEWS] | the same |
 | `@includedir` | skips names with a dot or with `~` at the end; order by byte value; not into deeper directories | [MAN], [SRC] | the same |
+| `%h` in the path of an include | stands for the short name of the host | [MAN], [SRC] | not known; finding unless a text has the same name with `%h` |
 | Includes inside each other | error after 128 levels, so also for a text that includes itself; the same in sudo-rs | [SRC], [RS] | finding |
 | Continued line | backslash, blanks, line end | [SRC] | the same |
 | Letter case | counts for `ALL`, tags, options and aliases | [SRC] | the same |
@@ -122,6 +123,7 @@ Read to learn the rules. No text, no table in its order and no code was copied.
 | CVE-2019-18634 | 1.7.1 to 1.8.30 with `pwfeedback` | advisory |
 | CVE-2021-3156 | 1.7.7 to 1.7.10p9, 1.8.2 to 1.8.31p2, 1.9.0 to 1.9.5p1, whatever the rules | advisory |
 | CVE-2023-22809 | 1.8.0 to 1.9.12p1, `sudoedit` rules open other files | advisory |
+| CVE-2023-27320 | 1.9.8 to 1.9.13p1, a user of a rule with `CHROOT`; `runchroot` is not concerned | advisory |
 | CVE-2025-32462 | 1.8.8 to 1.9.17, rules for other hosts | advisory |
 | CVE-2025-32463 | 1.9.14 to 1.9.17, whatever the rules | advisory |
 
@@ -147,8 +149,11 @@ OpenDoas 6.8.2. OpenBSD has the same grammar by its manual; its source was not r
 - The last matching rule counts. Without one, the answer is no.
 - `cmd` is compared letter by letter with what the person typed; there are no wildcards.
   `deny … cmd su` does not cover `/bin/su`. `args` alone: no arguments. No `args`: any.
-- `nopass` together with `persist`, two `setenv`, an open quote or a NUL byte outside of
-  a comment are errors. **Any error makes doas refuse everything.**
+- `nopass` together with `persist`, two `setenv`, an open quote, a NUL byte outside of
+  a comment, or a last rule without a line feed behind it are errors. **Any error makes
+  doas refuse everything.**
+- A word with quotes, or one that goes on in the next line, is never a keyword. A word
+  with another escape is: `no\pass` is `nopass`.
 - `keepenv` keeps every variable of the caller, except those that doas sets itself.
 - `setenv { NAME }` and `NAME=$OTHER` take values from the caller.
 - doas refuses a file that is not owned by root or that others may write.

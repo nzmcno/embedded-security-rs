@@ -64,7 +64,7 @@ pub(crate) fn has_wildcard(pattern: &[u8]) -> bool {
 }
 
 /// Directories in which ordinary users can usually write, or that are removable.
-const WRITABLE: [&str; 14] = [
+const WRITABLE: [&str; 16] = [
     "/dev/mqueue",
     "/dev/shm",
     "/home",
@@ -77,59 +77,110 @@ const WRITABLE: [&str; 14] = [
     "/usr/tmp",
     "/var/lock",
     "/var/run/lock",
+    "/var/run/media",
+    "/var/run/shm",
     "/var/run/user",
     "/var/tmp",
 ];
 
 /// Files and directories that usually hold secrets.
-const SECRET: [&str; 9] = [
+const SECRET: [&str; 23] = [
     "/dev",
+    "/etc/NetworkManager",
+    // Passwords of a wireless network with OpenWrt.
+    "/etc/config",
     "/etc/doas.conf",
     "/etc/gshadow",
+    "/etc/gshadow-",
+    "/etc/hostapd",
+    "/etc/hostapd.conf",
+    "/etc/ipsec.secrets",
+    "/etc/krb5.keytab",
+    "/etc/openvpn",
+    "/etc/ppp",
+    "/etc/security/opasswd",
     "/etc/shadow",
+    "/etc/shadow-",
     "/etc/ssh",
     "/etc/ssl/private",
+    "/etc/sudoers",
+    "/etc/sudoers.d",
     "/etc/wireguard",
     "/etc/wpa_supplicant",
+    "/etc/wpa_supplicant.conf",
     "/root",
 ];
 
 /// Files and directories whose content decides who has which rights, or what root
 /// runs.
-const SENSITIVE: [&str; 33] = [
+const SENSITIVE: [&str; 67] = [
     "/bin",
     "/boot",
     "/dev",
+    "/etc/NetworkManager",
+    "/etc/apt",
+    "/etc/bash.bashrc",
+    "/etc/bashrc",
+    "/etc/conf.d",
+    "/etc/config",
     "/etc/cron.d",
     "/etc/cron.daily",
     "/etc/cron.hourly",
+    "/etc/cron.monthly",
+    "/etc/cron.weekly",
     "/etc/crontab",
+    "/etc/crontabs",
+    "/etc/dbus-1",
+    "/etc/default",
+    "/etc/dhcp",
     "/etc/doas.conf",
+    "/etc/environment",
     "/etc/fstab",
     "/etc/group",
     "/etc/gshadow",
+    "/etc/inetd.conf",
+    "/etc/init",
     "/etc/init.d",
     "/etc/inittab",
     "/etc/ld.so.conf",
     "/etc/ld.so.conf.d",
     "/etc/ld.so.preload",
+    "/etc/logrotate.conf",
+    "/etc/logrotate.d",
     "/etc/modprobe.d",
+    "/etc/modules",
+    "/etc/modules-load.d",
+    "/etc/network",
+    "/etc/nsswitch.conf",
+    "/etc/openvpn",
     "/etc/pam.conf",
     "/etc/pam.d",
     "/etc/passwd",
+    "/etc/polkit-1",
+    "/etc/ppp",
     "/etc/profile",
     "/etc/profile.d",
+    "/etc/rc.conf",
+    "/etc/rc.d",
     "/etc/rc.local",
+    "/etc/security",
     "/etc/shadow",
     "/etc/ssh",
+    "/etc/sudo.conf",
     "/etc/sudoers",
+    "/etc/sudoers-rs",
     "/etc/sudoers.d",
     "/etc/systemd",
+    "/etc/uci-defaults",
     "/etc/udev",
+    "/etc/xinetd.d",
     "/lib",
+    "/lib64",
+    "/proc/sys/kernel",
     "/root",
     "/sbin",
     "/usr",
+    "/var/spool/cron",
 ];
 
 /// Whether a path, which may contain wildcards, can lie in this directory or be it.
@@ -231,6 +282,12 @@ mod tests {
         }
         assert!(is_sensitive(b"/etc/passwd") && is_sensitive(b"/etc/*") && is_sensitive(b"/"));
         assert!(!is_sensitive(b"/etc/motd") && !is_sensitive(b"/var/log/syslog"));
+        assert!(is_sensitive(b"/etc/cron.weekly/a") && is_sensitive(b"/etc/environment"));
+        assert!(is_secret(b"/etc/shadow-") && is_secret(b"/etc/config/wireless"));
+        assert!(is_writable(b"/var/run/media/bob/a"));
+        for list in [&WRITABLE[..], &SECRET, &SENSITIVE] {
+            assert!(list.windows(2).all(|pair| pair[0] < pair[1]));
+        }
         assert!(is_secret(b"/etc/shadow") && is_secret(b"/root/x") && !is_secret(b"/etc/motd"));
         assert!(is_secret(b"/etc") && is_secret(b"/etc/") && is_secret(b"/a/../b"));
         assert!(!is_secret(b"-n") && !is_secret(b"") && !is_secret(b"etc"));

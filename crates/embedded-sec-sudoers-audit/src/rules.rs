@@ -3,10 +3,10 @@
 use crate::alias::{self, Aliases, Expansion, Item, Kind, Member, Work};
 use crate::command::{self, Command, Fault, What};
 use crate::defaults::Globals;
-use crate::finding::Severity::{Info, Low, Medium};
+use crate::finding::Severity::{self, Info, Low, Medium};
 use crate::finding::{Finding, FindingKind, Place, Report, Tally};
 use crate::include::Visitor;
-use crate::judge::{Grant, Password, Power, Subject, Subjects, Tallies};
+use crate::judge::{is_root, Grant, Password, Power, Subject, Subjects, Tallies};
 use crate::path::is_writable;
 use crate::policy::{Policy, Program, Version};
 use crate::programs::Right;
@@ -52,9 +52,14 @@ impl<'a> Visitor<'a> for Collector<'a> {
             if sign != b' ' {
                 return;
             }
+            // sudo drops the whole line if it has an error. The numbers rise all the
+            // same, as in the second time.
+            let is_whole = is_whole(*cursor);
             while let Some(setting) = cursor.setting() {
                 self.number = self.number.saturating_add(1);
-                self.globals.note(self.number, &setting, self.program);
+                if is_whole {
+                    self.globals.note(self.number, &setting, self.program);
+                }
                 if !cursor.take(b',') {
                     return;
                 }
@@ -70,6 +75,16 @@ impl<'a> Visitor<'a> for Collector<'a> {
             }
         }
     }
+}
+
+/// Whether the settings can be read up to the end of the line.
+fn is_whole(mut cursor: Cursor<'_>) -> bool {
+    while cursor.setting().is_some() {
+        if !cursor.take(b',') {
+            return cursor.is_end();
+        }
+    }
+    false
 }
 
 fn skip_list(kind: Kind, cursor: &mut Cursor<'_>) -> bool {
@@ -109,18 +124,26 @@ struct Rule<'a> {
     /// Whether every command is allowed.
     has_all: bool,
     has_command: bool,
-    has_environment: bool,
+    /// The highest severity reported for an open environment.
+    environment: Option<Severity>,
 }
 
-/// The parts in front of a command. They stay in force for the later ones.
-#[derive(Clone, Copy)]
-struct Terms {
+/// The parts in front of a command. They stay in force for the later ones, which can be
+/// more serious. So each finding about them comes again if its severity rises.
+struct Terms<'a> {
     power: Power,
     /// All run-as users but root.
     is_all_but_root: bool,
+    /// The highest severity reported for that.
+    not_root: Option<Severity>,
     /// `false` for `NOPASSWD`
     password: Option<bool>,
     setenv: Option<bool>,
+    chroot: Option<Word<'a>>,
+    /// The highest severity reported for `chroot`.
+    open_chroot: Option<Severity>,
+    /// `CWD=*`, until it is reported.
+    has_free_directory: bool,
 }
 
 impl<'a> Visitor<'a> for Audit<'a, '_> {
@@ -300,7 +323,7 @@ impl<'a, 'r> Audit<'a, 'r> {
             refusals: Tally::NONE,
             has_all: false,
             has_command: false,
-            has_environment: false,
+            environment: None,
         };
         let result = self.hosts(&mut rule, cursor);
         // Also if the rest of the line cannot be read.
@@ -349,15 +372,20 @@ impl<'a, 'r> Audit<'a, 'r> {
         let mut terms = Terms {
             power: self.globals.runas,
             is_all_but_root: false,
+            not_root: None,
             password: None,
             setenv: None,
+            chroot: None,
+            open_chroot: None,
+            has_free_directory: false,
         };
         let mut is_carried = false;
         loop {
             if cursor.take(b'(') {
                 (terms.power, terms.is_all_but_root) = self.runas(cursor)?;
+                terms.not_root = None;
             }
-            let labels = self.labels(rule, &mut terms, cursor)?;
+            let has_password_tag = self.labels(rule, &mut terms, cursor)?;
             let start = *cursor;
             let direct = command::read(cursor, true)?;
             self.command(&direct);
@@ -373,9 +401,8 @@ impl<'a, 'r> Audit<'a, 'r> {
                 },
             };
             if grant.full().is_some() {
-                self.terms(&terms, &labels, grant, direct.place);
-                terms.is_all_but_root = false;
-                if terms.password == Some(false) && !labels.has_password && !is_carried {
+                self.terms(&mut terms, grant, direct.place);
+                if terms.password == Some(false) && !has_password_tag && !is_carried {
                     is_carried = true;
                     self.report
                         .add(Finding::new(Info, FindingKind::NoPasswordCarried).at(direct.place));
@@ -435,22 +462,26 @@ impl<'a, 'r> Audit<'a, 'r> {
             if member.word.is_all() {
                 has_all = is_allowed;
                 has_root = is_allowed;
-            } else if member.word.is("root") || member.word.is("#0") {
-                has_root = is_allowed;
+            } else {
+                // Root is in its own group.
+                let is_group = member.word.starts_with(b'%');
+                if is_root(member.word.bytes().skip(usize::from(is_group))) {
+                    has_root = is_allowed;
+                }
             }
         }
         let power = if has_root { Power::Root } else { Power::Other };
         (power, has_all && !has_root)
     }
 
-    /// Options and tags in front of a command.
+    /// Options and tags in front of a command. `true` if one is about the password.
     fn labels(
         &mut self,
         rule: &Rule<'a>,
-        terms: &mut Terms,
+        terms: &mut Terms<'a>,
         cursor: &mut Cursor<'a>,
-    ) -> Result<Labels<'a>, Fault> {
-        let mut labels = Labels::default();
+    ) -> Result<bool, Fault> {
+        let mut has_password_tag = false;
         let mut has_tag = false;
         while let Some(label) = cursor.label().map_err(|()| Fault::Syntax)? {
             let place = cursor.place();
@@ -460,7 +491,7 @@ impl<'a, 'r> Audit<'a, 'r> {
                     match tag {
                         Tag::Password(is_needed) => {
                             terms.password = Some(is_needed);
-                            labels.has_password = true;
+                            has_password_tag = true;
                         }
                         Tag::Setenv(is_on) => terms.setenv = Some(is_on),
                         Tag::Follow if rule.subject != Subject::Root => self.report.add(
@@ -480,11 +511,12 @@ impl<'a, 'r> Audit<'a, 'r> {
                     let new = Some(Version::new(1, 9, 3, 0));
                     match option {
                         SpecOption::Chroot => {
-                            labels.chroot = Some(value);
+                            terms.chroot = Some(value);
+                            terms.open_chroot = None;
                             self.need(new, false, place);
                         }
                         SpecOption::Cwd => {
-                            labels.has_free_directory = value.is("*");
+                            terms.has_free_directory = value.is("*");
                             self.need(new, true, place);
                         }
                         SpecOption::AppArmor => {}
@@ -493,33 +525,44 @@ impl<'a, 'r> Audit<'a, 'r> {
                 }
             }
         }
-        Ok(labels)
+        Ok(has_password_tag)
     }
 
     /// Findings about the parts in front of a command.
-    fn terms(&mut self, terms: &Terms, labels: &Labels<'a>, grant: Grant, place: Place) {
+    fn terms(&mut self, terms: &mut Terms<'a>, grant: Grant, place: Place) {
+        let program = self.policy.program;
         let as_root = Grant {
             power: Power::Root,
             ..grant
         };
-        let old = Version::new(1, 8, 28, 0);
-        if terms.is_all_but_root && self.policy.program.may_be_before(old) {
-            if let Some(severity) = as_root.full() {
+        if terms.is_all_but_root && program.may_be_before(Version::new(1, 8, 28, 0)) {
+            let severity = as_root.full();
+            if let (Some(severity), true) = (severity, terms.not_root < severity) {
+                terms.not_root = Some(severity);
                 self.report
                     .add(Finding::new(severity, FindingKind::RunasNotRoot).at(place));
             }
         }
-        if let Some(path) = labels.chroot {
-            let is_open = path.is("*") || is_writable(Buffer::literal(path.bytes()).text());
+        if let Some(path) = terms.chroot {
+            // CVE-2023-27320
+            let is_flawed =
+                program.may_be_within(Version::new(1, 9, 8, 0), Version::new(1, 9, 13, 1));
+            let is_open = is_flawed
+                || path.is("*")
+                || is_writable(Buffer::literal(path.bytes()).text());
             let severity = if is_open {
-                grant.full().unwrap_or(Low)
+                grant.full().map_or(Low, |full| full.max(Low))
             } else {
                 Low
             };
-            self.report
-                .add(Finding::new(severity, FindingKind::RuleChroot).at(place));
+            if terms.open_chroot < Some(severity) {
+                terms.open_chroot = Some(severity);
+                self.report
+                    .add(Finding::new(severity, FindingKind::RuleChroot).at(place));
+            }
         }
-        if labels.has_free_directory {
+        if terms.has_free_directory {
+            terms.has_free_directory = false;
             self.report
                 .add(Finding::new(Low, FindingKind::RuleDirectory).at(place));
         }
@@ -560,10 +603,11 @@ impl<'a, 'r> Audit<'a, 'r> {
         place: Place,
         related: Option<Place>,
     ) {
-        self.cancel(rule.users, command, place);
+        // A rule for root, or only as oneself, takes no refusal back.
         let Some(full) = grant.full() else {
             return;
         };
+        self.cancel(rule.users, command, place);
         let right = command.right(self.policy.program);
         rule.has_command = true;
         rule.has_all |= right == Right::Everything;
@@ -582,8 +626,9 @@ impl<'a, 'r> Audit<'a, 'r> {
             );
         }
         let runs_as_target = !matches!(command.what, What::Edit | What::List);
-        if is_environment_open && runs_as_target && !right.is_full() && !rule.has_environment {
-            rule.has_environment = true;
+        let is_worse = rule.environment < Some(full);
+        if is_environment_open && runs_as_target && !right.is_full() && is_worse {
+            rule.environment = Some(full);
             self.report
                 .add(Finding::new(full, FindingKind::RuleEnvironment).at(place));
         }
@@ -636,12 +681,4 @@ impl<'a, 'r> Audit<'a, 'r> {
 /// The name of one user, not of a group, and no number.
 fn is_plain(word: Word<'_>) -> bool {
     !word.is_all() && !matches!(word.bytes().next(), Some(b'%' | b'+' | b'#'))
-}
-
-#[derive(Clone, Copy, Default)]
-struct Labels<'a> {
-    has_password: bool,
-    chroot: Option<Word<'a>>,
-    /// `CWD=*`
-    has_free_directory: bool,
 }

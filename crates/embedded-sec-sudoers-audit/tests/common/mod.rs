@@ -56,9 +56,11 @@ pub fn check(text: &str, expected: &[&str]) {
     check_with(&POLICY, text, expected);
 }
 
+/// Audits a text as `doas.conf`. The last line gets its line feed here.
 #[track_caller]
 pub fn check_doas_with(policy: &Policy<'_>, text: &str, expected: &[&str]) {
-    let findings = lines(&audit_doas(text.as_bytes(), policy));
+    let end = if text.is_empty() || text.ends_with('\n') { "" } else { "\n" };
+    let findings = lines(&audit_doas(format!("{text}{end}").as_bytes(), policy));
     assert_eq!(findings, expected, "{text}");
 }
 

@@ -4073,17 +4073,39 @@
       "priority": "P2",
       "scope": "Audit of the text of the configuration of the Mender update client from the owner's device (mender.conf, its fallback file, mender-connect.conf): servers without TLS, certificate checks that are switched off, updates without a signature key, a tenant token in the text, remote terminal and file transfer that are open, poll intervals that stop updates",
       "source": "wave-19 gap: rauc-config-audit and swupdate-config-audit cover the two other update clients of embedded Linux; crates.io queries for mender give a parser of artifacts, none that judges the configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/mender_artifact",
+        "https://crates.io/crates/caisson",
+        "https://crates.io/crates/serde-json-core",
+        "https://crates.io/crates/jiter",
+        "https://crates.io/crates/core-json",
+        "https://crates.io/crates/picojson",
+        "https://crates.io/crates/microjson",
+        "https://docs.mender.io"
+      ],
+      "gap": "No crate found that judges mender.conf or mender-connect.conf for servers, certificate checks, signature keys, remote terminal, file transfer and port forwarding",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-93",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mender-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "9a4076c1864f954cc6a8758e48e9b47fe67864722831379487db49cabead37df"
     },
     {
       "id": "package-source-audit",
@@ -4091,17 +4113,35 @@
       "priority": "P2",
       "scope": "Audit of the texts that say from where an embedded Linux device gets its packages and whether it checks them: opkg.conf and its feeds, apt sources (both formats) and apt.conf options, apk repositories: feeds without TLS and without a signature, checks that are switched off, sources marked as trusted, keys in a shared keyring, credentials in addresses",
       "source": "wave-19 gap: crates.io queries for opkg and apt sources give parsers and package managers; none found that judges whether packages are checked",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/apt-sources",
+        "https://crates.io/crates/oma-apt-sources-lists",
+        "https://crates.io/crates/reforge-lintian-apt",
+        "https://crates.io/crates/reforge-apt-signed-by"
+      ],
+      "gap": "No crate found that judges whether opkg, apt and apk check what they install; parsers for apt sources need std or alloc and do not judge, nothing found for opkg or apk",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-94",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-package-source-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "ec0765cd9ad13d2d30f24c68f8ec029f78e688a5aadfed53fbb7a3b7afda8d82"
     },
     {
       "id": "miniupnpd-config-audit",
@@ -4109,17 +4149,36 @@
       "priority": "P2",
       "scope": "Audit of the text of miniupnpd.conf from the owner's router or gateway: programs in the home network that may open any port to the inside, also for other devices or for privileged ports, permission rules that are missing, in the wrong order or without effect, answers on the outer interface, secure_mode switched off, addresses from STUN, leases and rules that never end, limits that stop the service",
       "source": "wave-20 gap: ssdp-observation looks at messages and openwrt-config-audit at UCI files, none at miniupnpd.conf; crates.io queries for miniupnpd, upnp and nat-pmp give clients, none that judges the settings of the service",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/miniupnp/miniupnp/tree/miniupnpd_2_3_14/miniupnpd",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-5720",
+        "https://security-tracker.debian.org/tracker/CVE-2026-5720",
+        "https://crates.io/crates/igd-next",
+        "https://crates.io/crates/upnp-daemon"
+      ],
+      "gap": "Crates found are clients, services and simulators; none judges miniupnpd.conf",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-95",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-miniupnpd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "0e90c21ca84dd1ea7df33e0b82a94979b1b12e108e636bf9db09b989d4069553"
     },
     {
       "id": "nfs-exports-audit",

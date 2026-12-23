@@ -30,7 +30,9 @@
 - **A later rule cancels a refusal if it can.** Two plain names that differ are two users. Everything else, such as a group, may hold the same person. An allowed command with other fixed arguments does not cancel.
 - **Unknown programs are Low.** Most rules on devices name scripts of the maker. A higher severity would hide the rules that surely open root. The README says that Low is no judgement here.
 - **`NOEXEC` and `INTERCEPT` do not count**, since the first one works only with dynamically linked programs and the second one was not checked in detail.
-- **The text before an error is judged.** Since 1.9.3, sudo drops the line, so a finding there can be one too many. A High finding for the line stands beside it.
+- **The text before an error is judged.** Since 1.9.3, sudo drops the line, so a finding there can be one too many. A High finding for the line stands beside it. Global settings of such a line do not count for the rules, since they could hide an earlier one that weakens a protection.
+- **Parts that stay in force are judged again.** `SETENV`, `CHROOT` and `(ALL, !root)` hold for later commands, which can need no password. The finding comes a second time only if it is more serious.
+- **A harmless name counts only in the usual directories.** Elsewhere it can be a script of the maker, and an unknown program is Low.
 - **Every program is asked for by its worst fit.** A wildcard in a name is compared with the whole table.
 - **sudo-rs is a program of its own**, not a version: other options, other defaults, other syntax.
 - **doas has its own reader.** Quotes, escapes, comments and keywords differ from sudo in nearly every detail. Only the judgement is shared.

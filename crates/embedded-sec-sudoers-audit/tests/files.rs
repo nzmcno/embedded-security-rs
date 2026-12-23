@@ -84,6 +84,16 @@ fn includes_that_are_missing() {
     }
     check("@includedir /etc/sudoers.d", &["high SDO-INCLUDE 0:2"]);
     check_with(&all, "@includedir /etc/sudoers.d", &[]);
+    // sudo puts the name of the host in for `%h`.
+    for text in ["@include /etc/sudoers.%h", "@includedir /etc/%h"] {
+        check_with(&all, text, &["high SDO-INCLUDE 0:2"]);
+    }
+    with_files(
+        "@include /etc/sudoers.%h",
+        &[("/etc/sudoers.%h", "bob ALL=ALL")],
+        &all,
+        &["medium SDO-ALL-PASSWORD 1:1"],
+    );
     check(
         "@include /tmp/x",
         &["high SDO-FILE-WRITABLE 0:2", "high SDO-INCLUDE 0:2"],

@@ -45,6 +45,14 @@ impl<'a> Target<'a> {
             && (self.bytes().eq(directory.iter().copied())
                 || self.bytes().eq(short.iter().copied()))
     }
+
+    /// Whether sudo puts the name of the host in. `%h` is only compared as it stands.
+    fn has_host_name(self) -> bool {
+        self.word
+            .bytes()
+            .zip(self.word.bytes().skip(1))
+            .any(|pair| pair == (b'%', b'h'))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -284,7 +292,7 @@ impl<'a> Walk<'a, '_> {
                     }
                 }
             }
-            if !has_all {
+            if !has_all || !is_seen && target.has_host_name() {
                 let (severity, kind) = if is_seen {
                     (Low, FindingKind::IncludePartial)
                 } else {
@@ -301,7 +309,8 @@ impl<'a> Walk<'a, '_> {
         match found {
             Some(index) => Next::Open(index, place),
             None => {
-                let severity = if has_all { Info } else { High };
+                let is_known = has_all && !target.has_host_name();
+                let severity = if is_known { Info } else { High };
                 self.report
                     .add(Finding::new(severity, FindingKind::IncludeNotSeen).at(place));
                 Next::Nothing

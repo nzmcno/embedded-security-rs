@@ -123,7 +123,7 @@ kinds! {
     HostLimit "SDO-HOST-LIMIT" "rule names hosts: on a single device this protects nothing, or the rule never holds";
     RunasNotRoot "SDO-RUNAS-NOT-ROOT" "everybody but root: before sudo 1.8.28 this does not keep root out";
     RuleEnvironment "SDO-RULE-ENVIRONMENT" "user may set variables that change what the command does";
-    RuleChroot "SDO-RULE-CHROOT" "root directory can be chosen by the user or changed, or is set in an outdated way";
+    RuleChroot "SDO-RULE-CHROOT" "root directory can be chosen by the user or changed, is set in an outdated way, or meets a known flaw of the version";
     RuleDirectory "SDO-RULE-CWD" "user may choose the working directory";
     Secret "SDO-SECRET" "text that looks like a password or key";
 

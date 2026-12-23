@@ -3,6 +3,7 @@
 mod common;
 
 use common::{check_doas, check_doas_with, POLICY};
+use embedded_sec_sudoers_audit::{audit_doas, FindingKind};
 
 #[test]
 fn everything() {
@@ -99,4 +100,22 @@ fn texts() {
     check_doas("permit nopass persist bob", &[syntax]);
     check_doas("permit bob\0", &["medium SDO-NUL-BYTE 0:1", syntax]);
     check_doas("allow bob\npermit bob", &["medium SDO-ALL-PASSWORD 0:2", syntax]);
+    // Only quotes and joined lines make a name of a keyword.
+    check_doas("permit no\\pass bob", &["high SDO-ALL-NOPASSWD 0:1"]);
+}
+
+/// doas refuses everything if the last rule has no line feed behind it.
+#[test]
+fn the_last_line_feed() {
+    let kinds = |text: &[u8]| -> Vec<FindingKind> {
+        audit_doas::<4>(text, &POLICY)
+            .iter()
+            .map(|finding| finding.kind)
+            .collect()
+    };
+    assert_eq!(kinds(b"permit bob\n"), [FindingKind::AllPassword]);
+    assert_eq!(kinds(b"permit bob\n# end"), [FindingKind::AllPassword]);
+    let both = [FindingKind::AllPassword, FindingKind::Syntax];
+    assert_eq!(kinds(b"permit bob"), both);
+    assert_eq!(kinds(b"permit bob # end"), both);
 }

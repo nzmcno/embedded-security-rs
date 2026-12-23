@@ -5,6 +5,15 @@ use crate::finding::{Finding, FindingKind, Report, Severity, Tally};
 use crate::policy::Policy;
 use crate::programs::Right;
 
+/// Whether this names root: `root`, or `#` with a number that is 0.
+pub(crate) fn is_root(name: impl Iterator<Item = u8> + Clone) -> bool {
+    let mut digits = name.clone();
+    name.eq(b"root".iter().copied())
+        || digits.next() == Some(b'#')
+            && digits.next() == Some(b'0')
+            && digits.all(|b| b == b'0')
+}
+
 /// Who may use a rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Subject {
@@ -37,7 +46,7 @@ impl Subjects {
             name.clone()
                 .eq(b"%".iter().copied().chain(group.bytes()))
         };
-        if is("root") || is("#0") {
+        if is_root(name.clone()) {
             self.has_root = true;
         } else if ["everyone", "users"].into_iter().any(is_group)
             || policy.shared_groups.iter().any(|group| is_group(group))
@@ -249,7 +258,9 @@ mod tests {
             }
             subjects.result()
         };
-        assert_eq!(subject(&["root", "#0"]), Subject::Root);
+        assert_eq!(subject(&["root", "#0", "#00"]), Subject::Root);
+        assert_eq!(subject(&["#"]), Subject::Some);
+        assert_eq!(subject(&["#01"]), Subject::Some);
         assert_eq!(subject(&["root", "ann", "%wheel"]), Subject::Administrators);
         assert_eq!(subject(&["ann", "wheel"]), Subject::Some);
         assert_eq!(subject(&["bob", "%staff"]), Subject::Everyone);
