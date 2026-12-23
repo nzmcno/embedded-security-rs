@@ -30,6 +30,8 @@ pub struct StpMonitorConfig {
     /// reuses entries.
     pub stale_ms: u64,
     /// Topology change announcements with gaps up to this belong together.
+    /// Must be longer than the hello time of the network: with a hello time of
+    /// 10 s the default would count every BPDU of one change as a new change.
     pub tc_gap_ms: u64,
     /// Number of topology changes that make a burst, 1 to
     /// [`MAX_TC_BURST_COUNT`](crate::MAX_TC_BURST_COUNT). Other values are
@@ -235,6 +237,8 @@ impl<const T: usize, const B: usize> StpMonitor<T, B> {
             return;
         }
         for state in self.trees.iter_mut().flatten() {
+            // If the clock went backwards, the wait starts again.
+            state.last_bpdu_ms = state.last_bpdu_ms.min(now_ms);
             if !state.silence_reported
                 && now_ms.saturating_sub(state.last_bpdu_ms) >= silence_ms
                 && out.push(Finding::BpduSilence {
@@ -771,6 +775,11 @@ fn track_root<const M: usize>(
         lifetime_ms: lifetime_ms(parameters.hello_time),
         root_since_ms: now_ms,
     };
+    // If the clock went backwards, the lifetime starts again. Otherwise the
+    // information would stay fresh until the clock has caught up.
+    if let Some(best) = &mut state.best {
+        best.refreshed_ms = best.refreshed_ms.min(now_ms);
+    }
     let Some(best) = state.best else {
         if !is_designated {
             return;

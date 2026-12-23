@@ -35,6 +35,8 @@ struct Reader<'m, const P: usize, const A: usize, const F: usize> {
     peer: u32,
     case_reported: bool,
     outside_reported: bool,
+    /// A line or section was not evaluated that may belong to the interface.
+    interface_skipped: bool,
 }
 
 /// Reads all lines. Returns `false` if the text cannot be evaluated at all.
@@ -72,12 +74,16 @@ pub(crate) fn read<const P: usize, const A: usize, const F: usize>(
         peer: 0,
         case_reported: false,
         outside_reported: false,
+        interface_skipped: false,
     };
     let mut number = 0u32;
     for line in text.split(|byte| *byte == b'\n') {
         number = number.saturating_add(1);
         reader.location = Location::new(number, reader.peer);
         reader.read_line(line);
+    }
+    if consumer == Consumer::Wg && !reader.has_interface && !reader.interface_skipped {
+        reader.model.interface.is_elsewhere = true;
     }
     true
 }
@@ -109,6 +115,7 @@ impl<const P: usize, const A: usize, const F: usize> Reader<'_, P, A, F> {
             Place::Outside => {
                 if !self.outside_reported {
                     self.outside_reported = true;
+                    self.interface_skipped = true;
                     self.report(Severity::Medium, FindingKind::LineOutsideSection);
                 }
                 return;
@@ -132,6 +139,7 @@ impl<const P: usize, const A: usize, const F: usize> Reader<'_, P, A, F> {
         };
         self.check_case(name, field.name());
         if field.section() != section {
+            self.interface_skipped |= field.section() == Section::Interface;
             self.report(Severity::Medium, FindingKind::KeyInWrongSection(field));
             return;
         }
@@ -164,6 +172,7 @@ impl<const P: usize, const A: usize, const F: usize> Reader<'_, P, A, F> {
             }
         } else {
             self.place = Place::Unknown;
+            self.interface_skipped = true;
             self.report(Severity::Medium, FindingKind::SectionUnknown);
         }
     }
@@ -192,7 +201,10 @@ impl<const P: usize, const A: usize, const F: usize> Reader<'_, P, A, F> {
         if value.is_empty() {
             self.refuse_empty(field);
         } else if field.is_hook() {
-            self.model.interface.add_hook(field, self.location);
+            // `wg` runs no commands. The key was reported above.
+            if self.consumer == Consumer::WgQuick {
+                self.model.interface.add_hook(field, self.location);
+            }
         } else if let Ok(value) = core::str::from_utf8(value) {
             self.read_value(field, value);
         } else {

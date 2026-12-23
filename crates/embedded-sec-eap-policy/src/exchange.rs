@@ -83,6 +83,8 @@ struct Seen {
 struct Track {
     /// The hello message was seen, with or without a readable version.
     hello_seen: bool,
+    /// A packet carried TLS data, or its content was not readable.
+    data_seen: bool,
     /// The latest packet announced more fragments.
     more: bool,
     /// The latest packet continued a message.
@@ -93,6 +95,8 @@ struct Track {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Run {
     method: Method,
+    /// The start packet of the server was seen.
+    start_seen: bool,
     /// The client took part in it.
     answered: bool,
     client: Track,
@@ -103,6 +107,7 @@ impl Run {
     fn new(method: Method) -> Self {
         Self {
             method,
+            start_seen: false,
             answered: false,
             client: Track::default(),
             server: Track::default(),
@@ -124,7 +129,8 @@ impl Run {
 struct Conversation {
     /// The beginning was seen.
     started: bool,
-    /// A packet could not be read at all.
+    /// A packet is missing, could not be read at all, or does not fit the ones
+    /// before it.
     gap: bool,
     request: Option<Seen>,
     /// The latest Request got a fitting Response.
@@ -137,6 +143,8 @@ struct Conversation {
     refused: Option<Method>,
     /// The Success or Failure right before this conversation.
     previous_result: Option<(Code, u8)>,
+    /// The last Response before that Success or Failure.
+    previous_response: Option<Seen>,
 }
 
 /// Collects what the EAPOL frames or EAP packets of one client show.
@@ -329,8 +337,8 @@ impl Exchange {
         self.success_unexplained
     }
 
-    /// Whether a Success ended a TLS-based method before the server had sent its
-    /// hello message.
+    /// Whether a Success ended a TLS-based method although the server had sent
+    /// only its start packet, and no packet seems to be missing.
     #[must_use]
     pub const fn success_before_handshake(&self) -> bool {
         self.success_before_handshake
@@ -414,15 +422,17 @@ impl Exchange {
         if repeated {
             self.repeats = self.repeats.saturating_add(1);
         } else {
-            if self
-                .state
-                .request
-                .is_some_and(|last| last.identifier == info.identifier)
-            {
-                self.note(Anomaly::ReusedIdentifier);
-            }
             if kind == Kind::Identity {
+                // A new conversation may begin with any identifier.
                 self.begin(true);
+            } else if let Some(last) = self.state.request {
+                if info.identifier == last.identifier {
+                    self.note(Anomaly::ReusedIdentifier);
+                } else if info.identifier != last.identifier.wrapping_add(1) {
+                    // hostapd counts up by one. RFC 3748 only asks for a
+                    // different value, so this may also be another server.
+                    self.state.gap = true;
+                }
             }
             self.state.request = Some(seen);
             self.state.request_answered = false;
@@ -438,6 +448,7 @@ impl Exchange {
 
     fn offer(&mut self, info: &MethodInfo, repeated: bool) {
         let method = info.method;
+        let start = info.tls.is_some_and(|tls| tls.start);
         self.offered.insert(method);
         self.permanent_identity_requested |= info.permanent_identity_requested;
         if !repeated {
@@ -445,14 +456,19 @@ impl Exchange {
                 self.note_switch(refused, method);
             }
             match self.state.run {
-                Some(run) if run.method == method => {}
+                // A start packet after an answer begins a new TLS handshake.
+                Some(run) if run.method == method && !(start && run.answered) => {}
                 previous => {
-                    if previous.is_some_and(|run| run.answered) {
+                    if previous.is_some_and(|run| run.answered && run.method != method) {
                         self.note(Anomaly::MethodSequence);
+                        self.state.gap = true;
                     }
                     self.close_run();
                     self.state.run = Some(Run::new(method));
                 }
+            }
+            if let Some(run) = &mut self.state.run {
+                run.start_seen |= start;
             }
         }
         self.follow_tls(info, Side::Server, repeated);
@@ -466,7 +482,10 @@ impl Exchange {
             identifier: info.identifier,
             kind,
         };
-        let repeated = self.state.response == Some(seen);
+        // If the server repeats a Request, the client repeats its Response. The
+        // copy may arrive after the next Request or after the result.
+        let late = self.state.request.is_none() && self.state.previous_response == Some(seen);
+        let repeated = late || self.state.response == Some(seen);
         if repeated {
             self.repeats = self.repeats.saturating_add(1);
         } else if self
@@ -476,16 +495,21 @@ impl Exchange {
         {
             self.note(Anomaly::ReusedIdentifier);
         }
-        let fits = self.state.request.map_or(true, |request| {
-            request.identifier == info.identifier && (kind == Kind::Nak || kind == request.kind)
-        });
+        let fits = !late
+            && self.state.request.map_or(true, |request| {
+                request.identifier == info.identifier
+                    && (kind == Kind::Nak || kind == request.kind)
+            });
         if fits {
             self.state.request_answered = true;
-        } else {
+        } else if !repeated {
             self.note(Anomaly::ResponseMismatch);
+            self.state.gap = true;
         }
         self.state.response = Some(seen);
-        self.state.previous_result = None;
+        if !late {
+            self.state.previous_result = None;
+        }
 
         match &info.body {
             Body::Identity(Some(class)) => self.outer_identities.insert(*class),
@@ -522,8 +546,8 @@ impl Exchange {
         self.inner_identities.extend(info.identities);
         if !fits {
             // The packet belongs to no method in progress, so that nothing can
-            // be said about the TLS versions.
-            if info.method.is_tls_based() {
+            // be said about the TLS versions. A repetition adds nothing new.
+            if info.method.is_tls_based() && !repeated {
                 self.client_tls_unknown = true;
                 self.server_tls_unknown = true;
             }
@@ -558,6 +582,7 @@ impl Exchange {
             track.continued = track.more;
             track.more = info.tls.is_some_and(|tls| tls.more_fragments);
         }
+        track.data_seen |= info.tls.map_or(true, |tls| tls.has_tls_data);
         let Some(tls) = info.tls else {
             return;
         };
@@ -590,23 +615,27 @@ impl Exchange {
         } else {
             self.failures = self.failures.saturating_add(1);
         }
+        let response = self.state.response;
         self.begin(false);
         self.state.previous_result = Some(result);
+        self.state.previous_response = response;
     }
 
     fn judge_success(&mut self, identifier: u8) {
         let state = self.state;
-        // A Success repeats the identifier of the last Request. Some servers
-        // add one or two, which wpa_supplicant accepts. A larger step means
-        // that packets are missing from the input.
-        let seamless = !state.gap
-            && state
-                .request
-                .map_or(true, |last| identifier.wrapping_sub(last.identifier) <= 2);
+        // A Success repeats the identifier of the last Response (RFC 3748
+        // section 4.2). Some servers add one or two, which wpa_supplicant
+        // accepts, but it looks the same if one or two rounds are missing from
+        // the input.
+        let seamless =
+            !state.gap && state.request.map_or(true, |last| last.identifier == identifier);
         match state.run {
             Some(run) if run.answered => {
                 self.succeeded.insert(run.method);
-                self.success_before_handshake |= seamless && run.lacks_hello(Side::Server);
+                self.success_before_handshake |= seamless
+                    && run.method.is_tls_based()
+                    && run.start_seen
+                    && !run.server.data_seen;
             }
             _ => {
                 // An open Request means that a Response is missing from the

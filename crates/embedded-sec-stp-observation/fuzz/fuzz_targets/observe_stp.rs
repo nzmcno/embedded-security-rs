@@ -9,8 +9,8 @@
 #![no_main]
 
 use embedded_sec_stp_observation::{
-    parse_bpdu, parse_frame, ExpectedBridge, Findings, MacAddr, SegmentKind, StpMonitor,
-    StpMonitorConfig, StpPolicy, TreeId, MAX_FINDINGS_PER_FRAME,
+    parse_bpdu, parse_frame, ExpectedBridge, Findings, MacAddr, ProtocolVariant, SegmentKind,
+    StpMonitor, StpMonitorConfig, StpPolicy, TreeId, MAX_FINDINGS_PER_FRAME,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -34,7 +34,7 @@ fuzz_target!(|data: &[u8]| {
         },
         expected_roots: (options & 2 != 0).then_some(&list[..]),
         expected_bridges: (options & 4 != 0).then_some(&list[..]),
-        expected_variant: None,
+        expected_variant: (options & 16 != 0).then_some(ProtocolVariant::Mstp),
     };
     let mut monitor: StpMonitor<2, 3> = StpMonitor::new(StpMonitorConfig {
         repeat_ms: if options & 8 != 0 { 0 } else { 5_000 },

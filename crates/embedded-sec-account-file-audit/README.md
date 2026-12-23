@@ -74,7 +74,8 @@ Severities are this crate's judgement. Sources are listed in [`specifications/ac
 | `AFA-GROUP-MEMBER` | Medium | A privileged group has a member other than `root` |
 | `AFA-GROUP-PRIMARY` | Medium | The primary group of an account is privileged |
 | `AFA-GROUP-PW-EMPTY` | Low | A privileged group has an empty password |
-| `AFA-NAME-EMPTY`, `AFA-NAME-UNUSUAL` | Medium, Low | Name is empty, or has characters other than `A-Z a-z 0-9 _ . -` and a final `$` |
+| `AFA-NAME-EMPTY` | passwd High, others Medium | Line starts with a colon. musl reads it differently, see "How lines are read" |
+| `AFA-NAME-UNUSUAL` | Low | Name has characters other than `A-Z a-z 0-9 _ . -` and a final `$` |
 
 Privileged are GID 0, `root`, `wheel`, `sudo`, `admin`, `disk`, `kmem`, `shadow`, `staff`, `docker`, `lxd`, and groups with the same GID as one of them.
 
@@ -84,11 +85,11 @@ A login shell is everything except `nologin` in `/sbin`, `/usr/sbin`, `/bin` or 
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `AFA-PW-EMPTY` | High; Medium without a login shell and UID 0 | No password is needed. Some programs refuse such logins, others do not |
+| `AFA-PW-EMPTY` | High; Medium if the account has no login shell and its UID is not 0 | No password is needed. Some programs refuse such logins, others do not |
 | `AFA-PW-READABLE` | High; Medium for locked entries and in `group` | Hash in `passwd` or `group`, which every user can read |
 | `AFA-PW-SET` | Medium for a released image, otherwise Info | The account has a usable password |
 | `AFA-PW-LOCKED-REST` | Low | Locked with `!` or `*`, but text is left behind the mark, usually the old hash |
-| `AFA-PW-UNRECOGNISED` | Medium | Unknown format, a cut hash, or a password in clear text |
+| `AFA-PW-UNRECOGNISED` | passwd High, others Medium | Unknown format, a cut hash, or a password in clear text. Every user can read `passwd` and `group` |
 | `AFA-PW-BOTH-FILES` | Low | `passwd` does not say `x`, but `shadow` has an entry. Dropbear uses `passwd`, OpenSSH `shadow` |
 | `AFA-NO-SHADOW-ENTRY` | Medium | `passwd` says `x`, but `shadow` has no entry |
 | `AFA-NO-PASSWD-ENTRY` | Low | `shadow` entry without account |
@@ -96,9 +97,9 @@ A login shell is everything except `nologin` in `/sbin`, `/usr/sbin`, `/bin` or 
 | `AFA-FORCED-CHANGE` | Info | Password has to be changed at the next login. Dropbear ignores this |
 | `AFA-HASH-WEAK` | High: DES, bigcrypt, NT. Medium: BSDi DES, MD5, Sun MD5, SHA-1, bcrypt `$2x$`. Low: Argon2i, Argon2d | Scheme is obsolete or not recommended |
 | `AFA-HASH-COST` | Medium or Low | See below |
-| `AFA-HASH-COST-UNKNOWN` | Info | scrypt and the yescrypt family; no published minimum known |
+| `AFA-HASH-COST-UNKNOWN` | Info | scrypt and the yescrypt family. Their parameters are not decoded. OWASP names a minimum for scrypt; check it yourself |
 | `AFA-HASH-SALT` | Medium | Salt under 6 characters. NIST asks for at least 32 bits |
-| `AFA-HASH-NOT-MUSL` | Info | musl 1.2.6 cannot verify the hash, for example `$y$` |
+| `AFA-HASH-NOT-MUSL` | Info | musl 1.2.6 cannot verify the hash: a scheme it does not have, such as `$y$`, bcrypt with a cost above 19, or `rounds=` below 1000, above 9,999,999, malformed or with a leading 0 |
 | `AFA-HASH-NOT-CRYPT` | Low | Argon2: neither musl 1.2.6 nor libxcrypt 4.5.2 can verify it |
 
 Cost limits: bcrypt under 10 and Argon2 under the OWASP minimum are Medium. SHA-256, SHA-512 and SM3 crypt are Medium under 5000 rounds and Low under 100,000. The manuals say only that the default of 5000 is far too low; **100,000 is this crate's own limit**.
@@ -111,7 +112,7 @@ Cost limits: bcrypt under 10 and Argon2 under the OWASP minimum are Medium. SHA-
 | `AFA-ABSENT` | passwd Medium, others Info | The image does not have the file |
 | `AFA-TOO-LARGE` | High | Over 65,536 bytes or 512 lines; not evaluated |
 | `AFA-NO-RECORDS` | passwd Medium, others Low | The file has no entry |
-| `AFA-NO-NEWLINE` | Medium | Last line has no newline. musl cuts off the last character of the shell or group member, and does not find a shadow entry |
+| `AFA-NO-NEWLINE` | Medium | Last line has no newline. musl cuts off the last character of the shell or group member, and does not find a shadow entry. If the line ends with a colon, it skips the entry |
 | `AFA-FIELDS` | Medium | Not 7, 9 or 4 fields. The existing fields are evaluated |
 | `AFA-LONG-LINE` | shadow Medium, others Low | Over 254 bytes in shadow (limit of musl), over 1024 in the others (own limit) |
 | `AFA-NUL` | High | NUL byte; evaluated up to it |
@@ -122,12 +123,12 @@ Cost limits: bcrypt under 10 and Argon2 under the OWASP minimum are Medium. SHA-
 
 ## What to do about it
 
-- **Remove accounts that nobody needs**, in all three files.
+- **Remove accounts that nobody needs**, in all three files. First check that no service runs as the account and no file belongs to it.
 - **A fixed password is on every device.** ETSI EN 303 645 (provision 5.1-1) and UK SI 2023/1007 (schedule 1) require passwords that are unique per device or defined by the user, except in the factory default state. The EU Cyber Resilience Act asks for a secure configuration by default and protection from unauthorised access (annex I). Whether your product meets them cannot be seen in these files.
 - **Before you lock `root`, make sure that another way in works**, and try it on a test device. Otherwise you can lock yourself out of every device.
 - **`*` or `!`?** Both prevent a login with a password. OpenSSH without PAM also refuses *key* logins if the field starts with `!`. Use `*` if key logins have to work.
 - **Do not lock by adding `!` before a published hash.** The hash can still be read from the image. Replace the field.
-- **Use a scheme that your C library supports.** On musl that is SHA-512 with a high number of rounds, or bcrypt. A yescrypt hash locks the account there.
+- **Use a scheme that your C library supports.** On musl that is SHA-512 with a high number of rounds, or bcrypt with a cost of 10 to 19. A yescrypt hash locks the account there. Every login attempt costs this computing time, so measure it on the device.
 
 ## How lines are read
 
@@ -137,13 +138,15 @@ Differences from musl:
 
 - Entries that musl skips because of a wrong field count or a bad number are evaluated, and count for `AFA-DUP-NAME`.
 - A carriage return is not treated as part of the last field.
+- If a line in `passwd` or `group` starts with a colon, musl takes the colon as the first character of the name, and every field moves by one. The crate sees an empty name and evaluates the fields as they stand, so `AFA-UID0` can be missing. `AFA-NAME-EMPTY` is always reported.
+- If a line starts with a NUL byte, musl reads on behind it in `passwd` and `group`, and stops reading in `shadow`. The crate does not evaluate the rest of the line. `AFA-NUL` is always reported.
 - `/etc/tcb/<name>/shadow`, which musl reads first, is not covered.
 
 ## Limitations
 
 - Not checked: `gshadow`, `/etc/shells`, `sudoers`, PAM, SSH settings and `authorized_keys`, home directories, file permissions, and accounts that programs create at first start.
 - Passwords that never expire are not a finding. NIST SP 800-63B-4 is against periodic changes. An expired account is not recognised as closed.
-- A clear text password of 13 letters and digits looks like a DES hash and is reported as one.
+- 13 characters, of which the last 11 are letters, digits, `.` or `/`, are reported as a DES hash, even if they start with `!` or `*`: musl accepts any two characters as the salt. It can also be a password in clear text or, with other libraries, a locked entry.
 - Service accounts with a UID of 1000 or above are not recognised.
 - Groups other than those listed can be privileged on your system, through `sudoers` or device permissions.
 - The quality of a password cannot be judged. A strong scheme does not help a weak password.

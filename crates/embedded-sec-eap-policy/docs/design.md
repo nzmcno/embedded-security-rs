@@ -30,9 +30,15 @@ really offered and used in a session, without keeping the material an offline at
 - **Unrated ranks between Legacy and Conditional** and is reported whatever `min_rating` says.
 - **Sets collect everything, the conversation decides.** A Response that fits no Request still adds its method to
   `selected` and is reported as an anomaly. It does not count as an authentication before a Success.
-- **Success is judged in two levels.** If the start was seen, every packet was readable, the last Request was answered
-  and the identifier follows it, a Success without a method is certain. Otherwise only `EAP-SUCCESS-UNEXPLAINED` is given,
-  so that a one-sided or cut capture does not lead to a High finding.
+- **Success is judged in two levels.** `EAP-SUCCESS-WITHOUT-METHOD` needs a visible start or a Nak, readable packets,
+  identifiers that count up by one, no Response without its Request, an answer to the last Request, and the same
+  identifier in the Success. Otherwise only `EAP-SUCCESS-UNEXPLAINED` is given, so that a one-sided or cut capture does not
+  lead to a High finding. An identifier that is one or two higher is not enough: some servers send it, but a missing
+  round looks the same.
+- **`EAP-SUCCESS-EARLY` needs the start packet of the method** and the same conditions. An input that begins within a
+  session, or lacks the ServerHello, gives `EAP-TLS-UNKNOWN` only.
+- **Late copies.** A Response that repeats the last one is no departure from the protocol, even if it comes after the next
+  Request or after the result. This happens if the server repeated its Request.
 - **Fragments.** The packet alone does not tell a first fragment from a later one. `Exchange` tracks the "more fragments"
   flag per side and reads a hello only at the start of a message.
 - **A start packet of the server is never read as TLS**, because EAP-FAST, TTLS and TEAP may put other data there. The start

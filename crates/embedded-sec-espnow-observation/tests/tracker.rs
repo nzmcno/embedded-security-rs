@@ -573,6 +573,67 @@ fn a_group_address_as_sender_is_not_stored() {
 }
 
 #[test]
+fn a_group_address_as_sender_is_an_unknown_sender() {
+    let links = [ExpectedLink::new(A, B, LinkProtection::Unspecified)];
+    let mut s = setup(Baseline::new(&[], &links));
+    let group = MacAddr::new([0x03, 0, 0, 0, 0, 1]);
+    let seen = s.see(at(0), &plain(group, B, 1, 1));
+    assert_eq!(seen.sender, ListStatus::NotListed);
+    let severity = kind(&s.findings, "ENO-005").map(|kind| kind.severity());
+    assert_eq!(severity, Some(Severity::High));
+    assert_eq!(codes(&mut s.findings), ["ENO-014", "ENO-005", "ENO-001"]);
+    assert_eq!(s.codes(1, &plain(group, ALL, 2, 2)), ["ENO-014", "ENO-005"]);
+}
+
+#[test]
+fn a_finding_that_did_not_fit_comes_again() {
+    // Each frame gives ENO-005 and ENO-001, but there is room for one.
+    let devices = [A, B];
+    let baseline = Baseline::new(&devices, &[]);
+    let mut tracker: LinkTracker<4, 4> = LinkTracker::new(TrackerConfig::DEFAULT);
+    let mut one: Findings<1> = Findings::new();
+    let mut given = Vec::new();
+    for sequence in 1u16..=3 {
+        let frame = plain(C, B, sequence, u32::from(sequence));
+        tracker
+            .observe(&at(u64::from(sequence)), &frame, &baseline, &mut one)
+            .expect("an action frame");
+        given.push((one.iter().next().map(|finding| finding.code()), one.dropped()));
+        one.clear();
+    }
+    assert_eq!(
+        given,
+        [(Some("ENO-005"), 1), (Some("ENO-001"), 0), (None, 0)]
+    );
+    // ENO-005 in the second frame, both in the third.
+    assert_eq!(tracker.stats().suppressed, 3);
+
+    // The same for findings that belong to no link.
+    let mut other = plain(A, B, 1, 1);
+    other[37] = 1; // element type
+    let mut none: Findings<0> = Findings::new();
+    tracker
+        .observe(&at(10), &other, &baseline, &mut none)
+        .expect("an action frame");
+    assert_eq!(none.dropped(), 1);
+    tracker
+        .observe(&at(11), &other, &baseline, &mut one)
+        .expect("an action frame");
+    assert_eq!(codes(&mut one), ["ENO-016"]);
+}
+
+#[test]
+fn a_protected_sensor_that_starts_again_after_each_sleep() {
+    // Packet number and sequence number are 2 in every wake phase: ENO-008,
+    // but once per period and not as a step back.
+    let mut s = setup(Baseline::NONE);
+    assert!(s.codes(0, &protected(A, B, 2, 2)).is_empty());
+    assert_eq!(s.codes(30_000, &protected(A, B, 2, 2)), ["ENO-008"]);
+    assert!(s.codes(60_000, &protected(A, B, 2, 2)).is_empty());
+    assert_eq!(s.codes(90_000, &protected(A, B, 2, 2)), ["ENO-008"]);
+}
+
+#[test]
 fn the_least_recent_link_is_replaced() {
     let mut s: Setup<'_, 2, 4> = Setup::new(TrackerConfig::DEFAULT, Baseline::NONE);
     s.see(at(0), &plain(A, B, 1, 1));

@@ -4,8 +4,8 @@ mod common;
 
 use common::*;
 use embedded_sec_stp_observation::{
-    parse_bpdu, parse_frame, BpduKind, ExpectedBridge, Findings, SegmentKind, StpMonitor,
-    StpMonitorConfig, StpPolicy, TreeId, MAX_FINDINGS_PER_FRAME,
+    parse_bpdu, parse_frame, BpduKind, ExpectedBridge, Findings, ProtocolVariant, SegmentKind,
+    StpMonitor, StpMonitorConfig, StpPolicy, TreeId, MAX_FINDINGS_PER_FRAME,
 };
 use proptest::collection::vec;
 use proptest::prelude::*;
@@ -67,7 +67,7 @@ proptest! {
             segment: if edge { SegmentKind::Edge { switch: None } } else { SegmentKind::Bridged },
             expected_roots: Some(&list),
             expected_bridges: Some(&list),
-            expected_variant: None,
+            expected_variant: Some(ProtocolVariant::Mstp),
         };
         let mut m: StpMonitor<2, 3> = StpMonitor::new(StpMonitorConfig {
             repeat_ms,

@@ -24,6 +24,7 @@ Text and typed settings fill the same `Model` through the same functions, so a v
 - **A tolerant reading for bad keys.** A published key without its `=` is reported as published, not as malformed.
 - **Every value is checked, also if its key is repeated.** For checks between lines the last value counts. The manual pages do not say which one `wg` uses.
 - **Unreadable is not missing.** A value that was reported as empty or malformed does not cause a second finding that says it is missing. An unreadable prefix also prevents `WGA-BYPASS`, which claims that something is absent.
+- **Peers only, for `wg`:** the interface is configured elsewhere, so its key and port are unknown, not missing. One Low finding says so. This does not apply if a line was skipped that may belong to the interface.
 - **Findings that would repeat for each peer are reported once** with a count: endpoint names, keepalive, random port, capacity, hooks.
 
 ## Precedence

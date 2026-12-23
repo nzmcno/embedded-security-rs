@@ -12,6 +12,8 @@ Specifications consulted (cited, not copied):
 
 - IEEE 802.1 public contribution, "merged BPDU encoding", P802.1aq/D1.5++, May 2009, clause 14:
   https://www.ieee802.org/1/files/public/docs2009/aq-seaman-merged-bpdu-encoding-0509.pdf (unapproved draft text)
+- IEEE 802.1 public contribution, "merged spanning tree protocols", P802.1aq/D1.5++, May 2009, clause 13:
+  https://www.ieee802.org/1/files/public/docs2009/aq-seaman-merged-spanning-tree-protocols-0509.pdf (unapproved draft text)
 - UNH-IOL test suites for RSTP and MSTP (what they say about IEEE 802.1D-2004 and 802.1Q-2011):
   https://www.iol.unh.edu/sites/default/files/testsuites/bfc/rstp_D.op.test.suite.pdf and
   https://www.iol.unh.edu/sites/default/files/testsuites/bfc/MSTP_conformance.pdf

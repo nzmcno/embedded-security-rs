@@ -126,11 +126,12 @@ pub enum Finding {
     /// The server offered a method, but the input shows neither an answer nor a
     /// refusal.
     OfferOpen(Method),
-    /// A Success although no method was used.
+    /// A Success although no method was used. Some switches do this on purpose
+    /// for an open port or if the authentication server is down.
     SuccessWithoutMethod,
-    /// A Success without a method, but the input seems to be incomplete.
+    /// A Success without a method, but the input may be incomplete.
     SuccessUnexplained,
-    /// A Success in a TLS-based method before the server's hello message.
+    /// A Success in a TLS-based method of which the server sent only the start.
     SuccessBeforeHandshake,
     /// An identity with a user part is readable.
     IdentityExposed,
@@ -301,7 +302,7 @@ impl fmt::Display for Finding {
                 f.write_str("success although no authentication method was used")
             }
             Self::SuccessUnexplained => {
-                f.write_str("success without a method; packets before it seem to be missing")
+                f.write_str("success without a method; earlier packets may be missing")
             }
             Self::SuccessBeforeHandshake => {
                 f.write_str("success before the server took part in the TLS handshake")

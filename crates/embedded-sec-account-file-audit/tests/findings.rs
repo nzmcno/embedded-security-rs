@@ -146,6 +146,19 @@ fn hashes_that_everybody_can_read() {
 }
 
 #[test]
+fn unrecognised_passwords_that_everybody_can_read() {
+    // They may be in clear text.
+    assert_eq!(
+        audit("user:secret:1000:1000::/home:/bin/sh\n", "", ""),
+        ["high AFA-PW-UNRECOGNISED passwd:3"]
+    );
+    assert_eq!(
+        audit("", "", "users:secret:100:\n"),
+        ["medium AFA-PW-UNRECOGNISED group:4"]
+    );
+}
+
+#[test]
 fn password_states_in_shadow() {
     for closed in ["*", "!", "!!", "!*", "*LK*", "NP", "*NP*"] {
         assert_eq!(audit_shadow_password(closed), NONE, "{closed}");
@@ -168,6 +181,11 @@ fn password_states_in_shadow() {
 fn hash_schemes() {
     let cases = [
         (z(13), vec!["high AFA-HASH-WEAK shadow:3"]),
+        // Looks locked, but musl accepts `!z` as the salt of a DES hash.
+        (
+            format!("!{}", z(12)),
+            vec!["high AFA-HASH-WEAK shadow:3"],
+        ),
         (
             format!("$1${}${}", z(8), z(22)),
             vec!["medium AFA-HASH-WEAK shadow:3"],
@@ -183,6 +201,10 @@ fn hash_schemes() {
         (
             format!("$2b$09${}", z(53)),
             vec!["medium AFA-HASH-COST shadow:3"],
+        ),
+        (
+            format!("$2b$20${}", z(53)),
+            vec!["info AFA-HASH-NOT-MUSL shadow:3"],
         ),
         (
             format!("$6${}${}", z(16), z(86)),
@@ -357,7 +379,7 @@ fn damaged_lines() {
         ("user:*:1000\n", "medium AFA-FIELDS"),
         ("user\n", "medium AFA-FIELDS"),
         ("user:*:1000:1000::/:/bin/false:\n", "medium AFA-FIELDS"),
-        (":*:1000:1000::/:/bin/false\n", "medium AFA-NAME-EMPTY"),
+        (":*:1000:1000::/:/bin/false\n", "high AFA-NAME-EMPTY"),
         (" root:*:1000:1000::/:/bin/false\n", "low AFA-NAME-UNUSUAL"),
         (
             "a:*:1000:1000::/:/bin/false\r\nb:*:1001:1000::/:/bin/false\r\n",

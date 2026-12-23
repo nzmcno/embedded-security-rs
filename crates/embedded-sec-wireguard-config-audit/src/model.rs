@@ -85,6 +85,8 @@ impl Tally {
 pub(crate) struct Interface {
     /// The section, or the whole configuration if there is none.
     pub(crate) location: Location,
+    /// The text has peers only, so the interface is configured elsewhere.
+    pub(crate) is_elsewhere: bool,
     pub(crate) private_key_given: bool,
     /// Whether an address is expected. It is not a setting of `wg`.
     pub(crate) needs_address: bool,
@@ -121,7 +123,9 @@ impl Interface {
     }
 
     fn check<const F: usize>(&self, findings: &mut Findings<F>) {
-        if !self.private_key_given {
+        if self.is_elsewhere {
+            findings.report(Severity::Low, FindingKind::InterfaceMissing, self.location);
+        } else if !self.private_key_given {
             // wg-quick(8) shows a PreUp command that sets the key.
             let severity = if self.has_start_hook() {
                 Severity::Low
@@ -227,6 +231,7 @@ impl<const P: usize, const A: usize> Model<P, A> {
         Self {
             interface: Interface {
                 location: Location::NONE,
+                is_elsewhere: false,
                 private_key_given: false,
                 needs_address: false,
                 port: Port::Random,
@@ -476,11 +481,13 @@ impl<const P: usize, const A: usize> Model<P, A> {
         self.extra_entries
             .report(Severity::High, FindingKind::TooManyPrefixes, findings);
 
+        // An empty text is no list of peers.
+        self.interface.is_elsewhere &= self.peer_count > 0;
         self.interface.check(findings);
         if self.peer_count == 0 {
             findings.report(Severity::Low, FindingKind::NoPeers, Location::NONE);
         }
-        if self.interface.port == Port::Random {
+        if self.interface.port == Port::Random && !self.interface.is_elsewhere {
             self.without_endpoint
                 .report(Severity::Medium, FindingKind::PortRandom, findings);
         }

@@ -62,7 +62,7 @@ Read on 2026-12-23. "Manual" means the documentation only.
 | Manuals: man-pages 6.20 `passwd(5)`, `group(5)`, `nsswitch.conf(5)`, `crypt(3)`; shadow-utils 4.19.0 `passwd(5)`, `shadow(5)`, `newgrp(1)`, `login.defs(5)`; Linux-PAM `pam_unix(8)` | Meaning of the fields |
 | libxcrypt 4.5.2 manual `crypt(5)` | Hash formats and their rating |
 | BusyBox documentation page `BusyBox.html` | `CONFIG_USE_BB_PWD_GRP` |
-| [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), commit fe6d2b9 | Minimum cost of bcrypt and Argon2id |
+| [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), commit fe6d2b9 | Minimum cost of bcrypt and Argon2 |
 | [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html), section 3.1.1.2 | Salt of at least 32 bits, cost factor, no periodic change |
 | [ETSI EN 303 645 V3.1.3](https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf), provisions 5.1-1 and 5.1-2 | No universal default passwords |
 | [UK SI 2023/1007](https://www.legislation.gov.uk/uksi/2023/1007/schedule/1/made), schedule 1, paragraph 1 | Same, binding in the UK |
@@ -93,8 +93,9 @@ the tolerant reader might see it.
 | Shadow number that is not digits, such as `-1` | Entry rejected | `ShadowNumberInvalid` |
 | Shadow line over 255 bytes with its newline | `getspnam` fails with `ERANGE` | `LongLine` |
 | Carriage return before the newline | Part of the shell or member name; shadow entry rejected | `CarriageReturn` once per file; evaluated without it |
-| NUL byte | The string ends there | `NulByte`; evaluated up to it |
-| No newline at the end | passwd and group: **the last character is cut off**. shadow: the entry is not found | `NoFinalNewline`; evaluated as written |
+| NUL byte | The string ends there. At the start of a line: passwd and group are read on behind it, with an empty name; shadow is not read any further. Elsewhere in shadow, the next line can be skipped too | `NulByte` (High); evaluated up to it |
+| Line starting with `:` | passwd and group: the colon is the first character of the name, and every field moves by one, because the search for the separator starts at the second character. shadow: never found | `NameEmpty`, High in passwd; the fields are evaluated as they stand, so UID 0 can be missed |
+| No newline at the end | passwd and group: **the last character is cut off**; if it is a colon, the entry is skipped. shadow: the entry is not found | `NoFinalNewline`; evaluated as written |
 | Same name twice | First valid entry counts | `DuplicateName` with the line of the first; both evaluated |
 
 ## Password field
@@ -106,12 +107,16 @@ Reduced to one of these states while the line is parsed; the text is not kept.
 | Empty | nothing |
 | Elsewhere | `x` in passwd and group (exactly that) |
 | Closed | `*`, `!`, `!!`, any other run of `!` and `*`, `!x`, `NP`, `*LK*`; `*NP*` in shadow |
-| Locked with a remainder | any other text after `!` or `*` |
+| Locked with a remainder | any other text after `!` or `*`, unless it can be a DES hash |
 | Hash | a scheme below, complete and of the right length |
 | Unrecognised | everything else, including `x` in shadow, `*NP*` in passwd and group (NIS+ according to `passwd(5)`), a cut hash, a password in clear text |
 
-`crypt(5)` says that a hash never contains `!` or `*`, so a field that starts with one
-cannot match.
+`crypt(5)` says that a hash never contains `!` or `*`. **For DES in musl this is not
+true**: `crypt_des.c` accepts any two characters except NUL, newline and colon as the salt
+and copies them to the result. A field such as `!z` and 11 characters of hash looks locked,
+but can let a user in: Dropbear only compares the result of `crypt()`, and OpenSSH without
+PAM refuses `!`, but not `*`. So 13 characters whose last 11 are in `[./0-9A-Za-z]` are a DES hash,
+whatever the first two are (except `_` in front, which selects BSDi DES).
 
 | Scheme | Format | Rating | Basis |
 |---|---|---|---|
@@ -120,7 +125,7 @@ cannot match.
 | bcrypt `$2x$` | | Medium | musl source: emulates a sign extension bug. Severity is this crate's |
 | bcrypt `$2a$`, `$2b$`, `$2y$` | | Medium if cost < 10 | OWASP minimum 10 |
 | SHA-256, SHA-512, SM3 crypt | `$5$`, `$6$`, `$sm3$` | Medium below 5000 rounds; Low from 5000 to 99,999 | `crypt(5)`: the default of 5000 is too low; `login.defs(5)`: "orders of magnitude". **100,000 is this crate's own limit** |
-| scrypt, yescrypt, gost-yescrypt, sm3-yescrypt | `$7$`, `$y$`, `$gy$`, `$sm3y$` | none; cost reported as not evaluated | `crypt(5)` gives no minimum |
+| scrypt, yescrypt, gost-yescrypt, sm3-yescrypt | `$7$`, `$y$`, `$gy$`, `$sm3y$` | none; cost reported as not evaluated | `crypt(5)` gives no minimum. OWASP gives one for scrypt (such as N=2^17, r=8, p=1), but the parameters are not decoded |
 | Argon2id | `$argon2id$` | Medium below the OWASP minimum | m=47104 t=1, 19456 t=2, 12288 t=3, 9216 t=4, 7168 t=5 |
 | Argon2i, Argon2d | | Low, and the cost rule; Argon2i needs t≥3 | OWASP: use Argon2id |
 
@@ -128,7 +133,9 @@ Salt below 6 characters (36 bits): Medium. NIST asks for at least 32 bits, and 5
 characters hold 30. Not applied to schemes that fix the salt length.
 
 musl has no code for `$7$`, `$y$`, `$gy$`, `$sm3$`, `$sm3y$`, `$3$`, `$md5`, `$sha1$` and
-bigcrypt, and refuses `$5$` and `$6$` above 9,999,999 rounds. Argon2 is supported neither by
+bigcrypt. It refuses `$5$` and `$6$` with more than 9,999,999 rounds or a malformed
+`rounds=`, and bcrypt with a cost above 19. It writes fewer than 1000 rounds and leading
+zeros differently, so such a hash never matches. Argon2 is supported neither by
 musl nor by libxcrypt 4.5.2. A password in such a format locks the account. Both are
 reported.
 
@@ -156,9 +163,11 @@ the tables above name a source. Reasons for the less obvious ones:
   state other than the factory default**. A password that the user must replace before
   use can therefore be acceptable; the files cannot show this. For a single device it is
   Info.
+- **Unrecognised password** is High in passwd: every user can read it, and it may be in
+  clear text. In shadow and group it is Medium.
 - **Empty password** is High if the shell permits a login, if the UID is 0 or if the
   account is unknown, otherwise Medium. Programs may refuse it: `pam_unix` without
-  `nullok`, OpenSSH by default, Dropbear always. A console login may not.
+  `nullok`, OpenSSH by default, Dropbear unless it runs with `-B`. A console login may not.
 - **Both files hold a password field**: Dropbear reads shadow only if passwd has
   `x`; OpenSSH prefers the shadow entry.
 - **Forced change** (third shadow field 0) is Info: Dropbear does not read the field.

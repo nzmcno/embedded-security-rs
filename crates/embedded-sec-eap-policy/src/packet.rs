@@ -435,6 +435,9 @@ fn parse_pwd_identity(data: &[u8], info: &mut MethodInfo) -> Result<(), Error> {
     if flags & FLAG_LENGTH != 0 {
         reader.u16().ok_or(Error::MalformedPwdIdentity)?;
     }
+    if reader.is_empty() && flags & (FLAG_LENGTH | FLAG_MORE) == 0 {
+        return Ok(()); // Acknowledges a fragment (RFC 5931 section 4).
+    }
     reader
         .take(PWD_ID_HEADER)
         .ok_or(Error::MalformedPwdIdentity)?;

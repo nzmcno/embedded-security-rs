@@ -16,7 +16,8 @@ pub enum Severity {
     Low,
     /// Weakens the device, or programs read the entry in different ways.
     Medium,
-    /// Gives access, exposes a password hash, or the file was not evaluated.
+    /// Gives access, exposes a hash or possibly a password, or an important part
+    /// was not evaluated.
     High,
 }
 
@@ -47,7 +48,9 @@ pub enum FindingKind {
     /// The file has no entry.
     NoRecords,
     /// The last line has no newline. musl then drops the last character of a
-    /// shell or group member and does not find a shadow entry.
+    /// shell or group member and does not find a shadow entry. If the last
+    /// character is a colon (empty shell, group without members), it skips the
+    /// entry.
     NoFinalNewline,
     /// Lines end with a carriage return, which becomes part of the last field.
     /// Reported for the first such line of a file.
@@ -63,14 +66,18 @@ pub enum FindingKind {
     /// A line that starts with `+` or `-`. The glibc service `compat` imports or
     /// excludes NIS accounts with it; other readers see an account of that name.
     NisEntry,
-    /// The line contains a NUL byte. It was evaluated up to there.
+    /// The line contains a NUL byte. It was evaluated up to there. If a line
+    /// starts with it, musl reads on behind it in passwd and group, and stops
+    /// reading in shadow.
     NulByte,
     /// The number of fields is not 7 (passwd), 9 (shadow) or 4 (group). Some
     /// readers skip the line, others do not.
     FieldCount,
     /// The line is too long for some readers.
     LongLine,
-    /// The name is empty.
+    /// The line starts with a colon, so the name is empty. In passwd and group,
+    /// musl takes the colon for the first character of the name, and every field
+    /// moves by one. The ID and password evaluated here are then not those of musl.
     NameEmpty,
     /// The name has characters other than ASCII letters, digits, `_`, `.`, `-`
     /// and a final `$`. It may look like another name.
@@ -108,7 +115,9 @@ pub enum FindingKind {
     LowCost(HashScheme),
     /// The salt is empty or has fewer than 32 bits.
     ShortSalt(HashScheme),
-    /// The cost was not evaluated, because no published minimum is known.
+    /// The cost was not evaluated, because this crate does not decode the
+    /// parameters of scrypt and yescrypt. OWASP names a minimum for scrypt; none
+    /// is known for yescrypt.
     CostNotEvaluated(HashScheme),
     /// musl 1.2.6 cannot verify the hash, so with musl nobody can log in with
     /// this password.
@@ -119,7 +128,7 @@ pub enum FindingKind {
     /// hash. Unlocking the account makes it valid again.
     LockedRemainder,
     /// The password field is not in a known format. It may be a damaged hash or
-    /// a password in clear text.
+    /// a password in clear text, which every user can read in passwd and group.
     PasswordUnrecognised,
     /// The password field in passwd is not `x`, and shadow has an entry as well.
     /// Programs differ in which one they use.
@@ -243,7 +252,9 @@ impl fmt::Display for FindingKind {
                 return write!(f, "neither musl nor libxcrypt can verify this {scheme} hash")
             }
             Self::LockedRemainder => "password is locked, but its old value is still there",
-            Self::PasswordUnrecognised => "password field has an unknown format",
+            Self::PasswordUnrecognised => {
+                "password field has an unknown format; may be a clear text password"
+            }
             Self::PasswordInBothFiles => "password fields in passwd and shadow compete",
             Self::ShadowEntryMissing => "account has no shadow entry",
             Self::PasswdEntryMissing => "shadow entry has no account",

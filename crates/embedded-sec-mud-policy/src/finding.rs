@@ -67,7 +67,7 @@ pub enum Finding<'a> {
         /// The limit.
         limit: Limit,
     },
-    /// A policy has no entries, so only the defaults apply (section 3.3): it refers to no access
+    /// A policy has no entries, so only the defaults apply (section 5): it refers to no access
     /// list, or only to lists without entries.
     EmptyPolicy {
         /// The policy.

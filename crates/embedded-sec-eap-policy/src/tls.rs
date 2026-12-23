@@ -236,7 +236,9 @@ fn from_extension(content: &[u8], sender: Side) -> Option<TlsHello> {
             for pair in list.chunks_exact(2) {
                 versions.insert_wire(Reader::new(pair).u16()?);
             }
-            Some(TlsHello::Client(versions))
+            // A list of nothing but GREASE names no version.
+            (!versions.is_empty() || versions.has_unrecognised())
+                .then_some(TlsHello::Client(versions))
         }
         Side::Server => {
             // RFC 9846 section 4.3.1: the extension must not name an older
@@ -332,6 +334,12 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // Nothing but GREASE.
+        let extensions = [0, 7, 0, 43, 0, 3, 2, 0x0A, 0x0A];
+        assert_eq!(
+            read_hello(&hello(Side::Client, 0x0303, &extensions), Side::Client),
+            TlsHello::Undetermined
+        );
         assert!(is_grease(0x0A0A) && is_grease(0xFAFA));
         assert!(!is_grease(0x0A1A) && !is_grease(0x0304));
     }

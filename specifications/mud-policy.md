@@ -189,7 +189,7 @@ Deliberate deviations from the RFC, all towards "undetermined":
 | MUD-011 | SignatureOtherAuthority | Info | this crate |
 | MUD-012 | ExtensionNotEvaluated | Warning | 3.9, 14 |
 | MUD-013 | LimitExceeded | Error | this crate |
-| MUD-014 | EmptyPolicy | Warning | 3.3 |
+| MUD-014 | EmptyPolicy | Warning | 3.3, 5 |
 | MUD-015 | MissingAcl | Error | section 7 leafref |
 | MUD-016 | RepeatedReference | Info | section 7 list key |
 | MUD-017 | OrderUnspecified | Warning | RFC 7950 section 7.7.7 |
@@ -212,7 +212,8 @@ Notes:
 - The YANG leaf `mud-signature` is optional and the RFC's own example omits it, while section 13 requires signing
   and retrieval through that leaf. Hence a warning, not an error.
 - The RFC requires neither `https` nor the same authority for the signature; MUD-010 and MUD-011 are hints.
-- MUD-014: the policy refers to no access list, or only to lists without entries.
+- MUD-014: the policy refers to no access list, or only to lists without entries. Section 3.3 wants both directions
+  described; section 5 denies what is not permitted, except local DNS and NTP.
 - MUD-017: `access-list` has no `ordered-by user`, so its order has no defined meaning. It is reported if a later
   list has the opposite effect of an earlier one for a common IP family. Whether the entries overlap is not examined.
   Evaluation uses the given order.

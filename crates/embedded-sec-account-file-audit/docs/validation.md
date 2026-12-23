@@ -34,4 +34,26 @@ No hardware is needed. In a disposable container or virtual machine with synthet
 
 ## Static review
 
-By the author on 2026-12-23, reading only; see `../../../reports/agent-48.md`. An independent review has not taken place.
+By the author on 2026-12-23, reading only; see `../../../reports/agent-48.md`.
+
+## Static review (independent)
+
+Reviewer: reviewer-47. Date: 2026-12-23. By reading only; nothing was compiled or run. Details: `../../../reports/reviewer-47.md`.
+
+Checked: all files of the package for compile errors, panics and text that could leak; expected results in the tests by hand; hash formats against `crypt(5)` of libxcrypt 4.5.2 and the musl 1.2.6 source; statements about musl, Dropbear 2025.88 and OpenSSH 10.6p2 in their source.
+
+Fixed:
+
+- `src/password.rs`: musl accepts any two characters as a DES salt. A valid hash such as `!z` and 11 characters was reported as locked (Low). It is now a DES hash.
+- `src/password.rs`: bcrypt above cost 19, and `rounds=` below 1000, malformed or with a leading 0, were not reported as unusable in musl.
+- `src/audit.rs`: an unrecognised password in `passwd` is High, because it may be in clear text and everybody can read it. A line in `passwd` that starts with a colon is High, because musl reads other fields.
+- README, specification, comments: missing final newline after a colon, NUL and colon at the start of a line, Dropbear with `-B`, the OWASP minimum for scrypt, and advice on removing accounts and on computing time.
+
+Open:
+
+- scrypt parameters are not compared with the OWASP minimum.
+- Lines that start with a colon are not evaluated as musl reads them. UID 0 can be missed; the line itself is reported.
+- A shadow file that was not supplied is only Medium, although no password was checked then.
+- musl does not look up shadow entries for names that start with `.` or contain `/`. A leading `.` gives no finding.
+- `*NP*` in `passwd` is High like any other unrecognised text, although it is no password.
+- Line handling of glibc and BusyBox is still unknown.

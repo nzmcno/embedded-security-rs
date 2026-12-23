@@ -14,6 +14,7 @@ Read for facts only (2026-12-23):
 - ESP-IDF issue 2833 and Hackaday.io log 154698: published captures of ESP-NOW frames. Not reproduced here.
 - Nozomi Networks white paper on ESP-NOW: figures 10 and 12.
 - `sp4rkie/espnow-sniff` and `sp4rkie/ultra-espnow-sniff` (Unlicense): observed behaviour.
+- ESP-IDF v6.1.1 `components/wpa_supplicant/src/crypto/ccmp.c` (BSD, from hostap): how ESP-NOW frames are decrypted.
 - hostap `wlantest/ccmp.c` and `src/ap/ieee802_11.c` (BSD): CCMP header layout and the list of robust action categories.
 - `esp-radio` 1.0.0-rc.0 `sniffer.rs` (MIT OR Apache-2.0): FCS handling.
 

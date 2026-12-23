@@ -16,10 +16,16 @@
       "validation": "NOT_RUN",
       "commit": "3474867d68182423f1bfa9bed7d8aeaa0dc6ffabf5a113f9630c030e3af1dd41",
       "files": 24,
-      "tests": "47 test functions (4 property), 1 doc test, 1 fuzz target",
+      "tests": "49 test functions (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 19,
         "tests": 30
+      },
+      "independent_review": {
+        "reviewer": "reviewer-47",
+        "definite_errors_fixed": "0 compile; 5 behaviour errors (DES salts that musl accepts, two missing notes on what musl cannot verify, two severities)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-47.md"
       }
     },
     {
@@ -651,10 +657,16 @@
       "validation": "NOT_RUN",
       "commit": "c305e716b964dfdcb96289451da79d17f1c2c42e6960ac0b907eacac0fbad136",
       "files": 30,
-      "tests": "26 unit, 49 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "26 unit, 54 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 26,
         "tests": 54
+      },
+      "independent_review": {
+        "reviewer": "reviewer-51",
+        "definite_errors_fixed": "0 compile; 7 behaviour errors (false alarms on Success, late copies, second handshake, identifier reuse, empty version list, EAP-pwd acknowledgements)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-51.md"
       }
     },
     {
@@ -741,10 +753,16 @@
       "validation": "NOT_RUN",
       "commit": "d48fb36a6ffa04024f49e112d204a72248ac7a383caf9d35215c49b9695dec7e",
       "files": 27,
-      "tests": "19 unit, 55 integration (3 property), 1 fuzz target",
+      "tests": "19 unit, 58 integration (3 property), 1 fuzz target",
       "test_functions": {
         "src": 19,
-        "tests": 55
+        "tests": 58
+      },
+      "independent_review": {
+        "reviewer": "reviewer-53",
+        "definite_errors_fixed": "0 compile; 4 behaviour or text errors (findings lost in a small buffer, group address as sender, two misleading texts)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-53.md"
       }
     },
     {
@@ -1060,7 +1078,7 @@
       "tests": "33 unit, 47 integration (proptest among them), 1 fuzz target",
       "test_functions": {
         "src": 34,
-        "tests": 47
+        "tests": 56
       }
     },
     {
@@ -1814,10 +1832,16 @@
       "validation": "NOT_RUN",
       "commit": "27cb5cc4b63d879b8573c5349056f2ae53074021a5c3c7b1faedca3edb977d18",
       "files": 31,
-      "tests": "29 unit, 42 integration (3 property), 1 fuzz target",
+      "tests": "29 unit, 45 integration (3 property), 1 fuzz target",
       "test_functions": {
         "src": 29,
         "tests": 45
+      },
+      "independent_review": {
+        "reviewer": "reviewer-50",
+        "definite_errors_fixed": "0 compile; 2 behaviour errors (clock steps backwards), 1 wrong table in the documentation",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-50.md"
       }
     },
     {
@@ -2033,10 +2057,16 @@
       "validation": "NOT_RUN",
       "commit": "8425f529d763a6cef36795cebb8170d12a3b0205b671d0ad2487db99bf482c58",
       "files": 31,
-      "tests": "27 unit, 43 integration (4 property), 1 fuzz target",
+      "tests": "27 unit, 46 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 27,
         "tests": 46
+      },
+      "independent_review": {
+        "reviewer": "reviewer-52",
+        "definite_errors_fixed": "0 compile; 2 behaviour errors (text with peers only, hooks in a text for wg)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-52.md"
       }
     },
     {

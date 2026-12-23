@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE (dependency-free BPDU reader + bounded observation layer) |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (self-review only) |
+| Status | STATIC_REVIEWED (self-review; independent review by reviewer-50) |
 | Validation | NOT_RUN |
 | Owner | agent-47 |
 
@@ -117,7 +117,8 @@ or 0 count; root, alternate and backup ports only answer. Another root in a BPDU
 ## Findings of one ordinary event
 
 Hand-traced for one tree; the README has the table. An ordinary root failover seen from an access port gives
-**2 findings** if the switch next to the monitor becomes root, **3** if another switch does. Each PVST+ VLAN is its own
+**2 findings** if the switch next to the monitor becomes root, **3** if another switch does, and one less if the switch
+treats the port as an edge port, because it announces no topology change there. Each PVST+ VLAN is its own
 tree, and VLAN 1 appears in `Common` as well, so multiply by the number of trees.
 
 ## Resource limits
@@ -144,6 +145,8 @@ web search quoted one sentence each from a Linux bridge mailing list post and fr
 
 - IEEE 802.1 public contribution "merged BPDU encoding" (P802.1aq/D1.5++, May 2009), clause 14:
   https://www.ieee802.org/1/files/public/docs2009/aq-seaman-merged-bpdu-encoding-0509.pdf
+- IEEE 802.1 public contribution "merged spanning tree protocols" (P802.1aq/D1.5++, May 2009), clause 13, read by the
+  independent reviewer: https://www.ieee802.org/1/files/public/docs2009/aq-seaman-merged-spanning-tree-protocols-0509.pdf
 - UNH-IOL RSTP and MSTP test suites, for clauses 9.3.4, 17.14, 17.21, 17.27 and table 17-1 of 802.1D-2004 and clause 14
   of 802.1Q-2011: https://www.iol.unh.edu/sites/default/files/testsuites/bfc/rstp_D.op.test.suite.pdf and
   https://www.iol.unh.edu/sites/default/files/testsuites/bfc/MSTP_conformance.pdf
@@ -151,9 +154,9 @@ web search quoted one sentence each from a Linux bridge mailing list post and fr
 - Cisco 24063 (PVST+ addresses, tagging, debug output), Cisco 24062 (flags, ageing, topology change duration), Cisco
   19120 (timer ranges), Extreme SLX-OS pages on PVST+ BPDUs.
 
-**The published standards themselves were not available.** Clause numbers of 802.1D-2004 come from the test suites, or
-from memory where marked in `docs/design.md`. Clause numbers in published 802.1Q editions differ from the 2009 draft:
-the test suite cites 802.1Q-2011 validation as clause 14.4, the draft as 14.5. This package uses the draft's numbers.
+**The published standards themselves were not available.** Clause numbers of 802.1D-2004 come from the test suites.
+Clause numbers in published 802.1Q editions differ from the 2009 draft: the test suite cites 802.1Q-2011 validation as
+clause 14.4, the draft as 14.5. This package uses the draft's numbers.
 
 ## Threat model
 

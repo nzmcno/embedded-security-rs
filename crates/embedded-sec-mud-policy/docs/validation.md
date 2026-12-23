@@ -73,3 +73,15 @@ Open:
 `MUD-014` was reported only for a policy without access lists. It now also covers a policy that refers only to lists
 without entries, because both allow the same. A missing or ambiguous list does not count as empty; it has its own finding.
 Tests in `tests/analysis.rs` (`policy_findings`). Not independently reviewed, not compiled, not run.
+
+## Static review of the change to MUD-014 (independent)
+
+Reviewer: reviewer-47. Date: 2026-12-23. By reading only; nothing was compiled or run. Scope: commit c7dff39d.
+
+Checked: types and lifetimes in `check_policy`, the new test by hand, other tests with empty lists, README, specification
+and RFC 8520 sections 3.3 and 5. The condition is right, also for repeated, missing and ambiguous lists.
+
+Fixed: the comment on `EmptyPolicy` named section 3.3 for the defaults; they are in section 5. The specification names both.
+
+Open: a policy with one empty and one missing list gives only `MUD-015`. A policy whose entries can never apply gives
+`MUD-021`, not `MUD-014`.

@@ -34,7 +34,9 @@ layout, the sources and the threat model. This file explains the decisions.
   one change. Somebody who spaces them wider produces a burst, closer together a persistent change.
 - **No eviction of live entries.** With eviction, a flood of invented bridges would push out the real ones without a
   trace.
-- **Clock steps backwards** end every waiting period. The result is a repeated finding instead of a missing one.
+- **Clock steps backwards** end the repeat intervals, so a finding is repeated instead of missed. The lifetime of root
+  information and the wait for `BpduSilence` start again at the new time. Table entries keep their old time until their
+  next BPDU, so silent ones can be reused only later; a full table is reported.
 
 ## Why 12 findings per frame are enough
 
@@ -46,7 +48,8 @@ layout, the sources and the threat model. This file explains the decisions.
 - `MstiNotTracked` needs an MST BPDU, which excludes `OlderProtocol`.
 - Without room for the tree there is 1 `CapacityExceeded` more, but nothing about root, topology or MST instances.
 
-The property test and the fuzz target assert this bound; neither was run.
+The test `one_frame_can_cause_the_documented_maximum` reaches 12. The property test and the fuzz target assert the
+bound. None of them was run.
 
 ## Clause numbers and their origin
 
@@ -56,9 +59,13 @@ The property test and the fuzz target assert this bound; neither was run.
 | Discard configuration BPDUs with message age >= max age | 802.1D-2004 9.3.4 | test suite |
 | Timer relations | 802.1D-2004 17.14 | test suite |
 | Timer ranges 6 to 40, 1 to 10, 4 to 30 s | RFC 4188 | read |
-| Order of priority vectors, same-sender rule | 802.1D-2004 17.5, 17.6; 802.1Q 13 | **from memory** |
-| Three hello times | 802.1D-2004 17.21 | clause in the test suite, rule partly **from memory** |
-| Root information only from designated ports | 802.1D-2004 17.21.8 | clause cited in the test suite, rule **from memory** |
+| Order of priority vectors, same-sender rule | 802.1Q 13.10 (802.1D-2004 17.6) | read in the 2009 draft of clause 13 |
+| Three hello times; message age + 1 s, rounded, against max age | 802.1Q 13.29.32 (802.1D-2004 17.21.23) | read in the 2009 draft of clause 13 |
+| Root information only from designated ports; configuration BPDUs count as designated | 802.1Q 13.29.13 (802.1D-2004 17.21.8) | read in the 2009 draft of clause 13 |
+| No topology change announcement on edge ports | 802.1Q figure 13-28 | read in the 2009 draft of clause 13 |
+
+The draft of clause 13 is the public contribution P802.1aq/D1.5++ of May 2009, read by the independent reviewer. The
+802.1D-2004 numbers come from the test suites. The published editions were not available.
 
 ## Open questions
 

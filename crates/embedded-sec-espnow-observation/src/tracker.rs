@@ -71,7 +71,8 @@ pub struct TrackerConfig {
     /// compared if the frames are at most this far apart. A device that slept
     /// starts again with low sequence numbers.
     pub adjacent_ms: u64,
-    /// Steps back and signal jumps are counted within this time.
+    /// Steps back and signal jumps are counted within this time. With `0`
+    /// they never add up, which turns both checks off for limits above 1.
     pub step_window_ms: u64,
     /// Steps back that give a [`FindingKind::SequenceMismatch`]. `0` turns
     /// the check off.
@@ -82,7 +83,8 @@ pub struct TrackerConfig {
     /// off.
     pub signal_jumps: u32,
     /// Length of the counting window for rates. The windows are fixed, so a
-    /// burst across a boundary can reach twice the limit unnoticed.
+    /// burst across a boundary can reach twice the limit unnoticed. `0` turns
+    /// both rate checks off.
     pub rate_window_ms: u64,
     /// Frames per window on one link, retries included, above which
     /// [`FindingKind::HighLinkRate`] is given. `0` turns the check off.
@@ -211,7 +213,8 @@ impl Link {
 pub struct Observation {
     /// Metadata of the frame.
     pub frame: ActionFrame,
-    /// Sender against the baseline.
+    /// Sender against the baseline. A group address as sender is
+    /// [`ListStatus::NotListed`] if there is a baseline.
     pub sender: ListStatus,
     /// Receiver against the baseline.
     pub receiver: ListStatus,
@@ -549,10 +552,10 @@ impl<const L: usize, const H: usize> LinkTracker<L, H> {
 
     /// Classifies one frame, updates the table and writes findings to `out`.
     ///
-    /// One frame gives at most 9 findings. A finding that does not fit into
-    /// `out` is lost and still counts as given for
-    /// [`TrackerConfig::repeat_ms`], so use `M >= 9` and clear `out` after
-    /// every frame.
+    /// One frame gives at most 9 findings, so use `M >= 9` and clear `out`
+    /// after every frame. A finding that does not fit into `out` is lost and
+    /// counted in [`Findings::dropped`]. It does not count as given: if a
+    /// later frame has the same finding, it is not held back.
     ///
     /// # Errors
     ///
@@ -577,7 +580,7 @@ impl<const L: usize, const H: usize> LinkTracker<L, H> {
         };
         let mut observation = Observation {
             frame,
-            sender: baseline.device(frame.sender),
+            sender: baseline.sender(frame.sender),
             receiver: baseline.device(frame.receiver),
             link: baseline.link(frame.sender, frame.receiver),
             tracked: false,
@@ -685,15 +688,8 @@ impl<const L: usize, const H: usize> LinkTracker<L, H> {
         }
 
         for kind in pending.items.into_iter().flatten() {
-            let allowed = match slot.as_mut() {
-                Some(slot) => slot
-                    .reported
-                    .allow(&kind, meta.now_ms, config.repeat_ms),
-                None => true,
-            };
-            if allowed {
-                out.push(finding(kind, &frame, meta));
-            } else {
+            let reported = slot.as_mut().map(|slot| &mut slot.reported);
+            if !give(reported, finding(kind, &frame, meta), config.repeat_ms, out) {
                 bump(&mut self.stats.suppressed);
             }
         }
@@ -805,15 +801,34 @@ impl<const L: usize, const H: usize> LinkTracker<L, H> {
         meta: &RxMeta,
         out: &mut Findings<M>,
     ) {
-        if self
-            .reported
-            .allow(&kind, meta.now_ms, self.config.repeat_ms)
-        {
-            out.push(finding(kind, frame, meta));
-        } else {
+        let finding = finding(kind, frame, meta);
+        if !give(Some(&mut self.reported), finding, self.config.repeat_ms, out) {
             bump(&mut self.stats.suppressed);
         }
     }
+}
+
+/// Writes a finding to `out` unless it is held back; `false` if it is. Without
+/// `reported` nothing is held back. A finding that does not fit into `out`
+/// does not count as given.
+fn give<const M: usize>(
+    reported: Option<&mut Reported>,
+    finding: Finding,
+    repeat_ms: u64,
+    out: &mut Findings<M>,
+) -> bool {
+    let Some(reported) = reported else {
+        out.push(finding);
+        return true;
+    };
+    let before = *reported;
+    if !reported.allow(&finding.kind, finding.at_ms, repeat_ms) {
+        return false;
+    }
+    if !out.push(finding) {
+        *reported = before;
+    }
+    true
 }
 
 /// Baseline findings: unknown sender, unknown receiver or unexpected link.

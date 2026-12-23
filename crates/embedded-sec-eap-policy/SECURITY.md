@@ -18,8 +18,11 @@ The result types hold no slices, strings or byte arrays, so there is no field th
 Limits of this:
 
 - Numbers from the framing are returned: codes, identifiers, lengths, method numbers, TLS and method versions. If the
-  caller passes misaligned data, or a sender puts wrong lengths in front of its data, single payload bytes can be read as
-  such a number.
+  caller passes misaligned data, or a sender puts wrong lengths or a wrong type in front of its data, payload bytes can be
+  read as such numbers. This is not limited to a single byte: an expanded type takes 7 bytes, a `MethodSet` can hold 4 of
+  them, and a payload that is read as a Nak shows which byte values occur in it, without their order. These numbers also
+  appear in `Debug` output and in the text of findings. Pass only frames whose start is certain, and never the content of an
+  EAPOL-Key frame or of a tunnel.
 - An `Exchange` shows which methods and which class of identity a client uses. Treat it as data about that client.
 - The caller still holds the original frames. Delete them after the check, and do not commit captures.
 

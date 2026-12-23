@@ -18,7 +18,15 @@ Checks your own WireGuard configuration for mistakes before you use it. Give it 
 What remains your responsibility:
 
 - **The input still contains the keys.** Do not log it next to the findings, and do not pass it on a command line. The crate does not erase it.
-- `WGA-PRIVATE-KEY-EXAMPLE`, `WGA-PRIVATE-KEY-ZERO` and the same for `PSK` tell a reader that the key is one of a few public values. Replace it.
+- `WGA-PRIVATE-KEY-EXAMPLE`, `WGA-PRIVATE-KEY-ZERO` and the same for `PSK` tell a reader that the key is one of a few public values. Keep such findings private until the key is replaced.
+
+How to replace such a key:
+
+- **Private key:** generate a new one with `wg genkey` on the device that uses it, and enter the new public key (`wg pubkey`) at every peer. Do not take another key from a document.
+- **Public key of a peer (`WGA-PUBLIC-KEY-EXAMPLE`):** that peer needs a new key pair. Its private key may be public too, so anybody could connect as this peer. Another text in this line alone does not help.
+- **Preshared key:** generate one with `wg genpsk` and enter it on both sides, or remove the line on both sides. Without it the tunnel only lacks the additional protection.
+
+The tunnel is down until both sides have the new keys. If you reach the device only through this tunnel, arrange another way in first.
 
 ## Features
 
@@ -89,7 +97,8 @@ The severities are this crate's own. High: a key is public, missing or unusable,
 
 | Code | Severity | When |
 |---|---|---|
-| `WGA-PRIVATE-KEY-MISSING` | High; Low with a `PreUp` or `PostUp` hook, which may set it | no private key |
+| `WGA-PRIVATE-KEY-MISSING` | High; Low if `wg-quick` runs a `PreUp` or `PostUp` hook, which may set it | no private key |
+| `WGA-INTERFACE-MISSING` | Low | text for `wg` with peers but no `[Interface]`, as for `wg addconf`. Private key and port are not checked |
 | `WGA-PRIVATE-KEY-ZERO`, `WGA-PRIVATE-KEY-EXAMPLE` | High | all zero; printed in public documentation |
 | `WGA-PUBLIC-KEY-MISSING`, `-ZERO`, `-EXAMPLE` | High | the same for the key of a peer |
 | `WGA-PSK-ZERO`, `WGA-PSK-EXAMPLE` | Medium | the same for a preshared key; it then adds no protection |
@@ -115,7 +124,7 @@ The severities are this crate's own. High: a key is public, missing or unusable,
 | `WGA-MTU-IPV6` | Medium | MTU below 1280 with an IPv6 address or prefix |
 | `WGA-TABLE-UNCLEAR`, `WGA-SAVE-UNCLEAR` | Low | a value that the manual does not describe |
 | `WGA-SAVE-CONFIG` | Info | `SaveConfig = true` overwrites the file |
-| `WGA-HOOK` | Info, once per key | `PreUp`, `PostUp`, `PreDown`, `PostDown` run commands |
+| `WGA-HOOK` | Info, once per key | `PreUp`, `PostUp`, `PreDown`, `PostDown` run commands; only for `wg-quick` |
 | `WGA-HOOK-HASH` | Low | `#` in a hook line; the rest may be cut off |
 | `WGA-NO-PEERS` | Low | no peer |
 | `WGA-PORT-RANDOM` | Medium | no fixed `ListenPort`, but a peer without endpoint has to connect here |
@@ -161,7 +170,8 @@ Typical configurations without mistakes give few findings:
 | Unknown key, unknown section, line before the first section | finding, not evaluated | error, with exceptions |
 | Several `[Interface]` sections | finding, evaluated as one | Windows and Android: merged. Apple: error |
 | Two peers with the same public key | finding, compared as one peer | Apple: error |
-| Numbers with a sign or leading zeros, spaces inside values, quotes | finding | mostly errors |
+| Numbers with a plus sign or leading zeros | finding | Windows: accepted. Others: not checked |
+| Spaces inside values, quotes | finding | mostly errors |
 | `#` in a hook | finding; the hook counts as present | Windows keeps the text after `#` |
 | MTU limits | those of the Windows client | |
 
@@ -175,13 +185,15 @@ Not checked:
 - The text of hooks.
 - Host names: whether they exist, and whether their address lies in the tunnel. `WGA-ENDPOINT-IN-TUNNEL` works for addresses only.
 - DNS queries outside the tunnel, a server address outside `AllowedIPs`, an MTU that is too large for the path.
+- An endpoint inside the network of the interface's own `Address`. Its packets may also be routed into the tunnel.
 - An endpoint that exists only in documentation (such as 192.0.2.1), loopback addresses, public keys of small order.
 - A prefix inside a wider one of the same peer; the interface's own `Address` in `AllowedIPs` of a peer.
 - IPv4-mapped prefixes such as `::ffff:10.0.0.0/104` are compared as IPv6. Endpoints in this form are taken as IPv4.
 
 Also:
 
-- A file for `wg addconf` with peers only gives `WGA-PRIVATE-KEY-MISSING` as High. This is expected there.
+- A file for `wg addconf` with peers only gives `WGA-INTERFACE-MISSING`. This is expected there. For `wg setconf` it is a mistake: wg(8) says that `PrivateKey` is required. The crate cannot tell the two apart.
+- `WGA-PRIVATE-KEY-MISSING` is Low with any start hook, also with one that only sets firewall rules.
 - After `WGA-TOO-MANY-PEERS` or `WGA-TOO-MANY-PREFIXES`, and if a prefix cannot be read, `WGA-BYPASS` is not reported.
 - UTF-16 without a byte order mark gives `WGA-MISLEADING-CHAR` and many other findings, not `WGA-UTF16`.
 - Typed settings carry no addresses of the interface, no DNS, no hooks and no mark.

@@ -35,6 +35,47 @@ fn kinds(findings: &[Finding]) -> Vec<FindingKind> {
     findings.iter().map(Finding::kind).collect()
 }
 
+/// The bound is reached, not only respected.
+#[test]
+fn one_frame_can_cause_the_documented_maximum() {
+    let policy = StpPolicy {
+        segment: SegmentKind::Edge { switch: None },
+        expected_roots: Some(&[]),
+        expected_bridges: Some(&[]),
+        expected_variant: Some(ProtocolVariant::Mstp),
+    };
+    let mut m: Monitor = StpMonitor::new(StpMonitorConfig {
+        tc_burst_count: 1,
+        ..StpMonitorConfig::DEFAULT
+    });
+    feed(&mut m, &policy, &Spec::rst(CORE, ACCESS).frame(), 0);
+    let worst = Spec {
+        flags: DESIGNATED | TC | 0x80,             // unused bit
+        cost: 0,                                   // but BACKUP is not the root
+        timers: [0x0000, 0x0500, 0x0200, 0x0F00], // max age 5 s
+        ..Spec::rst(STRANGER, BACKUP)
+    };
+    let f = feed(&mut m, &policy, &worst.frame(), 1_000);
+    assert_eq!(
+        kinds(&f),
+        [
+            FindingKind::NewBridge,
+            FindingKind::RootNotInBaseline,
+            FindingKind::UnexpectedBridge,
+            FindingKind::BpduOnEdgePort,
+            FindingKind::FormatDeviation,
+            FindingKind::OlderProtocol,
+            FindingKind::InconsistentVector,
+            FindingKind::TimerProblem,
+            FindingKind::RootChanged,
+            FindingKind::PriorityZeroRoot,
+            FindingKind::TopologyChange,
+            FindingKind::TopologyChangeBurst
+        ]
+    );
+    assert_eq!(f.len(), MAX_FINDINGS_PER_FRAME);
+}
+
 /// Monitor that already knows `CORE` as root through `ACCESS`, at time 0.
 fn settled(policy: &StpPolicy<'_>) -> Monitor {
     let mut m = monitor();
@@ -174,6 +215,30 @@ fn reboot_of_the_near_switch_and_return_of_the_old_root() {
     feed(&mut m, &policy, &Spec::rst(BACKUP, ACCESS).frame(), 0);
     let f = feed(&mut m, &policy, &Spec::rst(CORE, ACCESS).with_tc().frame(), 2_000);
     assert_eq!(kinds(&f), [FindingKind::RootChanged, FindingKind::TopologyChange]);
+}
+
+#[test]
+fn better_switch_plugged_into_the_segment() {
+    let policy = StpPolicy::DEFAULT;
+    let mut m = settled(&policy);
+    let new = bridge(0x1000, 0); // same priority as CORE, smaller address
+    let mut all = feed(&mut m, &policy, &Spec::rst(new, new).frame(), 1_000);
+    // A last BPDU of ACCESS with the old root, then its answer as root port.
+    all.extend(feed(&mut m, &policy, &Spec::rst(CORE, ACCESS).frame(), 1_010));
+    let answer = Spec {
+        flags: 0x38 | TC, // forwarding, learning, port role 2
+        ..Spec::rst(new, ACCESS)
+    };
+    all.extend(feed(&mut m, &policy, &answer.frame(), 1_020));
+    assert_eq!(
+        kinds(&all),
+        [
+            FindingKind::NewBridge,
+            FindingKind::RootChanged,
+            FindingKind::ConflictingRoot,
+            FindingKind::TopologyChange
+        ]
+    );
 }
 
 #[test]
@@ -629,6 +694,28 @@ fn clock_going_backwards_does_not_hide_findings() {
         kinds(&f),
         [FindingKind::UnexpectedBridge, FindingKind::TopologyChange]
     );
+}
+
+#[test]
+fn clock_going_backwards_restarts_ageing_and_silence() {
+    let policy = StpPolicy::DEFAULT;
+    let mut m = monitor();
+    feed(&mut m, &policy, &Spec::rst(CORE, ACCESS).frame(), 1_000_000);
+    let claim = Spec::rst(BACKUP, BACKUP).frame();
+    let f = feed(&mut m, &policy, &claim, 10);
+    assert_eq!(kinds(&f), [FindingKind::NewBridge, FindingKind::ConflictingRoot]);
+    // Three hello times after the step, not after 1_006_000 ms.
+    let f = feed(&mut m, &policy, &claim, 6_010);
+    assert_eq!(kinds(&f), [FindingKind::RootChanged]);
+
+    let mut m = monitor();
+    feed(&mut m, &policy, &Spec::rst(CORE, ACCESS).frame(), 1_000_000);
+    let mut out = Out::new();
+    m.poll(10, &mut out);
+    m.poll(30_009, &mut out);
+    assert!(out.is_empty());
+    m.poll(30_010, &mut out);
+    assert_eq!(out.count_kind(FindingKind::BpduSilence), 1);
 }
 
 #[test]

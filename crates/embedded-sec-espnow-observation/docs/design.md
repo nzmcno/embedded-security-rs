@@ -50,6 +50,9 @@ sequence number and is at most `retry_window_ms` old. Everything else is ENO-008
 Known values do not update the last packet number and sequence number. Otherwise the next genuine frame would be
 compared with the repeated one.
 
+The key ID is not compared: packet numbers of two keys on one link are treated as one series. Only one key per link is
+documented for ESP-NOW.
+
 ## Sequence numbers
 
 A step of 0 or of more than 2048 (of 4096) counts as a step back. One restart gives one step back, so 3 within 10 s are
@@ -73,6 +76,9 @@ One period per link, not one per finding kind, to save memory. The effect is tha
 `repeat_ms` has passed. ENO-014 is given again within the period if it has a deviation that was not reported yet.
 ENO-013 and ENO-016 belong to no link and have one period for the whole tracker.
 
+A finding that does not fit into `Findings` does not count as given. Otherwise a small buffer would hide a lasting
+problem, such as an unprotected link, for a whole period.
+
 ## Memory per link (64-bit estimate)
 
 | Part | Octets |
@@ -95,5 +101,6 @@ Sum: `184 + 32 * H`. Tracker without links: thresholds 64, total rate 16, suppre
 ## Open questions
 
 - How do protected version 2.0 frames and protected frames of an ESP8266 look on the air?
-- Does the packet number start again after a restart with the same key?
+- Does the packet number start again after a restart with the same key? One published capture suggests it: packet number
+  2 at sequence number 2.
 - Which thresholds fit real networks?

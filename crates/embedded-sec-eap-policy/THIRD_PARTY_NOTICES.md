@@ -11,9 +11,9 @@ Publications consulted for facts (formats, code points, status), not copied:
 
 - RFC 3748, 4186, 4187, 4851, 5216, 5281, 5931, 7542, 8996, 9048, 9140, 9190, 9427, 9846, 9930, 9965.
 - IANA, "Extensible Authentication Protocol (EAP) Registry", last updated 2026-12-03.
+- Microsoft Security Advisory 2743314 of 2012-08-20 (about MS-CHAPv2 in PPTP).
 - CVE-2003-1096, CVE-2019-9495, CVE-2019-9497, CVE-2019-9498, CVE-2019-9499, CVE-2023-52160.
-- Cited but not read: Microsoft Security Advisory 2743314 (known from search results only), RFC 6696 and RFC 8701 (known
-  through the IANA registry and other RFCs).
+- Cited but not read: RFC 6696 and RFC 8701 (known through the IANA registry and other RFCs).
 
 IEEE 802.1X was not read. No text of it is reproduced.
 

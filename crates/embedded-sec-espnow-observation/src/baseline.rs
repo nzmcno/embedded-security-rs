@@ -46,7 +46,7 @@ pub enum ListStatus {
     Listed,
     /// The baseline has entries of this kind, but not this one.
     NotListed,
-    /// The baseline has nothing to compare with, or the address is a group
+    /// The baseline has nothing to compare with, or the receiver is a group
     /// address. This says nothing about the device or link.
     NotChecked,
 }
@@ -82,7 +82,8 @@ impl<'a> Baseline<'a> {
         self.devices.is_empty() && self.links.is_empty()
     }
 
-    /// Looks up a device address.
+    /// Looks up a device address. A group address gives
+    /// [`ListStatus::NotChecked`].
     #[must_use]
     pub fn device(&self, address: MacAddr) -> ListStatus {
         if self.is_empty() || address.is_group() {
@@ -97,6 +98,16 @@ impl<'a> Baseline<'a> {
             ListStatus::Listed
         } else {
             ListStatus::NotListed
+        }
+    }
+
+    /// Looks up a sender. No device has a group address, so a frame that
+    /// claims one as its sender is not from a listed device.
+    pub(crate) fn sender(&self, address: MacAddr) -> ListStatus {
+        if address.is_group() && !self.is_empty() {
+            ListStatus::NotListed
+        } else {
+            self.device(address)
         }
     }
 
@@ -171,6 +182,7 @@ mod tests {
         let none = Baseline::NONE;
         assert!(none.is_empty());
         assert_eq!(none.device(A), ListStatus::NotChecked);
+        assert_eq!(none.sender(MacAddr::BROADCAST), ListStatus::NotChecked);
         assert_eq!(none.link(A, B), ListStatus::NotChecked);
         assert_eq!(none.protection(A, B), LinkProtection::Unspecified);
         assert!(!none.keeps(A, B));
@@ -183,6 +195,8 @@ mod tests {
         assert_eq!(baseline.device(A), ListStatus::Listed);
         assert_eq!(baseline.device(C), ListStatus::NotListed);
         assert_eq!(baseline.device(MacAddr::BROADCAST), ListStatus::NotChecked);
+        assert_eq!(baseline.sender(A), ListStatus::Listed);
+        assert_eq!(baseline.sender(MacAddr::BROADCAST), ListStatus::NotListed);
         assert_eq!(baseline.link(A, B), ListStatus::NotChecked);
         assert!(baseline.keeps(A, B));
         assert!(baseline.keeps(A, MacAddr::BROADCAST));

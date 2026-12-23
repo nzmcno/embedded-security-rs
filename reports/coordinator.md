@@ -159,7 +159,7 @@ tls-policy and crl-inspect said nothing about signatures with RSASSA-PSS, whose
 hash may be SHA-1, and crl-inspect nothing about unknown algorithms. Both now
 give an Info finding. reviewer-46 reviewed these three changes after the push and
 found no error in the code. Later the coordinator extended MUD-014 in mud-policy
-to policies whose lists have no entries; that is not independently reviewed yet.
+to policies whose lists have no entries; reviewer-47 found no error in that change.
 
 Test counts in the registry were typed by hand and had become outdated. They are
 now counted by `tools/update_registry.py`, which also writes the README tables.
@@ -187,3 +187,14 @@ report, agent-46 only in its closing message to the coordinator.
 
 eap-policy and wireguard-config-audit followed the same day after the same text
 checks and reading; reviewers 51 and 52 check them. That completes wave 5.
+
+Reviews 47, 48, 50, 51 and 52 are done. They found no compile error and fixed 18
+errors in behaviour. The most important ones: account-file-audit reported a DES
+hash that musl accepts as a locked account, and eap-policy called an ordinary
+login suspicious if packets were missing from the capture. reviewer-48 found that
+radius-observation gave contradictory advice for EAP in accounting requests. The
+coordinator changed that rule; the change is not independently reviewed yet.
+
+On 2026-12-23 a usage limit stopped five agents at work: the authors of
+suit-manifest-inspect and uboot-env-audit and reviewers 49, 53 and 54. Their files
+were kept and they were resumed the same day. Nothing unfinished was committed.

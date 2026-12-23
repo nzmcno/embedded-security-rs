@@ -392,3 +392,59 @@ fn keys_that_wg_does_not_know() {
     assert!(findings.is_empty());
     assert_eq!(found(&audit(&text)), ["low WGA-ADDRESS-MISSING 1"]);
 }
+
+#[test]
+fn wg_runs_no_hook_that_could_set_the_private_key() {
+    let text = format!("[Interface]\nListenPort = 51820\nPreUp = a\n{PEER}");
+    let findings = audit_text::<8, 8, 8>(text.as_bytes(), Consumer::Wg);
+    assert_eq!(
+        found(&findings),
+        ["medium WGA-KEY-QUICK-ONLY 3", "high WGA-PRIVATE-KEY-MISSING 1"]
+    );
+}
+
+#[test]
+fn peers_without_an_interface_section() {
+    let audit_wg = |text: &str| found(&audit_text::<8, 8, 8>(text.as_bytes(), Consumer::Wg));
+    // A file for `wg addconf`. The peer has no endpoint, but the port is unknown,
+    // not random.
+    assert_eq!(audit_wg(PEER), ["low WGA-INTERFACE-MISSING 0"]);
+    // wg-quick needs the section.
+    assert_eq!(
+        found(&audit(PEER)),
+        [
+            "high WGA-PRIVATE-KEY-MISSING 0",
+            "low WGA-ADDRESS-MISSING 0",
+            "medium WGA-PORT-RANDOM 1"
+        ]
+    );
+    // No peers either.
+    assert_eq!(
+        audit_wg("# nothing\n"),
+        ["high WGA-PRIVATE-KEY-MISSING 0", "low WGA-NO-PEERS 0"]
+    );
+    // Something was meant for the interface, but was not evaluated.
+    let key = format!("PrivateKey = {PRIVATE_KEY}\n");
+    for (text, first, last) in [
+        (
+            format!("{key}{PEER}"),
+            "medium WGA-LINE-OUTSIDE 1",
+            "medium WGA-PORT-RANDOM 2",
+        ),
+        (
+            format!("[Interfaces]\n{key}{PEER}"),
+            "medium WGA-SECTION-UNKNOWN 1",
+            "medium WGA-PORT-RANDOM 3",
+        ),
+        (
+            format!("{PEER}{key}"),
+            "medium WGA-KEY-SECTION 4",
+            "medium WGA-PORT-RANDOM 1",
+        ),
+    ] {
+        assert_eq!(
+            audit_wg(&text),
+            [first, "high WGA-PRIVATE-KEY-MISSING 0", last]
+        );
+    }
+}

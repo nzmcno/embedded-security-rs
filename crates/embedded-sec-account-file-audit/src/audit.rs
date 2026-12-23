@@ -205,7 +205,15 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
         }
 
         match record.name.first() {
-            None => self.report(Severity::Medium, FindingKind::NameEmpty, file, line),
+            None => {
+                // For musl the colon is the first character of the name, and
+                // every field moves by one. The UID here can be the wrong one.
+                let severity = match file {
+                    AccountFile::Passwd => Severity::High,
+                    AccountFile::Shadow | AccountFile::Group => Severity::Medium,
+                };
+                self.report(severity, FindingKind::NameEmpty, file, line);
+            }
             Some(b'+' | b'-') => self.report(Severity::Medium, FindingKind::NisEntry, file, line),
             // Reported as a comment.
             Some(b'#') => {}
@@ -429,7 +437,13 @@ impl<'a, F: FnMut(Finding)> Auditor<'a, F> {
                 }
             }
             PasswordState::Unrecognised => {
-                self.report(Severity::Medium, FindingKind::PasswordUnrecognised, file, line);
+                // In passwd every user can read it, and it may be in clear text.
+                // A group password only gives membership of the group.
+                let severity = match file {
+                    AccountFile::Passwd => Severity::High,
+                    AccountFile::Shadow | AccountFile::Group => Severity::Medium,
+                };
+                self.report(severity, FindingKind::PasswordUnrecognised, file, line);
             }
             PasswordState::Hash(hash) => {
                 if is_readable {

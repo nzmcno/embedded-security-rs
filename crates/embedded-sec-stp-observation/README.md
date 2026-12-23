@@ -85,11 +85,16 @@ Traced by hand for **one tree**, with RSTP, default settings, no baseline lists,
 | Event | Findings | Number |
 |---|---|---|
 | Monitor starts | `NewBridge`, `RootLearned` | 2 |
-| Root fails, the switch next to the monitor becomes root | `RootChanged`, `TopologyChange` | 2 |
-| Root fails, another switch becomes root | `RootChanged` twice (the near switch claims the root for a moment), `TopologyChange` | 3 |
-| Old root comes back, or a planned root change to a better root | `RootChanged`, `TopologyChange` | 2 |
-| The near switch reboots | `BpduSilence` if it takes 30 s or more, `RootChanged` twice, `TopologyChange` | 3 to 4 |
+| Root fails, the switch next to the monitor becomes root | `RootChanged`, `TopologyChange` (*) | 2 |
+| Root fails, another switch becomes root | `RootChanged` twice (the near switch claims the root for a moment), `TopologyChange` (*) | 3 |
+| Old root comes back, or a planned root change to a better root | `RootChanged`, `TopologyChange` (*) | 2 |
+| The near switch reboots | `BpduSilence` if it takes 30 s or more, `RootChanged` twice, `TopologyChange` (*) | 3 to 4 |
+| A new switch with a better priority is plugged into the monitored segment itself | `NewBridge`, `RootChanged`, `TopologyChange`; `ConflictingRoot` if the old switch still sends one BPDU with the old root | 3 to 4 |
 
+- (*) **One less on an edge port.** RSTP and MSTP switches do not announce topology changes on a port that they treat
+  as an edge port (PortFast and similar). There you see root changes, but no `TopologyChange` finding of any kind.
+- In a network with loops, old root information can circulate for a moment. Each switch back and forth is one more
+  `RootChanged`. This was not counted.
 - **Multiply by the number of trees.** Every PVST+ VLAN is a tree. VLAN 1 counts twice, because such switches send it
   both ways (`Common` and `Vlan(1)`).
 - With `expected_roots`, add 1 `RootNotInBaseline` (high) whenever the near switch claims the root for a moment and is
@@ -121,6 +126,11 @@ hour and table) and `stats().untracked` counts each such BPDU. Its content is st
 without holding back repeats. Entries in use are never replaced. An entry that was silent for 24 hours can be reused.
 Somebody who fills the table is therefore noticed, but new real bridges are not tracked until then.
 
+**The number of findings has no upper limit over time.** Repeats are held back only while a sender's BPDUs stay the
+same. Somebody who changes the root or the timers with every BPDU, uses a new bridge address each time, or alternates
+between two kinds of damage gets new findings each time, up to 12 per frame. Nothing is hidden by this, but limit the
+rate where you store or send the findings.
+
 If the `Findings` buffer is full, `dropped()` counts the loss. Lasting conditions are reported with the next BPDU
 instead. One-time events (`NewBridge`, `RootChanged`, `TopologyChange`) are lost, so use `MAX_FINDINGS_PER_FRAME` (12)
 and empty the buffer after every call. `poll` adds up to `T` findings.
@@ -132,9 +142,11 @@ and empty the buffer after every call. `poll` adds up to `T` findings.
 - The loopback check (a bridge ignores its own BPDUs) is not possible here, because the monitor has no bridge identity.
 - Ageing is simplified: root information lives for three hello times, limited to 3 to 30 s, for all variants. Classic
   STP waits for max age. So with STP, `Expired` can come earlier than on the switch.
-- RSTP adds 1 s to the message age, rounds, and then compares with max age (rule from memory). Values in the last half
-  second below max age are therefore not flagged here, although an RSTP bridge drops them.
-- Remaining hops of 0 are not evaluated. Changes of an MST region or inside an MST instance are not reported, only
+- RSTP adds 1 s to the message age, rounds to whole seconds, and drops the information if the result exceeds max age.
+  Values in the last half second below max age are therefore not flagged here, although an RSTP bridge drops them.
+- Inside an MST region a bridge looks at the remaining hops instead of the message age, and drops information that
+  arrives with 0 or 1 hop. The monitor does not know the region: it uses the message age for all BPDUs and does not
+  evaluate the hops. Changes of an MST region or inside an MST instance are not reported, only
   their topology change flags.
 - An RST BPDU sent by an MST bridge names the regional root as its sender. That is how it is transmitted.
 - A standard BPDU with a VLAN tag still counts for `Common`, with the deviation `VlanTag`. A switch may drop it or
@@ -143,15 +155,22 @@ and empty the buffer after every call. `poll` adds up to `T` findings.
 ## Limitations
 
 - **BPDUs are not authenticated.** Somebody who copies the identifier, cost and timers of your switch is not noticed.
+- Topology changes are not announced on edge ports (see the table above). To watch them, use a port that the switch does
+  not treat as an edge port, or a mirror of an uplink.
+- `tc_gap_ms` (5 s) must be longer than the hello time. With a hello time above 5 s, one topology change is counted
+  several times and can look like a burst.
+- `BpduSilence` and `last_bpdu_ms` count every BPDU of the tree. If your switch falls silent while another device still
+  sends BPDUs, there is no `BpduSilence`.
 - The monitor sees one segment. A root change elsewhere appears only if it reaches this segment.
 - PVST+: the position of the VLAN number is derived from vendor documents and not confirmed with a capture. For PVST+
   topology change notifications no description was found; the VLAN tag is used, else the tree is `VlanUnknown`.
 - The Extreme/Brocade variant of PVST+ to 03:04:08:00:07:00 is reported as `Malformed`, not decoded.
 - EtherType frames to the BPDU addresses are ignored and only counted. LLDP may use such an address.
 - Hello times from 1 to 10 s are accepted, although 802.1D-2004 fixes 2 s.
-- **Hardware:** the ESP32-S3 has no built-in Ethernet MAC (from general knowledge, not checked in the data sheet), so
-  you need an external controller. It must pass the multicast addresses above to your code; many filter them by default.
-  A Wi-Fi station normally does not see BPDUs. A switch with BPDU filter on the port sends none.
+- **Hardware:** the ESP32-S3 has no built-in Ethernet MAC (the page of the `espp/ethernet` component lists only ESP32
+  and ESP32-P4 with one; data sheet not checked), so you need an external controller. It must pass the multicast
+  addresses above to your code; many filter them by default. A Wi-Fi station normally does not see BPDUs. A switch
+  with BPDU filter on the port sends none.
 - Findings contain MAC addresses. Redact them before you export them. `Debug` hides the MST configuration name.
 
 ## Resource use (estimates, not measurements)

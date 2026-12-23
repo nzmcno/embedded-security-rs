@@ -25,8 +25,8 @@ test device at their own access point. No small, allocation-free Rust crate was 
 - No reassembly of fragmented TLS messages. No certificate evaluation (`embedded-sec-certificate-summary`) and no cipher
   suite evaluation (`embedded-sec-tls-policy`).
 - No RADIUS, no Ethernet or 802.11 header parsing. The input starts at the EAPOL or EAP header.
-- No evaluation of EAPOL-Key, MKA, announcements, or EAP re-authentication (RFC 6696). They are counted or reported as
-  not evaluated.
+- No evaluation of EAPOL-Key, MKA, announcements, or EAP re-authentication (RFC 6696). EAPOL-Key frames are counted and
+  re-authentication is reported as not evaluated. MKA, announcements and ASF alerts are skipped without a finding.
 
 ## Evidence of gap
 
@@ -66,7 +66,7 @@ All read on 2026-12-23.
 | hostapd/wpa_supplicant (BSD), commit `6ab70d2c` | How real peers and servers read the packets; packet types of EAPOL; SIM identity prefixes; `wpa_supplicant.conf` |
 | ESP-IDF, commit `910013c2` | `esp_eap_client.c`, `eap.c`, `tls_mbedtls.c`: identity and CA certificate settings |
 | CVE-2003-1096; CVE-2019-9495, -9497, -9498, -9499; CVE-2023-52160 | LEAP; EAP-pwd implementations; PEAP without certificate check |
-| Microsoft Security Advisory 2743314 | MS-CHAPv2 outside a tunnel. Known from search results, page not read |
+| [Microsoft Security Advisory 2743314](https://learn.microsoft.com/en-us/security-updates/securityadvisories/2012/2743314) | MS-CHAPv2 outside a tunnel. It names PPTP only; the step to EAP is a conclusion of this package |
 
 IEEE 802.1X itself is not freely available and **was not read**. The EAPOL header, versions and packet types 0 to 5 come
 from hostapd; types 6 to 8 come from the comments of `packet-dissector-eap`, which cite IEEE 802.1X-2020, 11.3.2. PEAP has
@@ -106,7 +106,7 @@ caller separates clients. Output: metadata and findings. Everything returned is 
 | OTP (5) | Weak | no server authentication, no keys | RFC 3748 5.5 |
 | GTC (6) | Weak | credential readable outside a tunnel | RFC 3748 5.6 |
 | LEAP (17) | Weak | password open to offline guessing | CVE-2003-1096 |
-| EAP-MSCHAPv2 (26, 29) | Weak | without a tunnel, password open to offline guessing | Microsoft advisory 2743314 |
+| EAP-MSCHAPv2 (26, 29) | Weak | without a tunnel, a recorded login can reveal the credentials | Microsoft advisory 2743314 (about PPTP) |
 | EAP-SIM (18) | Legacy | key strength can fall to the level of GSM | RFC 4186 13 |
 | EAP-FAST (43) | Legacy | tunnel may be set up without server authentication; TEAP is the successor on the standards track | RFC 4851 3.2, RFC 9930 |
 | TTLS (21), PEAP (25), TEAP (55) | Conditional | as good as the certificate check of the client and the inner method, both not visible | RFC 5281 14.1; CVE-2023-52160; RFC 9930 3.11.3 |
@@ -129,6 +129,7 @@ An expanded type with vendor 0 and a type below 256 is the same method as the on
   `supported_versions`. If the extension or the end of the extension list is not in the first fragment or in the first
   record, the version is unknown.
 - ClientHello with the extension: all listed versions; GREASE values are ignored, other unknown values are flagged.
+  A list of nothing but GREASE leaves the version unknown.
   Without it: the legacy field is the highest version, at most TLS 1.2.
 - ServerHello with the extension: only `0x0304` is accepted. Without it: the legacy field, which must be below 1.3. A
   legacy field `0x0303` with a TLS 1.3 extension is therefore TLS 1.3.
@@ -181,7 +182,7 @@ nothing was copied. No Wireshark or FreeRADIUS source was opened.
 
 - Hostile frames: bounds checks, fixed storage, no recursion.
 - Theft of authentication material from the results: they do not contain any while the framing is intact. If the caller
-  passes misaligned data, payload bytes can be read as type or version numbers; see `SECURITY.md`.
+  passes misaligned data, several payload bytes can be read as type or version numbers; see `SECURITY.md`.
 - Anyone within reach can forge EAP packets, which are not authenticated. Findings describe the supplied bytes.
 - Not visible: whether the client checks the server certificate, and the inner method.
 
@@ -193,7 +194,7 @@ All fixtures are written by hand with invented names (`example.org`, IMSI `00101
 
 Offered, refused, selected; the same with expanded types; downgrade by Nak; retransmission; every identity class;
 `supported_versions` in both directions; missing in the fragment; start flag; Success after nothing, after a Nak, after
-a method; truncation at every byte; no payload bytes in `Debug` output; capacity limits.
+a method, after a gap; late copies of Responses; two sessions; truncation at every byte; no payload bytes in `Debug` output; capacity limits.
 
 ## Validation status
 

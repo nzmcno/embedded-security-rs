@@ -86,6 +86,29 @@ fn values_under_other_keys() {
 }
 
 #[test]
+fn keys_without_their_name() {
+    let lines = [
+        format!("{PRIVATE_KEY}\n"),
+        format!("{}\n", PRIVATE_KEY.trim_end_matches('=')),
+        format!("PrivateKey {PRIVATE_KEY}\n"),
+        format!("PrivateKey: {PRIVATE_KEY}\n"),
+        format!("[{PRIVATE_KEY}]\n"),
+        format!("{PRIVATE_KEY} = PrivateKey\n"),
+    ];
+    let text = configuration();
+    // Before the first section, in the interface and in the peer.
+    let texts = lines.iter().flat_map(|line| {
+        [
+            format!("{line}{text}"),
+            text.replacen("Address", &format!("{line}Address"), 1),
+            format!("{text}{line}"),
+        ]
+        .map(String::into_bytes)
+    });
+    assert_nothing_leaks(texts);
+}
+
+#[test]
 fn settings_hide_what_identifies_the_network() {
     let allowed_ips = [Prefix::new([172, 16, 99, 0].into(), 24).unwrap()];
     let public_key = PublicKey::from_base64(peer_key(1).as_bytes());

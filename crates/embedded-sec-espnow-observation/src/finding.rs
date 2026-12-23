@@ -50,6 +50,8 @@ pub enum FindingKind {
     },
     /// The link was seen protected and now has an unprotected frame. Either
     /// the configuration changed, or somebody else uses the sender's address.
+    /// The unprotected frame is certain; that the earlier frames were ESP-NOW
+    /// is only as certain as `earlier` says.
     ProtectionDropped {
         /// How well the earlier protected frames matched ESP-NOW.
         earlier: ProtectedGuess,
@@ -71,7 +73,8 @@ pub enum FindingKind {
     },
     /// A listed device sends to a device that is not in the baseline.
     UnknownReceiver,
-    /// The baseline lists both devices, but not this link.
+    /// The baseline has a list of links without this one. Both devices are
+    /// listed, or a listed device sends to a group address.
     UnexpectedLink,
     /// Hint: the random value (readable frame) or the packet number (protected
     /// frame) was used before, and this is not an ordinary retry. Possible
@@ -249,9 +252,10 @@ impl fmt::Display for FindingKind {
                 f,
                 "group frame, public by design, {body_len} body octets"
             ),
-            Self::ProtectionDropped { .. } => {
-                f.write_str("link was seen protected and is now unprotected")
-            }
+            Self::ProtectionDropped { earlier } => f.write_str(match earlier {
+                ProtectedGuess::Likely => "link was seen protected and is now unprotected",
+                _ => "link was seen protected (weaker match) and is now unprotected",
+            }),
             Self::ProtectionMissing { .. } => {
                 f.write_str("baseline requires protection, frame is unprotected")
             }
@@ -270,9 +274,7 @@ impl fmt::Display for FindingKind {
                 Ok(())
             }
             Self::UnknownReceiver => f.write_str("receiver is not in the baseline"),
-            Self::UnexpectedLink => {
-                f.write_str("both devices are in the baseline, this link is not")
-            }
+            Self::UnexpectedLink => f.write_str("sender is in the baseline, this link is not"),
             Self::RepeatedFrame {
                 protected, age_ms, ..
             } => {
@@ -393,13 +395,18 @@ impl<const M: usize> Findings<M> {
         }
     }
 
-    pub(crate) fn push(&mut self, finding: Finding) {
+    /// Stores a finding. `false` if there was no room; it is counted then.
+    pub(crate) fn push(&mut self, finding: Finding) -> bool {
         match self.items.get_mut(self.len) {
             Some(slot) => {
                 *slot = Some(finding);
                 self.len += 1;
+                true
             }
-            None => self.dropped = self.dropped.saturating_add(1),
+            None => {
+                self.dropped = self.dropped.saturating_add(1);
+                false
+            }
         }
     }
 
@@ -467,6 +474,10 @@ mod tests {
         );
         let hint = format!("{}", finding(FindingKind::SequenceMismatch { steps: 3 }));
         assert!(hint.starts_with("ENO-010 [low, hint] t=120 ms"));
+        // The text says how well the earlier frames matched.
+        let dropped = |earlier| format!("{}", finding(FindingKind::ProtectionDropped { earlier }));
+        assert!(!dropped(ProtectedGuess::Likely).contains("weaker match"));
+        assert!(dropped(ProtectedGuess::Possible).contains("weaker match"));
         let debug = format!("{:?}", finding(FindingKind::UnknownReceiver));
         assert!(!debug.contains("cd"), "{debug}");
         assert!(!debug.contains("205"), "{debug}"); // 0xcd in decimal
@@ -492,8 +503,8 @@ mod tests {
     #[test]
     fn buffer_counts_what_does_not_fit() {
         let mut out: Findings<1> = Findings::new();
-        out.push(finding(FindingKind::UnknownReceiver));
-        out.push(finding(FindingKind::UnexpectedLink));
+        assert!(out.push(finding(FindingKind::UnknownReceiver)));
+        assert!(!out.push(finding(FindingKind::UnexpectedLink)));
         assert_eq!(out.len(), 1);
         assert_eq!(out.dropped(), 1);
         assert_eq!(out.iter().next().map(Finding::code), Some("ENO-006"));
@@ -502,7 +513,7 @@ mod tests {
         assert_eq!(out.dropped(), 0);
 
         let mut none: Findings<0> = Findings::default();
-        none.push(finding(FindingKind::UnexpectedLink));
+        assert!(!none.push(finding(FindingKind::UnexpectedLink)));
         assert!(none.is_empty());
         assert_eq!(none.dropped(), 1);
     }

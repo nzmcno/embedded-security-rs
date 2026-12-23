@@ -119,6 +119,9 @@ impl fmt::Display for Location {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FindingKind {
+    /// A text for `wg` has peers but no `[Interface]` section, as is usual for
+    /// `wg addconf`. Nothing is known about the private key and the port.
+    InterfaceMissing,
     /// There is no private key.
     PrivateKeyMissing,
     /// The private key is all zero, which removes it.
@@ -253,6 +256,7 @@ impl FindingKind {
     #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
+            Self::InterfaceMissing => "WGA-INTERFACE-MISSING",
             Self::PrivateKeyMissing => "WGA-PRIVATE-KEY-MISSING",
             Self::PrivateKeyZero => "WGA-PRIVATE-KEY-ZERO",
             Self::PrivateKeyExample => "WGA-PRIVATE-KEY-EXAMPLE",
@@ -315,6 +319,7 @@ impl FindingKind {
 impl fmt::Display for FindingKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
+            Self::InterfaceMissing => "no [Interface] section, private key and port not checked",
             Self::PrivateKeyMissing => "private key is missing",
             Self::PrivateKeyZero => "private key is all zero",
             Self::PrivateKeyExample => "private key is a published example",

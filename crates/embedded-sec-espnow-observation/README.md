@@ -81,8 +81,8 @@ observed by others, or assumed.
 
 **No finding does not mean that a link is safe:**
 
-- `LinkState::Protected` says that a key is used, not that it is a good one. Espressif documents a default primary key
-  that is used if the application sets none.
+- `LinkState::Protected` says that the frames look protected. Whether they are genuine and whether the key is a good one
+  cannot be seen. Espressif documents a default primary key that is used if the application sets none.
 - A link that sent nothing while you listened is not in the table.
 - If the application encrypts the body itself, as Espressif's `esp-now` component can, the frame still counts as
   unprotected. The crate cannot see that. Mark such links as `UnprotectedAccepted`.
@@ -93,15 +93,15 @@ observed by others, or assumed.
 |---|---|---|---|
 | ENO-001 | unprotected unicast frame | medium | body encrypted by the application |
 | ENO-002 | unprotected group frame | low | by design: ESP-NOW cannot protect group frames |
-| ENO-003 | link was seen protected, now unprotected | high | configuration changed on purpose |
+| ENO-003 | link was seen protected, now unprotected | high | configuration changed on purpose; pairing without a key after a reset; the earlier frames were not ESP-NOW, see `earlier` |
 | ENO-004 | baseline requires protection, frame has none | high | wrong entry in the baseline |
 | ENO-005 | sender not in the baseline | high to a listed receiver, medium to a group, low otherwise | new device, neighbour |
 | ENO-006 | listed sender, receiver not in the baseline | medium | new device |
-| ENO-007 | both devices listed, this link is not | medium | incomplete list |
-| ENO-008 (hint) | random value or packet number used before, not an ordinary retry | medium | capture tool delivers frames twice |
-| ENO-009 (hint) | packet number of a protected link went back | medium | restart |
+| ENO-007 | listed sender, listed receiver or group address, but the link is not listed | medium | incomplete list |
+| ENO-008 (hint) | random value or packet number used before, not an ordinary retry | medium | capture tool delivers frames twice; device with a key restarts or wakes from deep sleep, see below |
+| ENO-009 (hint) | packet number of a protected link went back | medium | restart, deep sleep |
 | ENO-010 (hint) | sequence numbers went back 3 times in 10 s | low | device restarts again and again |
-| ENO-011 (hint) | signal level jumped by 20 dB or more 3 times in 10 s | low | movement, two antennas |
+| ENO-011 (hint) | signal level jumped by 20 dB or more 3 times in 10 s | low | movement, two antennas, a sender or your receiver changes channels |
 | ENO-012 (hint) | more than 200 frames per second on a link | low | receiver switched off, see below |
 | ENO-013 (hint) | more than 400 ESP-NOW frames per second in total | low | many devices |
 | ENO-014 | deviates from the documented format | medium | FCS not removed |
@@ -115,6 +115,10 @@ check off.
   that slept starts again with low sequence numbers.
 - A sender repeats a frame that nobody acknowledges up to about 32 times. With the receiver switched off, 7 messages
   per second are about 224 frames and give ENO-012.
+- In the published capture of a protected link, sequence number 2 has packet number 2 shortly after the start. So the
+  packet number probably starts again with the device, and a sensor with a key that sleeps deeply can give ENO-008 or
+  ENO-009 after a wake-up. A replay looks the same here. The finding is still worth a look: CCMP must not use a packet
+  number twice with one key.
 - Every kind of finding is given once per link in 60 s. The period starts with the first finding of the link.
 
 ## Baseline
@@ -125,6 +129,7 @@ check off.
   list broadcast (`MacAddr::BROADCAST`) as receiver if a device uses it.
 - Use `Required` for links that you configured with a key. That check needs no memory and works from the first frame.
 - If a link is listed twice, the strictest entry counts.
+- A group address as sender is never a listed device and gives ENO-005.
 - Without a baseline every status is `NotChecked`. The crate then never calls a device known.
 - A device has different addresses for its station and its access point interface.
 
@@ -140,7 +145,7 @@ check off.
 - `LinkTracker<L, H>`: `(184 + 32 * H) * L + 144` octets. `LinkTracker<16, 4>`: 5,136 octets.
 - `Findings<M>`: `48 * M + 16` octets. `Findings<16>`: 784 octets.
 - One frame gives at most 9 findings. Use `M` of 9 or more and clear the buffer after every frame. A finding that does
-  not fit is counted in `Findings::dropped`, but still counts as given for the rest of the period.
+  not fit is counted in `Findings::dropped` and is not held back in later frames. A one-time event is lost.
 - Work per frame: at most 32 elements and a few walks over the table and the lists of the baseline.
 
 Make `L` larger than the number of links in your baseline. If the table is full, the link seen least recently is
@@ -151,6 +156,8 @@ replaced; baseline links are only replaced by other baseline links. If a frame's
 
 - Every address in an unprotected frame can be forged. A sender that copies a listed address gives no ENO-005; ENO-003
   or ENO-004 finds it if the link is normally protected.
+- ENO-003 needs memory. Without a baseline, somebody can fill the table until a protected link is replaced; its next
+  unprotected frame then gives ENO-001 only. `Required` in the baseline does not have this gap.
 - Repeats are found among the last `H` transmissions of a link. A replay of an older readable frame is not found. A
   replay that also copies retry bit and sequence number within 1 s looks like an ordinary retry.
 - Somebody who knows the thresholds can stay below them. The rate windows are fixed, so a burst across a boundary can

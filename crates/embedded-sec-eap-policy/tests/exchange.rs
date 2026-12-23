@@ -145,12 +145,12 @@ fn gap_before_a_success() {
         typed(REQUEST, 254, IDENTITY, b""),
         typed(RESPONSE, 254, IDENTITY, b"@example.org"),
     ]);
-    // 254 + 2 wraps to 0, 254 + 3 to 1.
-    let (mut near, mut far) = (exchange, exchange);
-    near.observe_eap(&eap(SUCCESS, 0, b"")).unwrap();
-    assert!(near.success_without_method() && !near.success_unexplained());
-    far.observe_eap(&eap(SUCCESS, 1, b"")).unwrap();
-    assert!(!far.success_without_method() && far.success_unexplained());
+    let (mut same, mut next) = (exchange, exchange);
+    same.observe_eap(&eap(SUCCESS, 254, b"")).unwrap();
+    assert!(same.success_without_method() && !same.success_unexplained());
+    // One round may be missing, for example an MD5-Challenge.
+    next.observe_eap(&eap(SUCCESS, 255, b"")).unwrap();
+    assert!(!next.success_without_method() && next.success_unexplained());
 
     // A capture that cuts long packets: the EAP-TLS packet cannot be read.
     let cut = [1, 255, 0, 50, TLS, 0x20];
@@ -164,11 +164,120 @@ fn success_before_the_server_hello() {
     let exchange = observe(&[
         typed(REQUEST, 1, PEAP, &[0x20]),
         typed(RESPONSE, 1, PEAP, &framed(0, &client_hello(0x0303, &[]))),
-        eap(SUCCESS, 2, b""),
+        eap(SUCCESS, 1, b""),
     ]);
     assert!(exchange.success_before_handshake());
     assert!(exchange.tls_version_unknown(Side::Server));
     assert!(!exchange.tls_version_unknown(Side::Client));
+}
+
+/// Without the server hello in the input, only its version is unknown.
+#[test]
+fn lost_server_hello_is_not_an_early_success() {
+    let session = tls_session(
+        PEAP,
+        b"",
+        &client_hello(0x0303, &[0x0304]),
+        &server_hello(0x0304),
+    );
+    let expected = [
+        "EAP-TLS-UNKNOWN",
+        "EAP-SERVER-CHECK-UNSEEN",
+        "EAP-INNER-METHOD-UNSEEN",
+    ];
+    // Request 3 with its Response is missing: Success 3 follows Request 2.
+    let lost = [&session[..4], &session[6..]].concat();
+    assert_eq!(codes(&observe(&lost)), expected);
+
+    // Request 3 is missing, Request 4 is there.
+    let later = [
+        &session[..4],
+        &[
+            typed(REQUEST, 4, PEAP, &framed(0, &[23, 3, 3, 0, 1, 0x77])),
+            typed(RESPONSE, 4, PEAP, &[0]),
+            eap(SUCCESS, 4, b""),
+        ],
+    ]
+    .concat();
+    assert_eq!(codes(&observe(&later)), expected);
+
+    // The input starts within the tunnel. Neither version is known.
+    let middle = observe(&later[4..]);
+    assert!(!middle.success_before_handshake());
+    assert!(middle.tls_version_unknown(Side::Client));
+    assert!(middle.tls_version_unknown(Side::Server));
+    assert!(middle.succeeded().contains(Method::PEAP));
+}
+
+/// The Response shows that a method was used, although its Request is missing.
+#[test]
+fn success_after_a_response_without_its_request() {
+    let exchange = observe(&[
+        typed(REQUEST, 1, IDENTITY, b""),
+        typed(RESPONSE, 1, IDENTITY, b""),
+        typed(RESPONSE, 2, MD5, &[1, 0xBB]),
+        eap(SUCCESS, 1, b""),
+    ]);
+    assert!(exchange.has_anomaly(Anomaly::ResponseMismatch));
+    assert!(!exchange.success_without_method() && exchange.success_unexplained());
+}
+
+#[test]
+fn late_copies_of_responses_change_nothing() {
+    let session = tls_session(
+        TLS,
+        b"",
+        &client_hello(0x0303, &[0x0304]),
+        &server_hello(0x0304),
+    );
+    let mut with_copies = session.clone();
+    // Behind the Success: Response 3 and a second Success.
+    with_copies.extend([session[5].clone(), session[6].clone()]);
+    // Behind Request 3: Response 2.
+    with_copies.insert(5, session[3].clone());
+    let exchange = observe(&with_copies);
+    assert_eq!(exchange.anomalies().count(), 0);
+    assert_eq!((exchange.repeats(), exchange.successes()), (3, 1));
+    assert!(!exchange.tls_version_unknown(Side::Client));
+    assert!(!exchange.tls_version_unknown(Side::Server));
+    assert_eq!(codes(&exchange), codes(&observe(&session)));
+}
+
+#[test]
+fn two_sessions_one_after_the_other() {
+    let first = tls_session(
+        TLS,
+        b"",
+        &client_hello(0x0303, &[0x0304]),
+        &server_hello(0x0304),
+    );
+    let second = tls_session(
+        TLS,
+        b"",
+        &client_hello(0x0303, &[0x0303]),
+        &server_hello(0x0301),
+    );
+    let versions = [TlsVersion::Tls10, TlsVersion::Tls13];
+    let exchange = observe(&[first.as_slice(), &second].concat());
+    assert_eq!((exchange.successes(), exchange.repeats()), (2, 0));
+    assert_eq!(exchange.anomalies().count(), 0);
+    assert!(exchange.tls_versions(Side::Server).iter().eq(versions));
+
+    // Only the start packet separates the two handshakes.
+    let restarted = observe(&[&first[..6], &second[2..]].concat());
+    assert!(restarted.tls_versions(Side::Server).iter().eq(versions));
+    assert!(!restarted.tls_version_unknown(Side::Server));
+}
+
+/// The first session was cut off; the second begins with the same identifier.
+#[test]
+fn identity_request_with_the_last_identifier() {
+    let exchange = observe(&[
+        typed(REQUEST, 2, TLS, &[0x20]),
+        typed(REQUEST, 2, IDENTITY, b""),
+        typed(RESPONSE, 2, IDENTITY, b""),
+    ]);
+    assert_eq!(exchange.anomalies().count(), 0);
 }
 
 #[test]

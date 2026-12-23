@@ -33,11 +33,38 @@ proptest 1.12.0 asks for Rust 1.88, so run the tests with a newer toolchain than
   matching, output buffer, waiting periods, slot choice.
 - `tests/framing.rs`: each encapsulation and wrong variants of it, tags, truncation, 64 MSTI records, PVST+ VLAN sources.
 - `tests/monitor.rs`: findings with counterexamples, all counts of the event table in the README,
-  suppression and its end, full tables, dropped findings, silence, clock going backwards.
+  suppression and its end, full tables, dropped findings, silence, clock going backwards, the maximum of 12 findings.
 - `tests/properties.rs`: no panic, table bounds, unique keys, at most 12 findings per frame.
 - `fuzz/fuzz_targets/observe_stp.rs`.
 
 The event counts are tested with invented BPDU sequences, not with recordings of real switches.
+
+## Static review (independent)
+
+Reviewer: reviewer-50. Date: 2026-12-23. By reading and hand calculation only; nothing was compiled or run.
+
+Checked: every source, test, example and fuzz file for types, borrows, imports and MSRV 1.81; all expected values of
+the tests; the BPDU layout and acceptance rules against clause 14, and root selection, ageing and topology change
+against clause 13 of the public 2009 draft P802.1aq/D1.5++; message age handling against the UNH-IOL RSTP suite; the
+maximum of 12 findings per frame; the event table; the size estimates; that the licence files equal the root files.
+
+Fixed:
+
+- After a clock step backwards, root information stayed fresh and `BpduSilence` stayed away until the clock had caught
+  up (`src/monitor.rs`, `track_root` and `poll`). Both waits now start again.
+- README: the event table counted `TopologyChange` on edge ports, where switches announce none. Added: one more event,
+  no upper limit for findings over time, hello time against `tc_gap_ms`, what hides `BpduSilence`, message age and hops
+  in MST regions.
+- `docs/design.md`: rules marked "from memory" now have a source.
+- Three tests added. The property test and the fuzz target now also cover `OlderProtocol`.
+
+Open:
+
+- PVST+: VLAN record offset and topology change notifications are not confirmed by a public layout or a capture.
+- `InconsistentVector` is held back for the repeat interval even if the kind of contradiction changes while root, timers
+  and type stay the same. The same holds for the deviations of topology change notifications.
+- Port number 0, which the draft does not allow, gives no finding.
+- Event counts rest on assumed BPDU sequences.
 
 ## Hardware validation plan
 

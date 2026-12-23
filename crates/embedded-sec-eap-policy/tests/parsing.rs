@@ -257,6 +257,10 @@ fn pwd_identity() {
     let info = parse_eap(&typed(RESPONSE, 1, PWD, &[1, 0, 19])).unwrap();
     assert_eq!(info.defect, Some(Error::MalformedPwdIdentity));
 
+    // The flags octet alone acknowledges a fragment.
+    let info = parse_eap(&typed(RESPONSE, 1, PWD, &[1])).unwrap();
+    assert!(method(&info).identities.is_empty() && info.defect.is_none());
+
     // More fragments follow: the name may be cut.
     data[0] = 0x41;
     let info = parse_eap(&typed(RESPONSE, 1, PWD, &data)).unwrap();

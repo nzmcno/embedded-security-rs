@@ -135,7 +135,8 @@ pub(crate) enum Cost {
     /// High enough, or without importance because the scheme is weak anyway.
     NoObjection,
     TooLow(Severity),
-    /// No published minimum for this scheme.
+    /// The parameters are not decoded. OWASP names a minimum for scrypt, none
+    /// for the yescrypt family.
     NotEvaluated,
 }
 
@@ -144,7 +145,7 @@ pub(crate) enum Cost {
 pub(crate) enum Support {
     /// musl 1.2.6 and libxcrypt 4.5.2.
     Common,
-    /// libxcrypt 4.5.2 only.
+    /// Not musl 1.2.6. The manual of libxcrypt 4.5.2 lists the scheme.
     NotMusl,
     /// Neither of them.
     Unknown,
@@ -209,11 +210,16 @@ const DEFAULT_ROUNDS: u32 = 5000;
 /// of magnitude" according to `login.defs(5)`.
 const MIN_ROUNDS: u32 = 100_000;
 
-/// musl 1.2.6, `ROUNDS_MAX` in src/crypt/crypt_sha256.c and crypt_sha512.c.
-const MUSL_MAX_ROUNDS: u32 = 9_999_999;
+/// musl 1.2.6, `ROUNDS_MIN` and `ROUNDS_MAX` in src/crypt/crypt_sha256.c and
+/// crypt_sha512.c.
+const MUSL_ROUNDS: RangeInclusive<u32> = 1000..=9_999_999;
 
 /// OWASP Password Storage Cheat Sheet, bcrypt.
 const MIN_BCRYPT_COST: u32 = 10;
+
+/// musl 1.2.6, `BF_crypt` in src/crypt/crypt_blowfish.c: the first digit has to
+/// be 0 or 1.
+const MUSL_MAX_BCRYPT_COST: u32 = 19;
 
 /// Reduces a password field to its state.
 pub(crate) fn classify(field: &[u8], file: AccountFile) -> PasswordState {
@@ -225,12 +231,29 @@ pub(crate) fn classify(field: &[u8], file: AccountFile) -> PasswordState {
         // passwd(5): the entry is on an NIS+ server.
         (_, b"*NP*") => PasswordState::Unrecognised,
         (_, b"*LK*") => PasswordState::Closed,
+        // Before the locked fields, because the salt may contain `!` and `*`.
+        _ if is_des(field) => {
+            PasswordState::Hash(HashInfo::fixed(HashScheme::Des, Cost::NoObjection))
+        }
         (_, [b'!' | b'*', ..]) => classify_locked(field),
         _ => parse_hash(field).map_or(PasswordState::Unrecognised, PasswordState::Hash),
     }
 }
 
-/// A hash never contains `!` or `*`.
+/// Whether the field can be a traditional DES hash: 2 characters of salt and 11
+/// of hash.
+///
+/// The manual allows only `[./0-9A-Za-z]` in the salt. musl 1.2.6 takes any two
+/// characters (`ascii_is_unsafe` in src/crypt/crypt_des.c) and copies them to its
+/// result, so there a field that starts with `!`, `*` or `$` can be a valid hash.
+/// With `_` in front, musl computes the longer BSDi form.
+fn is_des(field: &[u8]) -> bool {
+    field.len() == 13
+        && field.first() != Some(&b'_')
+        && field.get(2..).is_some_and(is_crypt_text)
+}
+
+/// Except for DES in musl, see [`is_des`], a hash never contains `!` or `*`.
 fn classify_locked(field: &[u8]) -> PasswordState {
     let mut rest = field;
     while let [b'!' | b'*', tail @ ..] = rest {
@@ -245,7 +268,7 @@ fn classify_locked(field: &[u8]) -> PasswordState {
 
 fn parse_hash(field: &[u8]) -> Option<HashInfo> {
     let Some(rest) = field.strip_prefix(b"$") else {
-        return parse_des(field);
+        return parse_other_des(field);
     };
     let (id, body) = split_once(rest, b'$')?;
     match id {
@@ -289,13 +312,12 @@ fn parse_hash(field: &[u8]) -> Option<HashInfo> {
     }
 }
 
-/// Schemes without `$`.
-fn parse_des(field: &[u8]) -> Option<HashInfo> {
+/// Schemes without `$`, except traditional DES.
+fn parse_other_des(field: &[u8]) -> Option<HashInfo> {
     let scheme = if let Some(rest) = field.strip_prefix(b"_") {
         (rest.len() == 19 && is_crypt_text(rest)).then_some(HashScheme::BsdiDes)
     } else if is_crypt_text(field) {
         match field.len() {
-            13 => Some(HashScheme::Des),
             // 2 characters of salt and 11 for each block, at most 178.
             len @ 14..=178 if len % 11 == 2 => Some(HashScheme::BigCrypt),
             _ => None,
@@ -307,8 +329,10 @@ fn parse_des(field: &[u8]) -> Option<HashInfo> {
 }
 
 fn parse_sha_crypt(scheme: HashScheme, hash_len: usize, body: &[u8]) -> Option<HashInfo> {
-    // A malformed `rounds=` is part of the salt for glibc.
-    let (rounds, rest) = explicit_rounds(body).unwrap_or((DEFAULT_ROUNDS, body));
+    // According to a comment in the musl source, the reference implementation
+    // takes a malformed `rounds=` as part of the salt.
+    let explicit = explicit_rounds(body);
+    let (rounds, rest) = explicit.unwrap_or((DEFAULT_ROUNDS, body));
     let salt = parse_salted(rest, 16, hash_len..=hash_len)?;
     let cost = if rounds < DEFAULT_ROUNDS {
         Cost::TooLow(Severity::Medium)
@@ -318,7 +342,13 @@ fn parse_sha_crypt(scheme: HashScheme, hash_len: usize, body: &[u8]) -> Option<H
         Cost::NoObjection
     };
     let mut info = HashInfo::new(scheme, cost, salt);
-    if rounds > MUSL_MAX_ROUNDS {
+
+    // musl refuses a malformed number and one that is too large. One that is too
+    // small or starts with 0 is written differently in the result of `crypt()`,
+    // which then never equals the stored hash.
+    let malformed = explicit.is_none() && body.starts_with(b"rounds=");
+    let rewritten = explicit.is_some() && body.starts_with(b"rounds=0");
+    if malformed || rewritten || !MUSL_ROUNDS.contains(&rounds) {
         info.support = Support::NotMusl;
     }
     Some(info)
@@ -334,13 +364,18 @@ fn parse_bcrypt(scheme: HashScheme, body: &[u8]) -> Option<HashInfo> {
     if digits.len() != 2 || rest.len() != 53 || !is_crypt_text(rest) {
         return None;
     }
-    let cost = match parse_number(digits)? {
+    let log_rounds = parse_number(digits)?;
+    let cost = match log_rounds {
         4..=31 if scheme == HashScheme::BcryptBuggy => Cost::NoObjection,
         cost @ 4..=31 if cost < MIN_BCRYPT_COST => Cost::TooLow(Severity::Medium),
         4..=31 => Cost::NoObjection,
         _ => return None,
     };
-    Some(HashInfo::fixed(scheme, cost))
+    let mut info = HashInfo::fixed(scheme, cost);
+    if log_rounds > MUSL_MAX_BCRYPT_COST {
+        info.support = Support::NotMusl;
+    }
+    Some(info)
 }
 
 fn parse_scrypt(body: &[u8]) -> Option<HashInfo> {
@@ -589,10 +624,49 @@ mod tests {
 
     #[test]
     fn support() {
-        let field = |rounds: u32| format!("$5$rounds={rounds}${}${}", z(8), z(43));
+        let sha = |rounds: &str| format!("$5${rounds}{}${}", z(8), z(43));
         let support = |field: &str| hash(field).map(|info| info.support);
-        assert_eq!(support(&field(9_999_999)), Some(Support::Common));
-        assert_eq!(support(&field(10_000_000)), Some(Support::NotMusl));
+        for rounds in ["", "rounds=1000$", "rounds=9999999$"] {
+            assert_eq!(support(&sha(rounds)), Some(Support::Common), "{rounds}");
+        }
+        for rounds in [
+            "rounds=999$",
+            "rounds=10000000$",
+            "rounds=05000$",
+            // Malformed, so part of the salt.
+            "rounds=x",
+            "rounds=5",
+        ] {
+            assert_eq!(support(&sha(rounds)), Some(Support::NotMusl), "{rounds}");
+        }
+
+        let bcrypt = |cost: u32| format!("$2b${cost}${}", z(53));
+        assert_eq!(support(&bcrypt(19)), Some(Support::Common));
+        assert_eq!(support(&bcrypt(20)), Some(Support::NotMusl));
+    }
+
+    #[test]
+    fn musl_accepts_any_two_characters_as_des_salt() {
+        // The last one is one character of two bytes.
+        for salt in ["!z", "!!", "*z", "**", "$z", "$1", "z!", "z_", "- ", "\u{e9}"] {
+            let field = format!("{salt}{}", z(11));
+            assert_eq!(scheme(&field), Some(HashScheme::Des), "{salt}");
+        }
+        // One character too few or too many, or a wrong one in the hash.
+        for field in [
+            format!("!{}", z(11)),
+            format!("!{}", z(13)),
+            format!("!{}-", z(11)),
+        ] {
+            assert_eq!(
+                classify(field.as_bytes(), AccountFile::Shadow),
+                PasswordState::LockedWithRemainder
+            );
+        }
+        // The prefix selects another scheme, for which the length is wrong.
+        for field in [format!("_{}", z(12)), format!("$1${}", z(10))] {
+            assert_eq!(scheme(&field), None);
+        }
     }
 
     #[test]

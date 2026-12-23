@@ -43,6 +43,8 @@ fn lines_with(hash: &str) -> Vec<String> {
 fn nothing_from_the_files_is_printed() {
     for hash in [
         good_hash(),
+        // With `!` in front, a DES hash for musl.
+        z(12),
         z(13),
         format!("$1${}${}", z(8), z(22)),
         format!("$2b$09${}", z(53)),

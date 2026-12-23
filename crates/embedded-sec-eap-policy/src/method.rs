@@ -161,7 +161,6 @@ impl Method {
         const TUNNEL: &str =
             "depends on the certificate check of the client and on the inner method";
         const MUTUAL: &str = "mutual authentication with a 128-bit key";
-        const GUESSING: &str = "no tunnel, password open to offline guessing";
         match (self.vendor, self.kind) {
             (0, 4) => MethodRating::new(
                 Rating::Weak,
@@ -178,10 +177,16 @@ impl Method {
                 "no tunnel, credential is readable",
                 "RFC 3748 section 5.6",
             ),
-            (0, 17) => MethodRating::new(Rating::Weak, GUESSING, "CVE-2003-1096"),
+            (0, 17) => MethodRating::new(
+                Rating::Weak,
+                "no tunnel, password open to offline guessing",
+                "CVE-2003-1096",
+            ),
+            // The advisory is about MS-CHAPv2 in PPTP. That it holds for EAP
+            // without a tunnel as well is a conclusion of this crate.
             (0, 26 | 29) => MethodRating::new(
                 Rating::Weak,
-                GUESSING,
+                "no tunnel, a recorded login can reveal the credentials",
                 "Microsoft Security Advisory 2743314",
             ),
             (0, 18) => MethodRating::new(

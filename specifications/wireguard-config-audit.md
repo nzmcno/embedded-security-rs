@@ -108,7 +108,7 @@ of what `wg` and `wg-quick` do. Read, not copied or translated.
 | `ListenPort` 0 | random ([WG8], `wg set`) | accepted | random |
 | `PersistentKeepalive` | 1 to 65535, 0, `off` | [ANDROID], [APPLE] refuse `off` | as the manual |
 | `FwMark` | 32 bits, `0x`, 0, `off` | refused or ignored | as the manual |
-| Numbers with sign or leading zeros | **open** | [WIN] accepts | finding (malformed) |
+| Numbers with sign or leading zeros | **open** | [WIN] accepts them, except below zero | finding (malformed) |
 | `Table` | `off`, `auto`, otherwise "the routing table" | [WIN]: also `main` or a number | a number is accepted, a name gives a Low finding |
 | `MTU` | no range | [WIN]: 576 to 65535 | range of [WIN] |
 | `DNS` | addresses are servers, everything else is a search domain | the same | the same; something that looks like a mistyped address is a finding |
@@ -186,7 +186,8 @@ severities are this crate's own.
 
 | Code | Severity | Condition |
 |---|---|---|
-| `WGA-PRIVATE-KEY-MISSING` | High; Low with a `PreUp` or `PostUp` hook | no `PrivateKey`. [WGQ8] shows a hook that sets it |
+| `WGA-PRIVATE-KEY-MISSING` | High; Low with a `PreUp` or `PostUp` hook in a text for `wg-quick` | no `PrivateKey`. [WGQ8] shows a hook that sets it |
+| `WGA-INTERFACE-MISSING` | Low | text for `wg` with peers but no `[Interface]`, and no skipped line that may belong to it. Usual for `wg addconf`, which appends ([WG8]). Replaces `WGA-PRIVATE-KEY-MISSING` and `WGA-PORT-RANDOM` |
 | `WGA-PRIVATE-KEY-ZERO`, `-EXAMPLE` | High | see Keys |
 | `WGA-PUBLIC-KEY-MISSING`, `-ZERO`, `-EXAMPLE` | High | peer without a usable key of its own |
 | `WGA-PSK-ZERO`, `WGA-PSK-EXAMPLE` | Medium | adds no protection |
@@ -212,7 +213,7 @@ severities are this crate's own.
 | `WGA-MTU-IPV6` | Medium | MTU below 1280 with an IPv6 address or prefix |
 | `WGA-TABLE-UNCLEAR`, `WGA-SAVE-UNCLEAR` | Low | value the manual does not describe |
 | `WGA-SAVE-CONFIG` | Info | `SaveConfig = true` |
-| `WGA-HOOK` | Info, once per hook key | runs commands; first line and count |
+| `WGA-HOOK` | Info, once per hook key | runs commands; first line and count. Only for `wg-quick` |
 | `WGA-HOOK-HASH` | Low | `#` in a hook line |
 | `WGA-NO-PEERS` | Low | no `[Peer]` |
 | `WGA-PORT-RANDOM` | Medium | no fixed `ListenPort`, and a peer without endpoint must connect here |

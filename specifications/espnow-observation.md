@@ -30,7 +30,7 @@ protected, and when a device appears that is not on their list.
 
 The Wi-Fi library that builds and checks ESP-NOW frames is closed source. Every statement below is marked:
 
-- **D**: documented by Espressif.
+- **D**: documented by Espressif, or visible in its published source.
 - **O**: observed by others in published captures or tools.
 - **I**: IEEE 802.11 fact, taken from an open implementation or another package here. The standard's text was not read.
 - **A**: assumption of this package.
@@ -53,7 +53,10 @@ The Wi-Fi library that builds and checks ESP-NOW frames is closed source. Every 
 | A frame is repeated up to about 32 times if nobody acknowledges it, about 1 ms apart | O | `espnow-sniff` README; Hackaday log: about 20 ms in total |
 | Unicast frames are protected with CCMP if the peer has an LMK; group frames cannot be protected | D | ESP-NOW chapter |
 | CCMP: 8 octet header (PN0, PN1, 0, `0x20 \| key id << 6`, PN2..PN5) and 8 octet MIC | I | hostap `wlantest/ccmp.c` (BSD), read only |
+| ESP-IDF's software CCMP function has a flag for ESP-NOW frames. It reads the same packet number octets and removes 8 octets in front and 8 at the end | D | `ccmp_decrypt` in ESP-IDF v6.1.1 `wpa_supplicant/src/crypto/ccmp.c` (BSD) |
+| With that flag the function does not check the MIC itself. Whether the closed library does is not known | D | same |
 | Protected ESP-NOW frame: Protected bit set, Address 3 broadcast, CCMP header, **key ID 3**, 16 octets longer than the readable form | O | Nozomi paper, figure 12: one capture, one pair of devices |
+| Packet number 2 at sequence number 2, shortly after the start: the packet number probably starts again with the device | O | same figure, frame 8 |
 | Category 127 is not a "robust" category, so ordinary management frame protection does not encrypt it | I | hostap `robust_action_frame` |
 | Broadcast and unicast frames of one sender use separate sequence counters | O | Nozomi paper, figure 12 |
 | Sequence numbers start again after deep sleep | O | `espnow-sniff` README |
@@ -65,6 +68,7 @@ Links:
   (read as `docs/en/api-reference/network/esp_now.rst` at tag v6.1.1; the frame format section is the same in
   v6.2-beta1 and on master, checked 2026-12-23)
 - https://github.com/espressif/esp-idf/blob/v6.1.1/components/esp_wifi/include/esp_now.h (Apache-2.0)
+- https://github.com/espressif/esp-idf/blob/v6.1.1/components/wpa_supplicant/src/crypto/ccmp.c (BSD)
 - https://docs.espressif.com/projects/espressif-esp-faq/en/latest/application-solution/esp-now.html
 - https://github.com/espressif/esp-idf/issues/2833
 - https://hackaday.io/project/161896/log/154698-how-esp-now-really-works
@@ -142,7 +146,7 @@ Severity and thresholds are this package's own.
 | ENO-004 | the baseline requires protection, the frame has none | high | no |
 | ENO-005 | sender not in the baseline | high to a listed receiver, medium to a group, low otherwise | no |
 | ENO-006 | listed sender, receiver not in the baseline | medium | no |
-| ENO-007 | both devices listed, but not this link | medium | no |
+| ENO-007 | listed sender, listed receiver or group address, but the link is not listed | medium | no |
 | ENO-008 | random value or packet number seen before, and not a plain retry | medium | yes |
 | ENO-009 | CCMP packet number went back | medium | yes |
 | ENO-010 | sequence numbers jump back repeatedly | low | yes |
@@ -162,13 +166,15 @@ finding is given once per link in a period of 60 s that starts with the first fi
 The caller supplies a list of device addresses, a list of links (sender, receiver, protection required / not stated /
 unprotected accepted), or both. Without a baseline the result says `NotChecked`; it never says "known". If a link is
 listed twice, the strictest entry counts. Protection findings are given if there is no baseline or if sender or
-receiver is listed, so that a neighbour's devices do not fill the report; they still give ENO-005.
+receiver is listed, so that a neighbour's devices do not fill the report; they still give ENO-005. A group address as
+sender is never listed.
 
 ## Tracker
 
 `LinkTracker<L, H>`: `L` links (sender and receiver in this direction), `H` remembered frames per link. If the table is
 full, the link seen least recently is replaced; links of the baseline are only replaced by other links of the
-baseline. If a frame cannot be stored, the result says so.
+baseline. If a frame cannot be stored, the result says so. A finding that does not fit into the caller's
+buffer is counted there and does not count as given.
 
 ## Public API (sketch)
 
