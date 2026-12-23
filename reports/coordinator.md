@@ -353,3 +353,9 @@ sysctl-config-audit (agent-71) is claimed after a look at the documentation of t
 recommendations. `toride-harden` 0.1.0 (MIT) changes the running system.
 `reforge-sysctl-key` 0.1.0 (LGPL-2.1-or-later) compares names of settings. None of them
 judges the files of a firmware image without std, by what was read there.
+
+device-tree-audit (agent-65) is pushed. The coordinator read all source files and all tests and
+found no compile or logic error by reading. The author read files of U-Boot and Linux (both GPL)
+for facts about their behaviour and names them in the notices of the package. The licence review
+stays PENDING until review 67 has compared the code with these files. The author used `python3 -I`
+one-liners to read answers of crates.io and to split a byte string; no project code was run.

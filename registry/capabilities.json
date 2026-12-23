@@ -3310,17 +3310,38 @@
       "priority": "P2",
       "scope": "Audit of a supplied flattened device tree blob from the owner's device: keys and required-key nodes in a boot loader's control tree, kernel command line in /chosen, enabled debug and console nodes, reserved memory, malformed structure",
       "source": "wave-9 gap: crates found parse or edit device trees, none found that judges one; companion to fit-image-inspect and uboot-env-audit",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/dtoolkit",
+        "https://crates.io/crates/device_tree_blob",
+        "https://crates.io/crates/fdt-rs",
+        "https://crates.io/crates/fdt-raw",
+        "https://crates.io/crates/hermit-dtb",
+        "https://crates.io/crates/kawal",
+        "https://crates.io/crates/bitvex"
+      ],
+      "gap": "Sound parsers need Rust 1.88 and refuse unusual trees; none was found that judges U-Boot control trees, or kernel arguments, seeds and debug nodes in a blob, in no_std",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-65",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-device-tree-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f"
     },
     {
       "id": "kernel-config-audit",

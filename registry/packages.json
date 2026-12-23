@@ -646,6 +646,24 @@
       }
     },
     {
+      "name": "embedded-sec-device-tree-audit",
+      "capability": "device-tree-audit",
+      "path": "crates/embedded-sec-device-tree-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-device-tree-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f",
+      "files": 32,
+      "tests": "45 unit, 49 integration (5 property), 1 fuzz target",
+      "test_functions": {
+        "src": 45,
+        "tests": 49
+      }
+    },
+    {
       "name": "embedded-sec-dhcp-observation",
       "capability": "dhcp-observation",
       "path": "crates/embedded-sec-dhcp-observation",
@@ -1515,8 +1533,8 @@
       "files": 36,
       "tests": "35 unit, 49 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 35,
-        "tests": 49
+        "src": 39,
+        "tests": 53
       }
     },
     {
