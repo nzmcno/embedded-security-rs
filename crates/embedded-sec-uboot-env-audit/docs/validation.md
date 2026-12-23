@@ -32,13 +32,37 @@ In a separate environment, with synthetic values only:
 - Unit (`src/`): CRC check value and split updates; flag schemes; size search; entries, end marker, text rules;
   name redaction; lexer; tables without duplicates; kernel parameter values; list capacity.
 - `tests/image.rs`: stated, detected and wrong layouts; both byte orders; every selection row; truncation at every
-  length; copies with different layouts; end marker; old data; odd entries; empty environment.
+  length; copies with different layouts; end marker; old data; odd entries; empty environment; a single copy that cannot
+  be audited; blanks before a name.
 - `tests/settings.rs`: boot delay with each context; image checks; every setting on; harmless settings; text that is
-  no listing; limit of the duplicate check.
+  no listing; limit of the duplicate check; backslashes in values.
 - `tests/commands.rs`: each command class; commands without a finding; reach; roots; `run`; values set by scripts;
-  cycles; depth, visit, set and lookup limits at the limit and one above.
-- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; references; circles; word limit.
+  cycles; depth, visit, set and lookup limits at the limit and one above; escaped line ends; parentheses.
+- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; references; circles; word limit;
+  parentheses; root hash from a variable; `systemd.verity`; lookup limit.
 - `tests/disclosure.rs`: a marker in every value never appears in `Debug` or `Display`.
 - `tests/robustness.rs` (proptest): arbitrary text, command-like text, arbitrary images, valid blocks with arbitrary
   content.
 - `fuzz/fuzz_targets/audit_environment.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-58. Date: 2026-12-23. Reading only; nothing was compiled or executed. Validation remains
+  **NOT_RUN**.
+- Checked: every file of the crate and the specification; format, shell, `verify` and boot behaviour against the source
+  of U-Boot v2025.10, which was read for facts only. Nothing was copied, and the crate's code does not follow the
+  structure of that source.
+- Definite compile errors found: none.
+- Fixed (something was missed without a finding):
+  - Parentheses split commands. `mtdparts=x:1M(boot),- init=/bin/sh` in a `setenv` lost everything behind `(`.
+  - A backslash before a line end joined two commands into one word.
+  - Blanks before a name in a raw block hid the variable. U-Boot skips them.
+  - `verify=on`, `verify=abc` and the like were "unclear". U-Boot reads them as "no", so they are now `UEA-033`.
+  - `failbootcmd`, `localcmd`, `fastboot_bootcmd` and `fdt_fixup` were not followed.
+  - `roothash=${x}` counted as an integrity check even if `x` was empty or unknown.
+  - `systemd.verity=0` was not judged.
+  - A single erased or damaged copy without stated redundancy could leave the report "complete".
+- Fixed (other): new finding `UEA-078` for values with backslashes; more Base64 ends withheld; two places where the work
+  was not bounded as documented; wrong statements in README, specification and design notes.
+- Tests added: 12. Two existing tests changed (`image_checks`, `other_roots`) and one expectation in the lexer tests.
+- Open: see `../../../reports/reviewer-58.md`.

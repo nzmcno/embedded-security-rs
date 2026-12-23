@@ -97,6 +97,7 @@ impl Context {
 
     /// Whether U-Boot refuses every image without a valid signature: a key marked as required,
     /// and no boot command that takes other formats. State `true` only if you checked both.
+    /// `verify=n` in the environment skips the check even then.
     #[must_use]
     pub const fn with_signature_required(mut self, required: bool) -> Self {
         self.signature_required = Some(required);

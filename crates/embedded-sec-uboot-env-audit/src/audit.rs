@@ -1,6 +1,6 @@
 //! The audit: framing, settings, and the state shared with the boot command walk.
 
-use crate::bytes::{is_no, is_yes, list_words, parse_integer, starts_with_ignore_case};
+use crate::bytes::{is_yes, list_words, parse_integer, starts_with_ignore_case};
 use crate::context::{Context, DeviceStage, LinuxAccess};
 use crate::finding::{
     CopyIndex, Finding, FindingKind, FindingList, Limit, Reach, Severity, UnresolvedReason,
@@ -150,6 +150,10 @@ pub fn audit_image<'a>(image: &Image<'a>, context: &Context) -> Report<'a> {
             report.audit(variables, context, Some(CopyIndex::Second));
         }
     }
+    if selection == Selection::Unknown && report.boot_delay.is_none() {
+        // Neither a copy to audit nor the knowledge that the loader uses its default.
+        report.push(FindingKind::NoVariables, Severity::High, None);
+    }
     report
 }
 
@@ -293,6 +297,11 @@ impl<'a> Auditor<'a, '_> {
         self.report(FindingKind::LimitReached(limit), Severity::Medium, None, None);
     }
 
+    /// `true` if [`Self::allow_lookup`] would allow one more.
+    pub(crate) const fn has_lookups(&self) -> bool {
+        self.lookups < MAX_LOOKUPS
+    }
+
     /// Count a pass over the environment. `false` if there were too many.
     pub(crate) fn allow_lookup(&mut self) -> bool {
         if self.lookups >= MAX_LOOKUPS {
@@ -402,6 +411,9 @@ impl<'a> Auditor<'a, '_> {
                 let kind = FindingKind::ValueBoundaryGuessed;
                 self.report(kind, Severity::Low, Some(name), None);
             }
+            if variable.value().contains(&b'\\') {
+                self.report(FindingKind::ValueEscaped, Severity::Low, Some(name), None);
+            }
             if index >= MAX_DUPLICATE_CHECK {
                 self.limit(Limit::Duplicates);
             } else if self
@@ -484,8 +496,11 @@ impl<'a> Auditor<'a, '_> {
     ) {
         let found = match name {
             b"verify" if is_yes(value) => None,
-            b"verify" if is_no(value) => Some((FindingKind::ImageCheckOff, Severity::High)),
-            b"verify" => Some((FindingKind::ImageCheckUnclear, Severity::Medium)),
+            // U-Boot drops an empty stored value, but takes one set by a script as "no".
+            b"verify" if value.is_empty() || value.contains(&b'$') => {
+                Some((FindingKind::ImageCheckUnclear, Severity::Medium))
+            }
+            b"verify" => Some((FindingKind::ImageCheckOff, Severity::High)),
             b"autostart" if is_yes(value) => {
                 Some((FindingKind::AutostartEnabled, Severity::Medium))
             }

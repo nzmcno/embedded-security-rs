@@ -50,7 +50,7 @@ pub enum Reach {
     Possible,
     /// It runs under a condition, on a key or button, or in a later boot.
     Conditional,
-    /// A boot command comes before it, so it runs if that one fails.
+    /// A boot command comes before it, so it runs if that one fails or did not run.
     Fallback,
     /// It runs in every boot that gets this far.
     Direct,
@@ -191,7 +191,7 @@ pub enum FindingKind {
     NameUnusual,
     /// The name occurs more than once. Every occurrence was judged.
     NameDuplicated,
-    /// The input has no variable at all.
+    /// The input has no variable at all, or no copy that could be audited.
     NoVariables,
     /// The text goes on with variables behind its end. They were not read.
     TextNotRead {
@@ -208,6 +208,9 @@ pub enum FindingKind {
     DefaultEnvironmentShown,
     /// The value was put together from several lines. Where it ends is a guess.
     ValueBoundaryGuessed,
+    /// The value has a backslash. U-Boot removes one level of them when it loads the environment,
+    /// so the value in use can differ from the one that was judged.
+    ValueEscaped,
 
     /// The caller says that U-Boot does not use the stored environment.
     StoredEnvironmentUnused,
@@ -239,9 +242,10 @@ pub enum FindingKind {
         salted: bool,
     },
 
-    /// `verify` switches image checks off.
+    /// `verify` switches image checks off, which includes the check of FIT signatures. Every value
+    /// that does not begin with 1, y or t does that.
     ImageCheckOff,
-    /// `verify` has a value that not every version reads as "yes".
+    /// `verify` is empty or depends on a variable.
     ImageCheckUnclear,
     /// `autostart` starts an image as soon as it is loaded, also from the network.
     AutostartEnabled,
@@ -425,6 +429,7 @@ impl FindingKind {
             Self::Unresolved(_) => 75,
             Self::RunCycle => 76,
             Self::LimitReached(_) => 77,
+            Self::ValueEscaped => 78,
         }
     }
 
@@ -445,6 +450,7 @@ impl FindingKind {
                 | Self::TextLinesSkipped { .. }
                 | Self::DefaultEnvironmentShown
                 | Self::ValueBoundaryGuessed
+                | Self::ValueEscaped
                 | Self::StoredEnvironmentUnused
                 | Self::LinuxAccessUnknown
                 | Self::BootDelayUnclear
@@ -516,6 +522,9 @@ impl fmt::Display for FindingKind {
             Self::ValueBoundaryGuessed => {
                 f.write_str("value spans several lines, its end is a guess")
             }
+            Self::ValueEscaped => {
+                f.write_str("value has backslashes; U-Boot may use a different value")
+            }
             Self::StoredEnvironmentUnused => {
                 f.write_str("U-Boot does not use the stored environment")
             }
@@ -547,7 +556,7 @@ impl fmt::Display for FindingKind {
                 f.write_str("unsalted hash of the string that stops the boot is stored")
             }
             Self::ImageCheckOff => f.write_str("image checks are switched off"),
-            Self::ImageCheckUnclear => f.write_str("setting for image checks is not clearly yes"),
+            Self::ImageCheckUnclear => f.write_str("setting for image checks is not known"),
             Self::AutostartEnabled => f.write_str("loaded images start by themselves"),
             Self::LegacyImagePossible { accepted } => f.write_str(match accepted {
                 Some(true) => "bootm accepts legacy images, which cannot be signed",

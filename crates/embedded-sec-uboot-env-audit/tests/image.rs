@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use embedded_sec_uboot_env_audit::{
     audit_image, crc32, inspect_image, BootDelay, ByteOrder, Context, CopyIndex, CopyState, Error,
-    FindingKind, FlagScheme, Layout, Selection,
+    FindingKind, FlagScheme, Layout, LinuxAccess, Selection,
 };
 
 #[test]
@@ -276,4 +276,34 @@ fn copies_with_different_layouts() {
     let image = inspect_image(&first, Some(&second), &redundant()).unwrap();
     let report = audit_image(&image, &Context::new());
     assert!(has(&report, FindingKind::CopiesDiffer));
+}
+
+#[test]
+fn single_copy_that_cannot_be_audited_is_not_fine() {
+    let context = Context::new().with_linux_access(LinuxAccess::Blocked);
+    let blank = [0xFF; SIZE];
+    let image = inspect_image(&blank, None, &Layout::new()).unwrap();
+    assert_eq!(image.selection(), Selection::Unknown);
+    let report = audit_image(&image, &context);
+    assert_eq!(
+        kinds(&report),
+        [FindingKind::CopyBlank, FindingKind::NoVariables]
+    );
+    assert!(report.is_incomplete());
+
+    // Stated as not redundant, it is known what the loader does.
+    let image = inspect_image(&blank, None, &single()).unwrap();
+    let report = audit_image(&image, &context);
+    assert_eq!(
+        kinds(&report),
+        [FindingKind::CopyBlank, FindingKind::BuiltInDefaultUsed]
+    );
+}
+
+#[test]
+fn blanks_before_a_name_do_not_hide_it() {
+    let data = block(&[" verify=n"]);
+    let image = inspect_image(&data, None, &single()).unwrap();
+    let report = audit_image(&image, &Context::new());
+    assert!(has(&report, FindingKind::ImageCheckOff));
 }

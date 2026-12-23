@@ -193,7 +193,8 @@ errors in behaviour. The most important ones: account-file-audit reported a DES
 hash that musl accepts as a locked account, and eap-policy called an ordinary
 login suspicious if packets were missing from the capture. reviewer-48 found that
 radius-observation gave contradictory advice for EAP in accounting requests. The
-coordinator changed that rule; the change is not independently reviewed yet.
+coordinator changed that rule; reviewer-58 checked the change later and found it
+correct.
 reviewer-49 fixed 8 more errors in mcuboot-inspect. With wrong statements by the
 caller, single bytes of a stored image key could appear in the trailer fields,
 and a signature in an impossible place counted as present. That completes the
@@ -239,4 +240,12 @@ committed, the coordinator's check for secrets stopped the commit: two tests hel
 the header line of a PEM private key, without any key. The line is now put
 together from two parts. For a few minutes ROADMAP.md said that the package was
 pushed although it was not (commit 043d360e); 1f9c7276 corrected that.
-reviewer-58 also checks the open change in radius-observation.
+
+Reviews 57 and 58 complete the packages of wave 6. No compile error was found by
+reading. reviewer-57 fixed 13 behaviour errors in suit-manifest-inspect: an empty
+signature gave no finding, and neither did an image that is started without a
+check. reviewer-58 fixed 12 in uboot-env-audit; nine of them let something pass
+without a finding or with too weak a one, for example everything behind a
+parenthesis in the kernel arguments. reviewer-58 read the source of U-Boot
+v2025.10 for facts, copied nothing, and judged that the package is not modelled on
+it. That is a technical opinion, not legal advice.

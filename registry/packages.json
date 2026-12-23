@@ -1973,10 +1973,16 @@
       "validation": "NOT_RUN",
       "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920",
       "files": 38,
-      "tests": "62 unit, 48 integration (4 property), 1 fuzz target",
+      "tests": "65 unit, 57 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 65,
-        "tests": 48
+        "tests": 57
+      },
+      "independent_review": {
+        "reviewer": "reviewer-58",
+        "definite_errors_fixed": "0 compile; 12 logic errors (9 let something pass without a finding or with too weak a one: parentheses, backslash before a line end, blanks before a name, verify=on, variables that were not followed), new finding UEA-078",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-58.md"
       }
     },
     {

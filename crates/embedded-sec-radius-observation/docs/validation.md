@@ -73,4 +73,16 @@ the stack use of `assess`, and its time for a typical packet and for one of 4096
 
 Open point 1 of the review: an Accounting-Request with EAP-Message no longer gives `RADIUS-EAP-NO-MA`, because RFC 3579
 section 3.3 forbids Message-Authenticator there. It still gives `RADIUS-MISPLACED`. One test added. This change is not
-independently reviewed, compiled or run.
+compiled or run. It was reviewed later, see below.
+
+### Review of this change (reviewer-58, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Only this change was reviewed. Result: correct, no edit needed.
+
+- RFC 3579 section 3.3 does not allow EAP-Message or Message-Authenticator in an Accounting-Request, and RFC 2869
+  section 5.19 agrees. The general rule that EAP-Message needs Message-Authenticator does not apply there.
+- The packet still gives `RADIUS-MISPLACED` with the basis "RFC 3579 section 3.3". The findings on transport, length and
+  number of Message-Authenticator, methods, keys and identities do not depend on the changed condition.
+- Consequence: the highest severity for such a packet over TLS falls from High to Medium.
+- A Message-Authenticator of correct form in an Accounting-Request gives no finding. That is documented.
+- `eap_in_accounting_is_misplaced_and_nothing_else` was traced by hand for UDP and TLS. Both expectations match the code.

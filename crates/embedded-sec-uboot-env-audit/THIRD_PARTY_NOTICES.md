@@ -9,8 +9,8 @@ No runtime dependencies.
 
 ## Sources consulted (2026-12-23)
 
-No code, comment or text was copied. Names of variables, commands and parameters are interface facts. **No C
-source file of U-Boot or libubootenv was opened.** Some facts come from web search summaries, which can
+No code, comment or text was copied. Names of variables, commands and parameters are interface facts. **The
+author opened no C source file of U-Boot or libubootenv.** Some facts come from web search summaries, which can
 themselves rest on that source; the specification marks them as not confirmed.
 
 U-Boot (GPL-2.0), documentation only:
@@ -24,12 +24,18 @@ U-Boot (GPL-2.0), documentation only:
   env/Kconfig, boot/Kconfig, common/Kconfig, cmd/Kconfig
 - DENX "DULG" manual, pages UBootEnvVariables and UBootCommandLineInterface (archived copy of 2020)
 
+U-Boot v2025.10 source (GPL-2.0), read by reviewer-58 for facts only, nothing copied: `lib/hashtable.c`,
+`lib/strto.c`, `env/common.c`, `env/flash.c`, `common/cli_hush.c`, `common/cli_simple.c`, `common/cli.c`,
+`common/command.c`, `common/autoboot.c`, `common/main.c`, `cmd/nvedit.c`, `cmd/bootm.c`, `cmd/bootmenu.c`,
+`cmd/usb.c`, `cmd/blk_common.c`, `boot/bootm.c`, `boot/image-fit.c`, `boot/image-fdt.c`, `boot/pxe_utils.c`,
+`drivers/fastboot/fb_common.c`, `tools/env/fw_env.c`; and `common/image.c` of v2010.12 and v2012.10.
+
 Other projects:
 
 - libubootenv README.md and docs/fw_env_config.md (LGPL-2.1), documentation only
 - snapd package documentation: https://pkg.go.dev/github.com/snapcore/snapd/bootloader/ubootenv
 - Linux kernel documentation (GPL-2.0): admin-guide/kernel-parameters, device-mapper/dm-init
-- Manual pages: systemd kernel-command-line(7), dracut.cmdline(7), Debian initramfs-tools(7)
+- Manual pages: systemd kernel-command-line(7), systemd-veritysetup-generator(8), dracut.cmdline(7), Debian initramfs-tools(7)
 - CRC-32/ISO-HDLC: published parameters and check value
 
 Crates inspected for the gap analysis only: `fw_env` 0.1.0 (MIT, source and LICENSE read), `libubootenv` 0.1.2

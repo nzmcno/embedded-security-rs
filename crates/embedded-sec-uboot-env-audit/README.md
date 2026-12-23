@@ -83,7 +83,7 @@ is a guess, and such values get a finding. Where you can, prefer the raw block.
 | Keyed autoboot | Whether any key stops the boot |
 | Boot delay in the device tree | Replaces `bootdelay` |
 | Legacy images accepted | Severity of `bootm` without a FIT configuration |
-| Signature required | Loads from network, USB and serial become Medium instead of High |
+| Signature required | Loads from network, USB and serial become Medium instead of High. `verify=n` skips the check even then, and `UEA-033` stays High |
 | Writeable list enforced | A note that some findings may not apply |
 | Stored environment used | `false` gives a finding: the audit says nothing about the real boot |
 
@@ -101,7 +101,7 @@ The full table with conditions is in `../../specifications/uboot-env-audit.md`. 
 | UEA-042 to 056 | Boot from network, USB, serial line; device modes; scripts; changed or missing boot commands |
 | UEA-057 to 061 | Consoles, network settings, stored secrets |
 | UEA-062 to 074 | Kernel arguments |
-| UEA-075 to 077 | Parts that were not judged, cycles, limits |
+| UEA-075 to 078 | Parts that were not judged, cycles, limits, values with backslashes |
 
 Findings from boot commands say how the command is reached: `direct`, `fallback` (a boot command comes before
 it), `conditional` or `possible`. Conditions are never evaluated.
@@ -109,7 +109,8 @@ it), `conditional` or `possible`. Conditions are never evaluated.
 ## What is shown
 
 Names of variables, lengths, counts, the flag byte (in `EnvCopy`), names from the crate's own tables, and **one
-value: the number in `bootdelay`**. A name is withheld if it may be the end of a Base64 value. A secret that somebody
+value: the number in `bootdelay`**. In text, the lines of a multi-line value are an exception: the part before a `=`
+in such a line can be shown as a name. A name is withheld if it may be the end of a Base64 value. A secret that somebody
 stored as the *name* of a variable would be shown.
 
 ## What no environment can show
@@ -121,17 +122,24 @@ stored as the *name* of a variable would be shown.
 - Whether a signature key is marked as required.
 - What scripts, `extlinux.conf`, imported files and boot menus do, and kernel arguments from the device tree
   or the kernel configuration.
-- What happens when every boot command fails. As far as we know, U-Boot then stays at its prompt, whatever
-  `bootdelay` says. Check this on your device.
+- What happens when every boot command fails. U-Boot 2025.10 then stays at its prompt, whatever `bootdelay`
+  says, unless it is built with `CONFIG_BOOTSTD_PROG`. Check this on your device.
+- Whether Ctrl-C works while boot commands run. In that version only keyed autoboot can switch it off, so
+  `bootdelay=-2` alone does not close the console.
 
 ## Limitations
 
 Boot commands:
 
-- Only commands that `preboot`, `bootcmd`, `altbootcmd`, `menucmd`, `button_cmd_N` or `bootmenu_N` reach are
-  judged. A variable with network commands that nothing runs gives no finding.
+- Only commands that `preboot`, `bootcmd`, `altbootcmd`, `failbootcmd`, `menucmd`, `button_cmd_N`, `bootmenu_N`,
+  `localcmd`, `fastboot_bootcmd` or `fdt_fixup` reach are judged. A variable with network commands that nothing
+  runs gives no finding. Board code can run other variables.
 - The crate splits commands; it is not a shell. U-Boot has two shells that treat quotes, `#` and references
-  differently. The crate counts everything that one of them might run. Behind a `#` only known commands count.
+  differently. The crate follows the larger one (hush). In the simple shell, double quotes do not protect `;`, and
+  `#` starts no comment. What only the simple shell would run can be missed. Behind a `#` only known commands
+  count.
+- A variable that a script sets after running it takes effect in the next round or, if stored, in the next boot.
+  This is not followed, except for `bootcmd` and the other variables above.
 - `run name_${x}` follows every variable that begins with `name_`.
 - Values that commands store by themselves (`part uuid`, `fdt get value`, `hash`) are not tracked. A stored
   variable that such a command overwrites is judged by its stored value.
@@ -154,13 +162,16 @@ Settings:
 
 - Secrets are recognised by name, by a PEM header or by a URL with a password. A secret under a harmless name
   is not found, and a harmless value under a name such as `key` is reported.
-- If a name occurs twice, every occurrence is judged. Which one U-Boot uses was not found in its
-  documentation.
-- The flag values 1 (active) and 0 (obsolete) of NOR flash were not found in documentation either. State the
-  flag scheme if you know it.
+- If a name occurs twice, every occurrence is judged. U-Boot 2025.10 uses the last one, and the first one before
+  relocation.
+- Values are judged as written. U-Boot removes one level of backslashes when it loads the environment, so a value
+  with a backslash gets `UEA-078`. Compare it with `printenv name` on the device.
+- `bootdelay=3s` is reported as unclear. U-Boot reads the leading number.
 
 Before you change a setting because of a finding: a device with `bootdelay=-2`, or with a boot command that
-does not work, may only be recoverable by writing its flash directly. Try the change on a development unit first.
+does not work, may only be recoverable by writing its flash directly. The same holds for `verify=y` if the images
+on the device do not pass the check. Try the change on a development unit first. First make sure that the images
+verify and boot, and that you have a tested way to recover. Close the console last.
 
 ## Resource use (estimates, not measurements)
 

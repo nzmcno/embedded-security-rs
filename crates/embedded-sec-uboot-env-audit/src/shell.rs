@@ -6,6 +6,10 @@
 /// Longest word that is kept. Longer words are marked and cannot be compared.
 pub(crate) const MAX_WORD: usize = 64;
 
+/// Longest text in `${...}`. Without a limit, a row of `${` that is never closed would be searched
+/// to the end of the text again and again.
+const MAX_REFERENCE: usize = 256;
+
 /// How the text is split.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -33,7 +37,8 @@ impl Mode {
 /// End of a command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Separator {
-    /// `;`, `&` or a parenthesis: the next command runs in any case.
+    /// `;` or `&`: the next command runs in any case. Parentheses are ordinary characters, as in
+    /// `mtdparts=x:1M(boot)`.
     Sequence,
     /// Line end.
     Newline,
@@ -265,8 +270,7 @@ impl<'a> Lexer<'a> {
 
     const fn ends_word(&self, byte: u8) -> bool {
         matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
-            || (self.mode.has_separators()
-                && matches!(byte, b';' | b'&' | b'|' | b'(' | b')'))
+            || (self.mode.has_separators() && matches!(byte, b';' | b'&' | b'|'))
     }
 
     fn escape(&mut self, word: &mut Word<'a>) {
@@ -275,11 +279,14 @@ impl<'a> Lexer<'a> {
         if self.mode.drops_quotes() {
             return;
         }
-        if let Some(next) = self.peek() {
-            if next != b'\n' {
+        match self.peek() {
+            // In a listing, a line end that belongs to the value has a backslash before it. It
+            // still separates commands.
+            None | Some(b'\n') => {}
+            Some(next) => {
                 word.push(next);
+                self.pos += 1;
             }
-            self.pos += 1;
         }
     }
 
@@ -294,14 +301,19 @@ impl<'a> Lexer<'a> {
         };
         if let Some(close) = close {
             let inner = rest.get(1..).unwrap_or(&[]);
-            match inner.iter().position(|&byte| byte == close) {
+            let end = inner
+                .iter()
+                .take(MAX_REFERENCE)
+                .position(|&byte| byte == close);
+            match end {
                 Some(len) => {
                     let name = inner.get(..len).unwrap_or(&[]);
                     word.refer(is_reference_name(name).then_some(name));
                     self.pos += len + 2;
                 }
                 None => {
-                    // Not closed: the meaning is unknown, but the text is still looked at.
+                    // Not closed, or too long: the meaning is unknown, but the text is still
+                    // looked at.
                     word.refer(None);
                     self.pos += 1;
                 }
@@ -335,7 +347,7 @@ impl<'a> Iterator for Lexer<'a> {
                 b'\n' if !self.mode.has_separators() => self.pos += 1,
                 b'\n' => return self.separator(Separator::Newline, 1),
                 _ if !self.mode.has_separators() => return Some(Token::Word(self.word())),
-                b';' | b'(' | b')' => return self.separator(Separator::Sequence, 1),
+                b';' => return self.separator(Separator::Sequence, 1),
                 b'&' | b'|' => {
                     let double = self.data.get(self.pos.saturating_add(1)) == Some(&byte);
                     return if double {
@@ -412,12 +424,23 @@ mod tests {
     }
 
     #[test]
+    fn parentheses_belong_to_the_word() {
+        for mode in [Mode::Commands, Mode::NestedCommands] {
+            assert_eq!(
+                tokens(b"p=1M(boot),- b;c", mode),
+                ["p=1M(boot),-", "b", ";", "c"]
+            );
+            assert_eq!(tokens(b"(a)", mode), ["(a)"]);
+        }
+    }
+
+    #[test]
     fn quotes_and_escapes_are_removed() {
         assert_eq!(tokens(b"tf\"t\"pb'o'ot", Mode::Commands), ["tftpboot"]);
         assert_eq!(tokens(b"t\\ftpboot", Mode::Commands), ["tftpboot"]);
         assert_eq!(tokens(b"'a;b c' d", Mode::Commands), ["a;b c", "d"]);
         assert_eq!(tokens(b"a\\;b", Mode::Commands), ["a;b"]);
-        assert_eq!(tokens(b"a\\\nb", Mode::Commands), ["ab"]);
+        assert_eq!(tokens(b"a\\\nb", Mode::Commands), ["a", "NL", "b"]);
         assert_eq!(tokens(b"\"open; x", Mode::Commands), ["open; x"]);
         assert_eq!(tokens(b"a\\", Mode::Commands), ["a"]);
     }
@@ -461,6 +484,21 @@ mod tests {
         assert_eq!(first_word(b"'$x'").text(), Some(&b"$x"[..]));
         assert_eq!(first_word(b"$").text(), Some(&b"$"[..]));
         assert_eq!(first_word(b"a$/b").text(), Some(&b"a$/b"[..]));
+    }
+
+    #[test]
+    fn reference_length_limit() {
+        let reference = |len: usize| {
+            let mut text = b"${".to_vec();
+            text.resize(len + 2, b'a');
+            text.push(b'}');
+            text
+        };
+        let exact = reference(MAX_REFERENCE - 1);
+        assert!(first_word(&exact).sole_reference().is_some());
+        let long = reference(MAX_REFERENCE);
+        assert!(first_word(&long).has_reference());
+        assert_eq!(first_word(&long).sole_reference(), None);
     }
 
     #[test]

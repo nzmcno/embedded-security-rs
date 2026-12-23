@@ -134,3 +134,45 @@ fn word_limit_is_reported() {
     let text = format!("bootargs={}\n", "q ".repeat(4097));
     assert!(has(&audit(&text), limit));
 }
+
+#[test]
+fn arguments_after_parentheses_are_seen() {
+    let report = audit("bootcmd=setenv bootargs mtdparts=x:1M(boot),- init=/bin/sh\n");
+    let shell = find(&report, FindingKind::InitShell("init")).unwrap();
+    assert_eq!(shell.reach, Some(Reach::Direct));
+    // `boot` is the name of a partition here, not a command.
+    assert!(!has(&report, FindingKind::RunCycle));
+}
+
+#[test]
+fn root_hash_from_a_variable() {
+    let missing = FindingKind::RootIntegrityNotSeen;
+    let unknown = FindingKind::Unresolved(UnresolvedReason::KernelArgument);
+    let arguments = "bootargs=root=/dev/dm-0 roothash=${h} ro\n";
+    let report = audit(arguments);
+    assert!(has(&report, missing) && has(&report, unknown));
+
+    let text = format!("{arguments}h=\n");
+    assert!(has(&audit(&text), missing));
+
+    let text = format!("{arguments}h=00ff\n");
+    let report = audit(&text);
+    assert!(!has(&report, missing) && !has(&report, unknown));
+}
+
+#[test]
+fn verity_can_be_switched_off() {
+    let kind = FindingKind::ProtectionOff("systemd.verity");
+    let report = audit("bootargs=root=/dev/dm-0 roothash=00ff systemd.verity=0 ro\n");
+    assert_eq!(severity(&report, kind), Some(Severity::High));
+    assert!(!has(&audit("bootargs=systemd.verity=yes\n"), kind));
+}
+
+#[test]
+fn lookup_limit_holds_for_arguments() {
+    let limit = FindingKind::LimitReached(Limit::Lookups);
+    let text = format!("bootargs={}\nx=quiet\n", " ${x}".repeat(512));
+    assert!(!has(&audit(&text), limit));
+    let text = format!("bootargs={}\nx=quiet\n", " ${x}".repeat(513));
+    assert!(has(&audit(&text), limit));
+}

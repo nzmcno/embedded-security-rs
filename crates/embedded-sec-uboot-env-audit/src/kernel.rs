@@ -130,6 +130,9 @@ const RULES: &[Rule] = &[
     rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
     rule("evm", When::Starts(&["fix"]), NO_ACCESS_CONTROL),
+    // systemd-veritysetup-generator(8). Without it `roothash=` has no effect.
+    rule("systemd.verity", When::Off, NO_ACCESS_CONTROL),
+    rule("rd.systemd.verity", When::Off, NO_ACCESS_CONTROL),
     // Debugging.
     rule("kgdboc", When::Present, Effect::Debugger),
     rule("kgdbwait", When::Present, Effect::Debugger),

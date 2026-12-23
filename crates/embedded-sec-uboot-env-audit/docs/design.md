@@ -40,7 +40,8 @@ Searching flash dumps, writing environments, a full shell, evaluating conditions
    depth limit bound the work. Texts are identified by their address in the input, not by name, so duplicates
    and values set by scripts need no special case.
 5. **Nested text drops quotes.** `setenv x 'a; b'` stores commands. Inside, every separator counts, whatever the
-   quoting, because the two shells differ there. This can find too much, not too little.
+   quoting, because the two shells differ there. Outside, text is split as hush does; what only the simple shell
+   would run can be missed.
 6. **Values set by scripts are remembered** (name and place in the input), so `setenv x dhcp; run x` is seen. Since order
    and conditions are not known, running such a variable also gives an unresolved finding.
 7. **Unknown commands give a finding.** The table therefore lists harmless commands too.
@@ -72,6 +73,8 @@ comments, duplicates, references and nested `setenv`; the README lists the gaps 
 
 ## Open questions
 
-- Which of two equal names does U-Boot use, and does it store 1 and 0 as flags on NOR flash?
-- Does `verify=n` have an effect if signatures are required? The finding does not depend on it.
-- Does `bootm` accept a separate device tree if a signed configuration is required? `UEA-037` reports it in any case.
+- Should a value with backslashes be judged as U-Boot loads it? Now it is judged as written, with `UEA-078`.
+
+Answered by the reviewer from the source of U-Boot v2025.10, read for facts only: the last of two equal names counts
+(the first before relocation); NOR flash uses 1 and 0; `verify=n` skips the signature check even if a key is
+required; `bootm` accepts a separate device tree next to a signed configuration.

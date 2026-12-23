@@ -31,8 +31,8 @@ impl<'a> Name<'a> {
 
     /// `true` if the name is withheld because it may be part of a value.
     ///
-    /// This happens in the text form for an entry whose first line ends in `=` or `==` behind the
-    /// name: the last line of a Base64 text looks like that.
+    /// This happens in the text form for an entry whose first line has nothing but `=` and blanks
+    /// behind the name: the last line of a Base64 text looks like that.
     #[must_use]
     pub const fn is_withheld(&self) -> bool {
         self.withheld
@@ -336,7 +336,12 @@ impl<'a> Entries<'a> {
             return None;
         }
         self.pos = self.pos.saturating_add(len).saturating_add(1);
-        let raw = rest.get(..len)?;
+        // U-Boot skips blanks before the name.
+        let blanks = rest
+            .iter()
+            .take_while(|&&byte| matches!(byte, b' ' | b'\t'))
+            .count();
+        let raw = rest.get(blanks..len)?;
         Some(match split_once(raw, b'=') {
             Some((name, value)) if !name.is_empty() => Entry::Variable(Variable {
                 name: Name {
@@ -398,7 +403,9 @@ impl<'a> Entries<'a> {
         let (name, value) = split_once(self.data.get(start..end)?, b'=')?;
         // Look at the first line only: another line may have been joined to it.
         let first_line = value.split(|&byte| byte == b'\n').next().unwrap_or(&[]);
-        let withheld = matches!(first_line, [] | [b'='] | [b'\r'] | [b'=', b'\r']);
+        let withheld = first_line
+            .iter()
+            .all(|&byte| matches!(byte, b'=' | b' ' | b'\t' | b'\r'));
         Some(Entry::Variable(Variable {
             name: Name {
                 bytes: name,
@@ -548,6 +555,18 @@ mod tests {
     }
 
     #[test]
+    fn blanks_before_a_name_in_a_block_are_skipped() {
+        let variables = Variables::from_block(b" \tverify= n\0  \0b=2\0\0");
+        assert_eq!(
+            pairs(&variables),
+            [(&b"verify"[..], &b" n"[..]), (&b"b"[..], &b"2"[..])]
+        );
+        assert!(variables
+            .entries()
+            .any(|entry| matches!(entry, Entry::Malformed { len: 2 })));
+    }
+
+    #[test]
     fn text_lines_and_size_line() {
         let text = b"=> printenv\r\narch=arm\r\nbootdelay=2\r\n\r\n\
                      Environment size: 20/8188 bytes\r\n=> ";
@@ -624,6 +643,10 @@ mod tests {
 
         // Also if another line follows that is taken as a continuation.
         let variables = Variables::from_text(b"blob=AAAA\nU1lOVEhFVElD==\n(more)\n");
+        assert!(variables.iter().nth(1).unwrap().name().is_withheld());
+
+        // Also with blanks behind it.
+        let variables = Variables::from_text(b"blob=AAAA\nU1lOVEhFVElD== \nb=2\n");
         assert!(variables.iter().nth(1).unwrap().name().is_withheld());
 
         // Inside a PEM block it belongs to the value.

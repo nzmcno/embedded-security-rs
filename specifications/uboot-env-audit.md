@@ -48,22 +48,30 @@ Decision **CREATE**.
 
 ## Format facts and where they come from
 
-U-Boot and libubootenv source code was **not** opened, because both are copyleft. Facts come from
-documentation, from an MIT crate, and where marked from general knowledge.
+The author did **not** open U-Boot and libubootenv source code, because both are copyleft. Facts come from
+documentation, from an MIT crate, and where marked from general knowledge. The independent reviewer
+(reviewer-58) read U-Boot v2025.10 for facts only and copied nothing. Facts marked "source" come from there and
+can differ in other versions.
 
 | Fact | Source |
 |---|---|
 | CRC-32 at the start; a bad CRC makes U-Boot use the compiled-in default, before relocation without a message | U-Boot `README`, section on the environment |
 | CRC over everything after the header; one flag byte after the CRC in redundant environments; first empty string ends the list; name and value split at the first `=` | `fw_env` 0.1.0 (MIT) |
 | Copy with the higher flag is current, 0 follows 255; one bad CRC selects the other copy | documentation of snapd's `ubootenv` package, https://pkg.go.dev/github.com/snapcore/snapd/bootloader/ubootenv |
-| Second scheme for NOR flash with 1 = active and 0 = obsolete | web search summary only; **not confirmed in documentation** |
+| Second scheme for NOR flash with 1 = active and 0 = obsolete | source: `env/flash.c`, `tools/env/fw_env.c` |
 | Byte order of the CRC follows the CPU | follows from `fw_env` reading it in native order; big-endian boards not confirmed |
 | Unused space may be 0xFF or 0x00 | snapd documentation for 0xFF; 0x00 is an assumption |
-| If a name occurs twice, the last one counts in U-Boot, and `fw_printenv name` shows the first | **general knowledge, not confirmed**. The audit therefore judges every occurrence |
+| If a name occurs twice, the last one counts in U-Boot, and the first one before relocation | source: `lib/hashtable.c`, `env/common.c`. What `fw_printenv name` shows was not checked. The audit judges every occurrence |
+| On import, blanks before a name are skipped, entries that begin with `#` and empty values are dropped, and one level of backslashes in values is removed. On export a backslash and the separator get a backslash, so `printenv` without a name shows a line end inside a value as backslash and line end | source: `lib/hashtable.c`, `cmd/nvedit.c` |
 | `bootdelay`: seconds; 0 can still be stopped; -1 no autoboot; -2 no delay and no check. A device tree value overrides it | docs.u-boot.org, "Environment Variables" |
 | `bootstopkey`, `bootdelaykey`, `bootstopkeysha256` (salt before `:`), `bootstopkeycrypt` | `doc/README.autoboot`, help texts in `boot/Kconfig` |
 | `verify`: `n` or `no` switches the image checksum in `bootm` off | DENX "DULG" manual, UBootEnvVariables |
-| `verify`: only the first letter counts | web search summary of an old source file; not confirmed. Values other than yes or no are reported as unclear |
+| `verify`: only a value that begins with 1, y, Y, t or T counts as yes; a missing variable counts as yes; everything else is no | source: `env_get_yesno`. In 2010 and 2012 only `n` meant no |
+| `verify` off also skips the signature check of a FIT configuration, even if a key is required | source: `boot/image-fit.c` |
+| `bootm` takes a separate device tree next to a signed configuration | source: `boot/image-fdt.c` |
+| After failed boot commands U-Boot stays at the prompt | source: `common/main.c`, `common/autoboot.c` |
+| `failbootcmd`, `fdt_fixup`, `localcmd`, `fastboot_bootcmd` are run as commands if U-Boot is built for it | source: `common/autoboot.c`, `boot/image-fdt.c`, `boot/pxe_utils.c`, `drivers/fastboot/fb_common.c` |
+| In the old hush shell parentheses are ordinary characters and `#` starts a comment only at the start of a word; the simple shell knows only `;`, line ends and single quotes | source: `common/cli_hush.c`, `common/cli_simple.c` |
 | `autostart`, `serverip`, `silent_linux`, `.flags`, `.callbacks`, `CONFIG_ENV_WRITEABLE_LIST` | docs.u-boot.org, "Environment Variables" and "Environment implementation" |
 | `preboot`, `altbootcmd`, `menucmd`, `button_cmd_N`, `bootmenu_N`, `boot_targets` | docs.u-boot.org (altbootcmd: general knowledge) |
 | `printenv` hides names that begin with `.` unless `-a` is given and ends with `Environment size: used/capacity bytes` | docs.u-boot.org, "printenv command" |
@@ -73,6 +81,7 @@ documentation, from an MIT crate, and where marked from general knowledge.
 | Kernel parameters | docs.kernel.org, `admin-guide/kernel-parameters` |
 | `emergency`, `rescue`, `single`, `systemd.unit`, `systemd.debug_shell`, `systemd.break` | kernel-command-line(7) of systemd |
 | `rd.break`; `break` | dracut.cmdline(7); initramfs-tools(7) |
+| `systemd.verity`, `rd.systemd.verity` | systemd-veritysetup-generator(8) |
 
 ## Public API (sketch)
 
@@ -117,7 +126,8 @@ variables behind it give a finding. A warning that a default environment is show
 
 ### Boot commands
 
-Roots: `preboot`, `bootcmd`, `altbootcmd`, `menucmd`, `button_cmd_N`, and `bootmenu_N` after its title. The walk
+Roots: `preboot`, `bootcmd`, `altbootcmd`, `failbootcmd`, `menucmd`, `button_cmd_N`, `localcmd`,
+`fastboot_bootcmd`, `fdt_fixup`, and `bootmenu_N` after its title. The walk
 follows `run`, `env run`, `boot`, `bootd` and stored variables in command position, up to 8 levels. A
 variable that is being walked is not entered again.
 
@@ -170,11 +180,12 @@ step less severe, but never below Info.
 | UEA-014 | EntryMalformed | Low | U | Entry without `=` or without a name |
 | UEA-015 | NameUnusual | Low | | Name has other characters than those listed under "Text" |
 | UEA-016 | NameDuplicated | Medium | | Same name as an earlier variable |
-| UEA-017 | NoVariables | High | U | Audited input without a variable. The audit of this input ends here |
+| UEA-017 | NoVariables | High | U | Audited input without a variable; the audit of this input ends here. Also if no copy could be audited and it is not known what the loader uses |
 | UEA-018 | TextNotRead | Medium | U | Variables behind the end of the text, or data behind a NUL |
 | UEA-019 | TextLinesSkipped | Medium | U | Lines with `=` before the first variable that are not a variable |
 | UEA-020 | DefaultEnvironmentShown | High | U | The text warns that a default environment is shown |
 | UEA-021 | ValueBoundaryGuessed | Low | U | Value has continuation lines |
+| UEA-078 | ValueEscaped | Low | U | Stored value with a backslash. It is judged as written, but U-Boot removes one level of backslashes |
 
 ### Context
 
@@ -199,8 +210,8 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-030 | BootDelayMissing | Medium | U | No `bootdelay` stored and none from the device tree |
 | UEA-031 | StopStringPlain | High | | Name begins with `bootstopkey` or `bootdelaykey` and is not one of the next row; value not empty |
 | UEA-032 | StopStringHashed | with salt: Low; without: Medium | | `bootstopkeysha256` (salt if the value has `:`), `bootstopkeycrypt` (always counted as salted) |
-| UEA-033 | ImageCheckOff | High | | `verify` begins with 0, n, f or "of", any case |
-| UEA-034 | ImageCheckUnclear | Medium | U | `verify` begins with anything else but 1, y or t, or is empty |
+| UEA-033 | ImageCheckOff | High | | `verify` is not empty and begins with anything else but 1, y or t (any case) |
+| UEA-034 | ImageCheckUnclear | Medium | U | `verify` is empty (dropped when loaded, but "no" if a script sets it) or has a reference |
 | UEA-035 | AutostartEnabled | Medium | | `autostart` begins with 1, y or t |
 | UEA-043 | NetworkTarget | load | | A word in `boot_targets` begins with pxe, dhcp, net, eth, tftp or http |
 | UEA-045 | UsbTarget | load | | A word in `boot_targets` begins with usb |
@@ -254,14 +265,15 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-066 | RootWritable | Medium | | `rw` without a later `ro`, no integrity hint, root not on the network |
 | UEA-067 | RootIntegrityNotSeen | Low | | `root=` without `rw`, no integrity hint, root not on the network |
 | UEA-068 | RootOnNetwork | High | | `nfsroot`, `cifsroot`, `root=` with nfs or cifs |
-| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures: High | | Table in `kernel.rs` |
+| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up: High | | Table in `kernel.rs` |
 | UEA-070 | KernelDebugger | High | | `kgdboc`, `kgdbwait`, `sysrq_always_enabled` |
 | UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole` |
 | UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
 | UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `sysctl.*`, other `systemd.unit` |
 | UEA-074 | KernelArgumentsNotSeen | Low | U | No list of arguments stored or set by a followed script |
 
-An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with a verity target.
+An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with a verity target. For
+`roothash=${x}` the value of `x` counts; if it is not known, the argument is unresolved and no hint.
 
 ### Gaps in the audit
 
@@ -276,8 +288,9 @@ An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with
 Report, `Debug` and `Display` contain: variable names, lengths, counts, the flag byte, names of U-Boot
 commands and kernel parameters from this crate's own tables, and **one value: the number in `bootdelay`**.
 
-A name is withheld if it may be part of a value: in the text form, an entry whose value is empty or `=`,
-because the last line of a multi-line Base64 value looks like that. Lines that follow such an entry do not change this.
+A name is withheld if it may be part of a value: in the text form, an entry whose first line has only `=` and
+blanks behind the name, because the last line of a multi-line Base64 value looks like that. Lines that follow such an entry do not change this.
+Other lines of a multi-line value that contain `=` can still look like a variable, and their left part is shown.
 
 ## Invariants
 
@@ -290,8 +303,8 @@ because the last line of a multi-line Base64 value looks like that. Lines that f
 ## Resource limits
 
 64 findings, 8 levels of `run`, 48 visited variables, 32 names set by scripts, 512 variables checked for
-duplicates, 4 levels and 4096 words of kernel arguments, 512 variable lookups. Reaching a limit gives a
-finding. RAM estimate on a 64-bit host: report about 3.6 KiB, audit state about 2.3 KiB, stack perhaps
+duplicates, 4 levels and 4096 words of kernel arguments, 512 variable lookups, 256 bytes in `${...}`. Reaching a limit gives a
+finding; a longer reference counts as unknown. RAM estimate on a 64-bit host: report about 3.6 KiB, audit state about 2.3 KiB, stack perhaps
 15 KiB at the deepest nesting; less on 32 bit. Not measured.
 
 ## Error model

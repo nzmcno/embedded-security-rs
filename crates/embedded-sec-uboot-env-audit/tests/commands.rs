@@ -174,6 +174,10 @@ fn other_roots() {
         ("preboot=dhcp\n", Reach::Direct),
         ("altbootcmd=dhcp\n", Reach::Conditional),
         ("menucmd=dhcp\n", Reach::Conditional),
+        ("failbootcmd=dhcp\n", Reach::Conditional),
+        ("localcmd=dhcp\n", Reach::Conditional),
+        ("fastboot_bootcmd=dhcp\n", Reach::Conditional),
+        ("fdt_fixup=dhcp\n", Reach::Conditional),
         ("button_cmd_0=dhcp\n", Reach::Conditional),
         ("bootmenu_0=Network=dhcp\n", Reach::Conditional),
     ];
@@ -292,4 +296,18 @@ fn lookup_limit_is_reported() {
     assert!(!has(&audit(&text), limit));
     let text = format!("bootcmd=run{}\n", " m".repeat(513));
     assert!(has(&audit(&text), limit));
+}
+
+#[test]
+fn escaped_line_end_does_not_hide_a_command() {
+    // `printenv` without a name puts a backslash before a line end inside a value.
+    let report = audit("bootcmd=echo a\\\ndhcp\n");
+    assert!(has(&report, DHCP));
+    assert!(has(&report, FindingKind::ValueEscaped));
+}
+
+#[test]
+fn parentheses_do_not_hide_a_command() {
+    let report = audit("bootcmd=(dhcp)\n");
+    assert!(has(&report, unresolved(UnresolvedReason::UnknownCommand)));
 }

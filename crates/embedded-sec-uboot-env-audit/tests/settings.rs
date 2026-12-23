@@ -66,7 +66,7 @@ fn device_tree_delay_replaces_the_variable() {
 
 #[test]
 fn image_checks() {
-    for value in ["n", "no", "N", "0", "false", "off"] {
+    for value in ["n", "no", "N", "0", "false", "off", "on", "enabled", "abc"] {
         let text = format!("verify={value}\n");
         let report = audit(&text);
         assert_eq!(
@@ -75,7 +75,7 @@ fn image_checks() {
             "{value}"
         );
     }
-    for value in ["", "on", "enabled"] {
+    for value in ["", "${x}"] {
         let text = format!("verify={value}\n");
         let report = audit(&text);
         assert!(has(&report, FindingKind::ImageCheckUnclear), "{value}");
@@ -197,4 +197,14 @@ fn duplicate_check_has_a_limit() {
     assert!(!has(&audit(&text), limit));
     let text = many(513);
     assert!(has(&audit(&text), limit));
+}
+
+#[test]
+fn backslashes_make_a_value_doubtful() {
+    let report = audit("a=x\\;y\n");
+    let found = find(&report, FindingKind::ValueEscaped).unwrap();
+    assert_eq!(found.severity, Severity::Low);
+    assert_eq!(found.variable.unwrap().as_bytes(), Some(&b"a"[..]));
+    assert!(found.kind.is_unknown());
+    assert!(!has(&audit("a=x;y\n"), FindingKind::ValueEscaped));
 }

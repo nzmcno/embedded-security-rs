@@ -108,6 +108,9 @@ impl<'a> Auditor<'a, '_> {
 
     /// A word that is nothing but a variable: its value can hold several arguments.
     fn referenced_arguments(&mut self, name: &[u8], scan: &mut Scan<'a>, depth: u8) {
+        // Without a lookup the values set by scripts are not read either, so that the work stays
+        // bounded. The limit gives a finding.
+        let allowed = self.has_lookups();
         let mut found = false;
         for variable in self.named(name) {
             found = true;
@@ -115,6 +118,9 @@ impl<'a> Auditor<'a, '_> {
             if !core::ptr::eq(variable.name().raw(), scan.holder.raw()) {
                 self.scan_arguments(variable.value(), Mode::NestedArguments, scan, depth + 1);
             }
+        }
+        if !allowed {
+            return;
         }
         for index in 0..self.set_count() {
             let Some(set) = self.set_at(index).filter(|set| set.name == name) else {
@@ -210,7 +216,15 @@ impl<'a> Auditor<'a, '_> {
         } else if same_name(name, "root") {
             scan.root = true;
         }
-        scan.integrity |= is_integrity_hint(name, word.raw());
+        if same_name(name, "roothash") && word.has_reference() {
+            // `roothash=${x}` is a hint only if `x` has a value.
+            match value {
+                ArgValue::Known(hash) => scan.integrity |= !hash.is_empty(),
+                _ => self.argument_unresolved(scan, UnresolvedReason::KernelArgument),
+            }
+        } else {
+            scan.integrity |= is_integrity_hint(name, word.raw());
+        }
         if names::is_secret(name) && !matches!(value, ArgValue::Missing | ArgValue::Known([])) {
             self.argument(scan, FindingKind::SecretInKernelArguments, Severity::High);
         }

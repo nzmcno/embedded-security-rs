@@ -9,7 +9,8 @@ pub(crate) enum Root {
     Preboot,
     /// `bootcmd`.
     Bootcmd,
-    /// Only after failed boots, or on a key or button.
+    /// Only after failed boots or tests, on a key or button, or from `pxe`, `fastboot` or `bootm`
+    /// if U-Boot is built for it.
     Conditional,
     /// `bootmenu_N`, which has a title before the first `=`.
     MenuEntry,
@@ -19,7 +20,12 @@ pub(crate) fn root(name: &[u8]) -> Option<Root> {
     match name {
         b"preboot" => Some(Root::Preboot),
         b"bootcmd" => Some(Root::Bootcmd),
-        b"altbootcmd" | b"menucmd" => Some(Root::Conditional),
+        b"altbootcmd"
+        | b"menucmd"
+        | b"failbootcmd"
+        | b"localcmd"
+        | b"fastboot_bootcmd"
+        | b"fdt_fixup" => Some(Root::Conditional),
         _ if name.starts_with(b"button_cmd_") => Some(Root::Conditional),
         _ if name.starts_with(b"bootmenu_") && is_number(name, b"bootmenu_".len()) => {
             Some(Root::MenuEntry)
