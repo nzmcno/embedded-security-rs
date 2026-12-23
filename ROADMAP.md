@@ -35,6 +35,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6v | Wave 19 gaps (agents 93–94): mender-config-audit (pushed, review 92 running), package-source-audit (pushed, review 93 running) | IN PROGRESS |
 | 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit (pushed, review 94 running), nfs-exports-audit (pushed, review 95 running) | IN PROGRESS |
 | 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit, crontab-audit | IN PROGRESS |
+| 6y | Wave 22 gaps (agents 99–101): esphome-config-audit, bootloader-config-audit, ocpp-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
