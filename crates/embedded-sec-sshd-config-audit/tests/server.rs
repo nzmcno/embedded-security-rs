@@ -43,13 +43,13 @@ fn forwarding() {
 #[test]
 fn disable_forwarding_by_version() {
     let text = with("X11Forwarding yes\nPermitTunnel yes");
-    let kinds = [FindingKind::X11Forwarding, FindingKind::Tunnel];
+    let kinds = [FindingKind::X11Forwarding, FindingKind::ForwardingOn, FindingKind::Tunnel];
     for (version, expected) in [
-        (version(10, 4), [false, false]),
-        (version(10, 3), [false, true]),
-        (version(10, 0), [false, true]),
-        (version(9, 9), [true, true]),
-        (None, [true, true]),
+        (version(10, 4), [false, false, false]),
+        (version(10, 3), [false, false, true]),
+        (version(10, 0), [false, false, true]),
+        (version(9, 9), [true, true, true]),
+        (None, [true, true, true]),
     ] {
         let findings = audit_file(&text, version);
         assert_eq!(kinds.map(|kind| findings.contains(kind)), expected, "{version:?}");
@@ -103,6 +103,11 @@ fn algorithms() {
         ("Ciphers aes256-ctr aes128-ctr", "high ARGUMENT-EXTRA 1"),
         ("PubkeyAcceptedKeyTypes +ssh-rsa", "medium ALGORITHM-WEAK 1"),
         ("HostKeyAlgorithms -ecdsa*", ""),
+        ("MACs ,hmac-sha2-256", "high ALGORITHM-LIST 1, low ALGORITHM-GAP 1"),
+        ("KexAlgorithms diffie-hellman-group15-sha512", "medium ALGORITHM-UNKNOWN 1"),
+        ("CASignatureAlgorithms ssh-ed25519", ""),
+        ("CASignatureAlgorithms ssh-ed25519-cert-v01@openssh.com", "high ALGORITHM-LIST 1"),
+        ("CASignatureAlgorithms -*-cert-v01@openssh.com", ""),
     ]);
     let findings = audit_file("Ciphers 3des-cbc,arcfour,aes256-ctr\n", version(9, 9));
     let weak = FindingKind::WeakAlgorithm(Keyword::Ciphers);
@@ -146,11 +151,13 @@ fn current_defaults_are_known_and_acceptable() {
 fn defaults_with_weak_algorithms() {
     assert_eq!(
         found(&audit_file(QUIET, version(8, 7))),
-        "medium DEFAULT-WEAK 0, medium DEFAULT-WEAK 0, info DEFAULTS-ASSUMED 0"
+        "info FORWARDING 0, medium DEFAULT-WEAK 0, medium DEFAULT-WEAK 0, \
+         info DEFAULTS-ASSUMED 0"
     );
-    assert_eq!(found(&audit_file(QUIET, version(8, 8))), "info DEFAULTS-ASSUMED 0");
+    let nothing_weak = "info FORWARDING 0, info DEFAULTS-ASSUMED 0";
+    assert_eq!(found(&audit_file(QUIET, version(8, 8))), nothing_weak);
     let text = with("HostKeyAlgorithms -ssh-rsa*\nPubkeyAcceptedAlgorithms -ssh-rsa*");
-    assert_eq!(found(&audit_file(&text, version(8, 7))), "info DEFAULTS-ASSUMED 0");
+    assert_eq!(found(&audit_file(&text, version(8, 7))), nothing_weak);
 
     // Without a version, a list that builds on the default counts like a missing
     // one.

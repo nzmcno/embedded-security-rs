@@ -30,6 +30,9 @@ A second pass over the text is cheaper than a list of blocks, whose number has n
 - **Findings about what is allowed use the line that allows it.** If a block changes the meaning of a global line, the finding names the `Match` line and refers to the other one.
 - **A weaker value in a block always gives a finding**, `SSHD-MATCH-LOOSENS` if there is no better one, because a second block may complete it.
 - **Info findings are not repeated for blocks.**
+- **A NUL byte ends the audit.** sshd copies each line up to that byte without its line feed, so the next line belongs to it. Evaluating the lines as they look would report values that do not count.
+- **An earlier `Match all` wins over a later block**, because sshd takes the first value among the blocks that match.
+- **Keyboard-interactive up to 8.6** follows `ChallengeResponseAuthentication`. It overwrites the global `KbdInteractiveAuthentication`; only a value in a `Match` block can still switch the method off.
 
 ## Severities compared
 
@@ -46,7 +49,7 @@ They follow `embedded-sec-ssh-policy`, which names the source of each. Weak: `no
 | Case | `ssh-policy` | This crate | Reason |
 |---|---|---|---|
 | Names | all registered ones | those that OpenSSH had from 6.0 on, others are unknown | sshd refuses other names |
-| `none` as cipher or MAC | High | Medium | sshd does not accept it as cipher; it can only stand in a patched version |
+| Severity of weak, legacy and unknown names | High, Medium, Low | Medium, Low, Medium (Low in the output of `sshd -T`) | High is kept for logins without enough proof and for a server that does not start. A weak name is used only if the client agrees. An unknown name in a file can keep sshd from starting |
 | Short MAC tags (`umac-64`) | own Low finding | none | part of the current default |
 | MACs if all ciphers have their own | not rated | rated | the cipher list may change with the version |
 | CBC with encrypt-and-MAC, Terrapin | findings | none | they depend on the client and on the patch level |

@@ -118,7 +118,14 @@ fn read_value(keyword: Keyword, rest: &[u8], input: Input) -> Result<Value, Prob
         Keyword::ListenAddress => return listen(rest).map(|_| Value::Opaque),
         // The rest of the line is a command.
         Keyword::AuthorizedKeysCommand | Keyword::AuthorizedPrincipalsCommand => {
-            return Ok(Value::Flag(!first.is_ignoring_case("none")));
+            // sshd takes it as it stands, with quotation marks and comments.
+            return if rest.starts_with(b"/") {
+                Ok(Value::Flag(true))
+            } else if rest.eq_ignore_ascii_case(b"none") {
+                Ok(Value::Flag(false))
+            } else {
+                Err(Problem::Invalid)
+            };
         }
 
         // One argument.
@@ -518,6 +525,11 @@ mod tests {
         assert_eq!(dump, (Value::Flag(true), None));
         assert_eq!(value(Keyword::Ciphers, "a, b"), Err(Problem::Extra));
         assert_eq!(value(Keyword::AuthorizedKeysCommand, "/bin/a b"), Ok(Value::Flag(true)));
+        assert_eq!(value(Keyword::AuthorizedKeysCommand, "None"), Ok(Value::Flag(false)));
+        for text in ["bin/a", "\"/bin/a\"", "\"none\"", "none # comment"] {
+            let command = value(Keyword::AuthorizedPrincipalsCommand, text);
+            assert_eq!(command, Err(Problem::Invalid), "{text}");
+        }
         assert_eq!(value(Keyword::TrustedUserCaKeys, "None"), Ok(Value::Flag(false)));
         assert_eq!(value(Keyword::AuthorizedKeysFile, "a b"), Ok(Value::Opaque));
         assert_eq!(value(Keyword::AuthorizedKeysFile, "none"), Ok(Value::Flag(false)));

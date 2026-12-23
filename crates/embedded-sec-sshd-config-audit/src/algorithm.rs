@@ -39,9 +39,7 @@ const KEY_EXCHANGE: Table = &[
     ("diffie-hellman-group14-sha1", Legacy),
     ("sntrup4591761x25519-sha512@tinyssh.org", Legacy),
     ("diffie-hellman-group14-sha256", Acceptable),
-    ("diffie-hellman-group15-sha512", Acceptable),
     ("diffie-hellman-group16-sha512", Acceptable),
-    ("diffie-hellman-group17-sha512", Acceptable),
     ("diffie-hellman-group18-sha512", Acceptable),
     ("diffie-hellman-group-exchange-sha256", Acceptable),
     ("ecdh-sha2-nistp256", Acceptable),
@@ -53,7 +51,6 @@ const KEY_EXCHANGE: Table = &[
     ("sntrup761x25519-sha512@openssh.com", Acceptable),
     ("mlkem768x25519-sha256", Acceptable),
     ("mlkem768nistp256-sha256", Acceptable),
-    ("mlkem1024nistp384-sha384", Acceptable),
 ];
 
 const CIPHERS: Table = &[
@@ -254,7 +251,12 @@ pub(crate) fn check(
         // sshd accepts any patterns here.
         return check;
     }
-    check.is_invalid |= names.clone().next().is_none();
+    check.is_invalid |= match names.clone().next() {
+        None => true,
+        // sshd stops at the empty entry and has found no cipher or MAC.
+        Some(b',') => matches!(family, Family::Cipher | Family::Mac),
+        Some(_) => false,
+    };
     for name in Parts::new(names) {
         let rating = match name.as_str() {
             None => Rating::Unknown,
@@ -403,6 +405,9 @@ mod tests {
         assert_eq!(counts(Cipher, "AES256-CTR"), (0, 0, 1));
         assert_eq!(counts(Mac, "hmac-sha1,hmac-md5"), (0, 1, 0));
         assert_eq!(counts(KeyExchange, "curve25519-sha256"), (0, 0, 0));
+        // Registered, but never part of OpenSSH, so sshd refuses them.
+        let names = "diffie-hellman-group15-sha512,mlkem1024nistp384-sha384";
+        assert_eq!(counts(KeyExchange, names), (0, 0, 2));
         assert_eq!(counts(KeyExchange, "gss-group14-sha1-x,gss-group16-sha512-x"), (1, 0, 1));
         assert_eq!(counts(Key, "ssh-ed25519,ssh-rsa"), (1, 0, 0));
         assert_eq!(counts(Key, "*"), (1, 0, 0));
@@ -412,9 +417,10 @@ mod tests {
 
     #[test]
     fn forms_that_sshd_refuses() {
-        for list in ["+", "^", "aes*", "!aes256-ctr", "+!aes256-ctr"] {
+        for list in ["+", "^", "aes*", "!aes256-ctr", "+!aes256-ctr", ",aes256-ctr"] {
             assert!(check_text(Family::Cipher, list).is_invalid, "{list}");
         }
+        assert!(!check_text(Family::KeyExchange, ",curve25519-sha256").is_invalid);
         assert!(check_text(Family::Key, "ssh-ed25519,!ssh-rsa").is_invalid);
         assert!(check_text(Family::Cipher, "aes256-ctr,,3des-cbc").has_gap);
         assert_eq!(check_text(Family::Cipher, "aes256-ctr,,3des-cbc").weak, 1);

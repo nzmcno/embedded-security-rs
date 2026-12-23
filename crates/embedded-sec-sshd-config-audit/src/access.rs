@@ -168,26 +168,28 @@ impl<'v> Access<'v> {
                 fact(Severity::Medium, FindingKind::RootLogin, line)
             }),
             Some(Value::Root(Root::ProhibitPassword | Root::WithoutPassword)) => {
-                self.root_before_7_0(state.value, line, sink);
+                self.root_before_7_1(state.value, line, sink);
             }
             // Strict, or a value with a finding of its own.
             Some(_) => {}
         }
     }
 
-    /// Before 7.0 `without-password` banned the method `password` only.
-    fn root_before_7_0(&self, value: Option<Value>, line: u32, sink: &mut dyn FnMut(Fact)) {
+    /// Before 7.0 `without-password` banned the method `password` only. In 7.0
+    /// a comparison was wrong, and it banned nothing (release notes of 7.1).
+    fn root_before_7_1(&self, value: Option<Value>, line: u32, sink: &mut dyn FnMut(Fact)) {
         let context = &self.view.context;
-        if context.is_before(7, 0) && self.methods.passes(self.certain & KEYBOARD) {
+        let allowed = if context.is_before(7, 0) { KEYBOARD | NONE } else { BY_PASSWORD };
+        if context.is_before(7, 1) && self.methods.passes(self.certain & allowed) {
             sink(fact(Severity::High, FindingKind::RootPassword, line));
             return;
         }
         // `prohibit-password` came with 7.0, and `DisableForwarding` with 7.4.
-        // `sshd -T` prints the old name in every version.
+        // `sshd -T` printed the old name for a long time.
         let may_be_old = value == Some(Value::Root(Root::WithoutPassword))
-            && !context.is_since(7, 0)
+            && !context.is_since(7, 1)
             && self.view.get(Keyword::DisableForwarding).is_none();
-        if may_be_old && self.methods.passes(self.possible & KEYBOARD) {
+        if may_be_old && self.methods.passes(self.possible & allowed) {
             sink(fact(Severity::Low, FindingKind::RootOldVersion, line));
         }
     }
@@ -232,12 +234,16 @@ impl<'v> Access<'v> {
 }
 
 fn forwarding(view: &View<'_>, sink: &mut dyn FnMut(Fact)) {
+    let agent = view.flag(Keyword::AllowAgentForwarding);
     if view.flag(Keyword::DisableForwarding).value == Some(true) {
+        // Up to 9.9 it missed the agent.
+        if agent.value == Some(true) && !view.context.is_since(10, 0) {
+            sink(fact(Severity::Info, FindingKind::ForwardingOn, agent.line));
+        }
         return;
     }
     let tcp = view.state(Keyword::AllowTcpForwarding);
     let streams = view.state(Keyword::AllowStreamLocalForwarding);
-    let agent = view.flag(Keyword::AllowAgentForwarding);
     let is_on = |state: State<Value>| {
         matches!(state.value, Some(Value::Forward(value)) if value != Forward::No)
     };

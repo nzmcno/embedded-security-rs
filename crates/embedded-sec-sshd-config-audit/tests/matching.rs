@@ -81,6 +81,20 @@ fn match_all() {
     ] {
         assert_eq!(after(lines), expected, "{lines}");
     }
+    // The first block that sets a keyword wins, also over a later condition.
+    for (lines, expected) in [
+        (
+            "Match all\nMaxAuthTries 3\nMatch User guest\nMaxAuthTries 8",
+            "low VALUE-IGNORED 11*",
+        ),
+        (
+            "Match all\nPermitRootLogin yes\nMatch User guest\nPermitRootLogin no",
+            "low MATCH-ALL-OVERRIDES 9, medium VALUE-IGNORED 11*, medium ROOT-LOGIN 9",
+        ),
+        ("Match User guest\nMaxAuthTries 8\nMatch all\nMaxAuthTries 3", "low MANY-TRIES 9*"),
+    ] {
+        assert_eq!(after(lines), expected, "{lines}");
+    }
     // The global value does not count, so it has no finding.
     let text = format!("{}Match all\nLogLevel INFO\n", with("LogLevel QUIET"));
     assert_eq!(found_in(&text), "low MATCH-ALL-OVERRIDES 10");

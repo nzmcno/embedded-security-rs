@@ -91,6 +91,7 @@ The severities are this crate's own. High: login with too little proof, sshd doe
 |---|---|---|
 | `SSHD-UTF16` | High | UTF-16 byte order mark; nothing was evaluated |
 | `SSHD-BYTE-ORDER-MARK` | High | UTF-8 byte order mark; sshd takes it as part of the first line |
+| `SSHD-NUL-BYTE` | High | NUL byte. sshd joins that line and the next one, so nothing was evaluated |
 | `SSHD-MISLEADING-CHAR` | Medium | control character, line separator or text direction character, also in comments |
 | `SSHD-LINE-IGNORED` | Medium | sshd skips the line without a message |
 | `SSHD-KEYWORD-UNKNOWN` | Medium; Low in the output of `sshd -T` | not a keyword of OpenSSH 10.6; sshd refuses to start, unless the distribution added it. Not evaluated |
@@ -123,11 +124,11 @@ The severities are this crate's own. High: login with too little proof, sshd doe
 | `SSHD-PASSWORD` | Medium | a password alone is enough |
 | `SSHD-KBDINT-PASSWORD` | Medium | the same through keyboard-interactive and PAM, although `PasswordAuthentication` is off |
 | `SSHD-KBDINT-UNCLEAR` | Medium | the same if `UsePAM` is on, which is unknown |
-| `SSHD-KBDINT-OLD-NAME` | Medium; Low without a stated version | keyboard-interactive is switched off in a way that OpenSSH 8.6 and older do not understand |
+| `SSHD-KBDINT-OLD-NAME` | Medium; Low without a stated version | keyboard-interactive is switched off in a way that has no effect in OpenSSH 8.6 and older |
 | `SSHD-PASSWORD-SECOND` | Info | passwords only together with another method |
-| `SSHD-ROOT-PASSWORD` | High | root can log in with a password alone |
-| `SSHD-ROOT-LOGIN` | Medium | `PermitRootLogin yes`, but no password alone is enough |
-| `SSHD-ROOT-OLD-VERSION` | Low | `without-password`, version unknown. Before 7.0 this still allowed keyboard-interactive |
+| `SSHD-ROOT-PASSWORD` | High | root can log in with a password alone. In 7.0 also with `prohibit-password`, which had no effect there; up to 6.9 with `without-password`, through keyboard-interactive or an empty password |
+| `SSHD-ROOT-LOGIN` | Medium | `PermitRootLogin yes`, but it is not certain that a password alone is enough |
+| `SSHD-ROOT-OLD-VERSION` | Low | `without-password`, version unknown. Up to 6.9 this still allowed keyboard-interactive, in 7.0 every kind of password |
 | `SSHD-EMPTY-PASSWORDS` | High; Low if no password alone is enough | `PermitEmptyPasswords yes` |
 | `SSHD-HOSTBASED` | Medium; Low if another method is needed as well | `HostbasedAuthentication yes` |
 | `SSHD-RHOSTS` | Medium (`no`) or Low (`shosts-only`); Info if host-based login is off | `IgnoreRhosts` |
@@ -146,7 +147,7 @@ The severities are this crate's own. High: login with too little proof, sshd doe
 
 | Code | Severity | When |
 |---|---|---|
-| `SSHD-FORWARDING` | Info, count | TCP, stream or agent forwarding is on |
+| `SSHD-FORWARDING` | Info, count | TCP, stream or agent forwarding is on. `DisableForwarding` misses the agent up to 9.9 |
 | `SSHD-GATEWAY-PORTS` | Medium; Low for `clientspecified` | forwarded ports can be open to the network |
 | `SSHD-X11` | Low | not if `DisableForwarding` is on and the stated version is 10.0 or later |
 | `SSHD-TUNNEL` | Medium | the same from 10.4 on |
@@ -159,7 +160,7 @@ The severities are this crate's own. High: login with too little proof, sshd doe
 | `SSHD-ALGORITHM-WEAK`, `SSHD-ALGORITHM-LEGACY` | Medium, Low; count | names in a list. Ratings in `docs/design.md` |
 | `SSHD-ALGORITHM-UNKNOWN` | Medium; Low in the output of `sshd -T`; count | sshd refuses to start with a name that its version does not have |
 | `SSHD-ALGORITHM-LIST` | High | a form that sshd or the stated version does not accept |
-| `SSHD-ALGORITHM-GAP` | Low | an empty entry |
+| `SSHD-ALGORITHM-GAP` | Low | an empty entry. sshd does not check the names after it |
 | `SSHD-DEFAULT-WEAK` | Medium or Low | the default of the stated version has weak or legacy names |
 | `SSHD-ALGORITHM-DEFAULTS` | Low, count | lists that are missing or build on the default, version not stated |
 
@@ -200,7 +201,9 @@ About 5 KB of stack and 24 bytes per finding, more if the compiler copies the re
 
 - Up to 8.6, single quotes and escapes had no meaning, and `#` started a comment anywhere.
 - Older versions allowed fewer keywords in `Match`, for example no `LogLevel` up to 7.3.
-- `SSHD-KEYWORD-TOO-NEW` knows only the judged keywords and `Include`. For other keywords and for newer values of old keywords it says nothing.
+- `SSHD-KEYWORD-TOO-NEW` knows only the judged keywords and `Include`. For other keywords and for newer values of old keywords (`prohibit-password` before 7.0, `shosts-only`) it says nothing.
+- `AuthorizedKeysCommand none # comment` is reported as invalid. Up to 8.6 it was accepted.
+- In 7.0 `prohibit-password` did not keep passwords away from root. Without a stated version this is said for the older spelling only.
 
 **Not judged:**
 
@@ -209,10 +212,11 @@ About 5 KB of stack and 24 bytes per finding, more if the compiler copies the re
 - **Whether the version has a known algorithm.** Newer versions have dropped some, for example `arcfour`, and refuse to start with them. `sshd -t` shows it.
 - Whether a listed algorithm can be used at all, such as `ssh-rsa` without an RSA key, or a MAC if all ciphers bring their own.
 - Whether a host-based or GSSAPI login can work.
+- Some mistakes with which sshd does not start or lets nobody in: `AuthorizedKeysCommand` or `AuthorizedPrincipalsCommand` without the keyword for its user, an invalid address after `@` in `AllowUsers` or `DenyUsers`, `RefuseConnection yes`. `sshd -t` shows all of them except the last.
 
 **Repeated keywords:** algorithm lists, files and commands are not compared, so a second identical line gives `SSHD-VALUE-IGNORED` as well. `KbdInteractiveAuthentication` and `ChallengeResponseAuthentication` in one file are evaluated together, but the one that has no effect gives no finding of its own.
 
-UTF-16 without a byte order mark gives `SSHD-MISLEADING-CHAR` or `SSHD-KEYWORD-UNKNOWN`, not `SSHD-UTF16`.
+UTF-16 without a byte order mark gives `SSHD-NUL-BYTE`, not `SSHD-UTF16`.
 
 ## Reused crates vs. new code
 

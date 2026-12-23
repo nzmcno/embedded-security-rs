@@ -61,10 +61,8 @@ fn trim_end(mut text: &[u8]) -> &[u8] {
     text
 }
 
-/// Splits a line, given without its line feed.
+/// Splits a line, given without its line feed. It has no NUL byte.
 pub(crate) fn split_line(line: &[u8]) -> Line<'_> {
-    // For sshd the line ends at a NUL byte.
-    let line = line.split(|byte| *byte == 0).next().unwrap_or_default();
     let line = trim_end(skip_space(line));
     if line.is_empty() || line.starts_with(b"#") {
         return Line::Blank;
@@ -374,7 +372,6 @@ mod tests {
             "=Port 22",
             "Po\"rt\" 22",
             "Port 22\x0C",
-            "Port 22\0 and more",
         ] {
             assert_eq!(split(line), ["Port", "22"], "{line:?}");
         }
@@ -383,7 +380,7 @@ mod tests {
         assert_eq!(split("\"Port\"=22"), ["Port", "=22"]);
         assert_eq!(split("Port"), ["Port"]);
         assert_eq!(split("Port # 22"), ["Port"]);
-        for line in ["", " \t\r", "#Port 22", "  # Port 22", "#\"a", "=#a", "\0Port 22"] {
+        for line in ["", " \t\r", "#Port 22", "  # Port 22", "#\"a", "=#a"] {
             assert_eq!(split(line), ["blank"], "{line:?}");
         }
         for line in ["\"Port 22", "Po\"rt 22", "==Port 22", "="] {

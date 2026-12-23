@@ -24,6 +24,10 @@ fn encodings() {
         assert_eq!(found(&findings), "high UTF16 0");
     }
     assert_eq!(found_in(&format!("\u{FEFF}{QUIET}")), "high BYTE-ORDER-MARK 1");
+    // sshd would join the comment and the line after it, so nothing is evaluated.
+    let findings = audit_file("Port 22\n# comment\0\nPasswordAuthentication no\n", None);
+    assert_eq!(found(&findings), "high NUL-BYTE 2");
+    assert_eq!(found(&audit_dump("p\0o\0r\0t\0")), "high NUL-BYTE 1");
     assert_eq!(found_in(&QUIET.replace('\n', "\r\n")), "");
     // Only the last line lacks a line feed.
     assert_eq!(found_in(QUIET.trim_end()), "");
@@ -48,6 +52,7 @@ fn lines_and_arguments() {
         ("Port 22 23", "high ARGUMENT-EXTRA 1"),
         ("Port 0", "high VALUE-INVALID 1"),
         ("StrictModes maybe", "high VALUE-INVALID 1"),
+        ("AuthorizedKeysCommand keys %u", "high VALUE-INVALID 1"),
         ("Port ssh", "low VALUE-UNCLEAR 1"),
         ("ListenAddress device.example", "low VALUE-UNCLEAR 1"),
         ("LoginGraceTime 0.5", "low VALUE-UNCLEAR 1"),
@@ -74,7 +79,8 @@ fn an_unreadable_value_is_not_missing() {
 fn versions() {
     assert_eq!(
         found(&audit_file(QUIET, None)),
-        "low KBDINT-OLD-NAME 3, info DEFAULTS-ASSUMED 0, low ALGORITHM-DEFAULTS 0"
+        "low KBDINT-OLD-NAME 3, info FORWARDING 0, info DEFAULTS-ASSUMED 0, \
+         low ALGORITHM-DEFAULTS 0"
     );
     assert_eq!(
         found(&audit_file(QUIET, version(11, 0))),

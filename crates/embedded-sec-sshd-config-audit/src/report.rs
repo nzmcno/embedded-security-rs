@@ -8,7 +8,7 @@ use crate::algorithm::{family, worst_default, Rating};
 use crate::finding::{Finding, FindingKind, Scope, Severity};
 use crate::keyword::{lookup, Entry, Keyword, Place, Role, ALL, COUNT};
 use crate::settings::{Context, Layer, Setting, View, STEADY};
-use crate::text::{is_misleading, lines, split_line, Line, Parts, Token, Tokens};
+use crate::text::{is_misleading, lines, split_line, Line, Parts, Short, Token, Tokens};
 use crate::value::{listen, looseness, read, Log, Problem, Value};
 use crate::{algorithm, Input};
 
@@ -55,6 +55,12 @@ struct Addresses {
 pub(crate) fn run(text: &[u8], context: Context, sink: &mut dyn FnMut(Finding)) {
     if text.starts_with(b"\xFF\xFE") || text.starts_with(b"\xFE\xFF") {
         sink(Finding::new(Severity::High, FindingKind::Utf16, 0));
+        return;
+    }
+    if let Some((line, _)) = lines(text).find(|(_, line)| line.contains(&0)) {
+        // sshd joins this line and the next one, so other lines count than it
+        // seems.
+        sink(Finding::new(Severity::High, FindingKind::NulByte, line));
         return;
     }
     let content = text.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(text);
@@ -371,8 +377,13 @@ impl<'a> Report<'a> {
         }
 
         let setting = Setting { value, line };
+        // Among the blocks that match, the first value counts, so an earlier
+        // `Match all` wins over this block.
+        let earlier = self.base.all.get(keyword);
+        let earlier = earlier.filter(|all| all.line < line && !keyword.accumulates());
         // The value that counts in this part of the text.
         let first = match &mut self.block {
+            Some(_) if earlier.is_some() => earlier,
             Some(block) => {
                 block.layer.set_first(keyword, setting);
                 block.layer.get(keyword)
@@ -490,7 +501,8 @@ impl<'a> Report<'a> {
                 | Keyword::GssapiAuthentication,
                 Value::Flag(true),
             ) => (Severity::Info, FindingKind::OtherSource(keyword)),
-            // Up to 9.9 `DisableForwarding` missed X11, up to 10.3 tunnels.
+            // Up to 9.9 `DisableForwarding` missed X11 and the agent, up to 10.3
+            // tunnels.
             (Keyword::X11Forwarding, Value::Flag(true)) if !self.is_disabled(10, 0) => {
                 (Severity::Low, FindingKind::X11Forwarding)
             }
@@ -556,7 +568,11 @@ impl<'a> Report<'a> {
             return;
         };
         let check = algorithm::check(family, list, self.context.version);
-        if check.is_invalid {
+        // sshd accepts no certificates as authorities.
+        let has_certificate = keyword == Keyword::CaSignatureAlgorithms
+            && list.bytes().next() != Some(b'-')
+            && Parts::new(list.bytes()).any(|name| is_certificate(&name));
+        if check.is_invalid || has_certificate {
             let kind = FindingKind::AlgorithmListInvalid(keyword);
             self.report(Severity::High, kind, line);
         }
@@ -818,6 +834,11 @@ impl NameCheck {
             has_host: host.is_some(),
         }
     }
+}
+
+/// `true` for a key algorithm with a certificate, `false` for a pattern.
+fn is_certificate(name: &Short) -> bool {
+    name.as_str().is_some_and(|name| name.contains("-cert") && !name.contains(['*', '?']))
 }
 
 /// `true` if a list of environment variables has a wildcard or a variable of the

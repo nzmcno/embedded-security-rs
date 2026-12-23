@@ -2024,10 +2024,16 @@
       "validation": "NOT_RUN",
       "commit": "0d2d57a8a37fc3ec171c90dfd9f566a77388afe799b7c9797623f2c4fd4d6235",
       "files": 32,
-      "tests": "30 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "31 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 31,
         "tests": 47
+      },
+      "independent_review": {
+        "reviewer": "reviewer-64",
+        "definite_errors_fixed": "0 compile; 11 logic or fact errors (for example root logins with a password that OpenSSH 7.0 allowed, and a NUL byte that hides the next line)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-64.md"
       }
     },
     {

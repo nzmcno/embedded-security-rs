@@ -49,6 +49,9 @@ pub enum FindingKind {
     /// The text starts with a UTF-8 byte order mark. sshd takes it as part of the
     /// first line.
     ByteOrderMark,
+    /// The text has a NUL byte. sshd drops the rest of that line with its line feed,
+    /// so the next line becomes part of it. Nothing was evaluated.
+    NulByte,
     /// The line has a control character, a Unicode line separator or a text
     /// direction character, and may look different from what sshd reads.
     MisleadingCharacter,
@@ -118,7 +121,8 @@ pub enum FindingKind {
     RootPassword,
     /// Root can log in without the restriction to keys.
     RootLogin,
-    /// `without-password` allowed keyboard-interactive for root before 7.0.
+    /// Before 7.1 `without-password` still let root in with a password, up to 6.9
+    /// through keyboard-interactive, in 7.0 in every way.
     RootOldVersion,
     /// Accounts with an empty password can log in.
     EmptyPasswords,
@@ -220,6 +224,7 @@ impl FindingKind {
                 None,
                 "text starts with a byte order mark, which sshd does not accept",
             ),
+            Self::NulByte => ("SSHD-NUL-BYTE", None, "text has a NUL byte, not evaluated"),
             Self::MisleadingCharacter => (
                 "SSHD-MISLEADING-CHAR",
                 None,
@@ -315,7 +320,7 @@ impl FindingKind {
             Self::RootOldVersion => (
                 "SSHD-ROOT-OLD-VERSION",
                 None,
-                "before OpenSSH 7.0 root can still use keyboard-interactive",
+                "before OpenSSH 7.1 root may still log in with a password",
             ),
             Self::EmptyPasswords => {
                 ("SSHD-EMPTY-PASSWORDS", None, "empty passwords are accepted")

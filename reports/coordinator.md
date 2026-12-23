@@ -324,3 +324,11 @@ a tail expression of `tests/syntax.rs`, as a precaution, and an empty line. The 
 openwrt.org refuse automated requests; the author did not circumvent that and marked what
 rests on search summaries. The author also downloaded the archive of `ucifer`
 (GPL-3.0-or-later) before its licence was known, and reports having deleted it unread.
+
+Review 64 (sshd-config-audit) found no compile error by reading and fixed 11 logic or
+fact errors. The most serious one: OpenSSH 7.0 let root in with a password despite
+`prohibit-password`, and the crate called that version fine. A text with a NUL byte is
+now refused with a High finding, since sshd joins the line after it. The coordinator read
+the whole diff and checked that the unchanged tests with exact results do not depend on
+what changed. The statements about 7.0, 8.6 and NUL bytes come from reading the source of
+OpenSSH, not from running it. The reviewer made small edits with `sed`.

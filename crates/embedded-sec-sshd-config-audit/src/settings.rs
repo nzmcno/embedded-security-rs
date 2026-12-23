@@ -197,10 +197,13 @@ impl View<'_> {
             _ => None,
         };
         if self.context.input == Input::Effective {
-            // Up to 8.6 both are printed, and the first one has the result.
-            let setting = self.get(NAMES[0]).or_else(|| self.get(NAMES[1]));
-            let state = setting.map_or(UNKNOWN, given);
-            return (state.map(as_flag), false);
+            // Up to 8.6 both are printed, and both must be on.
+            let (own, other) = (self.get(NAMES[0]), self.get(NAMES[1]));
+            let mut state = own.or(other).map_or(UNKNOWN, given).map(as_flag);
+            if let Some(other) = other {
+                state.value = both(state.value, as_flag(other.value));
+            }
+            return (state, false);
         }
 
         // From 8.7 on the two are one keyword.
@@ -210,13 +213,16 @@ impl View<'_> {
         });
         let state = first.map_or(UNKNOWN, given).map(as_flag);
 
-        // Before, one was off and the other on by default, and either was enough.
-        let with_default = |name, default| match self.get(name) {
+        // Before, the second one decided, with "on" as its default, and replaced
+        // the global value of the first. Only a value of the first in a `Match`
+        // block could switch the method off for a connection.
+        let or_on = |setting: Option<Setting>| match setting {
             Some(setting) => as_flag(setting.value),
-            None => Some(default),
+            None => Some(true),
         };
-        let (own, other) = (with_default(NAMES[0], false), with_default(NAMES[1], true));
-        let old = either(own, other);
+        let [block, all, _] = self.layers;
+        let in_match = [block, all].into_iter().flatten().find_map(|layer| layer.get(NAMES[0]));
+        let old = both(or_on(in_match), or_on(self.get(NAMES[1])));
 
         let is_old_version = self.context.is_before(8, 7);
         let differs = state.value == Some(false)
@@ -256,15 +262,6 @@ fn given(setting: Setting) -> State<Value> {
         value: Some(setting.value),
         line: setting.line,
         is_given: true,
-    }
-}
-
-/// Whether one of two is on.
-pub(crate) fn either(one: Option<bool>, other: Option<bool>) -> Option<bool> {
-    match (one, other) {
-        (Some(true), _) | (_, Some(true)) => Some(true),
-        (Some(false), Some(false)) => Some(false),
-        _ => None,
     }
 }
 
@@ -322,20 +319,48 @@ mod tests {
             assert_eq!(keyboard(version, off, Some((false, 3))), (Some(false), 2, false));
         }
 
-        // The first counts from 8.7 on, either is enough before.
+        // The first counts from 8.7 on, the second name decides before.
         let on = Some((true, 3));
         assert_eq!(keyboard(new, off, on), (Some(false), 2, false));
         assert_eq!(keyboard(old, off, on), (Some(true), 2, true));
         assert_eq!(keyboard(new, on, off), (Some(false), 2, false));
-        assert_eq!(keyboard(old, on, off), (Some(true), 2, true));
+        assert_eq!(keyboard(old, on, off), (Some(false), 2, false));
+        let on = Some((true, 1));
+        assert_eq!(keyboard(new, on, off), (Some(true), 1, false));
+        assert_eq!(keyboard(old, on, off), (Some(false), 1, false));
+    }
+
+    #[test]
+    fn keyboard_interactive_in_a_block() {
+        let layer = |keyword, flag, line| {
+            let mut layer = Layer::new();
+            let value = Value::Flag(flag);
+            layer.set_first(keyword, Setting { value, line });
+            layer
+        };
+        let value = |block: &Layer, global: &Layer| {
+            let context = Context {
+                input: Input::File,
+                version: Some(OpenSshVersion::new(8, 6)),
+            };
+            let layers = [Some(block), None, Some(global)];
+            View { layers, context }.keyboard().0.value
+        };
+        // A block can switch it off, but not on against the other keyword.
+        let global = layer(Keyword::KbdInteractiveAuthentication, false, 1);
+        let block = layer(Keyword::KbdInteractiveAuthentication, false, 3);
+        assert_eq!(value(&block, &global), Some(false));
+        let global = layer(Keyword::ChallengeResponseAuthentication, false, 1);
+        let block = layer(Keyword::KbdInteractiveAuthentication, true, 3);
+        assert_eq!(value(&block, &global), Some(false));
+        assert_eq!(value(&block, &Layer::new()), Some(true));
     }
 
     #[test]
     fn three_states() {
         let (yes, no) = (Some(true), Some(false));
-        assert_eq!((either(yes, None), both(yes, None)), (yes, None));
-        assert_eq!((either(no, None), both(no, None)), (None, no));
-        assert_eq!((either(no, no), both(yes, yes)), (no, yes));
+        assert_eq!((both(yes, None), both(no, None)), (None, no));
+        assert_eq!((both(yes, no), both(yes, yes)), (no, yes));
     }
 
     #[test]

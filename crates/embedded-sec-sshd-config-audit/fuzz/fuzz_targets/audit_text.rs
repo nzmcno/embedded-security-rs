@@ -24,7 +24,9 @@ fuzz_target!(|text: &[u8]| {
                     assert!((1..=lines).contains(&(line as usize)));
                 }
             }
-            if findings.dropped() == 0 && !is_utf16 {
+            let has_nul = !is_utf16 && text.contains(&0);
+            assert_eq!(findings.contains(FindingKind::NulByte), has_nul);
+            if findings.dropped() == 0 && !is_utf16 && !has_nul {
                 let is_dump = input == Input::Effective;
                 assert_eq!(findings.contains(FindingKind::OneConnection), is_dump);
             }

@@ -62,7 +62,7 @@ part). Read, not copied or translated: `servconf.c`, `servconf.h`, `misc.c`,
 
 For defaults and older behaviour: `servconf.c` and `myproposal.h` of 6.0, 6.6,
 6.7, 6.9, 7.0 to 7.6, 7.9, 8.0 to 8.8, 9.0, 9.1, 9.8, 9.9 and 10.0, and the release
-notes at `https://www.openssh.com/txt/release-<version>` of 7.0, 7.4, 7.5, 8.0 to
+notes at `https://www.openssh.com/txt/release-<version>` of 7.0, 7.1, 7.4, 7.5, 8.0 to
 8.2, 8.5, 8.7, 8.8, 9.1, 9.5, 9.8, 9.9 and 10.0 to 10.6.
 
 Algorithm ratings: `embedded-sec-ssh-policy` in this repository, by reading. Its
@@ -73,11 +73,13 @@ sources are RFC 9142, 8332, 8758, 4344, 6194 and the OpenSSH release notes.
 
 | Case | sshd | This crate |
 |---|---|---|
-| Line | split at line feed; space, tab, carriage return trimmed; ends at a NUL byte | the same |
+| Line | split at line feed; space, tab, carriage return trimmed | the same |
+| NUL byte | the rest of the line is dropped with its line feed, so the next line is joined to it | finding, nothing is evaluated |
 | Keyword | any letter case; ends at space, tab, `=` or `"`; one `=` allowed; may be quoted | the same |
 | Quote in the keyword not closed | line is skipped without a message | finding |
 | Arguments | separated by space and tab; `'` and `"`; backslash escapes; `#` at the start of an argument begins a comment, inside it does not | the same |
 | Quote in the arguments not closed, argument missing or left over, bad value, unknown keyword | refuses to start | finding |
+| `AuthorizedKeysCommand`, `AuthorizedPrincipalsCommand` | the rest of the line as it stands; starts with `/` or is `none`, else sshd refuses to start | the same |
 | Letter case of values | ignored for `yes`, `no` and most others; exact for `PermitTunnel`, `PermitUserEnvironment`, method and algorithm names | the same |
 | Keyword repeated | first value counts | the same, and a finding if the values differ |
 | `Port`, `ListenAddress`, `AllowUsers`, `DenyUsers`, `AllowGroups`, `DenyGroups` repeated | all count | the same |
@@ -114,17 +116,26 @@ output of `sshd -T` a missing keyword is always unknown.
 
 - Keyboard-interactive takes passwords only through PAM on Linux, so both
   `KbdInteractiveAuthentication` and `UsePAM` must be on.
-- Up to 8.6, `ChallengeResponseAuthentication yes` (the default) switches
-  keyboard-interactive on even if `KbdInteractiveAuthentication` is `no`. From 8.7
-  the two are one keyword and the first counts.
+- Up to 8.6, `ChallengeResponseAuthentication` decides. `yes` (the default)
+  switches keyboard-interactive on even if the global
+  `KbdInteractiveAuthentication` is `no`; `no` switches it off even if the other is
+  `yes`. `KbdInteractiveAuthentication no` in a `Match` block does switch it off for
+  those connections. From 8.7 the two are one keyword and the first counts.
 - `AuthenticationMethods` holds lists; one of them has to be completed. Lists with
   a method that is off are skipped. A password is a second factor only if no
   usable list consists of `password`, `keyboard-interactive` and `none` alone.
-- `prohibit-password` bans both password methods for root from 7.0. Before, the
-  older spelling `without-password` still allowed keyboard-interactive.
+- `prohibit-password` bans all password methods for root from 7.1. In 7.0 a wrong
+  comparison in `auth_root_allowed` let every method pass (release notes of 7.1).
+  Up to 6.9 the older spelling `without-password` banned only the method
+  `password`, not keyboard-interactive and not `none` with an empty password.
 
 Each method is "on", "off" or "unknown". A finding that claims something uses the
 certain state, a finding that warns uses the possible one.
+
+## Forwarding
+
+`DisableForwarding` (from 7.4) covered neither X11 nor the agent up to 9.9, and
+not tunnels up to 10.3 (`session.c`, release notes of 10.0 and 10.4).
 
 ## `Match` and `Include`
 

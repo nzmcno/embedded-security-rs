@@ -52,6 +52,11 @@ fn keyboard_interactive_by_version() {
     for version in [version(8, 7), version(8, 6), None] {
         assert_eq!(contains(&both, version), [false, false]);
     }
+    // Up to 8.6 the other name decides.
+    let mixed = "PasswordAuthentication no\nKbdInteractiveAuthentication yes\n\
+                 ChallengeResponseAuthentication no\nUsePAM yes\n";
+    assert_eq!(contains(mixed, version(8, 6)), [false, false]);
+    assert_eq!(contains(mixed, version(8, 7)), [true, false]);
     // Without PAM it does not matter.
     assert_eq!(contains(&text.replace("yes", "no"), None), [false, false]);
 }
@@ -83,20 +88,33 @@ fn root() {
 }
 
 #[test]
-fn root_before_7_0() {
+fn root_before_7_1() {
     let text = "PermitRootLogin without-password\nPasswordAuthentication no\nUsePAM yes\n";
     let kinds = [FindingKind::RootPassword, FindingKind::RootOldVersion];
     for (version, expected) in [
         (version(6, 9), [true, false]),
-        (version(7, 0), [false, false]),
+        (version(7, 0), [true, false]),
+        (version(7, 1), [false, false]),
         (None, [false, true]),
     ] {
         let findings = audit_file(text, version);
         assert_eq!(kinds.map(|kind| findings.contains(kind)), expected, "{version:?}");
     }
-    // The default was `yes`.
+    // The default was `yes`, and in 7.0 the new one had no effect.
     assert!(audit_file("", version(6, 9)).contains(FindingKind::RootPassword));
-    assert!(!audit_file("", version(7, 0)).contains(FindingKind::RootPassword));
+    assert!(audit_file("", version(7, 0)).contains(FindingKind::RootPassword));
+    assert!(!audit_file("", version(7, 1)).contains(FindingKind::RootPassword));
+
+    let is_reported = |text: &str, version: Option<OpenSshVersion>| {
+        audit_file(text, version).contains(FindingKind::RootPassword)
+    };
+    let text = "PermitRootLogin without-password\nPasswordAuthentication yes\nUsePAM no\n";
+    assert!(is_reported(text, version(7, 0)));
+    // Up to 6.9 only the method `password` was banned, not `none`.
+    assert!(!is_reported(text, version(6, 9)));
+    assert!(is_reported(&format!("{text}PermitEmptyPasswords yes\n"), version(6, 9)));
+    let text = format!("{text}AuthenticationMethods publickey\n");
+    assert!(!is_reported(&text, version(7, 0)));
 
     // `sshd -T` prints the old name in every version. This one is 7.4 or later.
     let text = with("PermitRootLogin without-password\nKbdInteractiveAuthentication yes");

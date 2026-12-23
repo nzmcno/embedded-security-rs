@@ -362,14 +362,13 @@ impl Entry {
     /// The numbers are the newest releases that were seen without the name.
     pub(crate) fn is_newer_than(&self, version: OpenSshVersion) -> bool {
         let newest_without = match self.name {
-            "authenticationmethods" | "authorizedkeyscommand" => (6, 0),
+            "authenticationmethods" | "authorizedkeyscommand" => (6, 1),
             "allowstreamlocalforwarding" => (6, 6),
-            "authorizedprincipalscommand"
-            | "pubkeyacceptedkeytypes"
-            | "hostbasedacceptedkeytypes" => (6, 7),
+            "pubkeyacceptedkeytypes" | "hostbasedacceptedkeytypes" => (6, 7),
+            "authorizedprincipalscommand" => (6, 8),
             "hostkeyalgorithms" => (6, 9),
             "disableforwarding" => (7, 3),
-            "casignaturealgorithms" => (7, 6),
+            "casignaturealgorithms" => (7, 8),
             "include" => (8, 1),
             "pubkeyacceptedalgorithms" | "hostbasedacceptedalgorithms" => (8, 4),
             _ => return false,
@@ -418,6 +417,8 @@ mod tests {
         assert!(include.is_newer_than(OpenSshVersion::new(8, 1)));
         assert!(!include.is_newer_than(OpenSshVersion::new(8, 2)));
         assert!(include.is_newer_than(OpenSshVersion::new(7, 9)));
+        let methods = lookup(|name| name == "authenticationmethods").unwrap();
+        assert!(methods.is_newer_than(OpenSshVersion::new(6, 1)));
         let port = lookup(|name| name == "port").unwrap();
         assert!(!port.is_newer_than(OpenSshVersion::new(1, 0)));
         assert!(lookup(|name| name == "debianbanner").is_none());
