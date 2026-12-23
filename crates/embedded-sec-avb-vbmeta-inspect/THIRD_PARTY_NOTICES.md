@@ -46,6 +46,8 @@ Kamiński) and the notices of the others under the licence that is chosen.
   the kernel parameters documentation, and Android's pages on the boot flow and SELinux.
 - Read by agent-74 on 2026-12-23, documentation only: the kernel parameters and dm-verity pages of Linux v7.0 (GPL-2.0),
   Android's page on system-as-root, and `shell_and_utilities/README.md` of AOSP `system/core` (main).
+- Read by reviewer-77 on 2026-12-23: the kernel parameters and dm-verity pages of Linux v7.4 (GPL-2.0). For the related
+  packages, reviewer-77 also read some C files of Linux; nothing of them is used here.
 
 ## Crates read only to assess the gap (no code used)
 

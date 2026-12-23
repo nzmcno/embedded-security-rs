@@ -29,9 +29,10 @@ Find settings that weaken a device in the `.config` of one's own embedded Linux 
 - **The command line is judged word by word**, like the boot arguments in `uboot-env-audit`, so that a later argument cannot hide an earlier one.
 - **The numeric value of `MAGIC_SYSRQ_DEFAULT_ENABLE` is returned.** It is a bit mask and cannot hold a secret in practice. Other values are not returned.
 - **A full report keeps severe findings**, because notes about missing options can be many.
-- **`selinux=` and `enforcing=` take a number.** The kernel documents 0 and 1 only. Anything else, such as `no`, `on` or `2`, is `ValueUnclear`. The kernel may keep its default, which is permissive for `enforcing`.
-- **SysRq is Medium at most.** It needs a keyboard or a serial console and gives dumps, signals and a restart, but no shell and no files. A debugger can change memory, so it stays High. One scale for the default mask and for `sysctl.kernel.sysrq=`: 1, or a mask with 8 or 64, is Medium; only 16, 32 and 128 is Info; other documented masks are Low.
+- **`selinux=`, `enforcing=` and `apparmor=` take a number.** The kernel documents 0 and 1 only. Anything else, such as `no`, `on` or `2`, is `ValueUnclear`. The kernel may keep its default, which is permissive for `enforcing`.
+- **SysRq is Medium at most.** It needs a keyboard or a serial console and gives dumps, signals and a restart, but no shell and no files. A debugger can change memory, so it is High. In development both are Info. One scale for the default mask and for `sysctl.kernel.sysrq=`: 1, or a mask with 8 or 64, is Medium; only 16, 32 and 128 is Info; other documented masks are Low.
 - **A small table for `sysctl.*=`**, with the severities of `embedded-sec-sysctl-config-audit`. The crates have no path dependencies on each other, so it is repeated. A hyphen in the name of a setting is not an underscore, because the name is that of a file.
+- **`--` ends only what the kernel reads.** systemd, dracut and the scripts of initramfs-tools go through all of `/proc/cmdline`. So `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot` and `rw` are judged there too, and so are secrets. `ro` and `roothash=` do not count there: they would hide a finding, and without an initramfs nothing reads them.
 
 ## Compared with `embedded-sec-uboot-env-audit` and `embedded-sec-device-tree-audit`
 
@@ -39,7 +40,6 @@ The table of kernel arguments, `selinux=`, `sysctl.*=`, the weak options of dm-v
 
 | Point | Here | There | Reason |
 |---|---|---|---|
-| Debugger in development | Info | High | `KCA-KGDB` is Info in development here, and an argument for it should not count more |
 | `dm-mod.create=`, `dm=` | also "not judged" | only an integrity hint and its weak options | The table is not read any further, and a finding here says so |
 | Length | an argument of more than 512 bytes | the whole list from 1024 bytes, and in the environment words of more than 64 bytes | A fixed buffer for a word; the limit of the whole line is not known |
 | No console named | only if the built-in text is the only one | also in other cases | The boot loader can name one |

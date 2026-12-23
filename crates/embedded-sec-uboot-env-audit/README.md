@@ -78,7 +78,7 @@ is a guess, and such values get a finding. Where you can, prefer the raw block.
 
 | Fact | Effect if stated |
 |---|---|
-| Stage: development or production | Severity of console, SysRq and network settings. A kernel debugger is High at every stage |
+| Stage: development or production | Severity of console, kernel debugger, SysRq and network settings. A debugger is Info in development, else High |
 | Access from Linux | Whether the running system can change the boot configuration. State `ReadOnly` only if hardware or the kernel enforces it |
 | Keyed autoboot | Whether any key stops the boot |
 | Boot delay in the device tree | Replaces `bootdelay` |
@@ -154,6 +154,10 @@ Kernel arguments:
 
 - Only parameters in the table in `src/kernel.rs` are judged. Unknown parameters give no finding. Android
   parameters are not covered.
+- After `--` the kernel reads nothing, but other programs do. Judged there: words for init, `systemd.*`, `rd.*`, `init`,
+  `break`, `root`, `nfsroot`, `rw`, and names that look like a secret. `roothash=` there is not seen as an integrity check.
+- If a parameter stands there twice, both are judged, although for the kernel the last one often counts. Only `rw` and
+  `ro` are taken together.
 - Of `sysctl.*=`, only `kernel.sysrq`, `kernel.randomize_va_space`, `kernel.unprivileged_bpf_disabled`,
   `fs.suid_dumpable`, `fs.protected_symlinks` and `fs.protected_hardlinks` are judged. All others give `UEA-073`, even
   if the value is weak. These settings take effect before init starts, so files of the running system can change them

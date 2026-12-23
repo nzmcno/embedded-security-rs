@@ -99,7 +99,7 @@ With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKD
 | `KCA-CMDLINE` | Info | There is a built-in command line, and when it is used |
 | `KCA-CMDLINE-MISSING` | Info | The text does not show whether there is one |
 | `KCA-BOOT-ARGS` | Info | The boot loader can add or replace arguments, for example `nokaslr`. Check what protects them |
-| `KCA-ARG` | High: shell instead of init, rescue mode, access control or integrity check off (also dm-verity with `ignore_corruption`), debugger, network root, secret. Medium: protection off, dm-verity with `check_at_most_once`, `sysrq_always_enabled`, value without a documented meaning (`selinux=no`), writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. `sysctl.kernel.sysrq=`: like `KCA-SYSRQ`, but nothing for 0. Other `sysctl.*=`: by the value, see [Limitations](#limitations). Console, or no console named if the built-in text is the only one: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
+| `KCA-ARG` | High: shell instead of init, rescue mode, access control or integrity check off (also dm-verity with `ignore_corruption`), debugger, network root, secret. Medium: protection off, dm-verity with `check_at_most_once`, `sysrq_always_enabled`, value without a documented meaning (`selinux=no`), writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. After `--`, only what other programs than the kernel read. `sysctl.kernel.sysrq=`: like `KCA-SYSRQ`, but nothing for 0. Other `sysctl.*=`: by the value, see [Limitations](#limitations). Console, or no console named if the built-in text is the only one: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
 | `KCA-ARG-LIMIT` | Medium | More than 1024 arguments |
 
 ### Text
@@ -141,6 +141,7 @@ The built-in command line can contain passwords. A finding carries names from th
 - **Settings at run time** are not visible: `sysctl`, `kernel.modules_disabled`, `kernel.kexec_load_disabled`, mount options.
 - **Of `sysctl.*=` in the command line, six settings are judged:** `kernel.sysrq`, `kernel.randomize_va_space` (0 Medium, 1 Low), `kernel.unprivileged_bpf_disabled` (0 Medium), `fs.suid_dumpable` (1 High, 2 Low), `fs.protected_symlinks` and `fs.protected_hardlinks` (0 Medium). All others are "not judged", even if the value is weak. Files of the running system can change them again; `embedded-sec-sysctl-config-audit` looks at those files.
 - **Some arguments are only named, not judged:** `clearcpuid=` (it can switch off a protection of the CPU, such as `smap`) and `dm_verity.keyring_unsealed=1` (user space can add keys until it closes the keyring).
+- **After `--` the kernel reads nothing, but other programs do.** Judged there: words for init, `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot`, `rw`, and secrets. `roothash=` there is not seen as an integrity check.
 - **A quote that is never closed gives no finding.** The text behind it is judged as one argument, as the kernel does.
 - **A line that looks right is believed.** The crate does not see whether the file belongs to the kernel on the device.
 

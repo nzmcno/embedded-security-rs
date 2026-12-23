@@ -50,14 +50,13 @@ fn is_separator(byte: u8) -> bool {
 }
 
 fn judge_word(word: &[u8], mut report: impl FnMut(Finding)) {
-    // Options of a device mapper table, alone or between commas and semicolons. In any case,
-    // because dm-verity is assumed to ignore it.
+    // Options of a device mapper table, alone or between commas and semicolons.
     let mut weak_option = false;
-    for option in word.split(|b| matches!(b, b',' | b';')) {
+    for option in verity_options(word).split(|b| matches!(b, b',' | b';')) {
         let option = unquote(option);
-        let finding = if option.eq_ignore_ascii_case(b"ignore_corruption") {
+        let finding = if is_option(option, b"ignore_corruption") {
             Finding::CmdlineVerityWeak
-        } else if option.eq_ignore_ascii_case(b"check_at_most_once") {
+        } else if is_option(option, b"check_at_most_once") {
             Finding::CmdlineCheckOnce
         } else {
             continue;
@@ -86,10 +85,11 @@ fn judge_word(word: &[u8], mut report: impl FnMut(Finding)) {
             b"permissive" => report(Finding::CmdlineSelinuxOff),
             _ => report(Finding::CmdlineValueUnclear),
         },
-        b"enforcing" | b"selinux" => match is_zero(value) {
-            Some(false) => {}
-            Some(true) => report(Finding::CmdlineSelinuxOff),
-            None => report(Finding::CmdlineValueUnclear),
+        // The kernel documents 0 and 1, nothing else.
+        b"enforcing" | b"selinux" => match kernel_number(value) {
+            Some(0) => report(Finding::CmdlineSelinuxOff),
+            Some(1) => {}
+            _ => report(Finding::CmdlineValueUnclear),
         },
         b"init" | b"rdinit" => report(if is_shell(value) {
             Finding::CmdlineShell
@@ -117,10 +117,34 @@ fn unquote(mut word: &[u8]) -> &[u8] {
     word
 }
 
-/// Whether a number is 0 for the kernel, which reads `0x` as hexadecimal and a leading 0 as octal.
-/// `None` if it is no number, or one that does not fit into the 32 bits of a small kernel. A kernel
-/// that cannot read the number keeps its default, which can be permissive for `enforcing`.
-fn is_zero(value: &[u8]) -> Option<bool> {
+/// Parameters with a device mapper table or with options for dm-verity.
+const OPTION_LISTS: [&[u8]; 4] =
+    [b"dm", b"dm-mod.create", b"systemd.verity_root_options", b"systemd.verity_usr_options"];
+
+/// The value if the word is one of [`OPTION_LISTS`], so that its first option is seen as well.
+/// Otherwise the whole word.
+fn verity_options(word: &[u8]) -> &[u8] {
+    let inner = unquote(word);
+    OPTION_LISTS
+        .iter()
+        .find_map(|name| {
+            let (key, rest) = inner.split_at_checked(name.len())?;
+            rest.strip_prefix(b"=").filter(|_| is_option(key, name))
+        })
+        .unwrap_or(word)
+}
+
+/// Compares in any case, because dm-verity is assumed to ignore it, and with a hyphen taken as an
+/// underscore: systemd writes the options with hyphens, and the kernel reads names so.
+fn is_option(text: &[u8], known: &[u8]) -> bool {
+    let plain = |byte: u8| if byte == b'-' { b'_' } else { byte.to_ascii_lowercase() };
+    text.len() == known.len() && text.iter().zip(known).all(|(a, b)| plain(*a) == plain(*b))
+}
+
+/// A number as the kernel reads it: `0x` for hexadecimal, a leading 0 for octal. `None` if it is no
+/// number, or one that does not fit into the 32 bits of a small kernel. A kernel that cannot read
+/// the number keeps its default, which can be permissive for `enforcing`.
+fn kernel_number(value: &[u8]) -> Option<u32> {
     let (digits, radix) = match value {
         [b'0', b'x' | b'X', digits @ ..] => (digits, 16),
         [b'0', digits @ ..] if !digits.is_empty() => (digits, 8),
@@ -134,7 +158,7 @@ fn is_zero(value: &[u8]) -> Option<bool> {
         let digit = char::from(*byte).to_digit(radix)?;
         number = number.checked_mul(radix)?.checked_add(digit)?;
     }
-    Some(number == 0)
+    Some(number)
 }
 
 fn is_shell(path: &[u8]) -> bool {
@@ -195,6 +219,25 @@ mod tests {
     }
 
     #[test]
+    fn verity_options_behind_an_equals_sign() {
+        let weak = Some(Finding::CmdlineVerityWeak);
+        let once = Some(Finding::CmdlineCheckOnce);
+        for (text, finding) in [
+            ("systemd.verity_root_options=ignore-corruption", weak),
+            ("systemd.verity_usr_options=\"check-at-most-once\"", once),
+            ("\"systemd.verity-root-options=x,Ignore-Corruption\"", weak),
+            ("dm_mod.create=ignore_corruption", weak),
+            ("Ignore-Corruption", weak),
+            ("note=ignore_corruption", Some(Finding::CmdlineOther)),
+            ("dmx=ignore_corruption", Some(Finding::CmdlineOther)),
+            ("systemd.verity_root_options=", Some(Finding::CmdlineOther)),
+            ("dm", Some(Finding::CmdlineOther)),
+        ] {
+            assert_eq!(only(text.as_bytes()), finding, "{text}");
+        }
+    }
+
+    #[test]
     fn quotes_that_are_not_closed() {
         let open = Finding::CmdlineQuoteOpen;
         assert_eq!(
@@ -237,9 +280,12 @@ mod tests {
             ("androidboot.selinux=permissive", Some(Finding::CmdlineSelinuxOff)),
             ("androidboot.selinux=off", Some(Finding::CmdlineValueUnclear)),
             ("enforcing=1", None),
-            ("enforcing=0x10", None),
-            ("enforcing=010", None),
-            ("enforcing=4294967295", None),
+            ("enforcing=01", None),
+            ("selinux=0x1", None),
+            ("selinux=2", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=0x10", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=010", Some(Finding::CmdlineValueUnclear)),
+            ("enforcing=4294967295", Some(Finding::CmdlineValueUnclear)),
             ("enforcing=08", Some(Finding::CmdlineValueUnclear)),
             ("enforcing=4294967296", Some(Finding::CmdlineValueUnclear)),
             ("enforcing=0x1g", Some(Finding::CmdlineValueUnclear)),

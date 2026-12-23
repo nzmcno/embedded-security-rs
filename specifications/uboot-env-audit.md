@@ -89,6 +89,7 @@ can differ in other versions.
 | `emergency`, `rescue`, `single`, `systemd.unit`, `systemd.debug_shell`, `systemd.break` | kernel-command-line(7) of systemd |
 | `rd.break`; `break` | dracut.cmdline(7); initramfs-tools(7) |
 | `systemd.verity`, `rd.systemd.verity` | systemd-veritysetup-generator(8) |
+| systemd, dracut and initramfs-tools do not stop at `--` | systemd v257 `src/basic/proc-cmdline.c`, `dracut-lib.sh` of dracut, `init` of initramfs-tools 0.140 |
 
 ## Public API (sketch)
 
@@ -159,7 +160,8 @@ A word that is only a reference is followed up to 4 levels, in stored
 variables and in values set by scripts. `name=${x}` takes the stored value of `x` up to the first blank that no quotes
 protect; the rest is judged as further arguments. Any other mix of text and
 references is not computed and counts as an unknown value. Hyphen and underscore are equal in names.
-After `--` only words for init are checked.
+After `--` the kernel stops, but systemd, dracut and the scripts of initramfs-tools read all of `/proc/cmdline`. Checked
+there: words for init, `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot`, `rw`, and names that look like a secret.
 
 ## Findings
 
@@ -273,8 +275,8 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-066 | RootWritable | Medium | | `rw` without a later `ro` (with a value, both do not count), no integrity hint, root not on the network |
 | UEA-067 | RootIntegrityNotSeen | Low | | `root=` without `rw`, no integrity hint, root not on the network |
 | UEA-068 | RootOnNetwork | High | | `nfsroot`, `cifsroot`, `root=` with nfs or cifs |
-| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High; `sysctl.*=`: see below | | Table in `kernel.rs`; weak options of dm-verity and settings of `/proc/sys`, see below |
-| UEA-070 | KernelDebugger | High | | `kgdboc`, `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `kgdbwait` |
+| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IPE, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High; `sysctl.*=`: see below | | Table in `kernel.rs`; weak options of dm-verity and settings of `/proc/sys`, see below |
+| UEA-070 | KernelDebugger | High; development: Info | | `kgdboc`, `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `kgdbwait` |
 | UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole` |
 | UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
 | UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `clearcpuid`, `dm_verity.keyring_unsealed`, other `systemd.unit`, `sysctl.*` for settings that are not listed below or without `=` |
@@ -290,9 +292,9 @@ The weak options of dm-verity are `ignore_corruption` (High) and `check_at_most_
 hyphens or underscores. They are looked for in `dm-mod.create=`, `dm=`, `systemd.verity_root_options=` and
 `systemd.verity_usr_options=`, and in words without `=`. The integrity hint stays, because the check is there.
 
-`selinux=` and `enforcing=` with the number 0 give UEA-069, with the number 1 nothing. Numbers can be decimal,
+`selinux=`, `enforcing=` and `apparmor=` with the number 0 give UEA-069, with the number 1 nothing. Numbers can be decimal,
 hexadecimal (`0x`) or octal (leading 0). Anything else (`2`, `no`, `on`, no value behind `=`) is unresolved, because only
-0 and 1 are documented.
+0 and 1 are documented. `cfi=` is a list with commas; `off` and `warn` (report only) give UEA-069 wherever they stand.
 
 Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators. The severities are those of
 `sysctl-config-audit.md`:

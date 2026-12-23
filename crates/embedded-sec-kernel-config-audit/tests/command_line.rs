@@ -149,7 +149,11 @@ fn sysrq_settings_and_unclear_values() {
         ("sysctl.fs.suid_dumpable=1", "high ARG CMDLINE"),
         ("sysctl.vm.swappiness=1", "info ARG CMDLINE"),
         ("selinux=no", "medium ARG CMDLINE"),
+        ("apparmor=no", "medium ARG CMDLINE"),
+        ("cfi=kcfi,warn", "medium ARG CMDLINE"),
         ("kgdbwait", "high ARG CMDLINE"),
+        // systemd reads the whole line, the kernel stops at the dashes.
+        ("-- systemd.unit=rescue.target nokaslr", "high ARG CMDLINE"),
     ] {
         let line = format!("CONFIG_CMDLINE=\"console=null {argument}\"");
         assert_eq!(changed(&[("CMDLINE", &line)]), [expected], "{argument}");

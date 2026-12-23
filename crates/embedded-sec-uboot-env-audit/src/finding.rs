@@ -333,7 +333,7 @@ pub enum FindingKind {
     /// A kernel protection is switched off or weakened. For dm-verity the name is the one of the
     /// option.
     ProtectionOff(&'static str),
-    /// A kernel debugger is enabled.
+    /// A kernel debugger is enabled. High, Info in development.
     KernelDebugger(&'static str),
     /// Functions of the SysRq key are enabled. With a keyboard or a serial console it can print
     /// dumps, send signals and restart the device, but it gives no shell.

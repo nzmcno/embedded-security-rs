@@ -52,9 +52,33 @@ fn shells_and_rescue_modes() {
     assert_eq!(argument_codes("init=/sbin/vendor-init"), ["DTA-036"]);
     assert_eq!(argument_codes("quiet single"), ["DTA-037"]);
     assert_eq!(argument_codes("quiet -- single nokaslr"), ["DTA-037"]);
-    assert_eq!(argument_codes("quiet -- init=/bin/sh"), Vec::<&str>::new());
     // Quotes do not hide a parameter.
     assert_eq!(argument_codes("\"init=/bin/sh\""), ["DTA-035"]);
+}
+
+#[test]
+fn programs_read_what_is_after_two_dashes() {
+    for (arguments, expected) in [
+        ("-- init=/bin/sh", ("DTA-035", Severity::High)),
+        ("-- systemd.unit=rescue.target", ("DTA-037", Severity::High)),
+        ("-- systemd.debug_shell", ("DTA-037", Severity::High)),
+        ("-- rd.shell=1", ("DTA-037", Severity::High)),
+        ("-- break=premount", ("DTA-037", Severity::High)),
+        ("-- systemd.verity=0", ("DTA-041", Severity::High)),
+        ("-- systemd.verity_root_options=ignore-corruption", ("DTA-041", Severity::High)),
+        ("root=/dev/sda1 ro -- rw", ("DTA-038", Severity::Medium)),
+        ("root=/dev/sda1 rw -- ro", ("DTA-038", Severity::Medium)),
+        ("-- root=/dev/sda1", ("DTA-039", Severity::Low)),
+        ("-- wifi_psk=SYNTHETIC", ("DTA-034", Severity::High)),
+    ] {
+        let dtb = with_arguments(arguments).dtb();
+        let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+        assert_eq!(found(&report), [expected], "{arguments}");
+    }
+    // The kernel stops there.
+    let words = "-- nokaslr selinux=0 rdinit=/bin/sh systemd.debug_shell=0 rd.shell=0";
+    assert_eq!(argument_codes(words), Vec::<&str>::new());
+    assert_eq!(linux_codes(&with_only("quiet -- console=ttyS0")), ["DTA-053"]);
 }
 
 #[test]
@@ -86,7 +110,13 @@ fn dm_verity_that_accepts_changed_data() {
 
 #[test]
 fn values_without_a_documented_meaning() {
-    for arguments in ["selinux=no", "enforcing=off", "enforcing=2", "sysctl.kernel.sysrq=on"] {
+    for arguments in [
+        "selinux=no",
+        "enforcing=off",
+        "enforcing=2",
+        "apparmor=no",
+        "sysctl.kernel.sysrq=on",
+    ] {
         let dtb = with_arguments(arguments).dtb();
         let report = audit(&dtb, LINUX, &Context::new()).unwrap();
         assert_eq!(found(&report), [("DTA-055", Severity::Medium)], "{arguments}");
@@ -97,7 +127,14 @@ fn values_without_a_documented_meaning() {
 
 #[test]
 fn debugfs_tpm_and_parameters_that_need_more() {
-    for weak in ["debugfs=on", "riscv_nousercfi=bcfi", "tpm.disable_pcr_integrity=1"] {
+    for weak in [
+        "debugfs=on",
+        "riscv_nousercfi=bcfi",
+        "tpm.disable_pcr_integrity=1",
+        "cfi=kcfi,warn",
+        "noexec=off",
+        "arm64.nogcs",
+    ] {
         let dtb = with_arguments(weak).dtb();
         let report = audit(&dtb, LINUX, &Context::new()).unwrap();
         assert_eq!(found(&report), [("DTA-041", Severity::Medium)], "{weak}");
@@ -130,9 +167,12 @@ fn sysrq_is_not_a_debugger() {
         assert_eq!(in_development, [("DTA-054", Severity::Info)], "{arguments}");
     }
     assert_eq!(argument_codes("sysctl.kernel.sysrq=0"), Vec::<&str>::new());
-    for debugger in ["kgdbwait", "ekgdboc=kbd", "kgdboc_earlycon", "kgdbdbgp=0"] {
+    for debugger in ["kgdbwait", "kgdboc=ttyS0", "ekgdboc=kbd", "kgdboc_earlycon", "kgdbdbgp=0"] {
+        for stage in [DeviceStage::Production, DeviceStage::Unknown] {
+            assert_eq!(severity(debugger, stage), [("DTA-042", Severity::High)], "{debugger}");
+        }
         let in_development = severity(debugger, DeviceStage::Development);
-        assert_eq!(in_development, [("DTA-042", Severity::High)], "{debugger}");
+        assert_eq!(in_development, [("DTA-042", Severity::Info)], "{debugger}");
     }
 }
 

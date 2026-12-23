@@ -32,6 +32,12 @@ fn arguments_and_their_findings() {
         ("selinux=no", unclear, Medium),
         ("enforcing=on", unclear, Medium),
         ("selinux=2", unclear, Medium),
+        ("apparmor=0", K::ProtectionOff("apparmor"), High),
+        ("apparmor=no", unclear, Medium),
+        ("ipe.enforce=0", K::ProtectionOff("ipe.enforce"), High),
+        ("cfi=kcfi,warn", K::ProtectionOff("cfi"), Medium),
+        ("noexec=off", K::ProtectionOff("noexec"), Medium),
+        ("arm64.nogcs", K::ProtectionOff("arm64.nogcs"), Medium),
         ("hardened-usercopy=off", K::ProtectionOff("hardened_usercopy"), Medium),
         ("debugfs=on", K::ProtectionOff("debugfs"), Medium),
         ("riscv_nousercfi=all", K::ProtectionOff("riscv_nousercfi"), Medium),
@@ -127,12 +133,12 @@ fn console_severity_follows_the_stage() {
 }
 
 #[test]
-fn sysrq_is_wanted_in_development_and_a_debugger_is_not() {
-    let text = b"bootargs=sysrq_always_enabled sysctl.kernel.sysrq=4 kgdbwait\n";
-    for (stage, always, mask) in [
-        (DeviceStage::Production, Severity::Medium, Severity::Low),
-        (DeviceStage::Unknown, Severity::Medium, Severity::Low),
-        (DeviceStage::Development, Severity::Info, Severity::Info),
+fn sysrq_and_debuggers_are_wanted_in_development() {
+    let text = b"bootargs=sysrq_always_enabled sysctl.kernel.sysrq=4 kgdbwait kgdboc=ttyS0\n";
+    for (stage, always, mask, debugger) in [
+        (DeviceStage::Production, Severity::Medium, Severity::Low, Severity::High),
+        (DeviceStage::Unknown, Severity::Medium, Severity::Low, Severity::High),
+        (DeviceStage::Development, Severity::Info, Severity::Info, Severity::Info),
     ] {
         let report = audit_text(text, &Context::new().with_stage(stage));
         let severity = |kind| severity(&report, kind);
@@ -146,12 +152,44 @@ fn sysrq_is_wanted_in_development_and_a_debugger_is_not() {
             Some(mask),
             "{stage:?}"
         );
-        assert_eq!(
-            severity(FindingKind::KernelDebugger("kgdbwait")),
-            Some(Severity::High),
-            "{stage:?}"
-        );
+        for name in ["kgdbwait", "kgdboc"] {
+            let kind = FindingKind::KernelDebugger(name);
+            assert_eq!(severity(kind), Some(debugger), "{stage:?} {name}");
+        }
     }
+}
+
+#[test]
+fn programs_read_what_is_after_two_dashes() {
+    use FindingKind as K;
+    use Severity::{High, Low, Medium};
+    for (arguments, kind, expected) in [
+        ("-- init=/bin/sh", K::InitShell("init"), High),
+        ("-- systemd.unit=rescue.target", K::MaintenanceShell("systemd.unit"), High),
+        ("-- systemd.debug_shell", K::MaintenanceShell("systemd.debug_shell"), High),
+        ("-- rd.shell=1", K::MaintenanceShell("rd.shell"), High),
+        ("-- break=premount", K::MaintenanceShell("break"), High),
+        ("-- systemd.verity=0", K::ProtectionOff("systemd.verity"), High),
+        (
+            "-- systemd.verity_root_options=ignore-corruption",
+            K::ProtectionOff("ignore_corruption"),
+            High,
+        ),
+        ("root=/dev/sda1 ro -- rw", K::RootWritable, Medium),
+        ("-- root=/dev/sda1", K::RootIntegrityNotSeen, Low),
+        ("-- wifi_psk=abc", K::SecretInKernelArguments, High),
+        ("-- a=${x}", K::Unresolved(UnresolvedReason::KernelArgument), Medium),
+    ] {
+        let text = format!("bootargs=console=null {arguments}\n");
+        assert_eq!(severity(&audit(&text), kind), Some(expected), "{arguments}");
+    }
+
+    // The kernel stops there. `ro` does not take back what it read before.
+    let words = "nokaslr selinux=0 rdinit=/bin/sh systemd.debug_shell=0 rd.shell=0";
+    let text = format!("bootdelay=-2\nbootcmd=reset\nbootargs=console=null -- {words}\n");
+    assert_eq!(kinds(&audit(&text)), [K::LinuxAccessUnknown]);
+    assert!(has(&audit("bootargs=root=/dev/sda1 rw -- ro\n"), K::RootWritable));
+    assert!(has(&audit("bootargs=quiet -- console=ttyS0\n"), K::KernelConsoleDefault));
 }
 
 #[test]

@@ -37,6 +37,8 @@ No hardware is needed. With a kernel source tree:
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes, configurations and command lines; a weak last line is always found.
 - `fuzz/fuzz_targets/config_text.rs`: report and visitor agree.
 
+42 unit tests, 47 integration tests (4 of them property tests), 1 fuzz target. Counted by `#[test]`, not run.
+
 ## Static review
 
 By the author on 2026-12-23, reading only; see `../../../reports/agent-66.md`.
@@ -67,9 +69,25 @@ No compile error was found. Fixed:
 
 Tests were added or changed for items 1 to 8. Open: see `reports/reviewer-71.md` in the repository.
 
+Second review, of the rules for kernel arguments and SysRq only. Reviewer: reviewer-77. Date: 2026-12-23. Reading and
+tracing by hand; nothing was compiled or run.
+
+Checked: the table against the kernel documentation of v5.10, v6.12, v7.0 and v7.4 and, row by row, against
+`embedded-sec-uboot-env-audit` and `embedded-sec-device-tree-audit`; the scale of SysRq in all four packages; `rw`, `ro`, `--`;
+secrets in findings; the changes of agent-77 for compile errors. None was found in them. Fixed, all in `arguments.rs`:
+
+1. Parameters after `--` that systemd, dracut and initramfs-tools read gave no finding (`-- init=/bin/sh`,
+   `-- systemd.unit=rescue.target`, `-- rw`). A word there that was cut off is reported.
+2. `cfi=warn` and `cfi=kcfi,off` gave nothing. `apparmor=no` counted as off and `apparmor=2` as on.
+3. `noexec=off`, `arm64.nogcs` and `ipe.enforce=0` were missing.
+
+Two unit tests and three cases added. Changed on purpose: `selinux_and_apparmor_take_a_number` (renamed),
+`severity_depends_on_the_stage` (more stages). `Word::read`, `Word::parts` and `without_last_quote` were not touched.
+Open: see `reports/reviewer-77.md`.
+
 ## Maintenance after the review
 
 - agent-77, 2026-12-23. Kernel arguments aligned with the related packages. Seven tests added. Expected results that changed, on
   purpose: `weak_options_of_dm_verity` (the finding names the option). `secrets` and `sysrq_masks` have more cases.
-  `Word::read`, `Word::parts` and `without_last_quote` were not touched. **Not compiled or run**, and not reviewed
-  independently. See `../../../reports/agent-77.md`.
+  `Word::read`, `Word::parts` and `without_last_quote` were not touched. **Not compiled or run**; reviewed by
+  reviewer-77. See `../../../reports/agent-77.md`.

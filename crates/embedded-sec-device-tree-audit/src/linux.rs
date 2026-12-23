@@ -1,11 +1,10 @@
 //! Checks of the tree that Linux gets: `/chosen` and the devices.
 
 use crate::audit::{Auditor, Paid};
-use crate::context::DeviceStage;
 use crate::finding::{FindingKind, Place, Severity};
 use crate::kernel::{
-    has_secret_value, is_integrity_hint, is_secret, is_shell_path, judge, judge_init_word,
-    same_name, weak_verity, Argument, Arguments, Effect,
+    has_secret_value, is_for_user_space, is_integrity_hint, is_secret, is_shell_path, judge,
+    judge_init_word, same_name, weak_verity, Argument, Arguments, Effect,
 };
 use crate::text::{contains_ignore_case, Text};
 use crate::tree::{Node, Step};
@@ -113,8 +112,12 @@ impl<'a> Auditor<'a> {
             let word = value.is_none().then(|| judge_init_word(name)).flatten();
             if let Some(word) = word {
                 self.report(FindingKind::MaintenanceShell, Severity::High, Some(word), place);
+                return;
             }
-            return;
+            // Other programs read some parameters all the same, and everybody can read a secret.
+            if !is_for_user_space(name) && !is_secret(name) {
+                return;
+            }
         }
         if name == b"--" && value.is_none() {
             seen.init_words = true;
@@ -155,12 +158,11 @@ impl<'a> Auditor<'a> {
         let (kind, severity) = match effect {
             Effect::MaintenanceShell => (FindingKind::MaintenanceShell, Severity::High),
             Effect::ProtectionOff(severity) => (FindingKind::ProtectionOff, severity),
-            Effect::Debugger => (FindingKind::KernelDebugger, Severity::High),
+            Effect::Debugger => {
+                (FindingKind::KernelDebugger, self.unless_development(Severity::High))
+            }
             Effect::SysRq(severity) => {
-                // Wanted in development, like a console.
-                let is_wanted = self.context.stage() == DeviceStage::Development;
-                let severity = if is_wanted { Severity::Info } else { severity };
-                (FindingKind::KernelSysRq, severity)
+                (FindingKind::KernelSysRq, self.unless_development(severity))
             }
             Effect::NetworkRoot => {
                 seen.network_root = true;

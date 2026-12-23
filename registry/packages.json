@@ -184,9 +184,9 @@
       "validation": "NOT_RUN",
       "commit": "e4b512aa909c76bb8ed73e82474ea5a6c5391cbf31132b11d5f939d7c7668607",
       "files": 35,
-      "tests": "20 unit, 62 integration (7 property), 1 doc test, 1 fuzz target",
+      "tests": "21 unit, 62 integration (7 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 20,
+        "src": 21,
         "tests": 62
       },
       "independent_review": {
@@ -194,7 +194,16 @@
         "definite_errors_fixed": "0 compile; 3 logic errors (for example enforcing=08 on the command line passed without a finding); documents corrected",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-65.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-77",
+          "scope": "kernel arguments and SysRq (commits 5a3b633 and 34647f0)",
+          "definite_errors_fixed": "0 compile; 1 behaviour (verity options behind systemd.verity_root_options=)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-77.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-binary-regions",
@@ -675,17 +684,26 @@
       "validation": "NOT_RUN",
       "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f",
       "files": 32,
-      "tests": "54 unit, 57 integration (5 property), 1 fuzz target",
+      "tests": "56 unit, 58 integration (5 property), 1 fuzz target",
       "test_functions": {
-        "src": 54,
-        "tests": 57
+        "src": 56,
+        "tests": 58
       },
       "independent_review": {
         "reviewer": "reviewer-67",
         "definite_errors_fixed": "8 logic errors (work budget ignored value lengths; dm-verity that accepts changed data passed as integrity check; arguments without a named console were silent; config@0 trusted; others); argument splitter rewritten for provenance",
         "compile_confidence_estimate": "medium to high",
         "report": "reports/reviewer-67.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-77",
+          "scope": "kernel arguments and SysRq (commits 5a3b633 and 34647f0)",
+          "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-77.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-dhcp-observation",
@@ -1228,9 +1246,9 @@
       "validation": "NOT_RUN",
       "commit": "d4d4a10d3c5c687d793e82e446a519377963048ed163ec848e4461ab37a34aa2",
       "files": 27,
-      "tests": "40 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "42 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 40,
+        "src": 42,
         "tests": 47
       },
       "independent_review": {
@@ -1238,7 +1256,16 @@
         "definite_errors_fixed": "0 compile errors found; 11 logic errors fixed (lockdown lowered KEXEC_FILE without KEXEC_SIG, lockdown assumed when parts were missing, first releases per architecture, missing protections in a complete file count as off, stricter test for a complete file, weak dm-verity options, ro=1 after rw, unnamed console, debugfs=on); argument splitter rewritten because it followed next_arg of Linux too closely",
         "compile_confidence_estimate": "medium to high",
         "report": "reports/reviewer-71.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-77",
+          "scope": "kernel arguments and SysRq (commits 5a3b633 and 34647f0)",
+          "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-77.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-lighttpd-config-audit",
@@ -2367,7 +2394,16 @@
         "definite_errors_fixed": "0 compile; 8 behaviour (weak all next to a good default, excluded interfaces, exclusions behind a line, ip_forward set back to 0, sysrq masks with every function, secure_redirects, sockets in core_pattern, numbers over 32 bits)",
         "compile_confidence_estimate": "high (estimate)",
         "report": "reports/reviewer-73.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-77",
+          "scope": "kernel arguments and SysRq (commits 5a3b633 and 34647f0)",
+          "definite_errors_fixed": "none",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-77.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-systemd-unit-audit",
@@ -2471,17 +2507,26 @@
       "validation": "NOT_RUN",
       "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920",
       "files": 38,
-      "tests": "74 unit, 66 integration (4 property), 1 fuzz target",
+      "tests": "76 unit, 67 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 74,
-        "tests": 66
+        "src": 76,
+        "tests": 67
       },
       "independent_review": {
         "reviewer": "reviewer-58",
         "definite_errors_fixed": "0 compile; 12 logic errors (9 let something pass without a finding or with too weak a one: parentheses, backslash before a line end, blanks before a name, verify=on, variables that were not followed), new finding UEA-078",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-58.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-77",
+          "scope": "kernel arguments and SysRq (commits 5a3b633 and 34647f0)",
+          "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
+          "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
+          "report": "reports/reviewer-77.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-usb-descriptor-audit",

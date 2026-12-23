@@ -71,11 +71,15 @@ The layout was estimated by hand; the compiler may choose another one.
 - **Two key nodes with the same name give no finding.** U-Boot goes through all subnodes to find the required keys, so
   both count.
 - **Regions with several `reg` entries give `DTA-051`,** because Linux v7.3 reserves only the first one.
-- **`selinux=` and `enforcing=` take a number.** The kernel documents 0 and 1 only. Another number, or a word such as `no`
-  or `on`, is not judged as off or on; it gives `DTA-055`. The kernel may keep its default, which is permissive for
-  `enforcing`. `embedded-sec-avb-vbmeta-inspect` still counts other numbers as "on".
+- **`selinux=`, `enforcing=` and `apparmor=` take a number.** The kernel documents 0 and 1 only. Another number, or a word
+  such as `no` or `on`, is not judged as off or on; it gives `DTA-055`. The kernel may keep its default, which is permissive
+  for `enforcing`. `embedded-sec-avb-vbmeta-inspect` does the same for the first two.
+- **`--` ends only what the kernel reads.** systemd, dracut and the scripts of initramfs-tools go through all of
+  `/proc/cmdline`. So `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot` and `rw` are judged there too, and so are names
+  that look like a secret. `ro` and `roothash=` do not count there: they would hide a finding, and without an initramfs
+  nothing reads them.
 - **SysRq is Medium at most and has its own code.** It needs a keyboard or a serial console and gives dumps, signals and
-  a restart, but no shell and no files. A debugger can change memory, so it stays High (`DTA-042`). In development SysRq is
+  a restart, but no shell and no files. A debugger can change memory, so it is High (`DTA-042`). In development both are
   Info, like a console. For masks: 1, or a mask with 8 (dumps) or 64 (signals), is Medium; only 16, 32 and 128 (sync,
   read-only, restart) is Info; anything else is Low. `embedded-sec-sysctl-config-audit` has the same scale.
 - **A small table for `sysctl.*=`.** It has six settings that one number decides, with the severities of
@@ -105,7 +109,7 @@ here, change it there too. The remaining differences have a reason:
 Neither crate reports a quote that is never closed. The README says so.
 
 `embedded-sec-kernel-config-audit` has the same table for the built-in command line. Its design notes list what differs
-there, for example that a debugger is Info in development.
+there.
 
 `clearcpuid=` and `dm_verity.keyring_unsealed=` are "not judged" in all three crates. The first depends on the CPU feature
 that it names, the second on what user space does before it closes the keyring.

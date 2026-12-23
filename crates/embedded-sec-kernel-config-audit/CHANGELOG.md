@@ -11,3 +11,7 @@
   - Secrets: also a private key in PEM form, a URL with a password as an argument of its own, and arguments behind `--`. A blank ends the host of a URL.
   - New in the table: `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `riscv_nousercfi`, `tpm.disable_pcr_integrity`; not judged: `clearcpuid`, `dm_verity.keyring_unsealed`.
 - `KCA-SYSRQ` is Medium for a mask above 0x1ff; it could be Low.
+- Arguments of the command line, after an independent review. Not compiled or run.
+  - After `--`: `init=`, `rw`, `root=`, `break=`, `systemd.*` and `rd.*` are judged, because systemd, dracut and initramfs-tools read them there. `-- init=/bin/sh` gave no finding.
+  - `cfi=` is a list: `cfi=warn` and `cfi=kcfi,off` are reported. `apparmor=` takes 0 or 1, like `selinux=`.
+  - New in the table: `noexec=off`, `arm64.nogcs`, `ipe.enforce=0`.

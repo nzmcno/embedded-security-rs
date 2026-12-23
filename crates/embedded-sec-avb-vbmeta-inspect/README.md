@@ -145,8 +145,8 @@ Some of these changes cannot be taken back on a device. Try them on a device tha
   apply. Each descriptor is judged by itself; a quote in the next command line can close the one before it.
   Backslashes in a device mapper table are not resolved.
 - Command lines: only the parameters named in the specification are judged. `CMDLINE-OTHER` counts the
-  rest. The bootloader adds its own text, which is not in the image. A `dm=` table is searched only for the
-  two options `ignore_corruption` and `check_at_most_once`. Parameters such as `dm_verity.require_signatures`,
+  rest. The bootloader adds its own text, which is not in the image. The tables in `dm=` and `dm-mod.create=`,
+  `systemd.verity_root_options=` and `systemd.verity_usr_options=` are searched only for the two options `ignore_corruption` and `check_at_most_once`. Parameters such as `dm_verity.require_signatures`,
   `systemd.verity` or `module.sig_enforce` count as `CMDLINE-OTHER`; `embedded-sec-uboot-env-audit` judges some of them.
 - With the flag "verification disabled", libavb uses no descriptor at all. They are judged here all the same.
 - The table of test keys has five RSA keys of AVB. ML-DSA test keys and keys of vendors are not in it.

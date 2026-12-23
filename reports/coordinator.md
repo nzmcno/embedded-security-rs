@@ -603,3 +603,13 @@ each expected in a test and each in the README. The author read parts of six C f
 states that nothing was copied. The licence review stays PENDING until reviewer-81 has compared the code with
 these files. The author reports one broken rule of the brief: three files were first written with shell
 here-documents instead of the write tool, and read again afterwards. Nothing was compiled or run.
+
+Review 77 (kernel arguments and SysRq in uboot-env-audit, device-tree-audit, kernel-config-audit,
+sysctl-config-audit and avb-vbmeta-inspect): the coordinator read the whole difference of source and tests.
+Five errors were fixed in each of the first three packages and one in avb-vbmeta-inspect; the worst was that
+parameters behind `--` gave no finding, although systemd, dracut and initramfs-tools read them there. Both
+decisions of the coordinator were applied. The reviewer opened files of Linux, systemd, dracut and
+initramfs-tools (GPL and LGPL) for facts; the coordinator saw no steps, names or order of these files in the
+new code, which is an impression from reading and not a comparison. Inline Python was used for text in
+documents and documentation comments, against the brief. The open list of parameters that weaken something and
+give no finding goes to agent-84. Nothing was compiled or run.

@@ -637,6 +637,12 @@ fn command_lines() {
     check(add(0, b"check_at_most_once"), &["AVB-CMDLINE-CHECK-ONCE"]);
     check(add(0, b"androidboot.selinux=permissive"), &["AVB-CMDLINE-SELINUX-OFF"]);
     check(add(0, b"enforcing=08"), &["AVB-CMDLINE-VALUE-UNCLEAR"]);
+    check(add(0, b"enforcing=2"), &["AVB-CMDLINE-VALUE-UNCLEAR"]);
+    check(add(0, b"enforcing=1"), &[]);
+    check(
+        add(0, b"systemd.verity_root_options=ignore-corruption"),
+        &["AVB-CMDLINE-VERITY-WEAK"],
+    );
     check(add(0, b"Ignore_Corruption"), &["AVB-CMDLINE-VERITY-WEAK"]);
     check(add(0, b"init=/bin/sh"), &["AVB-CMDLINE-SHELL"]);
     check(add(0, b"init=/init"), &["AVB-CMDLINE-INIT"]);

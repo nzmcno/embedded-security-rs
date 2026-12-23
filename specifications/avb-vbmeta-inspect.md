@@ -196,7 +196,7 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 | `DIGEST-BLANK` | High | only 0x00 or only 0xFF | P |
 | `COVERS-NOTHING` | High | image size 0 | P |
 | `CHAIN-NOT-TOP-LEVEL` | High | chain descriptor in a chained structure | S |
-| `CMDLINE-VERITY-WEAK` | High | `androidboot.veritymode` is logging, disabled or ignore_corruption; option `ignore_corruption` in any case | S, K, F |
+| `CMDLINE-VERITY-WEAK` | High | `androidboot.veritymode` is logging, disabled or ignore_corruption; option `ignore_corruption` in any case, with hyphen or underscore | S, K, F |
 | `CMDLINE-SELINUX-OFF` | High | `androidboot.selinux=permissive`; `enforcing` or `selinux` with value 0 | A, N |
 | `CMDLINE-SHELL` | High | `init=` or `rdinit=` names a shell | N, P |
 | `CMDLINE-ENCODING` | High | not UTF-8 | S |
@@ -211,11 +211,11 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 | `DESCRIPTOR-UNKNOWN` | Medium | tag above 4; libavb ignores it | S |
 | `PROPERTY-MALFORMED` | Medium | contents do not fit; libavb skips it | `avb_property_descriptor.c` |
 | `HASHTREE-SHA1` | Medium | sha1, the default of avbtool | T |
-| `HASHTREE-CHECK-ONCE`, `CMDLINE-CHECK-ONCE` | Medium | check_at_most_once, on the command line in any case | K |
+| `HASHTREE-CHECK-ONCE`, `CMDLINE-CHECK-ONCE` | Medium | check_at_most_once, on the command line in any case, with hyphen or underscore | K |
 | `PERSISTENT-DIGEST` | Medium | digest length 0: the digest is stored on the device | R, S |
 | `PERSISTENT-WITH-AB` | Medium | persistent digest without do-not-use-ab | S |
 | `FOOTER-GEOMETRY` | Medium | the original image reaches into the vbmeta | T |
-| `CMDLINE-VALUE-UNCLEAR` | Medium | a judged parameter with an unknown value; for `enforcing` and `selinux` a value that is no number or above 32 bits | A, N, P |
+| `CMDLINE-VALUE-UNCLEAR` | Medium | a judged parameter with an unknown value; for `enforcing` and `selinux` anything but the numbers 0 and 1 | A, N, P |
 | `CMDLINE-STATE-CLAIM` | Medium | presets `androidboot.verifiedbootstate`, `androidboot.flash.locked` or `androidboot.vbmeta.*` | R, P |
 | `CMDLINE-NUL` | Medium | NUL in the text; libavb loses the rest | S |
 | `CMDLINE-QUOTE-OPEN` | Medium | odd number of double quotes in a text between NULs; the place is the one of the last quote | N, P |
@@ -245,7 +245,7 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 Notes on the command line, from the independent review:
 
 - Kernel parameters: `enforcing` and `selinux` take 0 or 1; the default is 0 (permissive) for `enforcing` and 1
-  for `selinux`. How the kernel reads other numbers, and that dm-verity ignores the case of its options, is
+  for `selinux`. Other numbers have no documented meaning. That dm-verity ignores the case of its options is
   general knowledge; the source code of Linux (GPL-2.0) was not opened.
 - Android's `init` treats every value of `androidboot.selinux` but `permissive` as enforcing, honours `permissive`
   only in builds that allow it, and sets the mode itself after `enforcing=`. `CMDLINE-VALUE-UNCLEAR` for another

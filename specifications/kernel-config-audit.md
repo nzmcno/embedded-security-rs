@@ -232,7 +232,9 @@ They are this crate's own judgement and appear in no standard.
 ## Built-in command line
 
 `CONFIG_CMDLINE` is split like the kernel does it: at white space, double quotes keep it together, there is no
-backslash, `--` ends the kernel's arguments, `-` and `_` are equal in names. How the text is used:
+backslash, `--` ends the kernel's arguments, `-` and `_` are equal in names. systemd, dracut and the scripts of
+initramfs-tools read all of `/proc/cmdline`, so after `--` these are judged too: words for init, `systemd.*`, `rd.*`,
+`init`, `break`, `root`, `nfsroot`, `rw`, and secrets. How the text is used:
 
 | Options | Use |
 |---|---|
@@ -248,8 +250,8 @@ DEBUG_FS_ALLOW_NONE. If the use is `Always` and no `console=` is there, Linux ch
 a console. Words longer than 512 bytes are judged by their beginning and reported,
 except for arguments that are not in the table and hold no URL, such as partition tables.
 
-`selinux=` and `enforcing=` take 0 (High) or 1 (fine), decimal, hexadecimal or octal. Anything else has no documented meaning:
-Medium, not judged. `sysrq_always_enabled` is Medium, Info in development. A debugger (`kgdboc`, `kgdboc_earlycon`, `ekgdboc`,
+`selinux=`, `enforcing=` and `apparmor=` take 0 (High) or 1 (fine), decimal, hexadecimal or octal. Anything else has no documented meaning:
+Medium, not judged. `cfi=` is a list with commas; `off` and `warn` (report only) count wherever they stand. `sysrq_always_enabled` is Medium, Info in development. A debugger (`kgdboc`, `kgdboc_earlycon`, `ekgdboc`,
 `kgdbdbgp`, `kgdbwait`) is High, Info in development. `clearcpuid=` and `dm_verity.keyring_unsealed=` are named as not judged.
 
 Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators, by the severities of `sysctl-config-audit.md`:

@@ -1,7 +1,6 @@
 //! Checks of the control tree: `/signature`, `/image/pre-load/sig` and `/config`.
 
 use crate::audit::{Auditor, Enforcement, Paid};
-use crate::context::DeviceStage;
 use crate::finding::{FindingKind, Severity};
 use crate::key::{Key, Required};
 use crate::text::Text;
@@ -177,13 +176,5 @@ impl Auditor<'_> {
             self.add(FindingKind::EnvironmentLoaded, place.with("load-environment"));
         }
         Ok(delay.filter(|_| certain))
-    }
-
-    fn unless_development(&self, severity: Severity) -> Severity {
-        if self.context.stage() == DeviceStage::Development {
-            Severity::Info
-        } else {
-            severity
-        }
     }
 }

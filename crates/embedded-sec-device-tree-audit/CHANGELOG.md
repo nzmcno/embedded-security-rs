@@ -20,5 +20,11 @@
   - `rw=1` no longer counts as `rw`. Linux ignores it.
   - New in the table: `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `hardened_usercopy`, `debugfs=on`, `riscv_nousercfi`,
     `tpm.disable_pcr_integrity`; not judged: `clearcpuid`, `dm_verity.keyring_unsealed`.
+- Kernel arguments, after an independent review. Not compiled or run.
+  - A kernel debugger (`DTA-042`) is Info in development, as in `embedded-sec-kernel-config-audit`. It was High.
+  - After `--`: `init=`, `rw`, `root=`, `break=`, `systemd.*`, `rd.*` and names that look like a secret are judged, because
+    systemd, dracut and initramfs-tools read the whole line. `-- init=/bin/sh` gave no finding.
+  - `cfi=` is a list: `cfi=warn` and `cfi=kcfi,off` are reported. `apparmor=` takes 0 or 1, like `selinux=`.
+  - New in the table: `noexec=off`, `arm64.nogcs`, `ipe.enforce=0`.
 - `find_trees`: places of device trees in a larger file.
 - `Tree`, `Node`, `Property`: bounded reader for versions 16 and 17 with the lookup rules of libfdt.

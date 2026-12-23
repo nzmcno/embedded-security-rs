@@ -33,7 +33,13 @@ one partition.
 11. **Shells.** The list is the same as in those two packages, because AVB is also used outside Android. `toolbox` is
     not in it: Android's documentation names mksh as the shell and lists only single tools in `toolbox`.
 12. **`selinux=no` is unclear (Medium), not off.** The kernel documents only 0 and 1 for `selinux=` and `enforcing=`. With
-    another text it may keep its default. `embedded-sec-uboot-env-audit` judges this the same way.
+    another text it may keep its default. Other numbers, such as `enforcing=2`, are unclear too, because their meaning is
+    not documented. `embedded-sec-uboot-env-audit`, `embedded-sec-device-tree-audit` and
+    `embedded-sec-kernel-config-audit` judge this the same way.
+13. **Words behind `--` are judged like the others.** The kernel stops there, but the first process and the programs of an
+    initramfs can read the whole line. A finding too many is better than a missed one.
+14. **Spellings of dm-verity options.** Any case, and a hyphen counts as an underscore, as in the related packages. They
+    are found as words, in `dm=`, `dm-mod.create=` and the two option lists of systemd.
 
 ## Digests of the test keys
 

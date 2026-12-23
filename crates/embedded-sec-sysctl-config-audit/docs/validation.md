@@ -71,4 +71,13 @@ Reviewer: reviewer-73. Date: 2026-12-23. By reading and by tracing expected resu
 
 ## Later changes
 
-2026-12-23, agent-77: the scale of `sysrq` (see `CHANGELOG.md`), which this review had left open. Expected results that changed, on purpose: `sysrq_masks` and `unclear_values_count_like_the_worst` in `src/judge.rs`; `spellings_of_a_line`, `unclear_values`, `limits` and `dropped_findings_are_counted` in `tests/files.rs`; the example in the README. Traced by hand, nothing was run, and no second person has reviewed it.
+2026-12-23, agent-77: the scale of `sysrq` (see `CHANGELOG.md`), which this review had left open. Expected results that changed, on purpose: `sysrq_masks` and `unclear_values_count_like_the_worst` in `src/judge.rs`; `spellings_of_a_line`, `unclear_values`, `limits` and `dropped_findings_are_counted` in `tests/files.rs`; the example in the README. Traced by hand, nothing was run. Reviewed by reviewer-77, see below.
+
+## Second review (independent), SysRq and shared settings only
+
+Reviewer: reviewer-77. Date: 2026-12-23. Reading and tracing by hand; nothing was compiled or run.
+
+Checked: the change of agent-77; the scale of `sysrq` and the values of the six settings that also stand on kernel command
+lines against the documentation of v5.10, v6.12 and v7.4, and against the tables in `embedded-sec-uboot-env-audit`,
+`embedded-sec-device-tree-audit` and `embedded-sec-kernel-config-audit`; the changed tests. They agree. An unclear `suid_dumpable` is
+High here and Medium there, on purpose. No error was found and no code was changed. Open: see `reports/reviewer-77.md`.

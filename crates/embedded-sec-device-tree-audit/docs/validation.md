@@ -44,7 +44,7 @@ measure stack use, which is the main risk (two copies of about 3.4 KiB).
   of findings, 50,000 nested nodes, hostile names, trees in an image; five properties with random input.
 - `fuzz/fuzz_targets/audit_tree.rs`.
 
-54 unit tests and 57 integration tests (control 20, linux 21, robustness 16; 5 of them are properties), one fuzz target.
+56 unit tests and 58 integration tests (control 20, linux 22, robustness 16; 5 of them are properties), one fuzz target.
 Counted by `#[test]`, not run. Every finding code occurs in the integration tests.
 
 ## Static review (independent)
@@ -72,6 +72,23 @@ No compile error was found. Fixed:
 
 Tests were added or changed for items 1 to 9. Open: see `reports/reviewer-67.md` in the repository.
 
+Second review, of the rules for kernel arguments and SysRq only. Reviewer: reviewer-77. Date: 2026-12-23. Reading and
+tracing by hand; nothing was compiled or run.
+
+Checked: the table against the kernel documentation of v5.10, v6.12, v7.0 and v7.4 and, row by row, against
+`embedded-sec-uboot-env-audit` and `embedded-sec-kernel-config-audit`; the scale of SysRq in all four packages; splitting,
+`rw`, `ro`, `--`; secrets in findings; the changes of agent-77 for compile errors. None was found in them. Fixed:
+
+1. `linux.rs`: parameters after `--` that systemd, dracut and initramfs-tools read gave no finding (`-- init=/bin/sh`,
+   `-- systemd.unit=rescue.target`, `-- rw`), nor did `-- wifi_psk=...`.
+2. `kernel.rs`: `cfi=warn` and `cfi=kcfi,off` gave nothing. `apparmor=no` counted as off and `apparmor=2` as on.
+3. `kernel.rs`: `noexec=off`, `arm64.nogcs` and `ipe.enforce=0` were missing.
+4. Decision of the coordinator: a debugger is Info in development. `unless_development` moved from `control.rs` to `audit.rs`.
+
+Three tests added. Changed on purpose: `off_has_many_spellings`, `selinux_and_apparmor_take_a_number` (renamed),
+`shells_and_rescue_modes` (`-- init=/bin/sh` was expected to give nothing), `sysrq_is_not_a_debugger`. Open: see
+`reports/reviewer-77.md`.
+
 ## Maintenance after the review
 
 - agent-77, 2026-12-23. SysRq, `sysctl.*=`, numbers in `selinux=`, more parameters, comparison with
@@ -82,4 +99,4 @@ Tests were added or changed for items 1 to 9. Open: see `reports/reviewer-67.md`
   - `weak_options_of_dm_verity`: the function returns each option by its name.
   - `codes_follow_the_order_of_the_kinds`: 55 kinds instead of 53.
 
-  **Not compiled or run**, and not reviewed independently. See `../../../reports/agent-77.md`.
+  **Not compiled or run**; reviewed by reviewer-77. See `../../../reports/agent-77.md`.

@@ -40,6 +40,9 @@ Other projects:
   steps, so it was not rewritten. agent-77 read v7.4.0 of admin-guide/kernel-parameters, sysrq, sysctl/kernel and
   sysctl/fs, kernel-parameters also of v5.10, v6.1, v6.12, v6.18 and v7.0, and no C source
 - Manual pages: systemd kernel-command-line(7), systemd-veritysetup-generator(8), dracut.cmdline(7), Debian initramfs-tools(7)
+- Read by reviewer-77, for facts: the kernel documentation of v5.10, v6.12, v7.0 and v7.4; Linux `init/main.c`,
+  `init/do_mounts.c`, `lib/cmdline.c`, `arch/x86/kernel/alternative.c` and `security/apparmor/lsm.c` (GPL-2.0); systemd v257 `proc-cmdline.c`
+  (LGPL-2.1-or-later); `dracut-lib.sh` of dracut and `init` of initramfs-tools 0.140 (both GPL-2.0-or-later)
 - CRC-32/ISO-HDLC: published parameters and check value
 
 Crates inspected for the gap analysis only: `fw_env` 0.1.0 (MIT, source and LICENSE read), `libubootenv` 0.1.2

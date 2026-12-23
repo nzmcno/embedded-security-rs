@@ -37,6 +37,10 @@ Read by agent-77, for facts: the Linux kernel documentation v7.4.0 (GPL-2.0), pa
 sysctl/kernel and sysctl/fs, and kernel-parameters also of v5.10, v6.1, v6.12, v6.18 and v7.0. No C source was opened for this change. The code for `sysctl.*=` and for numbers was
 written for this change and is the same in `embedded-sec-uboot-env-audit`.
 
+Read by reviewer-77, for facts: the kernel documentation of v5.10, v6.12, v7.0 and v7.4; Linux `init/main.c`,
+`init/do_mounts.c`, `lib/cmdline.c`, `arch/x86/kernel/alternative.c` and `security/apparmor/lsm.c` (GPL-2.0); systemd v257 `proc-cmdline.c`
+(LGPL-2.1-or-later); `dracut-lib.sh` of dracut and `init` of initramfs-tools 0.140 (both GPL-2.0-or-later).
+
 Because the author read GPL sources, reviewer-67 compared `src/control.rs`, `src/key.rs`, `src/linux.rs`, `src/memory.rs`
 and `src/kernel.rs` with them on 2026-12-23. No wording, comment or table was taken over. The splitting of
 arguments went through the text in the same steps as Linux, so it was written anew from the rules. See

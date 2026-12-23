@@ -38,7 +38,7 @@ mark and the time of `parse_vbmeta` and `assess`, with and without `sha2`.
 
 ## Authored tests
 
-- 20 unit tests in `algorithm`, `bytes`, `cmdline`, `error`, `finding`, `key` and `name`.
+- 21 unit tests in `algorithm`, `bytes`, `cmdline`, `error`, `finding`, `key` and `name`.
 - `tests/parse.rs` (13): a structure written by hand, one from the builder, every truncation, fields outside
   their block, overflow, footers, damaged descriptors.
 - `tests/assess.rs` (31): every finding except `AVB-TEST-KEY`. Most tests compare the complete list of codes, so
@@ -79,8 +79,21 @@ Not checked: Linux and U-Boot source code, images made by avbtool, the crates.io
 
 Open: see `reports/reviewer-65.md` in the repository.
 
+Second review, of the rules for kernel arguments only. Reviewer: reviewer-77. Date: 2026-12-23. Reading and tracing by
+hand. **Nothing was compiled or run.**
+
+Checked: the changes of agent-74; `enforcing=`, `selinux=`, `init=`, quotes and dm-verity options against the kernel
+documentation of v7.4 and the rules of the related packages; the tests for command lines. No compile error was found. Fixed:
+
+1. `src/cmdline.rs`: `systemd.verity_root_options=ignore-corruption` and the spelling with a hyphen gave only
+   `AVB-CMDLINE-OTHER`. Now `AVB-CMDLINE-VERITY-WEAK`.
+2. `src/cmdline.rs`, decision of the coordinator: only 1 counts as "on" for `enforcing=` and `selinux=`; `enforcing=2` is unclear.
+
+One unit test and three cases in `command_lines` added; `selinux_values` changed on purpose. Open: see
+`reports/reviewer-77.md`.
+
 ## Maintenance after the review
 
 agent-74, 2026-12-23. Rules for the command line aligned with the other packages that judge kernel arguments: two new
 codes (`AVB-CMDLINE-QUOTE-OPEN`, `AVB-CMDLINE-INIT-REPLACED`) and a changed list of shells. One unit test added, two
-unit tests and `command_lines` changed. **Not compiled or run**, and not reviewed independently. See `reports/agent-74.md`.
+unit tests and `command_lines` changed. **Not compiled or run**; reviewed by reviewer-77. See `reports/agent-74.md`.

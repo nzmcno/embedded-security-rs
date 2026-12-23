@@ -23,3 +23,9 @@
   - `rw=1` no longer counts as `rw`. Linux ignores it.
   - New in the table: `kgdboc_earlycon`, `ekgdboc`, `kgdbdbgp`, `hardened_usercopy`, `debugfs=on`, `riscv_nousercfi`,
     `tpm.disable_pcr_integrity`; not judged: `clearcpuid`, `dm_verity.keyring_unsealed`.
+- Kernel arguments, after an independent review. Not compiled or run.
+  - A kernel debugger (`UEA-070`) is Info in development, as in `embedded-sec-kernel-config-audit`. It was High.
+  - After `--`: `init=`, `rw`, `root=`, `break=`, `systemd.*` and `rd.*` are judged, because systemd, dracut and
+    initramfs-tools read them there. `-- init=/bin/sh` and `-- systemd.unit=rescue.target` gave no finding.
+  - `cfi=` is a list: `cfi=warn` and `cfi=kcfi,off` are reported. `apparmor=` takes 0 or 1, like `selinux=`.
+  - New in the table: `noexec=off`, `arm64.nogcs`, `ipe.enforce=0`.

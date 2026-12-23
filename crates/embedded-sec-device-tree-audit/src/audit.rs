@@ -207,6 +207,15 @@ impl<'a> Auditor<'a> {
         }
     }
 
+    /// The severity, or Info in development, where such a way in is wanted.
+    pub(crate) fn unless_development(&self, severity: Severity) -> Severity {
+        if self.context.stage() == DeviceStage::Development {
+            Severity::Info
+        } else {
+            severity
+        }
+    }
+
     /// Pays for `times` walks through the whole tree.
     pub(crate) fn pay(&mut self, times: u64, place: Place<'a>) -> Paid<()> {
         self.pay_units(self.weight.saturating_mul(times), place)

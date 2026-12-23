@@ -5,8 +5,8 @@ use crate::bytes::split_once;
 use crate::context::DeviceStage;
 use crate::finding::{FindingKind, Limit, Reach, Severity, UnresolvedReason};
 use crate::kernel::{
-    has_verity_options, is_shell_path, is_verity_table, judge, judge_init_word, same_name,
-    weak_verity, ArgValue, Effect, Verdict,
+    has_verity_options, is_for_user_space, is_shell_path, is_verity_table, judge, judge_init_word,
+    same_name, weak_verity, ArgValue, Effect, Verdict,
 };
 use crate::names;
 use crate::shell::{is_argument_blank, trim_quotes, Lexer, Mode, Token, Word};
@@ -181,15 +181,26 @@ impl<'a> Auditor<'a, '_> {
         }
     }
 
-    fn argument_word(&mut self, word: &Word<'a>, scan: &mut Scan<'a>, depth: u8) {
-        if scan.init_words {
-            match word.text().map(judge_init_word) {
-                Some(Some(name)) => {
-                    self.argument(scan, FindingKind::MaintenanceShell(name), Severity::High);
-                }
-                Some(None) => {}
-                None => self.argument_unresolved(scan, UnresolvedReason::KernelArgument),
+    /// Judges a word after `--` that init understands. Returns `true` if the word is to be judged
+    /// like one before `--`: other programs read it all the same, or it holds a secret.
+    fn init_word(&mut self, word: &Word<'a>, scan: &Scan<'a>) -> bool {
+        if let Some(name) = word.text().and_then(judge_init_word) {
+            self.argument(scan, FindingKind::MaintenanceShell(name), Severity::High);
+            return false;
+        }
+        let name = split_once(word.prefix(), b'=').map(|(name, _)| name);
+        match name.or_else(|| word.text()) {
+            Some(name) if is_for_user_space(name) || names::is_secret(name) => true,
+            Some(_) if !word.has_reference() => false,
+            _ => {
+                self.argument_unresolved(scan, UnresolvedReason::KernelArgument);
+                false
             }
+        }
+    }
+
+    fn argument_word(&mut self, word: &Word<'a>, scan: &mut Scan<'a>, depth: u8) {
+        if scan.init_words && !self.init_word(word, scan) {
             return;
         }
         if matches!(word.text(), Some(b"--")) {
@@ -342,16 +353,24 @@ impl<'a> Auditor<'a, '_> {
         }
     }
 
+    /// For tools that are wanted in development, like a console.
+    fn unless_development(&self, severity: Severity) -> Severity {
+        if self.context.stage() == DeviceStage::Development {
+            Severity::Info
+        } else {
+            severity
+        }
+    }
+
     fn effect(&mut self, name: &'static str, effect: Effect, scan: &mut Scan<'a>) {
         let (kind, severity) = match effect {
             Effect::MaintenanceShell => (FindingKind::MaintenanceShell(name), Severity::High),
             Effect::ProtectionOff(severity) => (FindingKind::ProtectionOff(name), severity),
-            Effect::Debugger => (FindingKind::KernelDebugger(name), Severity::High),
+            Effect::Debugger => {
+                (FindingKind::KernelDebugger(name), self.unless_development(Severity::High))
+            }
             Effect::SysRq(severity) => {
-                // Wanted in development, like a console.
-                let is_wanted = self.context.stage() == DeviceStage::Development;
-                let severity = if is_wanted { Severity::Info } else { severity };
-                (FindingKind::KernelSysRq(name), severity)
+                (FindingKind::KernelSysRq(name), self.unless_development(severity))
             }
             Effect::NetworkRoot => {
                 scan.network_root = true;

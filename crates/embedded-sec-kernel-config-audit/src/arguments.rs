@@ -29,6 +29,8 @@ enum When {
     Zero,
     /// The value begins with one of these.
     Starts(&'static [&'static str]),
+    /// The value is a list with commas, and one of these is in it.
+    Lists(&'static [&'static str]),
     /// The value is none of these. Without `=` it does not match.
     Except(&'static [&'static str]),
 }
@@ -88,6 +90,7 @@ const RULES: &[Rule] = &[
     rule("nosmap", When::Present, WEAKER),
     rule("no_hash_pointers", When::Present, WEAKER),
     rule("arm64.nobti", When::Present, WEAKER),
+    rule("arm64.nogcs", When::Present, WEAKER),
     rule("arm64.nomte", When::Present, WEAKER),
     rule("arm64.nopauth", When::Present, WEAKER),
     rule("pti", OFF_WORD, WEAKER),
@@ -112,8 +115,11 @@ const RULES: &[Rule] = &[
     rule("rodata", OFF_WORD, WEAKER),
     rule("randomize_kstack_offset", When::Off, WEAKER),
     rule("init_on_alloc", When::Off, WEAKER),
+    // Documented in 5.10, not in 6.12.
+    rule("noexec", OFF_WORD, WEAKER),
     rule("noexec32", OFF_WORD, WEAKER),
-    rule("cfi", OFF_WORD, WEAKER),
+    // With `warn`, the kernel reports a violation and goes on.
+    rule("cfi", When::Lists(&["off", "warn"]), WEAKER),
     rule("hash_pointers", When::Starts(&["never"]), WEAKER),
     rule("vsyscall", When::Starts(&["emulate", "native"]), WEAKER),
     rule("iomem", When::Starts(&["relaxed"]), WEAKER),
@@ -126,10 +132,11 @@ const RULES: &[Rule] = &[
     // Protects the bus to the TPM.
     rule("tpm.disable_pcr_integrity", When::NotOff, WEAKER),
     // Access control and integrity.
-    // Documented values of the next two: 0 and 1. The default of `enforcing` is 0, permissive.
+    // Documented values of the next three: 0 and 1. The default of `enforcing` is 0, permissive.
     rule("selinux", When::Zero, NO_ACCESS_CONTROL),
     rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
-    rule("apparmor", When::Off, NO_ACCESS_CONTROL),
+    rule("apparmor", When::Zero, NO_ACCESS_CONTROL),
+    rule("ipe.enforce", When::Off, NO_ACCESS_CONTROL),
     rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
     rule("evm", When::Starts(&["fix"]), NO_ACCESS_CONTROL),
@@ -286,14 +293,22 @@ pub(crate) fn judge_arguments(
         let (name, value) = word.parts();
         // Also in words for init, because the running system shows them as well.
         let has_secret = has_secret_value(name) || value.is_some_and(has_secret_value);
+        let has_url = value.is_some_and(|value| value.windows(3).any(|part| part == b"://"));
         if for_init {
-            if has_secret {
-                output.report(None, ArgumentEffect::Secret);
-            }
             if let Some(known) = init_word(name).filter(|_| value.is_none()) {
                 output.report(Some(known), SHELL);
+                continue;
             }
-            continue;
+            // Other programs read some parameters all the same. They are judged below.
+            if !is_for_user_space(name) && !is_secret_name(name) {
+                if has_secret {
+                    output.report(None, ArgumentEffect::Secret);
+                }
+                if word.is_cut && (value.is_none() || has_url) {
+                    output.report(None, ArgumentEffect::TooLong);
+                }
+                continue;
+            }
         }
         if name == b"--" && value.is_none() {
             for_init = true;
@@ -360,11 +375,7 @@ pub(crate) fn judge_arguments(
         };
         // The end of an unknown argument matters if its name was cut, or a URL that can hold a
         // password. Long partition tables should not be reported.
-        let is_end_needed = match value {
-            None => true,
-            Some(value) => known.is_some() || value.windows(3).any(|part| part == b"://"),
-        };
-        if word.is_cut && is_end_needed {
+        if word.is_cut && (value.is_none() || known.is_some() || has_url) {
             output.report(known, ArgumentEffect::TooLong);
         }
     }
@@ -506,6 +517,9 @@ fn matches(when: When, value: Option<&[u8]>) -> bool {
         (When::Starts(list), Some(value)) => {
             list.iter().any(|start| value.starts_with(start.as_bytes()))
         }
+        (When::Lists(list), Some(value)) => value
+            .split(|&byte| byte == b',')
+            .any(|part| list.iter().any(|word| word.as_bytes() == part)),
         (When::Except(list), Some(value)) => {
             !list.iter().any(|allowed| allowed.as_bytes() == value)
         }
@@ -519,6 +533,17 @@ fn init_word(word: &[u8]) -> Option<&'static str> {
         .take_while(|rule| rule.effect == SHELL)
         .find(|rule| matches!(rule.when, When::Present) && same_name(word, rule.name))
         .map(|rule| rule.name)
+}
+
+/// Whether programs read the parameter from `/proc/cmdline`. They do not stop at `--`: systemd,
+/// dracut (`rd.`), and the scripts of initramfs-tools, which know the names below. `ro` is left
+/// out, because the kernel mounts the root file system by what is before `--`.
+fn is_for_user_space(name: &[u8]) -> bool {
+    name.starts_with(b"systemd.")
+        || name.starts_with(b"rd.")
+        || ["init", "break", "root", "nfsroot", "rw"]
+            .iter()
+            .any(|known| same_name(name, known))
 }
 
 /// Compares names with hyphen and underscore taken as equal, as the kernel does.
@@ -883,9 +908,29 @@ mod tests {
     }
 
     #[test]
-    fn selinux_takes_a_number() {
+    fn lists_with_commas() {
+        for value in ["off", "warn", "kcfi,warn", "auto,off", "warn,norand"] {
+            let weaker = [(Some("cfi"), WEAKER)];
+            assert_eq!(found(&std::format!("cfi={value}")), weaker, "{value}");
+        }
+        for value in ["", "auto", "kcfi,norand", "offx", "warning"] {
+            assert!(found(&std::format!("cfi={value}")).is_empty(), "{value}");
+        }
+        assert_eq!(
+            found("noexec=off arm64.nogcs ipe.enforce=0"),
+            [
+                (Some("noexec"), WEAKER),
+                (Some("arm64.nogcs"), WEAKER),
+                (Some("ipe.enforce"), NO_ACCESS_CONTROL),
+            ]
+        );
+        assert!(found("noexec=on ipe.enforce=1").is_empty());
+    }
+
+    #[test]
+    fn selinux_and_apparmor_take_a_number() {
         use ArgumentEffect::{AccessControlOff, ValueUnclear};
-        for name in ["selinux", "enforcing"] {
+        for name in ["selinux", "enforcing", "apparmor"] {
             for value in ["0", "00", "0x0"] {
                 let off = [(Some(name), AccessControlOff)];
                 assert_eq!(found(&std::format!("{name}={value}")), off, "{value}");
@@ -1053,6 +1098,39 @@ mod tests {
     }
 
     #[test]
+    fn programs_read_what_is_after_two_dashes() {
+        use ArgumentEffect::{InitShell, RootIntegrityNotSeen, RootWritable, Secret, TooLong};
+        for (text, name, effect) in [
+            ("-- init=/bin/sh", Some("init"), InitShell),
+            ("-- systemd.unit=rescue.target", Some("systemd.unit"), SHELL),
+            ("-- systemd.debug_shell", Some("systemd.debug_shell"), SHELL),
+            ("-- rd.shell=1", Some("rd.shell"), SHELL),
+            ("-- break=premount", Some("break"), SHELL),
+            ("-- systemd.verity=0", Some("systemd.verity"), NO_ACCESS_CONTROL),
+            (
+                "-- systemd.verity_root_options=ignore-corruption",
+                Some("ignore_corruption"),
+                NO_ACCESS_CONTROL,
+            ),
+            ("root=/dev/sda1 ro -- rw", Some("rw"), RootWritable),
+            ("root=/dev/sda1 rw -- ro", Some("rw"), RootWritable),
+            ("-- root=/dev/sda1", Some("root"), RootIntegrityNotSeen),
+            ("-- wifi_psk=x", None, Secret),
+        ] {
+            assert_eq!(found(text), [(name, effect)], "{text}");
+        }
+        // The kernel stops there.
+        let words = "-- nokaslr selinux=0 rdinit=/bin/sh systemd.debug_shell=0 rd.shell=0";
+        assert!(found(words).is_empty());
+
+        // The end of a long word is not known here either.
+        let long = "x".repeat(MAX_WORD_LEN);
+        let url = std::format!("-- a=http://b:{long}@192.0.2.1/");
+        assert_eq!(found(&url), [(None::<&'static str>, TooLong)]);
+        assert!(found(&std::format!("-- a={long}")).is_empty());
+    }
+
+    #[test]
     fn secrets() {
         let secret = [(None::<&'static str>, ArgumentEffect::Secret)];
         for text in [
@@ -1115,9 +1193,9 @@ mod tests {
         assert_eq!(of(DeviceStage::Production), Severity::Medium);
         assert_eq!(of(DeviceStage::Unknown), Severity::Low);
         assert_eq!(of(DeviceStage::Development), Severity::Info);
-        assert_eq!(
-            severity(ArgumentEffect::Debugger, DeviceStage::Unknown),
-            Severity::High
-        );
+        let of = |stage| severity(ArgumentEffect::Debugger, stage);
+        assert_eq!(of(DeviceStage::Production), Severity::High);
+        assert_eq!(of(DeviceStage::Unknown), Severity::High);
+        assert_eq!(of(DeviceStage::Development), Severity::Info);
     }
 }

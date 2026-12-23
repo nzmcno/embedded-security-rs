@@ -29,7 +29,7 @@ In a separate environment, with synthetic values only:
 
 ## Authored tests
 
-74 unit tests, 66 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
+76 unit tests, 67 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
 
 - Unit (`src/`): CRC check value and split updates; flag schemes; size search; entries, end marker, text rules;
   name redaction; lexer; tables without duplicates; kernel parameter values; list capacity.
@@ -40,7 +40,7 @@ In a separate environment, with synthetic values only:
   no listing; limit of the duplicate check; backslashes in values.
 - `tests/commands.rs`: each command class; commands without a finding; reach; roots; `run`; values set by scripts;
   cycles; depth, visit, set and lookup limits at the limit and one above; escaped line ends; parentheses.
-- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; SysRq and settings of `/proc/sys`; references; circles; word limit;
+- `tests/arguments.rs`: each kind of argument; hardened arguments; stages; SysRq and settings of `/proc/sys`; arguments after `--`; references; circles; word limit;
   parentheses; root hash from a variable; `systemd.verity`; lookup limit; weak dm-verity options, also from
   variables; blanks in stored values; lists without a console, empty lists, long lists; many equal names.
 - `tests/disclosure.rs`: a marker in every value never appears in `Debug` or `Display`.
@@ -70,12 +70,27 @@ In a separate environment, with synthetic values only:
 - Tests added: 12. Two existing tests changed (`image_checks`, `other_roots`) and one expectation in the lexer tests.
 - Open: see `../../../reports/reviewer-58.md`.
 
+Second review, of the rules for kernel arguments and SysRq only:
+
+- Reviewer: reviewer-77. Date: 2026-12-23. Reading and tracing by hand; nothing was compiled or executed.
+- Checked: the table against the kernel documentation of v5.10, v6.12, v7.0 and v7.4 and, row by row, against
+  `embedded-sec-device-tree-audit` and `embedded-sec-kernel-config-audit`; the scale of SysRq in all four packages; `rw`, `ro`,
+  quotes, `--`; secrets in findings; the changes of agent-74 and agent-77 for compile errors.
+- No compile error was found in the changed files.
+- Fixed: parameters after `--` that systemd, dracut and initramfs-tools read gave no finding (`-- init=/bin/sh`,
+  `-- systemd.unit=rescue.target`); `cfi=warn` and `cfi=kcfi,off`; `apparmor=no` counted as off and `apparmor=2` as on;
+  `noexec=off`, `arm64.nogcs` and `ipe.enforce=0` were missing.
+- Decision of the coordinator applied: a debugger is Info in development.
+- Tests: three added. Changed on purpose: `sysrq_and_debuggers_are_wanted_in_development` (renamed),
+  `off_has_many_spellings`, `selinux_and_apparmor_take_a_number` (renamed).
+- Open: see `../../../reports/reviewer-77.md`.
+
 ## Maintenance after the review
 
 - agent-74, 2026-12-23. Rules for kernel arguments corrected after the review of `embedded-sec-device-tree-audit`. New
-  codes `UEA-079` and `UEA-080`. **Not compiled or run**, and not reviewed independently. See
-  `../../../reports/agent-74.md`.
+  codes `UEA-079` and `UEA-080`. **Not compiled or run**; reviewed by reviewer-77. See `../../../reports/agent-74.md`.
 - agent-77, 2026-12-23. SysRq, `sysctl.*=`, numbers in `selinux=`, more parameters, comparison with
   `embedded-sec-device-tree-audit` and `embedded-sec-kernel-config-audit`. New code `UEA-081`. Expected results that
   changed, on purpose: `kernel_numbers` (the function returns the number now) and `units_and_sysctl`
-  (renamed to `units`; `sysctl.kernel.sysrq=1` is judged). **Not compiled or run**, and not reviewed independently. See `../../../reports/agent-77.md`.
+  (renamed to `units`; `sysctl.kernel.sysrq=1` is judged). **Not compiled or run**; reviewed by reviewer-77. See
+  `../../../reports/agent-77.md`.

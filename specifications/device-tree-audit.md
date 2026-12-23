@@ -101,6 +101,7 @@ main branch of `dtc` under BSD-2-Clause. U-Boot and Linux are GPL: facts only.
 | Without `console=` and a console from the tree, the first console that registers is used | Linux `kernel/printk/printk.c` |
 | `ignore_corruption` and `check_at_most_once` weaken dm-verity, in any case of letters | Linux `drivers/md/dm-verity-target.c`; systemd-veritysetup-generator(8) |
 | `selinux=` and `enforcing=` take 0 or 1; defaults 1 and 0 | docs.kernel.org, `admin-guide/kernel-parameters`, v7.4.0 |
+| systemd, dracut and initramfs-tools do not stop at `--` | systemd v257 `src/basic/proc-cmdline.c`, `dracut-lib.sh` of dracut, `init` of initramfs-tools 0.140 |
 | `sysctl.*=` writes a setting of `/proc/sys` before init starts; `.` and `/` are both separators. `sysrq_always_enabled` overrides `kernel.sysrq` | same |
 | `kernel.sysrq`: 0 off, 1 every function, otherwise a mask: 2 log level, 4 keyboard, 8 dumps, 16 sync, 32 read-only, 64 signals, 128 restart, 256 nicing. On a serial console the key is a break | docs.kernel.org, `admin-guide/sysrq`, v7.4.0 |
 | Values of `randomize_va_space`, `unprivileged_bpf_disabled`, `suid_dumpable`, `protected_symlinks`, `protected_hardlinks` | docs.kernel.org, `admin-guide/sysctl/kernel` and `fs`, v7.4.0 |
@@ -193,7 +194,7 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-039 | No integrity check of the root file system visible | Low | |
 | DTA-040 | Root file system on the network | High | |
 | DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High; `sysctl.*=`: see below | |
-| DTA-042 | Kernel debugger | High | |
+| DTA-042 | Kernel debugger | High; development Info | |
 | DTA-043 | Kernel console | Stage | |
 | DTA-044 | Kernel prints more than usual | Info | |
 | DTA-045 | Kernel parameter not judged | Info | yes |
@@ -208,9 +209,12 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-054 | SysRq key enabled | `sysrq_always_enabled`: Medium; `sysctl.kernel.sysrq=`: see below; development Info | |
 | DTA-055 | Value of a kernel parameter has no documented meaning | Medium | yes |
 
-`selinux=` and `enforcing=` with the number 0 give DTA-041, with the number 1 nothing. Numbers can be decimal,
+`selinux=`, `enforcing=` and `apparmor=` with the number 0 give DTA-041, with the number 1 nothing. Numbers can be decimal,
 hexadecimal (`0x`) or octal (leading 0). Anything else (`2`, `no`, `on`, no value behind `=`) gives DTA-055, because only
-0 and 1 are documented.
+0 and 1 are documented. `cfi=` is a list with commas; `off` and `warn` (report only) give DTA-041 wherever they stand.
+
+After `--` the kernel stops, but systemd, dracut and the scripts of initramfs-tools read all of `/proc/cmdline`. Judged
+there: words for init, `systemd.*`, `rd.*`, `init`, `break`, `root`, `nfsroot`, `rw`, and names that look like a secret.
 
 Settings of `/proc/sys`, as `sysctl.NAME=` with `.` or `/` as separators. The severities are those of
 `sysctl-config-audit.md`:

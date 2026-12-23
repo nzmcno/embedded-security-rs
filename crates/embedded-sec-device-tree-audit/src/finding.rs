@@ -186,7 +186,7 @@ finding_kinds! {
     /// checks, Medium if dm-verity checks each block only once. For dm-verity the subject is the option. The
     /// severity for settings of `/proc/sys` (`sysctl.*=`) depends on the value.
     ProtectionOff, "DTA-041", Medium, "kernel protection switched off";
-    /// `DTA-042`: a kernel debugger is enabled.
+    /// `DTA-042`: a kernel debugger is enabled. Info in development.
     KernelDebugger, "DTA-042", High, "kernel debugger enabled";
     /// `DTA-043`: the kernel uses a console. Medium in production, Info in development.
     KernelConsole, "DTA-043", Low, "kernel console";

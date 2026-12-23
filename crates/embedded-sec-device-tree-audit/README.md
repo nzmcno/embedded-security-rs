@@ -152,7 +152,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-039 | No integrity check of the root file system visible | Low |
 | DTA-040 | Root file system from the network | High |
 | DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High; `sysctl.*=` Low to High |
-| DTA-042 | Kernel debugger | High |
+| DTA-042 | Kernel debugger | High; development Info |
 | DTA-043 | Kernel console | Stage |
 | DTA-044 | Kernel prints more than usual | Info |
 | DTA-045 | Kernel parameter not judged | Info |
@@ -203,6 +203,10 @@ Kernel arguments, the boot command and seeds are never printed. `Property::value
 - U-Boot uses keys whatever their `status` says, so `status` in key nodes is not looked at.
 - `CONFIG_CMDLINE` of the kernel can replace or extend `bootargs`. The tree does not show it.
 - Kernel parameters come from a table. A parameter that is not in it gives no finding.
+- After `--` the kernel reads nothing, but other programs do. Judged there: words for init, `systemd.*`, `rd.*`, `init`,
+  `break`, `root`, `nfsroot`, `rw`, and secrets. `roothash=` there is not seen as an integrity check.
+- If a parameter stands there twice, both are judged, although for the kernel the last one often counts. Only `rw` and
+  `ro` are taken together.
 - Of `sysctl.*=`, only `kernel.sysrq`, `kernel.randomize_va_space`, `kernel.unprivileged_bpf_disabled`,
   `fs.suid_dumpable`, `fs.protected_symlinks` and `fs.protected_hardlinks` are judged. All others give `DTA-045`, even
   if the value is weak. These settings take effect before init starts, so files of the running system can change them

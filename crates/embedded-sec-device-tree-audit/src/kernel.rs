@@ -44,6 +44,8 @@ enum When {
     Zero,
     /// The value begins with one of these.
     Starts(&'static [&'static str]),
+    /// The value is a list with commas, and one of these is in it.
+    Lists(&'static [&'static str]),
     /// There is a value, and it is none of these.
     Except(&'static [&'static str]),
 }
@@ -101,6 +103,7 @@ const RULES: &[Rule] = &[
     rule("nosmap", When::Present, WEAKER),
     rule("no_hash_pointers", When::Present, WEAKER),
     rule("arm64.nobti", When::Present, WEAKER),
+    rule("arm64.nogcs", When::Present, WEAKER),
     rule("arm64.nomte", When::Present, WEAKER),
     rule("arm64.nopauth", When::Present, WEAKER),
     rule("pti", OFF_WORD, WEAKER),
@@ -125,8 +128,11 @@ const RULES: &[Rule] = &[
     rule("rodata", OFF_WORD, WEAKER),
     rule("randomize_kstack_offset", When::Off, WEAKER),
     rule("init_on_alloc", When::Off, WEAKER),
+    // Documented in 5.10, not in 6.12.
+    rule("noexec", OFF_WORD, WEAKER),
     rule("noexec32", OFF_WORD, WEAKER),
-    rule("cfi", OFF_WORD, WEAKER),
+    // With `warn`, the kernel reports a violation and goes on.
+    rule("cfi", When::Lists(&["off", "warn"]), WEAKER),
     rule("hash_pointers", When::Starts(&["never"]), WEAKER),
     rule("vsyscall", When::Starts(&["emulate", "native"]), WEAKER),
     rule("iomem", When::Starts(&["relaxed"]), WEAKER),
@@ -138,10 +144,11 @@ const RULES: &[Rule] = &[
     rule("debugfs", When::Starts(&["on"]), WEAKER),
     rule("audit", When::Off, WEAKER),
     // Access control and integrity.
-    // Documented values of the next two: 0 and 1. The default of `enforcing` is 0, permissive.
+    // Documented values of the next three: 0 and 1. The default of `enforcing` is 0, permissive.
     rule("selinux", When::Zero, NO_ACCESS_CONTROL),
     rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
-    rule("apparmor", When::Off, NO_ACCESS_CONTROL),
+    rule("apparmor", When::Zero, NO_ACCESS_CONTROL),
+    rule("ipe.enforce", When::Off, NO_ACCESS_CONTROL),
     rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
     rule("evm", When::Starts(&["fix"]), NO_ACCESS_CONTROL),
@@ -213,7 +220,7 @@ pub(crate) fn judge(name: &[u8], value: Option<&[u8]>) -> Option<(&'static str, 
     let matches = match (rule.when, value) {
         (When::Present, _) | (When::NotOff, None) => true,
         (When::NotOff, Some(value)) => !is_no(value),
-        (When::Off | When::Zero | When::Starts(_) | When::Except(_), None) => false,
+        (_, None) => false,
         (When::Off, Some(value)) => is_no(value),
         (When::Zero, Some(value)) => match kernel_number(value) {
             Some(0) => true,
@@ -223,6 +230,9 @@ pub(crate) fn judge(name: &[u8], value: Option<&[u8]>) -> Option<(&'static str, 
         (When::Starts(list), Some(value)) => {
             list.iter().any(|start| value.starts_with(start.as_bytes()))
         }
+        (When::Lists(list), Some(value)) => value
+            .split(|byte| *byte == b',')
+            .any(|part| list.iter().any(|word| word.as_bytes() == part)),
         (When::Except(list), Some(value)) => {
             !list.iter().any(|allowed| allowed.as_bytes() == value)
         }
@@ -351,6 +361,17 @@ pub(crate) fn judge_init_word(word: &[u8]) -> Option<&'static str> {
         .take_while(|rule| rule.effect == Effect::MaintenanceShell)
         .find(|rule| matches!(rule.when, When::Present) && same_name(word, rule.name))
         .map(|rule| rule.name)
+}
+
+/// `true` for a parameter that programs read from `/proc/cmdline`. They do not stop at `--`: systemd, dracut
+/// (`rd.`), and the scripts of initramfs-tools, which know the names below. `ro` is left out, because the
+/// kernel mounts the root file system by what is before `--`.
+pub(crate) fn is_for_user_space(name: &[u8]) -> bool {
+    name.starts_with(b"systemd.")
+        || name.starts_with(b"rd.")
+        || ["init", "break", "root", "nfsroot", "rw"]
+            .iter()
+            .any(|known| same_name(name, known))
 }
 
 /// `true` if the last path component is a shell or a program that offers one.
@@ -598,7 +619,7 @@ mod tests {
     fn off_has_many_spellings() {
         for value in ["0", "off", "OFF", "n", "No", "false"] {
             assert_eq!(known("kpti", value), Some(("kpti", WEAKER)));
-            assert_eq!(known("apparmor", value), Some(("apparmor", NO_ACCESS_CONTROL)));
+            assert_eq!(known("ipe.enforce", value), Some(("ipe.enforce", NO_ACCESS_CONTROL)));
         }
         for value in ["1", "on", "auto", ""] {
             assert_eq!(known("kpti", value), None);
@@ -634,8 +655,21 @@ mod tests {
     }
 
     #[test]
-    fn selinux_takes_a_number() {
-        for name in ["selinux", "enforcing"] {
+    fn lists_with_commas() {
+        for value in ["off", "warn", "kcfi,warn", "auto,off", "warn,norand"] {
+            assert_eq!(known("cfi", value), Some(("cfi", WEAKER)), "{value}");
+        }
+        for value in ["", "auto", "kcfi,norand", "offx", "warning"] {
+            assert_eq!(known("cfi", value), None, "{value}");
+        }
+        assert_eq!(known("noexec", "off"), Some(("noexec", WEAKER)));
+        assert_eq!(known("noexec", "on"), None);
+        assert_eq!(bare("arm64.nogcs"), Some(("arm64.nogcs", WEAKER)));
+    }
+
+    #[test]
+    fn selinux_and_apparmor_take_a_number() {
+        for name in ["selinux", "enforcing", "apparmor"] {
             for value in ["0", "00", "0x0"] {
                 assert_eq!(known(name, value), Some((name, NO_ACCESS_CONTROL)), "{value}");
             }
@@ -760,6 +794,23 @@ mod tests {
         }
         for word in [&b"5"[..], b"nokaslr", b"systemd.debug_shell", b""] {
             assert_eq!(judge_init_word(word), None);
+        }
+    }
+
+    #[test]
+    fn names_that_count_after_two_dashes() {
+        for name in [
+            &b"systemd.unit"[..],
+            b"systemd.verity_root_options",
+            b"rd.shell",
+            b"init",
+            b"break",
+            b"rw",
+        ] {
+            assert!(is_for_user_space(name));
+        }
+        for name in [&b"nokaslr"[..], b"selinux", b"console", b"rdinit", b"ro", b"--", b""] {
+            assert!(!is_for_user_space(name));
         }
     }
 
