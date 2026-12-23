@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-62 packages authored; validation NOT_RUN for all.
+63 packages authored; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 |---|---|---|---|---|---|
@@ -71,6 +71,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ssdp-observation`](crates/embedded-sec-ssdp-observation/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-21 |
 | [`embedded-sec-usb-descriptor-audit`](crates/embedded-sec-usb-descriptor-audit/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-20 |
 | [`embedded-sec-zigbee-metadata`](crates/embedded-sec-zigbee-metadata/) | P1 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-18 |
+| [`embedded-sec-advisory-match`](crates/embedded-sec-advisory-match/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-ble-pairing-audit`](crates/embedded-sec-ble-pairing-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-23 |
 | [`embedded-sec-ble-tracker-detect`](crates/embedded-sec-ble-tracker-detect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-26 |
 | [`embedded-sec-efuse-posture`](crates/embedded-sec-efuse-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-25 |
@@ -87,7 +88,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | Capability | Priority | Decision | Status | Note |
 |---|---|---|---|---|
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| advisory-match | P2 | RESEARCH | CLAIMED |  |
 | boot-log-posture | P2 | RESEARCH | CLAIMED |  |
 | crl-inspect | P2 | RESEARCH | CLAIMED |  |
 | elf-hardening | P2 | RESEARCH | CLAIMED |  |

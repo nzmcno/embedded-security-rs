@@ -5,6 +5,20 @@
   "notice": "Packages are directories under crates/. Status PUSHED_UNVERIFIED means source is on main; validation NOT_RUN means never compiled or tested.",
   "packages": [
     {
+      "name": "embedded-sec-advisory-match",
+      "capability": "advisory-match",
+      "path": "crates/embedded-sec-advisory-match",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-advisory-match",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "4e153c4aa0b080dba6bc789e4eb78dcfaff798d7e39eb01df61992a373c2adaa",
+      "files": 24,
+      "tests": "all semver.org \u00a711 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-arp-observation",
       "capability": "arp-observation",
       "path": "crates/embedded-sec-arp-observation",
