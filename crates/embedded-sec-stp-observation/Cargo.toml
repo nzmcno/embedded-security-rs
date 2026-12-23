@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-stp-observation"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Passive, bounded spanning tree observation (STP, RSTP, MSTP, PVST+): root changes, unexpected bridges, BPDUs on edge ports, topology change bursts. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "stp", "ethernet"]
+categories = ["no-std", "embedded", "network-programming", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
