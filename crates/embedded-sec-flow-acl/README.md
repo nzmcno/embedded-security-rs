@@ -65,7 +65,9 @@ sport any | port | first-last               proto tcp or udp only
 dport any | port | first-last
 ```
 
-Errors give a line and a byte column, both starting at 1.
+Lines end with LF or CRLF. Any other line break (a lone CR, vertical tab, form feed, U+0085, U+2028, U+2029)
+and Unicode bidirectional controls are errors, also in comments: a comment could otherwise hide a statement
+that an editor shows as active. Errors give a line and a byte column, both starting at 1.
 
 ## How a verdict is reached
 
@@ -133,6 +135,9 @@ Distributed Firewall Policies", IEEE JSAC 23(10), 2005 (doi:10.1109/JSAC.2005.85
 - A covered rule yields one finding and is not compared further. Fix it and analyse again.
 - `Shadowed` speaks about flows with known ports. For a flow with hidden ports, a shadowed deny can still
   be the reason for a `PossibleDeny`.
+- **Truncated rule text can be valid and wider.** `allow proto tcp` is a complete rule, also if
+  ` src 192.0.2.0/24` was cut off, and lost trailing lines leave no trace. Check the integrity of the text
+  before parsing it.
 - A trailing rule that merely repeats the default action is not reported.
 - `OverlyBroadAllow` checks one rule at a time; two `/1` networks that add up to everything pass.
 - The paper's "irrelevance" anomaly and its distributed-firewall anomalies need topology knowledge and are

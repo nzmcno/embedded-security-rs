@@ -37,3 +37,31 @@ Pure computation, no peripherals. On ESP32-S3 measure `size_of::<RuleSet<32>>()`
 
 `Debug` of `Flow` omits addresses, so failing property cases do not show them; reproduce from the persisted
 proptest seed and print `flow.src()` and `flow.dst()`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-33. Date: 2026-12-23. Static reading only; nothing compiled or run. Validation remains
+  **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README, `docs/`,
+  THIRD_PARTY_NOTICES, CHANGELOG and the specification.
+- Definite compile errors found: none. `const fn` use of `core::net` checked in the Rust 1.81.0 documentation;
+  `prop_oneof!` and `prop_assert!` read in the proptest 1.12.0 source.
+- Prefix masks: shift amounts are 0..=31 and 0..=127; /0 is handled apart. No overflow.
+- Redundancy: no counterexample found. The argument was worked through by hand for removal of all or any
+  subset of the reported rules, including flows with hidden ports or protocol (see `reports/reviewer-33.md`).
+- Paper: sections III-A and IV-A and figures 1 and 2 read. Shadowing, correlation, generalization and
+  redundancy match, with the deviations listed in `docs/design.md`.
+- Expected findings (all of `tests/analysis.rs`), verdicts and error columns were recomputed by hand.
+- Fixed: a carriage return inside a comment hid the rest of the visible line, so `# note<CR>deny ...` lost
+  the deny without an error. Now an error (`ParseErrorKind::MisleadingCharacter`); test added.
+- Documented: truncated rule text can be valid and wider than intended.
+- Open:
+  - `is_certain()` can be `false` although the deny is in fact certain, for example if an earlier deny covers
+    the undetermined allow. This errs on the safe side.
+
+## Change after the review (coordinator, 2026-12-23)
+
+The reviewer listed as open that U+000B, U+000C, U+0085, U+2028 and U+2029 were still accepted in comments.
+They are now rejected like a lone carriage return, and so are the bidirectional controls U+202A to U+202E and
+U+2066 to U+2069. The reviewer's variant `StrayCarriageReturn` became `MisleadingCharacter`. Not independently
+reviewed; nothing was compiled or executed.

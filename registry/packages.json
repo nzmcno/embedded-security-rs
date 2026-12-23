@@ -530,7 +530,13 @@
       "validation": "NOT_RUN",
       "commit": "ffbc30f0e76bdc765cc1ebd7239a93772385bd99d86c59b138d34ed1e382f8c9",
       "files": 30,
-      "tests": "37 unit, 47 integration (11 of them proptest), 1 fuzz target; includes the paper's figure 1 policy with documentation addresses"
+      "tests": "37 unit, 47 integration (11 of them proptest), 1 fuzz target; includes the paper's figure 1 policy with documentation addresses",
+      "independent_review": {
+        "reviewer": "reviewer-33",
+        "definite_errors_fixed": "0 compile; 1 definite logic (a lone carriage return in a comment could hide a deny rule)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-33.md"
+      }
     },
     {
       "name": "embedded-sec-hid-descriptor-inspect",

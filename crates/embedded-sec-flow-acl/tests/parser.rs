@@ -49,6 +49,30 @@ fn blank_lines_comments_tabs_and_crlf() {
 }
 
 #[test]
+fn misleading_characters_cannot_hide_a_statement() {
+    use ParseErrorKind::MisleadingCharacter;
+    // "default allow" is 13 bytes, a space, "# note" is columns 15..=20.
+    fails("default allow # note\rdeny proto tcp", 1, 21, MisleadingCharacter);
+    fails("deny\nallow\rdeny", 2, 6, MisleadingCharacter);
+    // Only one CR belongs to the line ending.
+    fails("deny\r\r\n", 1, 5, MisleadingCharacter);
+    for c in [
+        '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}', '\u{202A}', '\u{202E}', '\u{2066}',
+        '\u{2069}',
+    ] {
+        // "# a" is columns 1..=3.
+        fails(&format!("# a{c}deny"), 1, 4, MisleadingCharacter);
+        fails(&format!("deny{c}"), 1, 5, MisleadingCharacter);
+    }
+    // Neighbours of the rejected ranges, and other text, stay allowed in comments.
+    for c in ['\t', '\u{2027}', '\u{202F}', '\u{2065}', '\u{206A}', 'é', '中'] {
+        assert_eq!(Set::parse(&format!("deny # a{c}b")), Set::parse("deny"));
+    }
+    // CR at the end of the text, without LF, hides nothing.
+    assert_eq!(Set::parse("deny\r"), Set::parse("deny"));
+}
+
+#[test]
 fn default_is_deny_and_may_come_last() {
     assert_eq!(Set::parse("").unwrap().default_action(), Action::Deny);
     let set = Set::parse("allow proto icmp\ndefault allow").unwrap();

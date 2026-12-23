@@ -32,6 +32,11 @@ pub enum ParseErrorKind {
     InvalidProtocol,
     /// Extra text after a complete `default` statement.
     UnexpectedToken,
+    /// A character that can make the text look different from what is parsed,
+    /// also inside a comment: a carriage return outside CRLF, another line
+    /// break that is not LF, or a Unicode bidirectional control. A statement
+    /// after it could look active although a comment swallows it.
+    MisleadingCharacter,
     /// An address, port or whole rule was rejected, or the rule set is full.
     Invalid(Error),
 }
@@ -48,6 +53,7 @@ impl fmt::Display for ParseErrorKind {
             Self::InvalidDirection => "expected in, out or any",
             Self::InvalidProtocol => "expected a protocol name, any or 0-255",
             Self::UnexpectedToken => "unexpected text after the statement",
+            Self::MisleadingCharacter => "misleading line break or text direction character",
             Self::Invalid(error) => return fmt::Display::fmt(error, f),
         };
         f.write_str(text)
@@ -61,8 +67,8 @@ pub struct ParseError {
     /// Line number, starting at 1.
     pub line: usize,
     /// Byte column within the line, starting at 1. Points at the offending
-    /// word; at the keyword for a missing value; at the action word for errors
-    /// that concern the whole rule.
+    /// word or character; at the keyword for a missing value; at the
+    /// action word for errors that concern the whole rule.
     pub column: usize,
     /// Cause.
     pub kind: ParseErrorKind,
@@ -134,12 +140,32 @@ pub(crate) fn parse_rule_set<const N: usize>(text: &str) -> Result<RuleSet<N>, P
     Ok(set)
 }
 
+/// Line breaks other than LF (some editors honour them), and the Unicode
+/// embedding, override and isolate controls, which reorder displayed text.
+fn is_misleading(c: char) -> bool {
+    matches!(
+        c,
+        '\r' | '\u{0B}'
+            | '\u{0C}'
+            | '\u{85}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202A}'..='\u{202E}'
+            | '\u{2066}'..='\u{2069}'
+    )
+}
+
 fn parse_line<const N: usize>(
     line: &str,
     set: &mut RuleSet<N>,
     default_seen: &mut bool,
 ) -> Result<(), LineError> {
     let line = line.strip_suffix('\r').unwrap_or(line);
+    // Checked before comments are cut off: in "# note\rdeny ..." the comment
+    // would otherwise hide the deny.
+    if let Some(offset) = line.find(is_misleading) {
+        return Err((offset + 1, ParseErrorKind::MisleadingCharacter));
+    }
     let line = line.split_once('#').map_or(line, |(before, _)| before);
     let mut tokens = Tokens { line, pos: 0 };
     let Some(head) = tokens.next() else {
