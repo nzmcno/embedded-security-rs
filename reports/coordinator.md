@@ -793,3 +793,9 @@ reviewer-89 reviewed sudoers-audit as a whole: no compile error found, 17 errors
 rated too mildly or gave no finding. The coordinator ran its text scans, checked with a script of its own that nine tables are sorted
 and have the stated size, and read the full diff. No further error was found. Nothing was compiled or run. 42 unit and 48
 integration tests now.
+
+agent-96 delivered nfs-exports-audit (`/etc/exports`, `/etc/exports.d/` and `nfs.conf`, 90 codes). The coordinator ran its text scans,
+compared the codes with tests and README, read all source and test files, the example and the fuzz target, and traced nearly all
+expected values by hand; the specification was not read in full. No error was found. A search engine quoted one line of nfs-utils
+(GPL) to the author; the file was not opened and nothing rests on that line, as THIRD_PARTY_NOTICES.md says. Nothing was compiled or
+run. reviewer-95 reviews it next.

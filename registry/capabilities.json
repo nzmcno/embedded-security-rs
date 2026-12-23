@@ -4186,17 +4186,33 @@
       "priority": "P2",
       "scope": "Audit of the texts that say which directories an embedded Linux device shares by NFS and with whom (/etc/exports, exports.d, nfs.conf): shares for everybody, root rights for clients, the blank before the bracket that opens a share to all, weak security flavours next to strong ones, shares that let clients leave the directory, unsafe ports, old protocol versions",
       "source": "wave-20 gap: fstab-audit judges NFS on the side of the client and smb-config-audit another protocol; crates.io queries for nfs exports and root squash give clients, servers and nfswolf, an attack and test tool over the network, none that judges the texts on the device",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/nfswolf",
+        "https://man7.org/linux/man-pages/man5/exports.5.html"
+      ],
+      "gap": "No library found that judges /etc/exports or nfs.conf; crates found are servers, clients, wire formats and a network test program",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-96",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-nfs-exports-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "582c57c77eba78967ef99881fc782672b472a406ba9ef9a1c7621f57f5c38e14"
     },
     {
       "id": "rsyncd-config-audit",

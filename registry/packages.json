@@ -1720,6 +1720,24 @@
       }
     },
     {
+      "name": "embedded-sec-nfs-exports-audit",
+      "capability": "nfs-exports-audit",
+      "path": "crates/embedded-sec-nfs-exports-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-nfs-exports-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "582c57c77eba78967ef99881fc782672b472a406ba9ef9a1c7621f57f5c38e14",
+      "files": 33,
+      "tests": "42 unit, 46 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 42,
+        "tests": 46
+      }
+    },
+    {
       "name": "embedded-sec-ntp-observation",
       "capability": "ntp-observation",
       "path": "crates/embedded-sec-ntp-observation",
