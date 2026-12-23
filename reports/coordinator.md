@@ -19,12 +19,34 @@ record is complete:
 | `constscan.py` | Python (`python3 -I`) | regex scan of `const fn` bodies for operations not allowed in `const fn` at Rust 1.81 (found none) | reads `.rs` files as text only |
 | `depscan.py` | Python (`python3 -I`) | line-based read of every `crates/*/Cargo.toml` and `crates/*/fuzz/Cargo.toml` to regenerate `used_by` / `optional_or_dev` in `registry/dependencies.json` | reads TOML as text only |
 | `curl` to the crates.io API | sh | version/license/rust_version metadata for `libfuzzer-sys` and `serde_json` (generic User-Agent, no personal data) | none |
+| `borrowscan.py`, `apiscan.py`, `matchscan.py` | Python (`python3 -I`) | text scans for errors reviewers can miss: lets that keep a value borrowed from a dropped temporary (E0716), undeclared features, missing target files, names imported by tests but not exported, external literals of / incomplete matches on `#[non_exhaustive]` types | reads `.rs`/`.toml` files as text only |
+| `plant.sh` | bash | copies one crate to the scratch directory, plants known errors and confirms the scanners report them | copy only, outside the repository |
 | inline `python3 -I -c` arithmetic | Python | recomputed hand-derived integers for test comments (entropy MCV bound, FNV/SHA reference values by reviewer-12) | none |
 | inline `python3` edits | Python | exact string replacements in source/docs (same effect as an editor) | edits text only |
 
 None of these compile or execute Rust, run tests, contact CI, or alter git
 history (no force push, no rebase). Reviewer-12 separately disclosed one
 arithmetic one-liner in `reports/reviewer-12.md`.
+
+## Repository-wide text scans (2026-12-23)
+
+These are heuristics, not compilation. Each scanner was first checked against
+planted errors.
+
+| Scan | Result on the 62 published crates |
+|---|---|
+| E0716 dropped temporaries | 6 errors, all in tests: 2 in partition-inspect, 4 in ble-tracker-detect. Both crates had passed independent review, so reviews alone do not catch this reliably; the review brief now names the pattern. |
+| Features, target files, exported names, `#[non_exhaustive]` literals | none found |
+| External matches on `#[non_exhaustive]` enums | 53 checked, none missing a catch-all arm |
+
+Slip: the first run of the planted-error test aborted before changing directory
+and appended a dummy `[[example]]` entry to the root `Cargo.toml` and created an
+empty folder. Both were reverted before any commit.
+
+The run was paused at the user's request on 2026-12-20 and resumed on
+2026-12-23. Wave-3 authors stopped at the pause left partial files; those were
+screened (no scripts, binaries, `unsafe`, network access or unexpected
+dependencies) before new workers continued from them.
 
 ## Waves
 
