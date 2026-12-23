@@ -2516,17 +2516,35 @@
       "priority": "P2",
       "scope": "MCUboot image inspection from supplied bytes: header, protected and unprotected TLV areas, signature and encryption types, security counter, slot trailer state; findings on unsigned, downgrade-prone or half-swapped images",
       "source": "wave-5 gap: firmware-metadata reads only the ESP-IDF image format; ESP-IDF and Zephyr can boot MCUboot images",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/mcuboot-meta",
+        "https://crates.io/crates/mcumgr-toolkit",
+        "https://crates.io/crates/pamoja-update",
+        "https://github.com/mcu-tools/mcuboot/tree/v2.5.0"
+      ],
+      "gap": "No checked crate offers no_std parsing of MCUboot's protected TLV area or slot trailer, or findings on unsigned, downgrade-prone or half-swapped images.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-45",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mcuboot-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "ebd736bf28233e5836c171284297996ba651012fe73d23d24a941d6bee7fe896"
     },
     {
       "id": "radius-observation",
@@ -2534,17 +2552,39 @@
       "priority": "P2",
       "scope": "RADIUS packet metadata from supplied bytes: header and attribute framing, Message-Authenticator presence and position, EAP and proxy state; findings such as responses without Message-Authenticator (CVE-2024-3596) and cleartext identities",
       "source": "wave-5 gap: the enterprise Wi-Fi side is not covered; wifi-security-profile stops at the advertised AKM",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/jflib-netpkt",
+        "https://crates.io/crates/radius-parser",
+        "https://crates.io/crates/packet-dissector-radius",
+        "https://crates.io/crates/radius-tokio",
+        "https://crates.io/crates/abol-core",
+        "https://crates.io/crates/paccel",
+        "https://datatracker.ietf.org/doc/draft-ietf-radext-deprecating-radius/",
+        "https://www.blastradius.fail"
+      ],
+      "gap": "No crate found that reports weak RADIUS configurations of observed packets; the parsers found need allocation or std and hand out attribute values.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-46",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-radius-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "3bc8469a4b8208c25cddddd99f1b9b4607ee48c6891dd8b86ff45d57f0069eee"
     },
     {
       "id": "stp-observation",
@@ -2552,17 +2592,37 @@
       "priority": "P2",
       "scope": "Spanning tree BPDU metadata (STP, RSTP, MSTP) from supplied frames: root and bridge identities, topology change counters; findings on root changes, new bridges and topology change bursts against a baseline",
       "source": "wave-5 gap: arp-observation and ndp-observation watch address mappings, nothing watches the layer 2 topology",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.rs/packet-dissector-stp/0.6.3",
+        "https://docs.rs/crate/jflib-netpkt/0.2.2",
+        "https://docs.rs/crate/uast-net/0.1.5",
+        "https://docs.rs/etherparse/0.21.1",
+        "https://docs.rs/smoltcp/0.14.0",
+        "https://www.ieee802.org/1/files/public/docs2009/aq-seaman-merged-bpdu-encoding-0509.pdf"
+      ],
+      "gap": "BPDU decoders exist, but no no_std crate was found that tracks root, bridges and topology changes of a segment and reports deviations from a baseline.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-47",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-stp-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "27cb5cc4b63d879b8573c5349056f2ae53074021a5c3c7b1faedca3edb977d18"
     },
     {
       "id": "account-file-audit",

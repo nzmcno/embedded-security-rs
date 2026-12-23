@@ -992,6 +992,24 @@
       }
     },
     {
+      "name": "embedded-sec-mcuboot-inspect",
+      "capability": "mcuboot-inspect",
+      "path": "crates/embedded-sec-mcuboot-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mcuboot-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ebd736bf28233e5836c171284297996ba651012fe73d23d24a941d6bee7fe896",
+      "files": 31,
+      "tests": "33 unit, 47 integration (proptest among them), 1 fuzz target",
+      "test_functions": {
+        "src": 33,
+        "tests": 47
+      }
+    },
+    {
       "name": "embedded-sec-mdns-inventory",
       "capability": "mdns-inventory",
       "path": "crates/embedded-sec-mdns-inventory",
@@ -1325,6 +1343,24 @@
       "test_functions": {
         "src": 16,
         "tests": 30
+      }
+    },
+    {
+      "name": "embedded-sec-radius-observation",
+      "capability": "radius-observation",
+      "path": "crates/embedded-sec-radius-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-radius-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "3bc8469a4b8208c25cddddd99f1b9b4607ee48c6891dd8b86ff45d57f0069eee",
+      "files": 31,
+      "tests": "16 unit, 65 integration (6 property), 2 doc tests, 1 fuzz target",
+      "test_functions": {
+        "src": 16,
+        "tests": 65
       }
     },
     {
@@ -1705,6 +1741,24 @@
           "report": "reports/reviewer-46.md"
         }
       ]
+    },
+    {
+      "name": "embedded-sec-stp-observation",
+      "capability": "stp-observation",
+      "path": "crates/embedded-sec-stp-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-stp-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "27cb5cc4b63d879b8573c5349056f2ae53074021a5c3c7b1faedca3edb977d18",
+      "files": 31,
+      "tests": "29 unit, 42 integration (3 property), 1 fuzz target",
+      "test_functions": {
+        "src": 29,
+        "tests": 42
+      }
     },
     {
       "name": "embedded-sec-thread-dataset-audit",
