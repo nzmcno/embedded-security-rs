@@ -67,7 +67,9 @@ difference is on the side of detection. The price is a false alarm rate above `a
 derived in the unit test `eight_bits_by_hand` that is
 `6.5 * 1.600e-7 + 7 * 2.237e-8 + 7.5 * 2.913e-9 + 8 * 3.5e-10 = 1.22e-6`, against `alpha = 9.54e-7`.
 
-The excess is a factor of roughly `C / (W p)` and becomes large when `p` is small:
+The rate is at least `C / (W p)` times the tail `P(Bin(512) >= C)`, which the published formula compares with `alpha`,
+and about that much if the first term dominates the tail. The factor is large when `p` is small. How far the rate
+exceeds `alpha` also depends on how far that tail lies below `alpha`:
 
 | `H` | `alpha` | `C` | False alarm rate per window | Rate / `alpha` |
 |---|---|---|---|---|

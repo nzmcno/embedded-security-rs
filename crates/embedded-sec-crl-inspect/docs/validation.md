@@ -85,4 +85,9 @@ have not been cross-checked against another implementation.
 `assess` gave no finding for an RSASSA-PSS or unknown signature algorithm, so a
 CRL signed with SHA-1 inside RSASSA-PSS looked clean. It now gives
 `CRL-SIGNATURE-HASH-UNKNOWN` (Info). One test was added in `tests/assess.rs`.
-Not independently reviewed, not compiled, not run.
+Not compiled, not run.
+
+Reviewed by reviewer-46 on 2026-12-23, by reading only: condition, severity,
+test and the citation of RFC 4055 §3.1 are right. No change needed. If the two
+algorithm fields differ, only the outer one is judged, as for weak hashes;
+`CRL-SIGALG-MISMATCH` (High) is reported then.

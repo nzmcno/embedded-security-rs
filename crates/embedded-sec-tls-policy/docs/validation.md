@@ -47,4 +47,6 @@ Compile confidence (estimate, not a compilation result): high.
 
 ## Change after the review (coordinator, 2026-12-23)
 
-`evaluate_certificate` gave no finding for a certificate signed with RSASSA-PSS, although the hash may be SHA-1. It now gives `SignatureHashNotEvaluated` (Info), except for a self-issued root. `tests/certificate.rs` (`weak_signature_hash`) covers it. Not independently reviewed, not compiled, not run.
+`evaluate_certificate` gave no finding for a certificate signed with RSASSA-PSS, although the hash may be SHA-1. It now gives `SignatureHashNotEvaluated` (Info), except for a self-issued root. `tests/certificate.rs` (`weak_signature_hash`) covers it. Not compiled, not run.
+
+Reviewed by reviewer-46 on 2026-12-23, by reading only: condition, severity and the citation of RFC 4055 §3.1 are right. The exemption of a self-issued root was tested for SHA-1 only; an assertion for RSASSA-PSS was added. Not compiled, not run.

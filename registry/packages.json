@@ -462,6 +462,13 @@
           "definite_errors_fixed": "4 (parser differences)",
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
+        },
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later changes (d06b87c6)",
+          "definite_errors_fixed": "0",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
         }
       ],
       "test_functions": {
@@ -515,7 +522,16 @@
       "test_functions": {
         "src": 51,
         "tests": 82
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later change (cd01978c)",
+          "definite_errors_fixed": "0",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-dependency-manifest",
@@ -543,6 +559,13 @@
           "definite_errors_fixed": "1 (parser difference)",
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
+        },
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later changes (d06b87c6)",
+          "definite_errors_fixed": "0 in the code; comments",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
         }
       ],
       "test_functions": {
@@ -816,6 +839,13 @@
           "definite_errors_fixed": "11 (parser differences)",
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
+        },
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later changes (d06b87c6)",
+          "definite_errors_fixed": "0 in the code; documentation",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
         }
       ],
       "test_functions": {
@@ -1363,7 +1393,7 @@
       "validation": "NOT_RUN",
       "commit": "82347c058683246edf54a50cb53ae2b5a35a678edfe41ad0c34284ad2d8da118",
       "files": 21,
-      "tests": "33 unit, 23 behaviour, 8 proptest properties (naive reference model, floating-point cutoff check), 1 doctest",
+      "tests": "34 unit, 23 behaviour, 8 proptest properties (naive reference model, floating-point cutoff check), 1 doctest",
       "independent_review": {
         "reviewer": "reviewer-40",
         "definite_errors_fixed": "0 compile, 0 behaviour, 5 documentation",
@@ -1372,9 +1402,18 @@
       },
       "license_review": "DONE",
       "test_functions": {
-        "src": 33,
+        "src": 34,
         "tests": 31
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later change (b8b23e19)",
+          "definite_errors_fixed": "0 in the code; documentation",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-sbom-export",
@@ -1628,7 +1667,7 @@
       "validation": "NOT_RUN",
       "commit": "085a9e29b99a74b08a8bff957092eb41d2fd1e5294d811f8a8f05b54be095021",
       "files": 32,
-      "tests": "18 unit, 67 integration (6 of them proptest), 1 fuzz target",
+      "tests": "18 unit, 68 integration (6 of them proptest), 1 fuzz target",
       "independent_review": {
         "reviewer": "reviewer-44",
         "definite_errors_fixed": "0 compile; 2 ratings (gss names with @, v00 certificate names), 1 wrong citation",
@@ -1637,8 +1676,17 @@
       },
       "test_functions": {
         "src": 18,
-        "tests": 67
-      }
+        "tests": 68
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later change (63da856c)",
+          "definite_errors_fixed": "0 in the code; one comment",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-thread-dataset-audit",
@@ -1686,7 +1734,16 @@
       "test_functions": {
         "src": 24,
         "tests": 32
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-46",
+          "scope": "later change (cd01978c)",
+          "definite_errors_fixed": "0 in the code; one missing test",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-46.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-usb-descriptor-audit",

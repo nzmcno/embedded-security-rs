@@ -97,9 +97,9 @@ impl Negotiation<'_> {
     /// Terrapin attack (CVE-2023-48795) because strict KEX is not active.
     ///
     /// `None` if the names do not tell: strict KEX is not active, no direction is
-    /// known to be open, and in one of them the choice failed, the cipher is
-    /// unknown, or the MAC next to a CBC cipher is unknown and may be an
-    /// encrypt-then-MAC mode.
+    /// known to be open, and in one of them no cipher was chosen, the cipher is
+    /// unknown, or the cipher uses CBC and its MAC is unknown (it may be an
+    /// encrypt-then-MAC mode) or was not chosen.
     #[must_use]
     pub fn is_terrapin_exposed(&self) -> Option<bool> {
         if self.strict_kex {

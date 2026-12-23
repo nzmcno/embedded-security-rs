@@ -235,6 +235,22 @@ mod tests {
     }
 
     #[test]
+    fn strict_cutoffs_for_one_bit_by_hand() {
+        // With X ~ Binomial(W, 1/2) and Y ~ Binomial(W - 1, 1/2):
+        // P(Y = k) = P(X = k) * 2 (W - k) / W, P(Y >= k) = P(X >= k) - P(Y = k - 1) / 2.
+        // alpha = 2^-20 = 9.537e-7.
+        //
+        // W = 512: P(X = 310) = 3.739e-7, P(X >= 311) = 6.66e-7, so P(Y >= 310) = 8.14e-7
+        // and P(Y >= 309) = 1.27e-6. The cutoff stays at 311.
+        assert_eq!(proportion(512, 1000, 20), Some(311));
+        assert_eq!(strict_proportion(512, 1000, 20), Some(311));
+        // W = 1024: P(X = 588) = 3.048e-7, P(X >= 589) = 8.346e-7, so P(Y >= 588) = 9.644e-7
+        // and P(Y >= 589) = 7.05e-7. The cutoff rises from 589 to 590.
+        assert_eq!(proportion(1024, 1000, 20), Some(589));
+        assert_eq!(strict_proportion(1024, 1000, 20), Some(590));
+    }
+
+    #[test]
     fn strict_cutoff_needs_a_little_more_entropy() {
         // 512 * 0.043 = 22.016 is enough for alpha = 2^-22, 511 * 0.043 = 21.973 is not.
         assert!(proportion(512, 43, 22).is_some());

@@ -207,7 +207,7 @@ struct OpenArray {
     items: u32,
 }
 
-/// Streaming reader yielding one [`LockPackage`] per `[[package]]` stanza.
+/// Streaming reader yielding one [`LockPackage`] per `[[package]]` or `[root]` stanza.
 ///
 /// The iterator yields `Err` once and then fuses.
 #[derive(Debug, Clone)]

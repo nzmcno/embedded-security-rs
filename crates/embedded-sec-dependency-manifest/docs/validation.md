@@ -107,3 +107,19 @@ the `toml_parser` lexer and TOML 1.0.0.
 - Documented: packages without `source` that Cargo resolves again, `[[patch.unused]]`,
   byte order mark (README, Limitations).
 - Compile confidence (estimate, not a compilation result): high.
+
+## Review of later changes (independent)
+
+Reviewer: reviewer-46. Date: 2026-12-23. Commit: d06b87c6. Method: reading only; nothing
+was compiled or run. Validation stays **NOT_RUN**.
+
+- Confirmed in the source of Cargo 1.92.0 (tag 0.93.0): `encode.rs` 166-172 inserts
+  `[root]` as the first package without looking at the lockfile version, and a package
+  without `source` and without a matching path dependency is skipped.
+- Checked: `parse_header`, the new test, and `audit_lock` with a `[root]` package. It is
+  treated like any other package; no new false alarm found. `[[root]]` and `[package]`
+  stay ignored sections; Cargo rejects such files.
+- Fixed (documentation): three comments in `src/lock.rs` and `src/error.rs` spoke of
+  `[[package]]` stanzas only.
+- Not checked: how Cargo resolves a skipped package again.
+- Compile confidence (estimate, not a compilation result): high.

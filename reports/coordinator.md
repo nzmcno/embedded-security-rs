@@ -126,7 +126,8 @@ copied it. reviewer-40 noticed. All copies were replaced with the official text
 Changes the coordinator made after a review, not independently reviewed when
 pushed: an optional strict cutoff in rng-health, the sdkconfig reader in
 config-audit, and the CSP rules for `script-src-elem`, `script-src-attr` and
-`'strict-dynamic'` in http-policy. reviewer-46 is assigned to them.
+`'strict-dynamic'` in http-policy. reviewer-46 reviewed them and found no error in
+the code.
 
 auth-throttle: the coordinator corrected the advice on one bucket per interface
 before the first push. An outdated uptime reading can still end a wait early;
@@ -156,9 +157,13 @@ at every public function returning `bool` in all packages. The other functions
 are backed by a separate finding or state for the unknown case, with one gap:
 tls-policy and crl-inspect said nothing about signatures with RSASSA-PSS, whose
 hash may be SHA-1, and crl-inspect nothing about unknown algorithms. Both now
-give an Info finding. These three changes were not independently reviewed when
-pushed.
+give an Info finding. reviewer-46 reviewed these three changes after the push and
+found no error in the code. Later the coordinator extended MUD-014 in mud-policy
+to policies whose lists have no entries; that is not independently reviewed yet.
 
 Test counts in the registry were typed by hand and had become outdated. They are
 now counted by `tools/update_registry.py`, which also writes the README tables.
 The coordinator ran it; it reads and writes repository files only.
+
+The coordinator recalculated the cutoffs that the rng-health tests expect with a
+separate Python script (binomial tails with 60 digits). All agree.

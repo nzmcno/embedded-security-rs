@@ -79,6 +79,7 @@ pub struct FalseAlarmRate;  // from_exponent(20..=40) -> Result; alpha = 2^-expo
 
 pub struct Config;          // new(sample_bits 1..=32, MinEntropy, FalseAlarmRate) -> Result, const fn
                             // with_startup_samples(n >= 1024) -> Result
+                            // with_strict_proportion_cutoff() -> Result
                             // window, repetition_cutoff, proportion_cutoff, startup_samples, ...
 
 pub struct HealthMonitor;   // new(Config)
@@ -127,7 +128,7 @@ is `1 + Binomial(W - 1, p)`. UL comment 10b points this out and gives `C = 2 + C
 which is equal or one higher. This crate uses the formula of NIST's footnote 10, which reproduces Table 2. The text
 of section 4.4.2 asks for `Pr(B >= C) <= alpha` for the actual counter `B`, which the footnote does not ensure. NIST's
 errata list (2025-05-29) does not mention this. The error is on the side of detection, but the false alarm rate per
-window can exceed `alpha` by a factor of roughly `C / (W * 2^-H)`:
+window can exceed `alpha`, in the worst case by a factor of roughly `C / (W * 2^-H)`:
 
 - `H = 8`, `alpha = 2^-20`: 1.22e-6 instead of 9.54e-7.
 - `H = 16`, `alpha = 2^-20`: 3.0e-5, 32 times `alpha`.
@@ -214,6 +215,8 @@ tests close to the noise source are preferable to testing the output register in
 - Repetition cutoffs from the formula and the worked examples of section 4.4.1 (11 and 6).
 - Proportion cutoffs: all ten values of SP 800-90B Table 2, hand-derived values for `H = 8` and `H = 16`, both
   ends of the usable range, agreement with an independent `f64` calculation.
+- Strict proportion cutoffs: hand-derived values for `H = 1`, 8, 16 and 32, equal to the default or one higher, refusal
+  just below the usable range, agreement with the `f64` calculation.
 - `C - 1` passes and `C` fails, for both tests; window wrap; count at the last window position.
 - Start-up: sample 1023, 1024 and 1025; failure at sample 1024; longer start-up; restart in the middle.
 - Latching, restart, failure counter, out-of-range samples, `Debug` redaction.

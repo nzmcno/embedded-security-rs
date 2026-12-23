@@ -8,7 +8,7 @@ pub enum LockErrorKind {
     LineTooLong,
     /// More lines than [`crate::LockLimits::max_lines`].
     TooManyLines,
-    /// More `[[package]]` stanzas than [`crate::LockLimits::max_packages`].
+    /// More `[[package]]` and `[root]` stanzas than [`crate::LockLimits::max_packages`].
     TooManyPackages,
     /// An array has more items than [`crate::LockLimits::max_array_items`].
     TooManyArrayItems,
@@ -56,7 +56,7 @@ impl fmt::Display for LockErrorKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct LockError {
-    /// 1-based line number (for stanza-level errors: the `[[package]]` line).
+    /// 1-based line number (for stanza-level errors: the `[[package]]` or `[root]` line).
     pub line: u32,
     /// What is wrong.
     pub kind: LockErrorKind,

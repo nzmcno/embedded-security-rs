@@ -82,6 +82,11 @@ bytes; space, tab, CR and LF are trimmed (WHATWG Fetch). Output: `Findings<N>` w
   reported only if every enforced policy allows it (browsers enforce all).
 - CSP: a directive with a non-ASCII byte is skipped (CSP3 §2.2.1). A nonce or
   hash source counts only if it matches the grammar of §2.3.1.
+- CSP: script elements use `script-src-elem`, event handler attributes
+  `script-src-attr`; both fall back to `script-src`, then `default-src`, and
+  `eval()` uses only the last two (§6.8.3, §4.4.1). A nonce, a hash or
+  `'strict-dynamic'` cancels `'unsafe-inline'` (§6.7.3.2). Several policies are
+  combined separately for elements and for handlers.
 - Framing: if an enforced policy has `frame-ancestors`, `X-Frame-Options` is
   not considered (CSP3 §6.4.2.2); a `frame-ancestors` that allows any host is
   no protection.

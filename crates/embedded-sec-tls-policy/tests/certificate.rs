@@ -202,7 +202,7 @@ fn weak_signature_hash() {
     assert_eq!(out.max_severity(), Some(Severity::Info));
 
     // Self-issued root: its own signature hash is not assessed.
-    let root = CertificateFacts::new(
+    let mut root = CertificateFacts::new(
         T0,
         T0 + 3650 * DAY,
         SignatureAlgorithm::Sha1WithRsa,
@@ -211,6 +211,8 @@ fn weak_signature_hash() {
     .with_ca(true)
     .with_self_issued(true);
     let ctx = CertificateContext::new(T0 + DAY, ChainPosition::Root, None);
+    assert!(eval(&root, &ctx, &policy).is_empty());
+    root.signature_algorithm = SignatureAlgorithm::RsaPss;
     assert!(eval(&root, &ctx, &policy).is_empty());
 }
 

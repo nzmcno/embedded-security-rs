@@ -332,6 +332,27 @@ fn terrapin_exposure_is_open_without_a_cipher() {
 }
 
 #[test]
+fn terrapin_exposure_without_a_mac_depends_on_the_cipher() {
+    for (cipher, expected) in [("aes128-cbc", None), ("aes128-ctr", Some(false))] {
+        let outcome = run(
+            Lists {
+                key_exchange: "curve25519-sha256",
+                encryption: [cipher; 2],
+                mac: ["hmac-sha2-256"; 2],
+                ..CLIENT
+            },
+            Lists {
+                encryption: [cipher; 2],
+                mac: ["hmac-sha2-512"; 2],
+                ..SERVER
+            },
+        );
+        assert_eq!(outcome.mac, ["NoCommonName"; 2], "{cipher}");
+        assert_eq!(outcome.terrapin_exposed, expected, "{cipher}");
+    }
+}
+
+#[test]
 fn unknown_names_are_flagged() {
     let unknown = "example@example.com";
     let relies = |lists: fn(&'static str, Lists<'static>) -> Lists<'static>| {

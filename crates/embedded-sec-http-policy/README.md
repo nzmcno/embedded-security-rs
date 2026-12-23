@@ -30,7 +30,7 @@ never records cookie values.
 | Area | Findings |
 |---|---|
 | HSTS (RFC 6797) | missing on HTTPS (High), invalid including any malformed directive (High), `max-age` too short, missing `includeSubDomains` (opt-in), sent over HTTP (Info) |
-| CSP (bounded tokenizer) | missing / report-only only, no script restriction, `'unsafe-inline'` (without a well-formed nonce/hash), `'unsafe-eval'`, script sources that match any host (`*`, `https://*`, `http:`, `https:`, `ws:`, `wss:`) or `data:`, too complex |
+| CSP (bounded tokenizer) | missing / report-only only, no script restriction, `'unsafe-inline'` for script elements or event handler attributes (without a well-formed nonce or hash, or `'strict-dynamic'`), `'unsafe-eval'`, script sources that match any host (`*`, `https://*`, `http:`, `https:`, `ws:`, `wss:`) or `data:`, too complex |
 | Other headers | `X-Content-Type-Options` missing/not `nosniff`; no `X-Frame-Options` or `frame-ancestors`, or a `frame-ancestors` that allows any host (it overrides `X-Frame-Options`); invalid XFO; `Referrer-Policy: unsafe-url`; `Server`/`X-Powered-By` version disclosure (advisory) |
 | CORS | `Access-Control-Allow-Origin: *` with `Access-Control-Allow-Credentials: true`; `null` origin |
 | Cookies (RFC 6265 / 6265bis) | malformed (no cookie name), too many attributes, missing `Secure` (HTTPS), missing `HttpOnly`, `SameSite=None` without `Secure`, invalid/missing `SameSite`, `Domain` too broad or wider than host, missing `Path` (opt-in), `__Host-`/`__Secure-` prefix violations |
@@ -72,8 +72,9 @@ See `examples/audit_headers.rs`.
 
 - Not a full CSP parser: only `script-src`, `script-src-elem`,
   `script-src-attr`, `default-src` and `frame-ancestors`. `worker-src`,
-  `object-src`, `base-uri`, `require-trusted-types-for`, `'unsafe-hashes'` and
-  the hosts in host-sources are not evaluated.
+  `object-src`, `base-uri`, `require-trusted-types-for`, `'unsafe-hashes'`,
+  `'wasm-unsafe-eval'`, `'trusted-types-eval'` and the hosts in host-sources are
+  not evaluated.
 - Browsers without `script-src-elem`/`-attr` use `script-src` instead. The crate
   judges the policy as CSP Level 3 does.
 - If a limit is hit, the analysis may report too much (skipped policies) or

@@ -100,6 +100,7 @@ configures some on the ESP32-S31); prefer those where they exist.
 - `observe`: a few comparisons and additions, independent of the window length.
 - `Config::new`: about 3000 wide multiplications and up to 1024 steps with 128-bit divisions. Compute it at compile
   time if start-up time matters.
+- `Config::with_strict_proportion_cutoff`: computes the proportion cutoff a second time, at about the same cost.
 
 ## Limitations and unsupported cases
 

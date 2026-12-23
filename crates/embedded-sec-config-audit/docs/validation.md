@@ -108,3 +108,22 @@ New tests: `unquoted_text_is_not_a_string`, `unquoted_text_keeps_its_own_type`,
 `deprecated_markers_end_with_any_python_white_space`; four existing tests extended.
 
 Compile confidence (estimate, not a compilation result): high.
+
+## Review of later changes (independent)
+
+Reviewer: reviewer-46. Date: 2026-12-23. Commit: d06b87c6. Method: reading only; nothing was compiled or run.
+Validation stays **NOT_RUN**.
+
+Compared again with `esp-idf-kconfig` v3.15.0 (`esp_kconfiglib/core.py`, `esp_kconfiglib/constants.py`,
+`kconfgen/core.py`): line and marker stripping, the two line patterns, inline comments, quoted and unquoted values,
+booleans, integers, and the block of deprecated options, which a build skips. Expected test values and counters were
+traced by hand.
+
+No error found and nothing changed. No input found that passes silently although the build reads it differently, except
+the cases that need the Kconfig files (README, Limitations). Input such as a byte order mark or a no-break space before
+a line gives an error, and `1_000`, `+5` or `yes` do not pass as a number or a boolean.
+
+Open: `# CONFIG_X is not set` for an option that is not boolean is ignored by ESP-IDF, while the crate stores
+`Bool(false)`. The type is not in the file.
+
+Compile confidence (estimate, not a compilation result): high.

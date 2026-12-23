@@ -76,4 +76,7 @@ All fixtures are synthetic.
 `Negotiation::is_terrapin_exposed` returned `false` if a choice failed or a name was unknown. The review documented
 that. It now returns `Option<bool>`, with `None` for these cases, so that "not known" does not read like "protected".
 Strict KEX on both sides still gives `Some(false)`. Tests in `tests/negotiation.rs` were changed and extended. Not
-independently reviewed, not compiled, not run.
+compiled, not run.
+
+Reviewed by reviewer-46 on 2026-12-23, by reading only: no code error found. The description of `None` was corrected (a
+missing MAC matters only next to CBC), and a test for a missing MAC was added. Not compiled, not run.

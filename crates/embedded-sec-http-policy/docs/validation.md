@@ -73,4 +73,26 @@ Compile confidence (estimate, not a compilation result): high.
 
 `script-src-elem` and `script-src-attr` are evaluated as CSP Level 3 prescribes (sections 6.7.3.2, 6.8.2 and 6.8.3): script elements use `script-src-elem`, event handler attributes `script-src-attr`, and both fall back to `script-src`, then `default-src`; `eval()` uses only the last two. Before, `script-src 'self'; script-src-elem * 'unsafe-inline'` gave no script finding. `'strict-dynamic'` now cancels `'unsafe-inline'`, which was reported needlessly. With several policies, the two kinds of inline script are combined separately.
 
-Written from the published text of the specification. **Not independently reviewed**, not compiled, tests not run.
+Written from the published text of the specification. Not compiled, tests not run. Reviewed by reviewer-46, see below.
+
+## Review of later changes (independent)
+
+Reviewer: reviewer-46. Date: 2026-12-23. Commit: d06b87c6. Method: reading only; nothing was compiled or run. Validation stays **NOT_RUN**.
+
+Checked against the published text of CSP Level 3, RFC 6797, draft-ietf-httpbis-rfc6265bis-22 and Chromium's CSP, HSTS and cookie sources:
+
+- Fallback of `script-src-elem`, `script-src-attr` and `eval()`; first of repeated directives; `'unsafe-inline'` cancelled by a nonce, a hash or `'strict-dynamic'`; `'unsafe-hashes'` does not allow all inline script; several policies in one or several headers.
+- HSTS grammar and first-header rule; cookies without a name, the 1024-byte attribute limit, last-wins attributes, prefixes.
+- Expected values of the changed tests.
+
+No code error found. No input found that browsers treat as weaker than the crate reports, apart from the limits in the README.
+
+Fixed (documentation): README and specification did not describe the separate evaluation of script elements and event handlers, nor `'strict-dynamic'`. README now names `'wasm-unsafe-eval'` and `'trusted-types-eval'` as not evaluated.
+
+Open, extra findings only:
+
+- `script-src https:` and `script-src data:` in two policies are reported as broad, although together they allow neither.
+- `ws:` and `wss:` match `http(s)` URLs in the specification (§6.7.2.9), but not in Chromium.
+- Chromium accepts `includeSubDomains=` with an empty value; the crate reports `HstsInvalid`, as RFC 6797 does.
+
+Compile confidence (estimate, not a compilation result): high.
