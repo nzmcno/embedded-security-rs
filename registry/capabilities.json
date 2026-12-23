@@ -3100,6 +3100,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "avb-vbmeta-inspect",
+      "package": "embedded-sec-avb-vbmeta-inspect",
+      "priority": "P2",
+      "scope": "Inspection of a supplied Android Verified Boot vbmeta image or footer from the owner's device image: verification or hashtree checks switched off by flags, no signature, weak algorithms, rollback index zero, partitions without a descriptor, chained keys, kernel command line entries",
+      "source": "wave-8 gap: the crate found that reads vbmeta is a host program; none found that inspects it in no_std",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-63",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "openwrt-config-audit",
+      "package": "embedded-sec-openwrt-config-audit",
+      "priority": "P2",
+      "scope": "Audit of OpenWrt UCI configuration text (wireless, firewall, dropbear, uhttpd, network services) from the owner's router: open or weak Wi-Fi, wan zone accepting input, password login over SSH, web interface without TLS or open to wan; no keys or passwords are returned",
+      "source": "wave-8 gap: crates found parse and write UCI files; none found that judges them",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-64",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

@@ -249,3 +249,10 @@ without a finding or with too weak a one, for example everything behind a
 parenthesis in the kernel arguments. reviewer-58 read the source of U-Boot
 v2025.10 for facts, copied nothing, and judged that the package is not modelled on
 it. That is a technical opinion, not legal advice.
+
+Wave 8 (claimed 2026-12-23): avb-vbmeta-inspect and openwrt-config-audit. A
+crates.io keyword search found one host program that reads vbmeta images and
+several parsers for UCI files, but none that judges either in no_std. A search is
+no proof of absence. Not claimed, because existing crates cover them: DNP3, IEC
+60870-5-104, DLMS/COSEM, DoIP, SquashFS, kernel hardening on a running host.
+Possible next: device trees, above all the key nodes in U-Boot's own one.
