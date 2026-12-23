@@ -81,7 +81,7 @@ Decision: **CREATE**.
 | S7 | Yu, Henderson, Tiu, Haines, *Security and Privacy Analysis of Samsung's Crowd-Sourced Bluetooth Location Tracking System*, USENIX Security 2024; arXiv:2210.14702 | https://arxiv.org/abs/2210.14702 |
 | S8 | Bluetooth SIG Assigned Numbers, member 16-bit UUIDs (`member_uuids.yaml`) | https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/member_uuids.yaml |
 | S9 | AirGuard source (Apache-2.0), device type definitions (corroboration only) | https://github.com/seemoo-lab/AirGuard/tree/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types |
-| S10 | Bluetooth Core Spec Vol 3 Part C §11 (AD structure); Supplement to the Core Specification Part A §1.4 (Service Data), §1.11 (Manufacturer Specific Data); multi-octet fields little-endian | https://www.bluetooth.com/specifications/specs/ |
+| S10 | Bluetooth Core Spec Vol 3 Part C §11 (AD structure); Supplement to the Core Specification Part A §1.4 (Manufacturer Specific Data), §1.11 (Service Data); multi-octet fields little-endian | https://www.bluetooth.com/specifications/specs/ |
 
 ## Identification table (built-in rules; order = precedence)
 
@@ -91,15 +91,16 @@ on the wire (S10). Offsets are body offsets.
 
 | # | Format | Selector | Prefix (mask) / marker | Body length | State | Stable fragment (within rotation) | Confidence | Sources |
 |---|---|---|---|---|---|---|---|---|
-| 0 | DULT accessory | Service Data 0xFCB2 | none / marker = selector | 2..=24 | body[1] bit 0: 1 = near-owner, 0 = separated | body[2..] proprietary payload ("SHALL rotate at the same time and interval as the MAC address", S1 §3.8) | High | S1 §3.4.2 Table 1, §3.5.1, §3.6–3.9; S2 §3.4.2, §3.8 |
+| 0 | DULT accessory | Service Data 0xFCB2 | none / marker = selector | 2..=24 | body[1] bit 0: 1 = near-owner, 0 = separated | body[2..] proprietary payload, only if ≥ 6 octets ("SHALL rotate at the same time and interval as the MAC address"; owner-recognisable value "6 bytes minimum", S1 §3.8); otherwise none (address) | High | S1 §3.4.2 Table 1, §3.5.1, §3.6–3.9; S2 §3.4.2, §3.8 |
 | 1 | Apple Find My (offline-finding, full key) | Mfr 0x004C | 0x12 0x19 / marker 0x12 | 27 | Separated (full key only advertised after separation, S4 §2.2.2) | body[3..26] public-key bytes + key bits (address and key rotate together, S6 §6.2, §8.2) | High | S6 Table 2; S4 Table 1, §2.2.1–2.2.2; S5 §2.1.2 |
-| 2 | Apple Find My (nearby, short) | Mfr 0x004C | 0x12 / marker 0x12 | 2..=26 | Near-owner ("does not advertise the second part", S4 §2.2.2) | none (address) | Low | S4 §2.2.2; S9 `AppleFindMy.getConnectionState` (length ≠ 0x19 ⇒ connected) |
+| 2 | Apple Find My (nearby, short) | Mfr 0x004C | 0x12 0x02 / marker 0x12 | 4 | Near-owner ("does not advertise the second part", S4 §2.2.2) | none (address) | Low (the length value 0x02 is not printed in S4/S6; other lengths ⇒ unknown-registered) | S4 §2.2.2, Table 1 (octet after 0x12 = data length); S9 `AppleFindMy.getConnectionState` (length ≠ 0x19 ⇒ connected) |
 | 3 | Samsung SmartTag | Service Data 0xFD5A | body[0] & 0xF8 = 0x10 (version 1, adv type 0) / marker = selector | 20 | body[0] & 0x07: 1 premature offline, 2 offline, 3 overmature offline ⇒ separated; 4 paired, 5/6 connected ⇒ near-owner; 0, 7 ⇒ not indicated | body[4..12] privacy ID (stable 15 min; 24 h in overmature offline; aging counter and signature change every 15 min, S7 §4.5.1) | Medium (bit order inferred from S7 Fig. 6 example 0x15 and S9) | S7 §4.5.1 Fig. 6, Table 12; S5 §2.1.4; S9 `SamsungTracker` |
 | 4 | Tile | Service Data 0xFEED | none | 0..=252 | Not indicated (Tile does not differentiate owner proximity, S5 §2.1.3) | none — payload changes every 15 min, address static (S5 §2.1.3) | Medium (layout undocumented; UUID registered to Tile, Inc.) | S8; S5 §2.1.3; S9 `Tile` |
-| 5 | Google FMDN, UTP (160-bit EID) | Service Data 0xFEAA | 0x41 / marker 0x41 | 21..=22 | Separated ("UTP mode … maps to the separated state", S3) | none — in UTP the EID keeps rotating while the address is fixed / 24 h (S3) | High | S3 "Advertised frames", "Unwanted tracking protection mode", "ID rotation" |
-| 6 | Google FMDN, UTP (256-bit EID) | Service Data 0xFEAA | 0x41 / marker 0x41 | 33..=34 | Separated | none | High | S3 |
-| 7 | Google FMDN, normal (160-bit EID) | Service Data 0xFEAA | 0x40 / marker 0x40 | 21..=22 | Near-owner (inference: S3 maps UTP ↔ separated; S1 §3.9 defines near-owner as the opposite) | body[1..21] EID (EID and address rotate together, ~1024 s, S3) | Medium | S3 |
-| 8 | Google FMDN, normal (256-bit EID) | Service Data 0xFEAA | 0x40 / marker 0x40 | 33..=34 | Near-owner (inference) | body[1..33] EID | Medium | S3 |
+| 5 | Tile (second UUID) | Service Data 0xFEEC | none | 0..=252 | Not indicated | none (address), as row 4 | Low (registration only; use and layout undocumented) | S8 (0xFEEC and 0xFEED both "Tile, Inc.", checked 2026-12-23) |
+| 6 | Google FMDN, UTP (160-bit EID) | Service Data 0xFEAA | 0x41 / marker 0x41 | 21..=22 | Separated ("UTP mode … maps to the separated state", S3) | none — in UTP the EID keeps rotating while the address is fixed / 24 h (S3) | High | S3 "Advertised frames", "Unwanted tracking protection mode", "ID rotation" |
+| 7 | Google FMDN, UTP (256-bit EID) | Service Data 0xFEAA | 0x41 / marker 0x41 | 33..=34 | Separated | none | High | S3 |
+| 8 | Google FMDN, normal (160-bit EID) | Service Data 0xFEAA | 0x40 / marker 0x40 | 21..=22 | Not indicated (S3 maps only UTP to a DULT state; UTP starts on a relayed request, not on separation, so 0x40 does not imply near-owner) | body[1..21] EID (EID and address rotate together, ~1024 s, S3) | Low | S3 "Unwanted tracking protection mode", "ID rotation", DULT guidelines |
+| 9 | Google FMDN, normal (256-bit EID) | Service Data 0xFEAA | 0x40 / marker 0x40 | 33..=34 | Not indicated | body[1..33] EID | Low | S3 |
 
 DULT Network ID values (S2 §10.1.1 Table 22, temporary): 0x01 Apple Inc.,
 0x02 Google LLC; 0x00 and 0xFF reserved. The WG draft (S1 §3.7) removed the
@@ -116,7 +117,8 @@ Unknown-registered: when a rule's selector and its first `marker_len` prefix
 octets match but the rest of the documented layout (remaining prefix, body
 length) does not, and no other rule matches fully, `classify` returns format
 `UnknownRegistered(selector)`, state `NotIndicated`, confidence `Low`, no
-fragment. Apple 0x004C messages without the 0x12 type (iBeacon, Continuity)
+fragment. This includes every type-0x12 Apple body other than rows 1 and 2,
+e.g. a truncated full frame. Apple 0x004C messages without the 0x12 type (iBeacon, Continuity)
 and Eddystone 0xFEAA frames other than 0x40/0x41 are *not* markers and yield
 `None`.
 
@@ -136,7 +138,13 @@ and Eddystone 0xFEAA frames other than 0x40/0x41 are *not* markers and yield
 Rule: an entry raises `CandidateFollowing` when, counting only sightings
 whose state is in `counted_states`, it has been seen in ≥ K distinct buckets
 and `last_counted − first_counted ≥ T`, and no `CandidateFollowing` was raised
-for it in the last hold-off period.
+for it in the last hold-off period. Uncounted sightings (near-owner by
+default) add no bucket and do not move the span endpoints, but they keep the
+entry from idle expiry, so the span can cover an uncounted period; S5 §2.4.1
+states no continuity requirement. Not-indicated trackers (Tile, FMDN 0x40,
+unknown-registered) can raise `CandidateFollowing` by default and cannot under
+`StateFilter::SEPARATED_ONLY`. FMDN 0x40 identities last about 1024 s (S3),
+below T in every preset, so a spec-following tag alerts only once in UTP.
 
 ## Public API (sketch)
 
@@ -224,13 +232,13 @@ Apache-2.0.
   advertisements can fill the table — eviction preferentially drops entries
   with the fewest distinct buckets, so a genuinely following entry (many
   buckets) survives. Flooding can still create false `Info` findings.
-- **Evasion.** Trackers that rotate faster than T, use undocumented formats or
-  never enter separated state are not detected (S4 §5.3 "fast rotating
+- **Evasion.** Trackers that rotate faster than T, use unregistered formats or
+  always claim near-owner are not detected (S4 §5.3 "fast rotating
   trackers"). Documented as a limitation.
 - **FNV-1a is not cryptographic.** Acceptable because keys never leave RAM,
   the salt is per-session and never exported, and the only use is equality
-  for de-duplication; a collision merges two entries (more conservative
-  alerts, not fewer).
+  for de-duplication; a collision merges two entries (the follow rule is
+  reached no later than for either alone, but they share one hold-off).
 
 ## Synthetic examples
 
@@ -244,9 +252,12 @@ documented layouts only, e.g. Find My full: `1E FF 4C 00 12 19 00 [AA×22] 00
 
 Per-format positive fixtures; negative fixtures (iBeacon, Eddystone-UID,
 random manufacturer data with company 0xFFFF); separated vs near-owner for
-DULT, SmartTag, FMDN; unknown-registered for wrong lengths/versions; follow
-rule K−1/K buckets and T−1/T minutes; address rotation (Tile per-address,
-Find My fragment, FMDN UTP address); expiry boundary; eviction order;
+DULT and SmartTag; separated vs not indicated for FMDN; DULT payload 5/6
+octets; Tile 0xFEED/0xFEEC; unknown-registered for wrong lengths/versions
+(Apple short form other than `12 02 xx xx`); follow rule K−1/K buckets and
+T−1/T minutes; not-indicated trackers under the default policy vs
+`SEPARATED_ONLY`; span across an uncounted period; address rotation (Tile
+per-address, Find My fragment, FMDN UTP address, FMDN 0x40 EID); expiry boundary; eviction order;
 hold-off; time regression; N = 0; salt independence; Debug redaction;
 proptest no-panic; fuzz target.
 

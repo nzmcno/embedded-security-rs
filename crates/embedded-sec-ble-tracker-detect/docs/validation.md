@@ -30,13 +30,13 @@ cd fuzz && cargo +nightly fuzz run classify_and_follow -- -max_total_time=600
 ## Authored tests
 
 - `src/ad.rs`: empty, two structures, zero length, overrun, Length at end, length 1, item bound.
-- `src/rules.rs`: `ValueSet`, `Prefix` exact/masked/clamped, selector byte order and AD type, `StateRule::Field` incl. shift ≥ 8, fragment extraction bounds, format tag distinctness, built-in table sanity, `Display`.
+- `src/rules.rs`: `ValueSet`, `Prefix` exact/masked/clamped, selector byte order and AD type, `StateRule::Field` incl. shift ≥ 8, fragment extraction bounds incl. `RestAtLeast` min−1/min, DULT 5/6-octet payload, format tag distinctness, built-in table sanity (10 rules), `Display`.
 - `src/classify.rs`: Find My full, tiny inputs, empty tables, caller table extension and custom unknown-registered, `Debug` redaction.
 - `src/fingerprint.rs`: FNV-1a-32 known answers ("", "a" with hand derivation, "foobar"), incremental hashing, address basis, salt change, salt `Debug` redaction, key formatting.
 - `src/follow.rs`: presets vs. cited values, policy validation boundaries (K = 0, 8, 9; zero expiry; empty filter), `StateFilter`, bucket distinctness/bound, near-owner not counted, (key, format) identity, `Debug` redaction, severity mapping.
-- `tests/classify_formats.rs`: per-format synthetic fixtures (DULT separated/near-owner/reserved bits/no payload/length 0, 1, 24, 25/UUID byte order; Find My full/short/undocumented/truncated; SmartTag all 8 state values, version, adv-type bit, length; Tile; FMDN UTP/normal × 20/32-octet EID × flags, undocumented lengths), negatives (iBeacon, other Apple types, Eddystone UID/TLM, company 0xFFFF, name only), precedence, framing, zero-length terminator, `Debug` redaction, key behaviour across address/EID/aging-counter changes.
-- `tests/follow_rule.rs`: K−1/K buckets, T−1 min / T−1 s / T, default K∧T, presets, hold-off boundary, near-owner never alerts, not-indicated counting vs. `SEPARATED_ONLY`, info once per entry, rotation handling (Tile per address, Find My fragment, FMDN UTP address), salt independence, idle expiry boundary, fresh entry after expiry, eviction order and tie-breaks, flood resistance, time regression, N = 0 and N = 1, `u64::MAX` times, `clear`, redaction.
-- `tests/proptest_never_panics.rs`: arbitrary AD bytes, FMDN UTP with arbitrary EID, DULT bit-0 property, detector invariants under arbitrary sequences and policies, arbitrary (non-monotonic) times.
+- `tests/classify_formats.rs`: per-format synthetic fixtures (DULT separated/near-owner/reserved bits/no payload/payload 1–5 vs. ≥ 6 octets/length 0, 1, 24, 25/UUID byte order; Find My full/short `12 02 xx xx`/other short lengths/undocumented/truncated with and without consistent Length; SmartTag all 8 state values, version, adv-type bit, length; Tile 0xFEED and 0xFEEC; FMDN UTP/normal (no state) × 20/32-octet EID × flags, undocumented lengths), negatives (iBeacon, other Apple types, Eddystone UID/TLM, company 0xFFFF, name only), precedence, framing, zero-length terminator, `Debug` redaction, key behaviour across address/EID/aging-counter changes.
+- `tests/follow_rule.rs`: K−1/K buckets, T−1 min / T−1 s / T, default K∧T, presets, hold-off boundary, near-owner never alerts, not-indicated counting vs. `SEPARATED_ONLY` (explicit sightings and end to end from Tile 0xFEED/0xFEEC and FMDN 0x40 bytes), span across uncounted near-owner periods, info once per entry, rotation handling (Tile per address, Find My fragment, FMDN UTP address, FMDN 0x40 per EID), salt independence, idle expiry boundary, fresh entry after expiry, eviction order and tie-breaks, flood resistance, time regression, N = 0 and N = 1, `u64::MAX` times, `clear`, redaction.
+- `tests/proptest_never_panics.rs`: arbitrary AD bytes, FMDN 0x40/0x41 state with arbitrary EID, DULT bit-0 and 6-octet fragment property, Apple type-0x12 bodies of 2..=26 octets, detector invariants under arbitrary sequences and policies, arbitrary (non-monotonic) times.
 - `fuzz/fuzz_targets/classify_and_follow.rs`: classification, key derivation and detector driving on arbitrary input.
 - Doc tests: crate root, `TrackerRule` builder.
 
@@ -112,8 +112,8 @@ Fixes made (documentation only, no code change):
   ≥ 8 octets (DULT fragments can be 1 octet) and that a collision can never
   suppress an alert (merged entries share one hold-off); wording corrected.
 
-Open issues (not changed; design decisions for the owner, specification is
-outside the reviewer's edit scope):
+Open issues at the time of that review (all addressed since, see
+"Follow-up (followup-04)" below; the text describes the reviewed version):
 
 1. DULT fragment (`FragmentRule::Rest { offset: 2 }`): §3.8 only requires
    payload values *that differ between accessories* to rotate with the
@@ -144,3 +144,26 @@ Estimate (not a compilation result): high confidence that the library,
 unit tests, integration tests, doc tests, example and fuzz target compile
 at Rust 1.81 (proptest dev-dependency needs a newer host toolchain, as
 documented in the standards).
+
+## Follow-up (followup-04)
+
+- Date: 2026-12-23. Static authoring and reading only; nothing compiled or
+  run. **Validation: NOT_RUN.**
+- reviewer-26 open issues:
+  1. DULT fragment: resolved. Payload is a fragment only from 6 octets
+     (`FragmentRule::RestAtLeast`); shorter payloads use the address.
+  2. FMDN 0x40: resolved. `NotIndicated`, `Low`; counted by default.
+  3. Apple short form: resolved. Only `12 02 xx xx`; other lengths are
+     `UnknownRegistered`.
+  4. Tile 0xFEEC: resolved. New rule, `Low`. FMDN 0x41 without hashed flags
+     is still accepted (harmless, over-reports separated).
+  5. Follow span across uncounted intervals: behaviour kept, documented in
+     `src/follow.rs` and pinned by a test.
+- Sources read again on 2026-12-23: DULT accessory draft -01 §3.4.2, §3.5,
+  §3.5.1, §3.7–§3.9; SIG `member_uuids.yaml` (0xFEEC and 0xFEED: "Tile,
+  Inc."); FHN specification (UTP, frame types, ID rotation, DULT mapping);
+  AirGuard 2022 §2.2; PoPETs 2024 §2.1.3 and §2.4.1.
+- Still open: no cited source prints the Apple short-form length value 0x02
+  (AirGuard 2022 §2.2.2 describes the state, its source code only tests
+  "not 0x19"); Tile's use of 0xFEEC is undocumented; FMDN 0x40 identities
+  rotate below T; DULT payloads of ≥ 6 octets may still be identical.

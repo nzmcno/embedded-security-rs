@@ -16,7 +16,7 @@ Specifications and publications consulted (cited, not copied; identifier values 
 - Heinrich, Würsching, Hollick, "Please Unstalk Me", PoPETs 2024(3), DOI 10.56553/popets-2024-0082 — https://petsymposium.org/popets/2024/popets-2024-0082.php
 - Heinrich, Stute, Kornhuber, Hollick, "Who Can Find My Devices?", PoPETs 2021(3) — https://arxiv.org/abs/2103.02282
 - Yu, Henderson, Tiu, Haines, "Security and Privacy Analysis of Samsung's Crowd-Sourced Bluetooth Location Tracking System", USENIX Security 2024, arXiv:2210.14702 — https://arxiv.org/abs/2210.14702
-- Bluetooth SIG Assigned Numbers, member 16-bit UUIDs (0xFCB2, 0xFD5A, 0xFEAA, 0xFEED) — https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/uuids/member_uuids.yaml
+- Bluetooth SIG Assigned Numbers, member 16-bit UUIDs (0xFCB2, 0xFD5A, 0xFEAA, 0xFEEC, 0xFEED) — https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/uuids/member_uuids.yaml
 - Bluetooth Core Specification Vol 3 Part C §11; Supplement to the Core Specification Part A §1.4, §1.11.
 - AirGuard source (Apache-2.0), consulted only to corroborate identifier values and the SmartTag state bit order — https://github.com/seemoo-lab/AirGuard
 - FNV-1a: Fowler/Noll/Vo hash (public domain algorithm), offset basis 0x811C9DC5, prime 0x01000193.

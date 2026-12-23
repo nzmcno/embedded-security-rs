@@ -9,8 +9,9 @@
 //! the device. Under those conditions:
 //!
 //! - without the salt a key does not reveal the hashed input (48-bit
-//!   address or a fragment of 1–32 octets; a DULT payload fragment can be
-//!   as short as one octet, so the salt, not the input length, carries this);
+//!   address or a fragment of 6–32 octets for the built-in rules; caller
+//!   rules may use shorter fragments, so the salt, not the input length,
+//!   carries this);
 //! - keys from different sessions (different salts) cannot be linked;
 //! - a collision (≈ 2⁻³² per pair, same format) merges two entries: the
 //!   merged entry reaches the follow rule no later than either identity

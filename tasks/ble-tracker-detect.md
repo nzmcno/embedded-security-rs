@@ -9,4 +9,5 @@
 - Static review findings: see reports/agent-30.md (needless explicit lifetime on `Selector::body`; `?;` statement in `check_following` rewritten; mis-described framing fixture split into two correct tests).
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)
-- Next action: validation phase (commands in docs/validation.md); confirm DULT network-ID registry and FMDN 0x40 state mapping; hardware test with own trackers only.
+- Next action: validation phase (commands in docs/validation.md); confirm DULT network-ID registry and the Apple short-form length value (0x02); hardware test with own trackers only.
+- Update (followup-04, 2026-12-23): test functions are now 36 unit and 64 integration (property tests included); FMDN 0x40 is `NotIndicated`. See reports/followup-04.md.

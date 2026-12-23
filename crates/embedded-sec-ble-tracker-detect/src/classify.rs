@@ -69,7 +69,8 @@ impl<'a> TrackerCandidate<'a> {
     }
 
     /// `true` if a documented, rotation-period-stable payload fragment is
-    /// present (correlation then does not depend on the address).
+    /// present (correlation then does not depend on the address). A DULT
+    /// payload shorter than 6 octets does not count as one.
     #[must_use]
     pub const fn has_stable_fragment(&self) -> bool {
         self.fragment.is_some()

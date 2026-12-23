@@ -1,6 +1,9 @@
-//! Synthetic walk-through: a separated DULT accessory and a near-owner FMDN
-//! tag are seen while the user moves through four coarse location buckets.
-//! Only the separated, unknown tracker raises "travelling with you".
+//! Synthetic walk-through: a separated DULT accessory, a near-owner DULT
+//! accessory and a Tile (whose format indicates no state) are seen while the
+//! user moves through four coarse location buckets. Under the default policy
+//! the separated accessory and the Tile raise "travelling with you"; the
+//! near-owner accessory never does. With `StateFilter::SEPARATED_ONLY` the
+//! Tile would be ignored as well.
 //!
 //! All bytes are synthetic; nothing here touches a radio.
 
@@ -16,15 +19,23 @@ fn main() {
     // DULT accessory, separated (near-owner bit 0), 8-octet synthetic payload.
     let dult = [0x0D, 0x16, 0xB2, 0xFC, 0x01, 0x00, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA];
     let dult_addr = [0x02, 0x00, 0x00, 0x00, 0x00, 0x01];
-    // Google FMDN normal frame (0x40) with a synthetic 20-octet EID.
-    let mut fmdn = vec![0x18, 0x16, 0xAA, 0xFE, 0x40];
-    fmdn.extend_from_slice(&[0xBB; 20]);
-    let fmdn_addr = [0x02, 0x00, 0x00, 0x00, 0x00, 0x02];
+    // DULT accessory near its owner (near-owner bit 1). A real one would also
+    // rotate address and payload every 15 minutes in this state.
+    let near = [0x0D, 0x16, 0xB2, 0xFC, 0x02, 0x01, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB, 0xBB];
+    let near_addr = [0x02, 0x00, 0x00, 0x00, 0x00, 0x02];
+    // Tile: no documented state, correlated by its static address.
+    let tile = [0x07, 0x16, 0xED, 0xFE, 0x02, 0x00, 0xCC, 0xCC];
+    let tile_addr = [0x02, 0x00, 0x00, 0x00, 0x00, 0x03];
 
+    let seen = [
+        (&dult[..], &dult_addr),
+        (&near[..], &near_addr),
+        (&tile[..], &tile_addr),
+    ];
     // (minutes since start, caller-assigned coarse bucket)
     let walk = [(0u64, 1u32), (25, 2), (45, 3), (60, 4)];
     for (minutes, bucket) in walk {
-        for (adv, addr) in [(&dult[..], &dult_addr), (&fmdn[..], &fmdn_addr)] {
+        for (adv, addr) in seen {
             let Some(candidate) = classify(adv) else { continue };
             let key = CorrelationKey::derive(&salt, &candidate, addr);
             let sighting =

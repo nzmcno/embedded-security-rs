@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Behaviour change:** a DULT proprietary payload is a correlation fragment only from 6 octets (draft-ietf-dult-accessory-protocol-01 §3.8); shorter payloads correlate by address. New `FragmentRule::RestAtLeast { offset, min_len }`.
+- **Behaviour change:** Google FMDN frames without UTP (0x40) report `NotIndicated` with `Low` confidence instead of `NearOwner` / `Medium`, so the default follow policy counts them.
+- **Behaviour change:** the Apple Find My short form matches only the 4-octet body `12 02 xx xx`; every other undocumented type-0x12 body is `UnknownRegistered` (`NotIndicated`), including a truncated full frame.
+- Tile's second SIG member UUID 0xFEEC is recognised (`NotIndicated`, `Low`). `BUILTIN_RULES` now has 10 entries; the FMDN rules moved from indices 5–8 to 6–9.
+- Documented that the follow span covers uncounted (near-owner) periods; no behaviour change.
+- `examples/follow.rs` now shows a separated DULT accessory, a near-owner DULT accessory and a Tile.
+
 ## 0.1.0 — unreleased
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.

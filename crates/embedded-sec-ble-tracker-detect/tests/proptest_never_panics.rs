@@ -28,16 +28,24 @@ proptest! {
     }
 
     #[test]
-    fn fmdn_utp_with_any_eid_is_separated(eid in proptest::collection::vec(any::<u8>(), 20..=20), flags in proptest::option::of(any::<u8>())) {
+    fn fmdn_state_follows_frame_type_for_any_eid(
+        utp in any::<bool>(),
+        eid in proptest::collection::vec(any::<u8>(), 20..=20),
+        flags in proptest::option::of(any::<u8>()),
+    ) {
         let len = 1 + 2 + 1 + 20 + u8::from(flags.is_some());
-        let mut adv = vec![len, 0x16, 0xAA, 0xFE, 0x41];
+        let frame = if utp { 0x41 } else { 0x40 };
+        let mut adv = vec![len, 0x16, 0xAA, 0xFE, frame];
         adv.extend_from_slice(&eid);
         if let Some(f) = flags {
             adv.push(f);
         }
         let c = classify(&adv).unwrap();
         prop_assert_eq!(c.format(), TrackerFormat::GoogleFmdn);
-        prop_assert_eq!(c.state(), SeparationState::Separated);
+        let want = if utp { SeparationState::Separated } else { SeparationState::NotIndicated };
+        prop_assert_eq!(c.state(), want);
+        // EID is a fragment only outside UTP (in UTP the address is fixed).
+        prop_assert_eq!(c.has_stable_fragment(), !utp);
     }
 
     #[test]
@@ -50,7 +58,30 @@ proptest! {
         let want = if near & 1 == 1 { SeparationState::NearOwner } else { SeparationState::Separated };
         prop_assert_eq!(c.state(), want);
         prop_assert_eq!(c.network_id(), Some(net));
-        prop_assert_eq!(c.has_stable_fragment(), payload_len > 0);
+        // §3.8: only a payload of at least 6 octets is a fragment.
+        prop_assert_eq!(c.has_stable_fragment(), payload_len >= 6);
+    }
+
+    #[test]
+    fn apple_type_12_short_bodies(
+        second in prop_oneof![Just(0x02u8), Just(0x19u8), any::<u8>()],
+        tail in proptest::collection::vec(any::<u8>(), 0..=24),
+    ) {
+        // Body `12 <second> <tail>` of 2..=26 octets (never the 27-octet full
+        // frame): near-owner only for `12 02 xx xx`, otherwise no state.
+        let len = u8::try_from(1 + 2 + 2 + tail.len()).unwrap();
+        let mut adv = vec![len, 0xFF, 0x4C, 0x00, 0x12, second];
+        adv.extend_from_slice(&tail);
+        let c = classify(&adv).unwrap();
+        if second == 0x02 && tail.len() == 2 {
+            prop_assert_eq!(c.format(), TrackerFormat::AppleFindMy);
+            prop_assert_eq!(c.state(), SeparationState::NearOwner);
+        } else {
+            prop_assert!(matches!(c.format(), TrackerFormat::UnknownRegistered(_)));
+            prop_assert_eq!(c.state(), SeparationState::NotIndicated);
+        }
+        prop_assert_eq!(c.confidence(), Confidence::Low);
+        prop_assert!(!c.has_stable_fragment());
     }
 
     #[test]

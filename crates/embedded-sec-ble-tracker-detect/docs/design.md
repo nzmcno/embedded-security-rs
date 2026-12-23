@@ -70,13 +70,25 @@ stable for a whole rotation period, the key is
 
 | Format | Basis | Why |
 |---|---|---|
-| DULT | payload (if non-empty) | §3.8: payload rotates with the address |
+| DULT | payload if ≥ 6 octets, else address | §3.8: payload rotates with the address; an owner-recognisable value is "6 bytes minimum", nothing makes shorter ones distinctive |
 | Find My full | key bytes | address derived from the same rotating key |
 | Find My short | address | layout undocumented |
 | SmartTag | privacy ID | constant 15 min / 24 h; aging counter & signature change every 15 min |
-| Tile | address | payload changes every 15 min; address static |
+| Tile (0xFEED, 0xFEEC) | address | payload changes every 15 min; address static (documented for Tile in general, 0xFEEC use undocumented) |
 | FMDN 0x41 (UTP) | address | EID keeps rotating, address fixed / 24 h |
 | FMDN 0x40 | EID | EID and address rotate together |
+
+State choices where the source is silent:
+
+- FMDN 0x40 is `NotIndicated`, `Low`. The FHN spec maps only UTP (0x41) to a
+  DULT state (separated), and UTP starts on a relayed request rather than on
+  separation, so 0x40 does not mean "near owner". Reporting `NearOwner` would
+  have hidden such tags from the default policy.
+- The Apple short form is `NearOwner`, `Low`, only for `12 02 xx xx`. Because
+  near-owner sightings are not counted, a broader match would suppress
+  alerts for undocumented layouts; those are `UnknownRegistered` (counted).
+- `NotIndicated` is counted by default (our choice). The span between counted
+  sightings includes uncounted periods; rationale in `src/follow.rs`.
 
 Output: typed findings without addresses, payloads, fragments or bucket ids.
 
@@ -125,17 +137,24 @@ walker keeps this package splittable).
   and the salt is never exported (see `src/fingerprint.rs`).
 - **Adversarial or flooding advertisements.** Bounded parsing; eviction keeps
   multi-bucket identities. Floods can produce extra Info findings.
-- **Evasion.** Fast-rotating, undocumented or never-separated trackers are
-  missed; Apple status 0x00 lost-device behaviour and modified firmware
-  (AirGuard 2022 §3.5, §5.3) are not specially handled.
-- **False positives.** Companions' trackers in separated state, public
+- **Evasion.** Trackers that rotate faster than T, use unregistered formats
+  or always claim near-owner are missed; FMDN tags outside UTP rotate about
+  every 1024 s and so stay below T; Apple status 0x00 lost-device behaviour
+  and modified firmware (AirGuard 2022 §3.5, §5.3) are not specially handled.
+- **False positives.** Companions' trackers in separated state or without a
+  documented state (a companion's Tile counts at all times), public
   transport; mitigated by K/T thresholds and the hold-off, not eliminated.
 
 ## Open questions
 
 - DULT Network ID registry (IANA) values once assigned.
-- Whether FMDN 0x40 should be `NotIndicated` rather than `NearOwner`.
-- Apple short-form (nearby) layout documentation; Find My device-type bits
+- Whether FMDN 0x40 tags can be followed across EID rotations without
+  long-term identification (today: no, one entry per rotation).
+- Whether DULT payloads of ≥ 6 octets are distinct per accessory in practice
+  (§3.8 requires it only for the resolvable-private-address case).
+- How Tile uses 0xFEEC, if at all.
+- Apple short-form (nearby) layout documentation, including an open source
+  that prints the data length 0x02; Find My device-type bits
   (AirGuard 2022 Table 3 reports bits 2–3, numbering ambiguous) are not used.
 - SmartTag overmature transition: 24 h (Yu et al.) vs. 8 h (PoPETs 2024);
   irrelevant to classification, relevant to expected detection latency.

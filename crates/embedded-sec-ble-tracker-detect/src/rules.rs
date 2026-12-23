@@ -29,8 +29,9 @@ pub enum TrackerFormat {
     /// Samsung SmartTag offline-finding advertisement: Service Data 0xFD5A
     /// (Yu et al., USENIX Security 2024, §4.5.1).
     SamsungSmartTag,
-    /// Tile: Service Data 0xFEED (Bluetooth SIG member UUID assigned to Tile,
-    /// Inc.; Heinrich et al. PoPETs 2024 §2.1.3). Layout not documented.
+    /// Tile: Service Data 0xFEED or 0xFEEC (Bluetooth SIG member UUIDs
+    /// assigned to Tile, Inc.; Heinrich et al. PoPETs 2024 §2.1.3). Layout
+    /// not documented; no state.
     Tile,
     /// Google Find My Device / Find Hub Network: Service Data 0xFEAA, frame
     /// type 0x40 or 0x41 (Google Fast Pair FHN specification).
@@ -357,6 +358,16 @@ pub enum FragmentRule {
         /// Body offset.
         offset: u8,
     },
+    /// `body[offset ..]`, only if it is at least `min_len` octets long
+    /// (and non-empty); a shorter remainder yields no fragment, so the
+    /// candidate is correlated per address. Use this when a source only
+    /// makes a remainder of some minimum length identifying (DULT §3.8).
+    RestAtLeast {
+        /// Body offset.
+        offset: u8,
+        /// Minimum fragment length in octets.
+        min_len: u8,
+    },
 }
 
 impl FragmentRule {
@@ -369,6 +380,13 @@ impl FragmentRule {
                 body.get(start..end)?
             }
             Self::Rest { offset } => body.get(usize::from(offset)..)?,
+            Self::RestAtLeast { offset, min_len } => {
+                let rest = body.get(usize::from(offset)..)?;
+                if rest.len() < usize::from(min_len) {
+                    return None;
+                }
+                rest
+            }
         };
         if frag.is_empty() {
             None
@@ -522,16 +540,29 @@ const SEL_DULT: Selector = Selector::ServiceData16 { uuid: 0xFCB2 };
 const SEL_APPLE: Selector = Selector::ManufacturerData { company_id: 0x004C };
 const SEL_SAMSUNG: Selector = Selector::ServiceData16 { uuid: 0xFD5A };
 const SEL_TILE: Selector = Selector::ServiceData16 { uuid: 0xFEED };
+const SEL_TILE_FEEC: Selector = Selector::ServiceData16 { uuid: 0xFEEC };
 const SEL_FMDN: Selector = Selector::ServiceData16 { uuid: 0xFEAA };
+
+/// Minimum DULT proprietary payload length (octets) used as a correlation
+/// fragment. draft-ietf-dult-accessory-protocol-01 §3.8: a payload that lets
+/// the owner's platform recognise its accessory "without ambiguity" is
+/// "a value of 6 bytes minimum". Shorter payloads are not made identifying
+/// by any source and could be identical across accessories.
+pub(crate) const DULT_MIN_FRAGMENT_LEN: u8 = 6;
 
 /// Built-in rules, in precedence order. Each row cites its sources; see the
 /// specification for the full table with confidence rationale.
 pub const BUILTIN_RULES: &[TrackerRule] = &[
     // 0. DULT accessory (draft-ietf-dult-accessory-protocol-01 §3.4.2
     //    Table 1, §3.6–§3.9). Body: [0] Network ID, [1] bit 0 near-owner
-    //    (1 near-owner, 0 separated), [2..=23] optional proprietary payload
-    //    that "SHALL rotate at the same time and interval as the MAC address"
-    //    (§3.8) — stable within a rotation period.
+    //    (1 near-owner, 0 separated), [2..=23] optional proprietary payload.
+    //    §3.8: payload values "which may be different between accessories
+    //    SHALL rotate at the same time and interval as the MAC address"
+    //    (stable within an address rotation period), but the draft does not
+    //    make the payload unique per accessory; only an owner-recognisable
+    //    value of "6 bytes minimum" is required (§3.8, RPA case). So the
+    //    payload is a fragment only when it is >= 6 octets; shorter (or
+    //    absent) payloads fall back to the address.
     TrackerRule::new(TrackerFormat::DultAccessory, SEL_DULT, Confidence::High)
         .with_body_len(2, 24)
         .with_state(StateRule::Field {
@@ -541,7 +572,10 @@ pub const BUILTIN_RULES: &[TrackerRule] = &[
             separated: ValueSet::of(&[0]),
             near_owner: ValueSet::of(&[1]),
         })
-        .with_fragment(FragmentRule::Rest { offset: 2 })
+        .with_fragment(FragmentRule::RestAtLeast {
+            offset: 2,
+            min_len: DULT_MIN_FRAGMENT_LEN,
+        })
         .with_network_id_at(0),
     // 1. Apple Find My, separated (full key). Heinrich et al. PoPETs 2021
     //    Table 2 / AirGuard 2022 Table 1: [0] 0x12, [1] 0x19 (25), [2] status,
@@ -553,12 +587,18 @@ pub const BUILTIN_RULES: &[TrackerRule] = &[
         .with_body_len(27, 27)
         .with_state(StateRule::Fixed(SeparationState::Separated))
         .with_fragment(FragmentRule::Range { offset: 3, len: 23 }),
-    // 2. Apple Find My, nearby / short form: type 0x12 without the full key
-    //    (AirGuard 2022 §2.2.2: the nearby state does not advertise the second
-    //    key part). Layout of the short form is not documented: no fragment.
+    // 2. Apple Find My, nearby / short form: only `12 02 xx xx` (body 4).
+    //    AirGuard 2022 §2.2.2: the nearby state does not advertise the second
+    //    key part; the octet after 0x12 is the data length (S4 Table 1, S6
+    //    Table 2), so `12 02` carries exactly 2 more octets. The value 0x02
+    //    itself is not printed in S4 or S6 (S9 only tests "not 0x19"), hence
+    //    Low confidence. Other type-0x12 bodies (including a truncated full
+    //    frame, whose body[1] is 0x19) are not documented and fall to
+    //    UnknownRegistered (no state). Layout of the 2 data octets is not
+    //    documented: no fragment.
     TrackerRule::new(TrackerFormat::AppleFindMy, SEL_APPLE, Confidence::Low)
-        .with_prefix(Prefix::exact1(0x12), 1)
-        .with_body_len(2, 26)
+        .with_prefix(Prefix::exact2(0x12, 0x02), 1)
+        .with_body_len(4, 4)
         .with_state(StateRule::Fixed(SeparationState::NearOwner)),
     // 3. Samsung SmartTag (Yu et al. §4.5.1, Fig. 6, Table 12). Body is 20
     //    octets: [0] version (high nibble, 1) | adv type (bit 3, 0) | tag
@@ -582,7 +622,12 @@ pub const BUILTIN_RULES: &[TrackerRule] = &[
     //    documented state; payload changes every 15 min while the address is
     //    static (Heinrich et al. PoPETs 2024 §2.1.3): per-address correlation.
     TrackerRule::new(TrackerFormat::Tile, SEL_TILE, Confidence::Medium),
-    // 5./6. Google FMDN in unwanted tracking protection (UTP) mode: frame
+    // 5. Tile: Service Data 0xFEEC, also assigned to "Tile, Inc." in the SIG
+    //    member UUID list (member_uuids.yaml, checked 2026-12-23). No source
+    //    describes its use or layout: same "no state", per-address semantics
+    //    as 0xFEED, but Low confidence (registration only).
+    TrackerRule::new(TrackerFormat::Tile, SEL_TILE_FEEC, Confidence::Low),
+    // 6./7. Google FMDN in unwanted tracking protection (UTP) mode: frame
     //    type 0x41, EID 20 or 32 octets, optional hashed flags octet. UTP maps
     //    to the DULT separated state. In UTP the EID keeps rotating while the
     //    address is fixed (or rotates once per 24 h): per-address correlation.
@@ -594,18 +639,23 @@ pub const BUILTIN_RULES: &[TrackerRule] = &[
         .with_prefix(Prefix::exact1(0x41), 1)
         .with_body_len(33, 34)
         .with_state(StateRule::Fixed(SeparationState::Separated)),
-    // 7./8. Google FMDN normal frames (0x40). Near-owner is an inference
-    //    (UTP <-> separated; DULT §3.9 near-owner is its opposite). EID and
-    //    address rotate together (~1024 s): the EID is a stable fragment.
-    TrackerRule::new(TrackerFormat::GoogleFmdn, SEL_FMDN, Confidence::Medium)
+    // 8./9. Google FMDN frames without UTP (0x40). The FHN spec defines the
+    //    frame type as a UTP indication (0x41 on activation, "set back to
+    //    0x40" on deactivation) and maps only UTP to a DULT state
+    //    (separated). UTP starts on a relayed request, not on separation, so
+    //    0x40 says nothing about owner proximity: NotIndicated with Low
+    //    confidence (counted by the default follow policy). The FHN
+    //    advertisement and the BLE address "should rotate at the same time"
+    //    (~1024 s): the EID is a stable fragment within a rotation period.
+    TrackerRule::new(TrackerFormat::GoogleFmdn, SEL_FMDN, Confidence::Low)
         .with_prefix(Prefix::exact1(0x40), 1)
         .with_body_len(21, 22)
-        .with_state(StateRule::Fixed(SeparationState::NearOwner))
+        .with_state(StateRule::Fixed(SeparationState::NotIndicated))
         .with_fragment(FragmentRule::Range { offset: 1, len: 20 }),
-    TrackerRule::new(TrackerFormat::GoogleFmdn, SEL_FMDN, Confidence::Medium)
+    TrackerRule::new(TrackerFormat::GoogleFmdn, SEL_FMDN, Confidence::Low)
         .with_prefix(Prefix::exact1(0x40), 1)
         .with_body_len(33, 34)
-        .with_state(StateRule::Fixed(SeparationState::NearOwner))
+        .with_state(StateRule::Fixed(SeparationState::NotIndicated))
         .with_fragment(FragmentRule::Range { offset: 1, len: 32 }),
 ];
 
@@ -710,6 +760,45 @@ mod tests {
             FragmentRule::Range { offset: 255, len: 255 }.extract(&body),
             None
         );
+        // RestAtLeast: remainder must reach min_len (boundary min-1 / min).
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 1, min_len: 4 }.extract(&body),
+            Some(&[1, 2, 3, 4][..])
+        );
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 2, min_len: 4 }.extract(&body),
+            None
+        );
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 2, min_len: 3 }.extract(&body),
+            Some(&[2, 3, 4][..])
+        );
+        // min_len 0 behaves like Rest (still never empty).
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 5, min_len: 0 }.extract(&body),
+            None
+        );
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 6, min_len: 0 }.extract(&body),
+            None
+        );
+        assert_eq!(
+            FragmentRule::RestAtLeast { offset: 0, min_len: 255 }.extract(&body),
+            None
+        );
+    }
+
+    #[test]
+    fn dult_fragment_needs_six_octets() {
+        let dult = &BUILTIN_RULES[0];
+        assert_eq!(dult.format(), TrackerFormat::DultAccessory);
+        // Body = Network ID, near-owner octet, payload.
+        let five = [0x01, 0x00, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA];
+        let six = [0x01, 0x00, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA];
+        assert!(dult.full_match(&five) && dult.full_match(&six));
+        assert_eq!(dult.fragment_of(&five), None);
+        assert_eq!(dult.fragment_of(&six), Some(&six[2..]));
+        assert_eq!(usize::from(DULT_MIN_FRAGMENT_LEN), 6);
     }
 
     #[test]
@@ -734,7 +823,7 @@ mod tests {
 
     #[test]
     fn builtin_rules_are_well_formed() {
-        assert_eq!(BUILTIN_RULES.len(), 9);
+        assert_eq!(BUILTIN_RULES.len(), 10);
         for r in BUILTIN_RULES {
             assert!(r.min_len <= r.max_len);
             assert!(usize::from(r.marker_len) <= r.prefix.len());

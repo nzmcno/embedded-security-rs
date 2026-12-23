@@ -116,7 +116,7 @@ fn near_owner_never_alerts_by_default() {
             i * 20 * MIN,
             u32::try_from(i).unwrap(),
             5,
-            TrackerFormat::GoogleFmdn,
+            TrackerFormat::SamsungSmartTag,
             SeparationState::NearOwner,
         );
         let o = det.observe(&s).unwrap();
@@ -139,6 +139,77 @@ fn not_indicated_counts_by_default_but_not_when_separated_only() {
     let mut s = FollowDetector::<4>::new(strict).unwrap();
     s.observe(&tile(0, 1)).unwrap();
     assert!(s.observe(&tile(30 * MIN, 2)).unwrap().following.is_none());
+}
+
+#[test]
+fn classified_not_indicated_trackers_follow_by_default_not_separated_only() {
+    // End to end from advertisement bytes: Tile 0xFEED, Tile 0xFEEC and
+    // FMDN 0x40. The FMDN EID is kept constant for the whole hour to
+    // exercise the rule; a tag that follows the FHN spec rotates it about
+    // every 1024 s (see `fmdn_without_utp_forms_a_new_identity_per_eid`).
+    let salt = SessionSalt::new(SALT);
+    let mut tile_feec = TILE.to_vec();
+    tile_feec[2] = 0xEC;
+    for adv in [TILE.to_vec(), tile_feec, fmdn_normal(0xAA)] {
+        let cand = classify(&adv).unwrap();
+        assert_eq!(cand.state(), SeparationState::NotIndicated);
+        let key = CorrelationKey::derive(&salt, &cand, &addr(4));
+        let strict_policy =
+            FollowPolicy::default().with_counted_states(StateFilter::SEPARATED_ONLY);
+        let mut counting = FollowDetector::<4>::new(FollowPolicy::default()).unwrap();
+        let mut strict = FollowDetector::<4>::new(strict_policy).unwrap();
+        for (minute, bucket) in [(0u64, 1u32), (30, 2), (60, 3)] {
+            let s = Sighting::from_candidate(minute * MIN, LocationBucket(bucket), key, &cand);
+            let o = counting.observe(&s).unwrap();
+            assert!(o.info.is_none());
+            assert_eq!(o.following.is_some(), minute == 60, "minute {minute}");
+            if let Some(f) = o.following {
+                assert_eq!(f.kind, FindingKind::CandidateFollowing);
+                assert_eq!(f.severity, Severity::Warning);
+                assert_eq!(f.state, SeparationState::NotIndicated);
+                assert_eq!((f.distinct_buckets, f.span_s), (3, HOUR));
+            }
+            let o = strict.observe(&s).unwrap();
+            assert!(o.info.is_none());
+            assert!(o.following.is_none(), "minute {minute}");
+        }
+        // Tracked, but nothing was counted.
+        let t = strict.get(key).unwrap();
+        assert_eq!((t.sightings, t.distinct_buckets, t.span_s), (3, 0, 0));
+        assert!(!t.alerted);
+    }
+}
+
+#[test]
+fn span_covers_uncounted_near_owner_period() {
+    // Documented in src/follow.rs, "Span across uncounted periods".
+    let tag = |t: u64, bucket: u32, state: SeparationState| {
+        with_state(t * MIN, bucket, 6, TrackerFormat::SamsungSmartTag, state)
+    };
+    let policy = FollowPolicy::balanced().with_min_buckets(2);
+    let mut det = FollowDetector::<2>::new(policy).unwrap();
+    det.observe(&tag(0, 1, SeparationState::Separated)).unwrap();
+    // Near-owner sightings add no bucket or span but keep the entry alive.
+    for (t, bucket) in [(60u64, 8u32), (120, 9)] {
+        let o = det.observe(&tag(t, bucket, SeparationState::NearOwner)).unwrap();
+        assert!(o.following.is_none());
+        let tr = det.get(CorrelationKey::from_raw(6)).unwrap();
+        assert_eq!((tr.distinct_buckets, tr.span_s), (1, 0));
+    }
+    // 200 min after the first counted sighting (> 2 h idle expiry), but only
+    // 80 min after the last sighting: same entry, span = whole interval.
+    let o = det.observe(&tag(200, 2, SeparationState::Separated)).unwrap();
+    assert!(!o.new_entry);
+    let f = o.following.unwrap();
+    assert_eq!((f.distinct_buckets, f.span_s, f.sightings), (2, 200 * MIN, 4));
+
+    // Without the near-owner sightings the entry expires and starts fresh.
+    let mut det = FollowDetector::<2>::new(policy).unwrap();
+    det.observe(&tag(0, 1, SeparationState::Separated)).unwrap();
+    let o = det.observe(&tag(200, 2, SeparationState::Separated)).unwrap();
+    assert!(o.new_entry);
+    assert_eq!(o.expired, 1);
+    assert!(o.following.is_none());
 }
 
 #[test]
@@ -181,6 +252,13 @@ fn find_my_full(fill: u8) -> Vec<u8> {
 fn fmdn_utp(eid_fill: u8) -> Vec<u8> {
     let mut v = vec![0x18, 0x16, 0xAA, 0xFE, 0x41];
     v.extend_from_slice(&[eid_fill; 20]);
+    v
+}
+
+/// Same frame without UTP (frame type 0x40): no state, EID fragment.
+fn fmdn_normal(eid_fill: u8) -> Vec<u8> {
+    let mut v = fmdn_utp(eid_fill);
+    v[4] = 0x40;
     v
 }
 
@@ -241,6 +319,19 @@ fn fmdn_utp_correlates_by_fixed_address_while_eid_rotates() {
         (fmdn_utp(0xCC), addr(7)),
     ];
     assert_eq!(run(&salt, &seq), (1, true));
+}
+
+#[test]
+fn fmdn_without_utp_forms_a_new_identity_per_eid() {
+    // 0x40 frames are keyed by the EID, so a rotated EID is a new entry even
+    // from the same address: counted, but never long enough to alert.
+    let salt = SessionSalt::new(SALT);
+    let seq = [
+        (fmdn_normal(0xAA), addr(7)),
+        (fmdn_normal(0xBB), addr(7)),
+        (fmdn_normal(0xCC), addr(7)),
+    ];
+    assert_eq!(run(&salt, &seq), (3, false));
 }
 
 #[test]

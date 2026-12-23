@@ -8,7 +8,7 @@
 //! | `min_buckets` (K) | 3 | AirGuard "medium" level: seen at three distinct locations (Heinrich et al., PoPETs 2024 §2.4.1) |
 //! | `min_span_s` (T) | 3600 s (60 min) | same (followed for ≥ 60 min); AirGuard 2022 §4.1.2 used 30 min |
 //! | presets | conservative 5 / 120 min, sensitive 2 / 30 min | PoPETs 2024 §2.4.1 low / high levels |
-//! | `counted_states` | separated + not indicated | DULT separated state; PoPETs 2024 Table 1 (Tile: at all times) — inclusion of "not indicated" is *our choice* |
+//! | `counted_states` | separated + not indicated | DULT separated state; PoPETs 2024 Table 1 (Tile: at all times) — inclusion of "not indicated" (Tile, FMDN 0x40, unknown registered layouts) is *our choice* |
 //! | `realert_holdoff_s` | 7 h | AirGuard 2022 §4.1.2 check (4) |
 //! | `idle_expiry_s` | 2 h | *our choice* (must exceed scan gaps; Android background scans run at most every 15 min, AirGuard 2022 §4.1.1) |
 //! | [`MAX_TRACKED_BUCKETS`] | 8 | *our choice* (RAM bound) |
@@ -17,6 +17,43 @@
 //! PoPETs 2024 §2.4.1 clusters locations with a 150 m radius; a comparable
 //! bucket size is suggested (*our choice* to replace AirGuard 2022's 400 m
 //! distance check with distinct buckets).
+//!
+//! # Trackers whose state is not indicated
+//!
+//! [`SeparationState::NotIndicated`] means the format carries no documented
+//! owner-proximity indicator (Tile, Google FMDN frames without UTP (0x40),
+//! [`TrackerFormat::UnknownRegistered`] layouts). Under the default
+//! [`StateFilter::DEFAULT`] such sightings **count** exactly like separated
+//! ones (buckets and span), so these trackers can raise
+//! [`FindingKind::CandidateFollowing`]; they never raise
+//! [`FindingKind::SeparatedTrackerNearby`] (only unknown layouts raise
+//! [`FindingKind::UnknownRegisteredTracker`]). [`StateFilter::SEPARATED_ONLY`]
+//! ignores them. Counting does not help when the identity rotates faster
+//! than T: FMDN 0x40 frames change EID and address about every 1024 s (at
+//! most ~20 min with the recommended randomisation), which is below T in
+//! every preset, so a tag that follows the FHN rotation rules forms a new
+//! entry per rotation and does not alert until it enters UTP (0x41).
+//!
+//! # Span across uncounted periods
+//!
+//! The span is `last counted sighting − first counted sighting` of one
+//! entry. Uncounted sightings (near-owner under the default policy) add no
+//! bucket and do not move the span endpoints, but they do refresh
+//! `last_seen` and therefore keep the entry from idle expiry. Consequently
+//! an identity seen separated, then near-owner for hours (sightings at most
+//! `idle_expiry_s` apart), then separated again, has a span that covers the
+//! whole interval, and the buckets from both separated periods are pooled.
+//! This is consistent with PoPETs 2024 §2.4.1, which stores only detection
+//! events in a threat state and asks whether the tracker did "follow the
+//! user for at least 60 minutes", without stating a continuity requirement;
+//! no cited source defines a different rule, so none is applied. In practice
+//! DULT accessories rotate address and payload on every near-owner/separated
+//! transition (draft-ietf-dult-accessory-protocol-01 §3.5.1, §3.8), and Find
+//! My is keyed by address in the short form but by key octets in the full
+//! form, so their [`CorrelationKey`] changes across such a period; the
+//! pooling affects only formats whose key survives a state change (SmartTag,
+//! if its privacy ID is not renewed on the change — not documented either
+//! way; caller rules; caller-derived keys).
 
 use core::fmt;
 
@@ -45,7 +82,8 @@ pub struct StateFilter {
     /// Count [`SeparationState::NearOwner`] sightings.
     pub near_owner: bool,
     /// Count [`SeparationState::NotIndicated`] sightings (formats without a
-    /// documented state, e.g. Tile, and unknown registered layouts).
+    /// documented state: Tile, FMDN 0x40 frames, unknown registered
+    /// layouts). On by default.
     pub not_indicated: bool,
 }
 
@@ -95,7 +133,9 @@ pub struct FollowPolicy {
     /// K: minimum distinct location buckets (1..=[`MAX_TRACKED_BUCKETS`]).
     pub min_buckets: u8,
     /// T: minimum span in seconds between the first and the latest counted
-    /// sighting (inclusive: a span equal to T satisfies the rule).
+    /// sighting (inclusive: a span equal to T satisfies the rule). Uncounted
+    /// sightings in between neither break nor extend the span; see the
+    /// module documentation ("Span across uncounted periods").
     pub min_span_s: u64,
     /// States that count towards buckets and span.
     pub counted_states: StateFilter,

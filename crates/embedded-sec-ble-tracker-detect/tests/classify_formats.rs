@@ -68,10 +68,49 @@ fn dult_reserved_bits_ignored() {
 #[test]
 fn dult_without_payload_uses_address() {
     // 05 16 B2 FC 02 00
-    let c = classify(&dult(0x02, 0x00, &[])).unwrap();
+    let adv = dult(0x02, 0x00, &[]);
+    let c = classify(&adv).unwrap();
     assert_eq!(c.format(), TrackerFormat::DultAccessory);
     assert!(!c.has_stable_fragment());
     assert_eq!(CorrelationKey::basis_for(&c), KeyBasis::Address);
+}
+
+#[test]
+fn dult_payload_is_a_fragment_only_from_six_octets() {
+    // draft-ietf-dult-accessory-protocol-01 §3.8: identifying payload value
+    // is "6 bytes minimum"; shorter payloads correlate per address.
+    for n in 1..=5usize {
+        let adv = dult(0x01, 0x00, &vec![0xAA; n]);
+        let c = classify(&adv).unwrap();
+        assert_eq!(c.format(), TrackerFormat::DultAccessory, "payload {n}");
+        assert!(!c.has_stable_fragment(), "payload {n}");
+        assert_eq!(CorrelationKey::basis_for(&c), KeyBasis::Address, "payload {n}");
+    }
+    for n in [6usize, 7, 21, 22] {
+        let adv = dult(0x01, 0x00, &vec![0xAA; n]);
+        let c = classify(&adv).unwrap();
+        assert!(c.has_stable_fragment(), "payload {n}");
+        assert_eq!(CorrelationKey::basis_for(&c), KeyBasis::StableFragment, "payload {n}");
+    }
+}
+
+#[test]
+fn dult_short_identical_payloads_do_not_merge_accessories() {
+    // Two accessories (different addresses) with the same constant 4-octet
+    // payload must get different keys (address basis).
+    let salt = SessionSalt::new([0x44; 16]);
+    let adv = dult(0x01, 0x00, &[0xAA; 4]);
+    let c = classify(&adv).unwrap();
+    let k1 = CorrelationKey::derive(&salt, &c, &[0x02, 0, 0, 0, 0, 0x01]);
+    let k2 = CorrelationKey::derive(&salt, &c, &[0x02, 0, 0, 0, 0, 0x02]);
+    assert_ne!(k1, k2);
+    // With a >= 6-octet payload the key follows the payload (documented
+    // residual: byte-identical payloads in one rotation period merge).
+    let long = dult(0x01, 0x00, &[0xAA; 6]);
+    let c = classify(&long).unwrap();
+    let k1 = CorrelationKey::derive(&salt, &c, &[0x02, 0, 0, 0, 0, 0x01]);
+    let k2 = CorrelationKey::derive(&salt, &c, &[0x02, 0, 0, 0, 0, 0x02]);
+    assert_eq!(k1, k2);
 }
 
 #[test]
@@ -82,7 +121,8 @@ fn dult_length_boundaries() {
         TrackerFormat::DultAccessory
     );
     // Body 25: undocumented -> unknown registered, never guessed.
-    let u = classify(&dult(0x01, 0x00, &[0xAA; 23])).unwrap();
+    let long = dult(0x01, 0x00, &[0xAA; 23]);
+    let u = classify(&long).unwrap();
     assert_eq!(
         u.format(),
         TrackerFormat::UnknownRegistered(Selector::ServiceData16 { uuid: 0xFCB2 })
@@ -137,7 +177,8 @@ fn find_my_full_is_separated() {
 
 #[test]
 fn find_my_nearby_short_form_is_near_owner_low() {
-    // 07 FF 4C 00 12 02 00 00 (type 0x12 without the full key).
+    // 07 FF 4C 00 12 02 00 00: body `12 02 00 00` (4 octets), the only
+    // short form accepted (data-length octet 0x02 = 2 following octets).
     let adv = [0x07, 0xFF, 0x4C, 0x00, 0x12, 0x02, 0x00, 0x00];
     let c = classify(&adv).unwrap();
     assert_eq!(c.format(), TrackerFormat::AppleFindMy);
@@ -162,6 +203,39 @@ fn find_my_undocumented_layouts_are_unknown() {
         classify(&odd).unwrap().format(),
         TrackerFormat::UnknownRegistered(apple)
     );
+    // Short forms other than `12 02 xx xx` carry no state any more:
+    // body 2 (`12 02`), body 3 (`12 02 00`), body 5 (`12 02 00 00 00`),
+    // body 4 with another length octet (`12 03 00 00`).
+    let others: [&[u8]; 4] = [
+        &[0x05, 0xFF, 0x4C, 0x00, 0x12, 0x02],
+        &[0x06, 0xFF, 0x4C, 0x00, 0x12, 0x02, 0x00],
+        &[0x08, 0xFF, 0x4C, 0x00, 0x12, 0x02, 0x00, 0x00, 0x00],
+        &[0x07, 0xFF, 0x4C, 0x00, 0x12, 0x03, 0x00, 0x00],
+    ];
+    for adv in others {
+        let c = classify(adv).unwrap();
+        assert_eq!(c.format(), TrackerFormat::UnknownRegistered(apple), "{adv:02x?}");
+        assert_eq!(c.state(), SeparationState::NotIndicated);
+        assert_eq!(c.confidence(), Confidence::Low);
+    }
+}
+
+#[test]
+fn find_my_truncated_full_frame_with_consistent_length_is_unknown() {
+    // A full frame cut after 10 key octets whose AD Length octet was
+    // rewritten to match: 10 FF | 4C 00 | 12 19 00 | AA x10 (Length 0x10 =
+    // 1 type + 2 company + 13 body). body[1] is still 0x19, so neither Apple
+    // rule matches fully: unknown registered, no state (previously reported
+    // near-owner).
+    let adv = concat(&[&[0x10, 0xFF, 0x4C, 0x00, 0x12, 0x19, 0x00], &[0xAA; 10]]);
+    assert_eq!(usize::from(adv[0]), adv.len() - 1);
+    let c = classify(&adv).unwrap();
+    assert_eq!(
+        c.format(),
+        TrackerFormat::UnknownRegistered(Selector::ManufacturerData { company_id: 0x004C })
+    );
+    assert_eq!(c.state(), SeparationState::NotIndicated);
+    assert!(!c.has_stable_fragment());
 }
 
 #[test]
@@ -283,6 +357,29 @@ fn tile_has_no_state_and_uses_address() {
     assert_eq!(classify(&empty).unwrap().format(), TrackerFormat::Tile);
 }
 
+#[test]
+fn tile_second_uuid_feec_has_no_state_low_confidence() {
+    // 07 16 EC FE 02 00 AA AA (UUID 0xFEEC, also Tile, Inc. in the SIG
+    // member UUID list; synthetic body).
+    let adv = [0x07, 0x16, 0xEC, 0xFE, 0x02, 0x00, 0xAA, 0xAA];
+    let c = classify(&adv).unwrap();
+    assert_eq!(c.format(), TrackerFormat::Tile);
+    assert_eq!(c.state(), SeparationState::NotIndicated);
+    assert_eq!(c.confidence(), Confidence::Low);
+    assert!(!c.has_stable_fragment());
+    assert_eq!(CorrelationKey::basis_for(&c), KeyBasis::Address);
+    // Same address and format as a 0xFEED sighting: same key (one Tile).
+    let salt = SessionSalt::new([0x55; 16]);
+    let feed = classify(&[0x07, 0x16, 0xED, 0xFE, 0x02, 0x00, 0xAA, 0xAA]).unwrap();
+    let a = [0x02, 0, 0, 0, 0, 0x09];
+    assert_eq!(
+        CorrelationKey::derive(&salt, &c, &a),
+        CorrelationKey::derive(&salt, &feed, &a)
+    );
+    // 0xFEEE (neighbouring UUID, not Tile) is not a tracker.
+    assert!(classify(&[0x05, 0x16, 0xEE, 0xFE, 0x02, 0x00]).is_none());
+}
+
 // ---------------------------------------------------------------- FMDN ----
 
 /// FMDN frame (Google FHN spec, Tables 16/17): Len | 16 | AA FE | frame type
@@ -317,12 +414,16 @@ fn fmdn_utp_is_separated_and_per_address() {
 }
 
 #[test]
-fn fmdn_normal_is_near_owner_with_eid_fragment() {
-    for eid_len in [20, 32] {
-        let c = classify(&fmdn(0x40, eid_len, 0xAA, None)).unwrap();
+fn fmdn_normal_state_not_indicated_low_with_eid_fragment() {
+    // The FHN spec defines 0x40 only as "not in UTP"; it does not say the
+    // tag is near its owner, so no state is assigned.
+    for (eid_len, flags) in [(20, None), (20, Some(0x00)), (32, None), (32, Some(0x7F))] {
+        let adv = fmdn(0x40, eid_len, 0xAA, flags);
+        let c = classify(&adv).unwrap();
         assert_eq!(c.format(), TrackerFormat::GoogleFmdn);
-        assert_eq!(c.state(), SeparationState::NearOwner);
-        assert_eq!(c.confidence(), Confidence::Medium);
+        assert_eq!(c.state(), SeparationState::NotIndicated);
+        assert_eq!(c.confidence(), Confidence::Low);
+        assert!(!c.is_separated());
         assert!(c.has_stable_fragment());
     }
 }
@@ -331,7 +432,8 @@ fn fmdn_normal_is_near_owner_with_eid_fragment() {
 fn fmdn_undocumented_lengths_are_unknown() {
     let fmdn_sel = Selector::ServiceData16 { uuid: 0xFEAA };
     for eid_len in [0, 19, 21, 25, 31, 33, 40] {
-        let c = classify(&fmdn(0x41, eid_len, 0xAA, None)).unwrap();
+        let adv = fmdn(0x41, eid_len, 0xAA, None);
+        let c = classify(&adv).unwrap();
         // eid_len 21 = 20-octet EID + 1 => same body length as "EID + flags".
         if eid_len == 21 || eid_len == 33 {
             assert_eq!(c.format(), TrackerFormat::GoogleFmdn, "eid_len {eid_len}");

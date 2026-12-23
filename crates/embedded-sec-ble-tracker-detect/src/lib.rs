@@ -6,8 +6,8 @@
 //! Not ready for production use.
 //!
 //! This crate is an *anti-stalking* aid for the person carrying the scanner.
-//! It answers "is an unknown tracker that is separated from its owner
-//! travelling with me?" It does not locate, follow or identify any person or
+//! It answers "is an unknown tracker that is separated from its owner (or
+//! whose format does not say) travelling with me?" It does not locate, follow or identify any person or
 //! tracker owner, exports no addresses or payload bytes, and contains no
 //! advertisement construction (no spoofing, cloning or impersonation).
 //!
@@ -21,7 +21,8 @@
 //!   FNV-1a fingerprint (non-cryptographic, in-RAM de-duplication only).
 //! - [`FollowDetector`]: fixed-capacity follow rule — seen in at least K
 //!   distinct caller-assigned [`LocationBucket`]s over at least T seconds in
-//!   a counted state (separated by default).
+//!   a counted state (by default separated and not indicated, see
+//!   [`StateFilter`]).
 //!
 //! ```rust
 //! use embedded_sec_ble_tracker_detect::{
@@ -30,7 +31,8 @@
 //! };
 //!
 //! // Synthetic DULT accessory in separated mode: Service Data 0xFCB2,
-//! // network id 0x01, near-owner bit 0, 4-octet synthetic payload.
+//! // network id 0x01, near-owner bit 0, 4-octet synthetic payload (shorter
+//! // than 6 octets, so the key below is derived from the address).
 //! let adv = [0x09, 0x16, 0xB2, 0xFC, 0x01, 0x00, 0xAA, 0xAA, 0xAA, 0xAA];
 //! let cand = classify(&adv).expect("documented DULT layout");
 //! assert_eq!(cand.format(), TrackerFormat::DultAccessory);
