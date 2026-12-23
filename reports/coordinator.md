@@ -505,3 +505,12 @@ comparing candidates. The coordinator compared all source files with the saved `
 by a text script: runs of nine or more equal tokens are Rust boilerplate only (derives, `fmt` headers,
 `impl<'a>` lines), and the decoders of escapes work differently. Reviewer-75 makes a second, own
 comparison before the review is marked DONE.
+
+openvpn-config-audit (agent-72) pushed: judges the text of an OpenVPN configuration for 2.4 to 2.7, by
+side and version. The coordinator read all sources and tests by hand and found no mismatch; with an own
+script: 71 codes, all emitted, all expected in a test, all in the README. Licence review is PENDING. The
+assignment allowed reading the source of OpenVPN (GPL-2.0-only) for facts, and the author did so. The
+coordinator compared crate and documents with the saved OpenVPN files by a text script: equal runs of
+seven or more words are the usual example lines (`ca ca.crt` and so on) and one alphabetical run of nine
+option names. The table of 325 options has at most four names in a row in the order of `options.c`.
+Reviewer-74 makes a second, own comparison. Nothing was compiled or run.

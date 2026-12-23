@@ -1586,6 +1586,24 @@
       }
     },
     {
+      "name": "embedded-sec-openvpn-config-audit",
+      "capability": "openvpn-config-audit",
+      "path": "crates/embedded-sec-openvpn-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-openvpn-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "44d877a78828c2a1c2ae13411ca249daa3bde511d7a7d6aed9894280a9c9f37a",
+      "files": 30,
+      "tests": "20 unit, 34 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 20,
+        "tests": 34
+      }
+    },
+    {
       "name": "embedded-sec-openwrt-config-audit",
       "capability": "openwrt-config-audit",
       "path": "crates/embedded-sec-openwrt-config-audit",

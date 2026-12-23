@@ -3575,17 +3575,38 @@
       "priority": "P2",
       "scope": "Audit of OpenVPN server and client configuration text from the owner's gateway or device: missing or weak encryption and authentication, static key mode, server identity not verified, old TLS versions, compression, scripts and plugins, management interface, privileges kept, keys written in the file; unknown options are reported, key material is never returned",
       "source": "wave-11 gap: searches for openvpn-config, ovpn and an OpenVPN configuration parser found protocol codecs, bindings and VPN managers; none found that judges a configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/corevpn-config",
+        "https://crates.io/crates/vortix",
+        "https://crates.io/crates/pq-doctor",
+        "https://crates.io/crates/nm-openvpn-sso",
+        "https://crates.io/crates/ovpnfile",
+        "https://github.com/sektioneins/ovpncc",
+        "https://github.com/OpenVPN/openvpn"
+      ],
+      "gap": "No library without std found that judges the text of an OpenVPN configuration by side and version",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-72",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-openvpn-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "44d877a78828c2a1c2ae13411ca249daa3bde511d7a7d6aed9894280a9c9f37a"
     },
     {
       "id": "fstab-audit",
