@@ -1,0 +1,9 @@
+# Changelog
+
+## 0.1.0 — unreleased
+
+- Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.
+- `parse_vbmeta`, `parse_partition`, `parse_footer`: header, blocks, descriptors and footer of AVB 1.0 to 1.4.
+- `assess`: 80 findings with stable codes; the caller states the role of the structure and can state key, minimum rollback index and partitions.
+- `coverage` and `compare_digest` for one partition; `published_test_key` for the digest of a key.
+- Feature `sha2`: compares the stored hash and finds published test keys.
