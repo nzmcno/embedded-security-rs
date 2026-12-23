@@ -1045,6 +1045,20 @@
       }
     },
     {
+      "name": "embedded-sec-rng-health",
+      "capability": "rng-health",
+      "path": "crates/embedded-sec-rng-health",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rng-health",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "82347c058683246edf54a50cb53ae2b5a35a678edfe41ad0c34284ad2d8da118",
+      "files": 21,
+      "tests": "31 unit, 22 behaviour, 7 proptest properties (naive reference model, floating-point cutoff check), 1 doctest"
+    },
+    {
       "name": "embedded-sec-sbom-export",
       "capability": "sbom-export",
       "path": "crates/embedded-sec-sbom-export",

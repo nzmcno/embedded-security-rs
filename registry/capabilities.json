@@ -2286,17 +2286,32 @@
       "priority": "P2",
       "scope": "Streaming health tests for raw noise-source samples: SP 800-90B \u00a74.4 repetition count and adaptive proportion tests, start-up testing, latched failure state",
       "source": "wave-4 gap: entropy-estimate gives an offline estimate only and documents that it runs no SP 800-90B health tests",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://doi.org/10.6028/NIST.SP.800-90B",
+        "http://www.untruth.org/~josh/sp80090b/UL%20SP800-90B-final%20comments%20v1.9%2020191212.pdf",
+        "https://crates.io/crates/littlecore-rng",
+        "https://crates.io/crates/oxicrypt-entropy",
+        "https://crates.io/crates/caprand",
+        "https://www.espressif.com/sites/default/files/documentation/esp32-s3_technical_reference_manual_en.pdf",
+        "https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/random.html"
+      ],
+      "gap": "No crate found offers a dependency-free no_std monitor for 1- to 32-bit samples that computes both cutoffs for any entropy and alpha 2^-20 to 2^-40 and enforces start-up and latching itself.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-39",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rng-health",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "82347c058683246edf54a50cb53ae2b5a35a678edfe41ad0c34284ad2d8da118"
     },
     {
       "id": "ssh-policy",
