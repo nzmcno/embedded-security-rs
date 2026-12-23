@@ -61,13 +61,15 @@ translated.
   `d69b6b757d05857fc54fd3c12628f22cf4b1540d`: `src/conf.c`, `src/listeners.c`,
   `src/net.c`, `src/plugin_basic_auth.c`, `src/handle_connect.c`,
   `src/handle_publish.c`, `src/control.c`, `src/http_api.c`, `src/bridge.c`, the
-  ACL reader and check, `libcommon/topic_common.c`, `libcommon/utf8_common.c`.
+  ACL reader and check, `src/proxy_v2.c`, `libcommon/topic_common.c`,
+  `libcommon/utf8_common.c`.
 - **[2.0]** version 2.0.23, commit `4a757270c88123d2ea24614e6aea49ed993cca84`:
   `src/conf.c`, `src/mosquitto.c`, `src/net.c`, `src/security.c`,
   `src/security_default.c`.
-- **[1.6]** version 1.6.15 (tag; commit not recorded), Eclipse Public License 1.0 or
-  Eclipse Distribution License 1.0: `src/conf.c`, `src/mosquitto.c`, `src/net.c`,
-  `src/security.c`, `src/security_default.c`, `src/handle_connect.c`.
+- **[1.6]** version 1.6.15, commit `147f7c86c3a8854f83bd304c37ab9a660c45b59e`,
+  Eclipse Public License 1.0 or Eclipse Distribution License 1.0: `src/conf.c`,
+  `src/mosquitto.c`, `src/net.c`, `src/security.c`, `src/security_default.c`,
+  `src/handle_connect.c`.
 - The manual pages mosquitto.conf(5), mosquitto(8) and mosquitto_passwd(1), the
   project's pages on authentication, on migrating to 2.0 and on
   `per_listener_settings`, and the ChangeLog, all from [2.1].
@@ -92,7 +94,8 @@ their ChangeLog entries.
 | Byte order mark | belongs to the first word | finding, read on |
 | `include_dir` | reads `*.conf` there, at this place in the order | High finding: the content is unknown |
 
-A line that the broker refuses is evaluated as if it were absent.
+A line that the broker refuses is evaluated as if it were absent, except for
+`listener` and `port` with a bad number, which still count as a listener.
 
 ### Which listener an option belongs to
 
@@ -102,25 +105,38 @@ A line that the broker refuses is evaluated as if it were absent.
 - Listener options **before the first `listener`** belong to a default listener.
   With 2.x this one is opened on port 1883, on all interfaces, in addition to the
   others. Some options are an error there since 2.1 (`cafile`, `tls_version`,
-  `mount_point`, `http_dir`, `max_topic_alias` and options new in 2.1).
+  `http_dir`, `max_topic_alias` and options new in 2.1). `mount_point` is an error
+  there in every version, before 2.1 also after `port`.
 - No `listener`, `port` or `bind_address`: 1.x opens port 1883 on all interfaces.
   2.x listens on 127.0.0.1 and ::1 only, allows anonymous clients unless
   `allow_anonymous` is false, and ignores the options of the default listener.
 - `per_listener_settings true` makes `acl_file`, `allow_anonymous`,
   `password_file`, `psk_file`, `plugin`, `allow_zero_length_clientid` and
-  `auto_id_prefix` options of a listener. It has to come before all of them. It is
-  deprecated since 2.1 and to be removed in 3.0.
+  `auto_id_prefix` options of a listener. It has to come before all of them. Up to
+  2.0 a later `false` switches it off again, and what was set for the listeners has
+  no effect; 2.1 ignores that line. It is deprecated since 2.1 and to be removed in
+  3.0.
 
 ### Who may log in
 
 `allow_anonymous`, if it is not set (with `listener_allow_anonymous` of 2.1 taking
-priority):
+priority; with `per_listener_settings` both set the same value, and the last one
+counts):
 
 | Version | Clients without a name |
 |---|---|
-| 1.6 | allowed, unless there is a `password_file` or `psk_file`. With a plugin it depends on the plugin |
+| 1.6 | allowed, unless there is a `password_file` or `psk_file` |
 | 2.0, 2.1 with a listener | refused |
 | 2.0, 2.1 without a listener | allowed (this machine only) |
+| 1.6, 2.0 with `per_listener_settings`, on the default listener | allowed, also with a `password_file` or `psk_file` |
+
+The last row: these versions add the default listener after they have filled in
+the defaults of the others, and an unset value counts as `true`. 2.1 creates it
+while reading.
+
+A plugin does not change the default in 1.6. The code provides for that, but the
+defaults are set before the plugins are loaded, and a client without name and
+password is accepted without asking a plugin.
 
 Without `password_file` and without a plugin, names are not checked. 1.6 then
 accepts every name, also with `allow_anonymous false`. 2.x accepts every name with
@@ -202,7 +218,7 @@ listener except loopback addresses, `localhost` and Unix sockets.
 | `MOSQ-OPTION-UNKNOWN` | Medium | unknown option |
 | `MOSQ-OPTION-VERSION` | Medium; Info if the version is unknown | option or `deny` that not every version in question has |
 | `MOSQ-OPTION-DEPRECATED` | Info | deprecated in 2.1; for 2.1 and unknown |
-| `MOSQ-OPTION-MISPLACED` | Medium | before the `listener`, `connection` or plugin it needs; `per_listener_settings` too late |
+| `MOSQ-OPTION-MISPLACED` | Medium | before the `listener`, `connection` or plugin it needs; `per_listener_settings true` after an option that depends on it |
 | `MOSQ-OPTION-REPEATED` | Medium or Low | see above |
 | `MOSQ-OPTION-NO-LISTENER` | Medium | belongs to a default listener that is not opened |
 | `MOSQ-VALUE-MISSING`, `MOSQ-VALUE-MALFORMED` | Medium | no value; a value that the broker refuses or reads differently |
@@ -212,8 +228,8 @@ listener except loopback addresses, `localhost` and Unix sockets.
 | `MOSQ-LOCAL-ONLY` | Info | no listener, 2.x |
 | `MOSQ-LISTENER-IMPLICIT` | Medium | port 1883 is opened because of an option before the first `listener` |
 | `MOSQ-LISTENER-PLAIN` | Medium | remote listener without TLS |
-| `MOSQ-TLS-INCOMPLETE` | Medium | TLS options that do not fit together in a version in question |
-| `MOSQ-TLS-VERSION` | Medium; Low for the default of 1.6 | TLS 1.1 is allowed |
+| `MOSQ-TLS-INCOMPLETE` | Medium | TLS options that do not fit together in a version in question. An unknown version is judged like 1.6 |
+| `MOSQ-TLS-VERSION` | Medium; Low for the default of 1.6, also if the version is unknown | TLS 1.1 is allowed |
 | `MOSQ-PSK-INCOMPLETE` | Medium | `psk_hint` without `psk_file` or plugin, or the reverse |
 | `MOSQ-CERT-NO-TLS` | Medium | certificate options on a listener without TLS |
 | `MOSQ-CERT-NOT-REQUESTED` | Medium | name from the certificate, but no `require_certificate`: nobody gets in |
@@ -224,7 +240,7 @@ listener except loopback addresses, `localhost` and Unix sockets.
 | `MOSQ-HTTP-API` | Medium; Info if not remote | `protocol http_api`: status pages without a login |
 | `MOSQ-ANONYMOUS` | High; Low if not remote or if clients need a certificate or a preshared key | clients without a name are accepted |
 | `MOSQ-NAMES-UNCHECKED` | the same | any user name is accepted without a password |
-| `MOSQ-LOGIN-UNCLEAR` | Medium; Low for 2.0 without a listener | who gets in depends on the version or on a plugin |
+| `MOSQ-LOGIN-UNCLEAR` | High; Medium if not remote or if clients need a certificate or a preshared key; Low for 2.0 without a listener | who gets in depends on the version; also `per_listener_settings` switched off again, if the version is unknown |
 | `MOSQ-LOGIN-NOBODY` | Medium | nobody can log in |
 | `MOSQ-PLUGIN` | Medium; Low with both `password_file` and `acl_file` on all listeners | a plugin is loaded; its decisions are unknown |
 | `MOSQ-ACL-NONE` | Medium; Low if no such listener is remote | no ACL and no plugin |

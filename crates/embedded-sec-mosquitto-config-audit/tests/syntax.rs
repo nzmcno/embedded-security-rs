@@ -78,7 +78,13 @@ fn versions_know_different_options() {
     check_line(
         "global_max_connections 9",
         Version::Unknown,
-        &[password, acl, "info MOSQ-OPTION-VERSION 9", "medium MOSQ-TLS-INCOMPLETE 1"],
+        &[
+            password,
+            acl,
+            "info MOSQ-OPTION-VERSION 9",
+            "medium MOSQ-TLS-INCOMPLETE 1",
+            "medium MOSQ-LISTENER-PLAIN 1",
+        ],
     );
     let old = "listener 1883 localhost\nallow_anonymous false\npassword_file /p\nacl_file /a\n";
     let no_limit = "info MOSQ-LIMIT-MESSAGE 0";

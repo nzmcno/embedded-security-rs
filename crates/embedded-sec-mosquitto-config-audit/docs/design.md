@@ -15,10 +15,10 @@
 ## Decisions
 
 - **No parsed configuration in the API.** It would hold passwords and names. The caller gets findings.
-- **The version is an argument, not a guess.** Defaults, TLS rules and the reach of an option depend on it. `Version::Unknown` reports what differs.
+- **The version is an argument, not a guess.** Defaults, TLS rules and the reach of an option depend on it. `Version::Unknown` reports what differs, as severely as the worst of the three versions.
 - **A table for all options**, also for those that are not judged. Only so can an unknown option be told from an irrelevant one. The names were compared with those in the three versions of `conf.c`.
 - **Options are assigned while reading**, like the broker does it, since their order decides. The default listener is kept apart from the others, because the versions differ in when they open it and in which options it takes.
-- **A refused line does not count.** The broker would not start with it, so there is no result to predict. A `listener` with a bad number still counts, since older versions read `1883/tcp` as 1883, and since the options after it would otherwise go to another listener.
+- **A refused line does not count.** The broker would not start with it, so there is no result to predict. A `listener` or `port` with a bad number still counts, since older versions read `1883/tcp` as 1883, and since the options after it would otherwise go to another listener.
 - **Bridges and ACL rules are judged one by one** and not stored. Only listeners need a capacity, because `allow_anonymous` can follow at the end of the file.
 - **The same effect has the same severity:** a missing ACL and a rule for `#`; a bridge without TLS and one that does not check the name of the other broker.
 - **Findings that would repeat for each listener** and have one remedy are reported once with a count: missing ACL, connection limit, plugins. Open logins are reported per listener.

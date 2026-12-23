@@ -2,7 +2,7 @@
 
 use crate::bridge::{self, Bridge};
 use crate::finding::{Finding, FindingKind, Findings, Location, Severity, Source};
-use crate::listener::{is_this_machine, Answer, Listener, Protocol, Security};
+use crate::listener::{is_this_machine, Answer, Listener, Origin, Protocol, Security};
 use crate::options::{find, Entry, Form, Repeat, Scope, Seen};
 use crate::text::{is_valid_text, plain_number, trim, word, Lines};
 use crate::Version;
@@ -260,7 +260,7 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
         }
         if self.is_misplaced(entry) {
             self.report_option(Severity::Medium, FindingKind::OptionMisplaced, name, place);
-            // With an unknown version, version 2.0 may still accept it.
+            // With an unknown version, another version may still accept it.
             if self.version != Version::Unknown || entry.scope == Scope::Bridge {
                 return;
             }
@@ -296,8 +296,11 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
             Scope::Security => self.per_listener && has_no_listener && !self.is_old(),
             Scope::AfterListener => {
                 let needs_own = matches!(entry.name, "plugin_use" | "accept_protocol_versions");
-                (has_no_listener || (needs_own && self.current == Current::Default))
-                    && !self.is_old()
+                // Before 2.1 this one needs a `listener` line; `port` is not enough.
+                let has_no_line = self.len == 0 && self.lost.count == 0;
+                (entry.name == "mount_point" && self.version != Version::V2_1 && has_no_line)
+                    || ((has_no_listener || (needs_own && self.current == Current::Default))
+                        && !self.is_old())
             }
             Scope::Bridge => self.bridge.is_none(),
             Scope::Plugin => !self.has_plugin_line,
@@ -449,7 +452,12 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
             self.plugins.add(place);
         }
         let security = if self.per_listener {
-            &mut self.listener_mut().security
+            let listener = self.listener_mut();
+            if name == "allow_anonymous" {
+                // Sets the same value as `listener_allow_anonymous`. The last counts.
+                listener.anonymous = None;
+            }
+            &mut listener.security
         } else {
             &mut self.security
         };
@@ -511,9 +519,10 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
     fn global_option(&mut self, name: &'static str, value: Value<'_>, place: Location) -> bool {
         match (name, value) {
             ("listener", Value::Words(rest)) => return self.start_listener(rest, place),
-            ("port", Value::Number(port)) => {
+            // As with `listener`, a bad port still counts.
+            ("port", Value::Words(rest)) => {
                 self.use_default_listener(place);
-                return (1..=65_535).contains(&port);
+                return matches!(plain_number(first_word(rest)), Some(1..=65_535));
             }
             ("bind_address", Value::Text(host)) => {
                 self.use_default_listener(place);
@@ -526,11 +535,16 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
                 self.seen_bridge = Seen::NONE;
             }
             ("per_listener_settings", _) => {
-                if self.has_security_option && value.is_true() && !self.per_listener {
+                let is_refused = !self.per_listener || self.version != Version::V2_1;
+                if self.has_security_option && value.is_true() && is_refused {
                     let kind = FindingKind::OptionMisplaced;
                     self.report_option(Severity::Medium, kind, name, place);
                 } else {
-                    // Since 2.1 it cannot be switched off again.
+                    // Since 2.1 it cannot be switched off again. Before, the options of
+                    // the listeners lose their effect.
+                    if self.per_listener && !value.is_true() && self.version == Version::Unknown {
+                        self.report(Severity::High, FindingKind::LoginUnclear, place);
+                    }
                     self.per_listener = value.is_true() || (self.per_listener && !self.is_old());
                 }
             }
@@ -652,11 +666,18 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
 
         let mut totals = Totals::NONE;
         if let Some(listener) = first {
-            self.finish_listener(&listener, is_bare, &mut totals);
+            let origin = if is_bare && (is_two || !self.per_listener) {
+                Origin::Bare
+            } else if self.per_listener {
+                Origin::Default
+            } else {
+                Origin::Line
+            };
+            self.finish_listener(&listener, origin, &mut totals);
         }
         for index in 0..self.len {
             if let Some(listener) = self.listeners.get(index).copied() {
-                self.finish_listener(&listener, false, &mut totals);
+                self.finish_listener(&listener, Origin::Line, &mut totals);
             }
         }
         self.finish_totals(&totals, has_acl);
@@ -672,9 +693,9 @@ impl<const L: usize, const N: usize> Reader<'_, L, N> {
         }
     }
 
-    fn finish_listener(&mut self, listener: &Listener, is_bare: bool, totals: &mut Totals) {
+    fn finish_listener(&mut self, listener: &Listener, origin: Origin, totals: &mut Totals) {
         let security = self.security_of(listener);
-        let answer = listener.finish(&security, self.version, is_bare, self.findings);
+        let answer = listener.finish(&security, self.version, origin, self.findings);
         totals.anonymous = match (totals.anonymous, answer) {
             (Answer::Yes, _) | (_, Answer::Yes) => Answer::Yes,
             (Answer::Unknown, _) | (_, Answer::Unknown) => Answer::Unknown,

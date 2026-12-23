@@ -13,6 +13,20 @@ pub(crate) enum Answer {
     Yes,
 }
 
+/// Where a listener comes from. It decides about clients without a user name if
+/// `allow_anonymous` is not set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// A `listener` line, or any line without `per_listener_settings`.
+    Line,
+    /// The default listener with `per_listener_settings`. Up to 2.0 the broker adds
+    /// it after it has filled in the defaults, so `allow_anonymous` stays unset
+    /// there, which counts as `true`.
+    Default,
+    /// The broker opens it without any line that asks for a listener.
+    Bare,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Protocol {
     Mqtt,
@@ -96,32 +110,30 @@ impl Listener {
         }
     }
 
-    /// Reports the results for this listener. `security` is what applies to it, and
-    /// `is_default` is true if the broker opens it without any `listener`.
+    /// Reports the results for this listener. `security` is what applies to it.
     ///
     /// Returns whether clients without a user name get in.
     pub(crate) fn finish<const N: usize>(
         &self,
         security: &Security,
         version: Version,
-        is_default: bool,
+        origin: Origin,
         findings: &mut Findings<N>,
     ) -> Answer {
+        let is_two = matches!(version, Version::V2_0 | Version::V2_1);
         let mut report = |severity, kind| findings.report(severity, kind, self.place);
         let has_pair = self.has_certfile && self.has_keyfile;
         let has_any_file = self.has_certfile || self.has_keyfile || self.has_ca;
-        let has_certificate = has_pair && (self.has_ca || version != Version::V1_6);
+        // Version 1.6 starts without TLS if there is no `cafile` or `capath`. That
+        // counts for an unknown version too.
+        let has_certificate = has_pair && (self.has_ca || is_two);
         let has_tls = has_certificate || self.has_psk_hint;
 
-        if has_any_file
-            && (self.has_psk_hint
-                || !has_certificate
-                || (version == Version::Unknown && !self.has_ca))
-        {
+        if has_any_file && (self.has_psk_hint || !has_certificate) {
             report(Severity::Medium, FindingKind::TlsIncomplete);
         }
         // Version 2 refuses a half set of files, so the listener never opens.
-        let is_refused = has_any_file && !has_tls && version != Version::V1_6;
+        let is_refused = has_any_file && !has_tls && is_two;
         if !has_tls && !is_refused && !self.is_local {
             report(Severity::Medium, FindingKind::ListenerWithoutTls);
         }
@@ -146,7 +158,7 @@ impl Listener {
                         Finding::new(Severity::Medium, FindingKind::TlsVersionOld, self.place);
                     findings.push(finding.related_to(Some(line)));
                 }
-                None if version == Version::V1_6 => {
+                None if !is_two => {
                     findings.report(Severity::Low, FindingKind::TlsVersionOld, self.place);
                 }
                 _ => {}
@@ -157,7 +169,7 @@ impl Listener {
         if self.protocol == Protocol::HttpApi || is_named {
             return Answer::No;
         }
-        self.finish_login(security, version, is_default, has_certificate, findings)
+        self.finish_login(security, version, origin, has_certificate, findings)
     }
 
     /// Reports results about client certificates. Returns whether the user name
@@ -206,7 +218,7 @@ impl Listener {
         &self,
         security: &Security,
         version: Version,
-        is_default: bool,
+        origin: Origin,
         has_certificate: bool,
         findings: &mut Findings<N>,
     ) -> Answer {
@@ -223,15 +235,19 @@ impl Listener {
             Severity::High
         };
 
-        let anonymous = accepts_anonymous(security, version, is_default);
+        // Some version may let strangers in, or nobody.
+        let unclear = open.max(Severity::Medium);
+
+        let anonymous = accepts_anonymous(security, version, origin);
         // Versions before 2.0.21 ignored `allow_anonymous false` without a listener.
-        if version == Version::V2_0 && is_default && self.is_local && anonymous == Answer::No {
+        let is_bare = origin == Origin::Bare;
+        if version == Version::V2_0 && is_bare && self.is_local && anonymous == Answer::No {
             report(Severity::Low, FindingKind::LoginUnclear);
             return Answer::Unknown;
         }
         match anonymous {
             Answer::Yes => report(open, FindingKind::AnonymousAllowed),
-            Answer::Unknown => report(Severity::Medium, FindingKind::LoginUnclear),
+            Answer::Unknown => report(unclear, FindingKind::LoginUnclear),
             Answer::No => {}
         }
         if !security.has_password_file && !security.has_plugin {
@@ -240,7 +256,7 @@ impl Listener {
                     report(open, FindingKind::NamesUnchecked);
                 }
                 (Answer::No, Version::Unknown) => {
-                    report(Severity::Medium, FindingKind::LoginUnclear);
+                    report(unclear, FindingKind::LoginUnclear);
                 }
                 (Answer::No, _) => report(Severity::Medium, FindingKind::LoginNobody),
                 (Answer::Unknown, _) => {}
@@ -250,21 +266,22 @@ impl Listener {
     }
 }
 
-/// Whether clients without a user name get in. `is_default` is true for the
-/// listener that the broker opens without any `listener`.
-fn accepts_anonymous(security: &Security, version: Version, is_default: bool) -> Answer {
+/// Whether clients without a user name get in.
+fn accepts_anonymous(security: &Security, version: Version, origin: Origin) -> Answer {
     if let Some((is_allowed, _)) = security.anonymous {
         return if is_allowed { Answer::Yes } else { Answer::No };
     }
     let has_file = security.has_password_file || security.psk_file.is_some();
     match version {
-        Version::V2_0 | Version::V2_1 if is_default => Answer::Yes,
+        Version::V1_6 | Version::V2_0 if origin == Origin::Default => Answer::Yes,
+        Version::V2_0 | Version::V2_1 if origin == Origin::Bare => Answer::Yes,
         Version::V2_0 | Version::V2_1 => Answer::No,
         Version::V1_6 if has_file => Answer::No,
-        Version::V1_6 if security.has_plugin => Answer::Unknown,
+        // Also with a plugin. The broker sets the default before it loads plugins,
+        // and does not ask them about clients without a name and password.
         Version::V1_6 => Answer::Yes,
         // Without a listener, version 2 lets local clients in.
-        Version::Unknown if has_file && !is_default => Answer::No,
+        Version::Unknown if has_file && origin == Origin::Line => Answer::No,
         Version::Unknown => Answer::Unknown,
     }
 }
@@ -296,8 +313,8 @@ mod tests {
     fn defaults_for_clients_without_a_name() {
         use Answer::{No, Unknown, Yes};
         let versions = [Version::Unknown, Version::V1_6, Version::V2_0, Version::V2_1];
-        let ask = |security: Security, is_default| {
-            versions.map(|version| accepts_anonymous(&security, version, is_default))
+        let ask = |security: Security, origin| {
+            versions.map(|version| accepts_anonymous(&security, version, origin))
         };
         let nothing = Security::NONE;
         let mut file = Security::NONE;
@@ -305,16 +322,20 @@ mod tests {
         let mut plugin = Security::NONE;
         plugin.has_plugin = true;
 
-        assert_eq!(ask(nothing, false), [Unknown, Yes, No, No]);
-        assert_eq!(ask(nothing, true), [Unknown, Yes, Yes, Yes]);
-        assert_eq!(ask(file, false), [No, No, No, No]);
-        assert_eq!(ask(file, true), [Unknown, No, Yes, Yes]);
-        assert_eq!(ask(plugin, false), [Unknown, Unknown, No, No]);
+        assert_eq!(ask(nothing, Origin::Line), [Unknown, Yes, No, No]);
+        assert_eq!(ask(nothing, Origin::Bare), [Unknown, Yes, Yes, Yes]);
+        assert_eq!(ask(file, Origin::Line), [No, No, No, No]);
+        assert_eq!(ask(file, Origin::Bare), [Unknown, No, Yes, Yes]);
+        assert_eq!(ask(plugin, Origin::Line), [Unknown, Yes, No, No]);
+        for security in [nothing, file, plugin] {
+            assert_eq!(ask(security, Origin::Default), [Unknown, Yes, Yes, No]);
+        }
         for (is_allowed, answer) in [(true, Yes), (false, No)] {
             let mut explicit = file;
             explicit.anonymous = Some((is_allowed, Location::CONFIG));
-            assert_eq!(ask(explicit, false), [answer; 4]);
-            assert_eq!(ask(explicit, true), [answer; 4]);
+            for origin in [Origin::Line, Origin::Default, Origin::Bare] {
+                assert_eq!(ask(explicit, origin), [answer; 4]);
+            }
         }
     }
 }

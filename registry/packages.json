@@ -1243,10 +1243,16 @@
       "validation": "NOT_RUN",
       "commit": "d9d817097204a60a6126966fc65c1c057472a6e751d4494fba1ec2da603fccf2",
       "files": 33,
-      "tests": "17 unit, 53 integration (4 property), 1 fuzz target",
+      "tests": "17 unit, 57 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 17,
-        "tests": 53
+        "tests": 57
+      },
+      "independent_review": {
+        "reviewer": "reviewer-62",
+        "definite_errors_fixed": "0 compile; 8 behaviour errors (for example an open login with per_listener_settings and port), 3 README steps, 3 facts",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-62.md"
       }
     },
     {

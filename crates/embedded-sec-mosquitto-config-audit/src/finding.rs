@@ -168,7 +168,7 @@ pub enum FindingKind {
     AnonymousAllowed,
     /// Any user name is accepted, whatever the password.
     NamesUnchecked,
-    /// Who gets in depends on the version of the broker or on a plugin.
+    /// Who gets in depends on the version of the broker.
     LoginUnclear,
     /// No client can log in: anonymous clients are refused, and there is nothing
     /// to check a password with.
@@ -333,7 +333,7 @@ impl fmt::Display for FindingKind {
             Self::HttpApi => "HTTP interface needs no login",
             Self::AnonymousAllowed => "clients without a user name are accepted",
             Self::NamesUnchecked => "any user name is accepted without a check",
-            Self::LoginUnclear => "who gets in depends on the version or a plugin",
+            Self::LoginUnclear => "who gets in depends on the version",
             Self::LoginNobody => "nobody can log in",
             Self::PluginDecides => "decisions of plugins were not evaluated",
             Self::AclNone => "no ACL, clients may read and write all topics",

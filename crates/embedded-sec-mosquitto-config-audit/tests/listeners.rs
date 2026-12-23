@@ -37,7 +37,7 @@ fn an_empty_file() {
         &[
             "medium MOSQ-LISTENER-MISSING 0",
             "medium MOSQ-LISTENER-PLAIN 0",
-            "medium MOSQ-LOGIN-UNCLEAR 0",
+            "high MOSQ-LOGIN-UNCLEAR 0",
             "medium MOSQ-ACL-NONE 0",
             "info MOSQ-LIMIT-CONNECTIONS 0",
             "info MOSQ-LIMIT-MESSAGE 0",
@@ -201,9 +201,22 @@ password_file /p\nacl_file /a\n";
         check(&config, Some(ACL), Version::V2_0, &expected);
     }
     for port in ["65536", "-1", "1883/tcp", "0"] {
-        let config = format!("listener {port}{rest}");
-        let expected = ["medium MOSQ-VALUE-MALFORMED 1", "medium MOSQ-LISTENER-PLAIN 1"];
-        check(&config, Some(ACL), Version::V2_0, &expected);
+        for name in ["listener", "port"] {
+            let config = format!("{name} {port}{rest}");
+            let expected = ["medium MOSQ-VALUE-MALFORMED 1", "medium MOSQ-LISTENER-PLAIN 1"];
+            check(&config, Some(ACL), Version::V2_0, &expected);
+        }
+    }
+}
+
+#[test]
+fn mount_point_needs_a_listener_line() {
+    let misplaced = "medium MOSQ-OPTION-MISPLACED 2".to_string();
+    for version in VERSIONS {
+        let after_port = found("port 1883\nmount_point a/\n", None, version);
+        assert_eq!(after_port.contains(&misplaced), version != Version::V2_1);
+        let after_listener = found("listener 1883\nmount_point a/\n", None, version);
+        assert!(!after_listener.contains(&misplaced));
     }
 }
 
@@ -229,12 +242,17 @@ fn tls_files() {
     check_tls(Version::V2_0, pair, &[]);
     // 1.6 starts this listener without TLS and without an error.
     check_tls(Version::V1_6, pair, &[incomplete, plain]);
+    // So an unknown version is judged like 1.6.
+    let [password, acl] = ["info MOSQ-OPTION-DEPRECATED 5", "info MOSQ-OPTION-DEPRECATED 6"];
+    for files in ["certfile /c", "cafile /ca", pair] {
+        check_tls(Version::Unknown, files, &[password, acl, incomplete, plain]);
+    }
+    let all = format!("{pair}\ncafile /ca");
     check_tls(
         Version::Unknown,
-        pair,
-        &["info MOSQ-OPTION-DEPRECATED 5", "info MOSQ-OPTION-DEPRECATED 6", incomplete],
+        &all,
+        &[password, acl, "low MOSQ-TLS-VERSION 1", "low MOSQ-CA-UNUSED 1"],
     );
-    let all = format!("{pair}\ncafile /ca");
     check_tls(Version::V2_0, &all, &["low MOSQ-CA-UNUSED 1"]);
     check_tls(Version::V1_6, &all, &["low MOSQ-TLS-VERSION 1"]);
 
@@ -311,7 +329,7 @@ fn logins(config: &str) -> [Vec<String>; 4] {
 #[test]
 fn who_can_log_in() {
     // Constants, since a repeated array of references needs values that live long enough.
-    const UNCLEAR: &str = "medium MOSQ-LOGIN-UNCLEAR 1";
+    const UNCLEAR: &str = "high MOSQ-LOGIN-UNCLEAR 1";
     const NOBODY: &str = "medium MOSQ-LOGIN-NOBODY 1";
     const ANONYMOUS: &str = "high MOSQ-ANONYMOUS 1";
     const NAMES: &str = "high MOSQ-NAMES-UNCHECKED 1";
@@ -324,7 +342,8 @@ fn who_can_log_in() {
         ("password_file /p", [&[]; 4]),
         ("password_file /p\nallow_anonymous true", [&[ANONYMOUS]; 4]),
         ("psk_file /k", [&[UNCLEAR], &[NAMES], &[NOBODY], &[NOBODY]]),
-        ("auth_plugin /x", [&[UNCLEAR], &[UNCLEAR], &[], &[]]),
+        // 1.6 does not ask the plugin about clients without a name and password.
+        ("auth_plugin /x", [&[UNCLEAR], &[ANONYMOUS], &[], &[]]),
         ("auth_plugin /x\nallow_anonymous true", [&[ANONYMOUS]; 4]),
     ];
     for (more, expected) in cases {
@@ -366,6 +385,57 @@ password_file /p
 }
 
 #[test]
+fn with_settings_per_listener_the_last_of_both_options_counts() {
+    let start = "per_listener_settings true\nlistener 1883\npassword_file /p\n";
+    let [closed, open] = ["listener_allow_anonymous false\n", "allow_anonymous true\n"];
+    let [_, _, _, found] = logins(&format!("{start}{closed}{open}"));
+    assert_eq!(found, ["high MOSQ-ANONYMOUS 2"]);
+    let [_, _, _, found] = logins(&format!("{start}{open}{closed}"));
+    assert_eq!(found, Vec::<String>::new());
+}
+
+#[test]
+fn the_default_listener_with_settings_per_listener() {
+    const UNCLEAR: &str = "high MOSQ-LOGIN-UNCLEAR 2";
+    const ANONYMOUS: &str = "high MOSQ-ANONYMOUS 2";
+    // For an unknown version, 1.6, 2.0 and 2.1. Up to 2.0 the default for
+    // `allow_anonymous` does not reach this listener.
+    let expected: [&[&str]; 4] = [&[UNCLEAR], &[ANONYMOUS], &[ANONYMOUS], &[]];
+    let config = "per_listener_settings true\nport 1883\npassword_file /p\nacl_file /a\n";
+    for (found, expected) in logins(config).iter().zip(expected) {
+        assert_eq!(found, expected);
+    }
+    for found in logins(&format!("{config}allow_anonymous false\n")) {
+        assert_eq!(found, Vec::<String>::new());
+    }
+
+    // Opened by an option, next to a listener that is closed.
+    let option = "per_listener_settings true\npassword_file /p\n";
+    let [_, old, two, _] = logins(&format!("{option}listener 8883\npassword_file /p\n"));
+    assert_eq!(old, [ANONYMOUS]);
+    assert_eq!(two, [ANONYMOUS]);
+    // Opened by 1.6 because there is no other.
+    let [_, old, _, _] = logins(option);
+    assert_eq!(old, ["high MOSQ-ANONYMOUS 0"]);
+}
+
+#[test]
+fn settings_per_listener_switched_off_again() {
+    let config = "per_listener_settings true
+listener 1883
+allow_anonymous false
+password_file /p
+per_listener_settings false
+";
+    let [unknown, old, two, new] = logins(config);
+    assert_eq!(unknown, ["high MOSQ-LOGIN-UNCLEAR 5"]);
+    // The options of the listener have no effect any more.
+    assert_eq!(old, ["high MOSQ-ANONYMOUS 2", "high MOSQ-NAMES-UNCHECKED 2"]);
+    assert_eq!(two, ["medium MOSQ-LOGIN-NOBODY 2"]);
+    assert_eq!(new, Vec::<String>::new());
+}
+
+#[test]
 fn settings_per_listener() {
     let config = "per_listener_settings true
 listener 1883 127.0.0.1
@@ -400,6 +470,14 @@ fn per_listener_settings_must_come_first() {
     let late = "allow_anonymous false\nper_listener_settings true\n";
     for version in [Version::V1_6, Version::V2_0] {
         assert!(found(late, None, version).contains(&"medium MOSQ-OPTION-MISPLACED 2".to_string()));
+    }
+    // Before 2.1, repeating it after such an option is refused too.
+    let again = "per_listener_settings true\nlistener 1883\nallow_anonymous false
+per_listener_settings true\n";
+    let misplaced = "medium MOSQ-OPTION-MISPLACED 4".to_string();
+    for version in VERSIONS {
+        let found = found(again, None, version);
+        assert_eq!(found.contains(&misplaced), version != Version::V2_1);
     }
     let early = "per_listener_settings true\npassword_file /p\nlistener 1883 127.0.0.1\n";
     check(

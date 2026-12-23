@@ -18,9 +18,10 @@ Checks the configuration of your own Eclipse Mosquitto MQTT broker for weaknesse
 | Not in the file | 1.6 | 2.0 and 2.1 |
 |---|---|---|
 | `listener`, `port`, `bind_address` | port 1883, open to the network | port 1883, this machine only |
-| `allow_anonymous`, with a listener | everybody gets in, unless there is a `password_file` or `psk_file`; with a plugin it depends on the plugin | nobody gets in without a name |
+| `allow_anonymous`, with a listener | clients without a name get in, unless there is a `password_file` or `psk_file`. A plugin alone does not stop them | nobody gets in without a name |
+| `allow_anonymous`, with `per_listener_settings true`, for a listener opened by `port`, `bind_address` or options before the first `listener` | clients without a name get in, **also with a `password_file`** | 2.0: as in 1.6. 2.1: nobody gets in without a name |
 
-With `Version::Unknown` such cases give findings such as `MOSQ-LOGIN-UNCLEAR` instead of a guess. The rules come from 1.6.15, 2.0.23 and 2.1.4. Earlier and later versions were not studied.
+With `Version::Unknown` such cases give findings such as `MOSQ-LOGIN-UNCLEAR` instead of a guess. They are as severe as in the worst of the three versions. The rules come from 1.6.15, 2.0.23 and 2.1.4. Earlier and later versions were not studied.
 
 ## No text from the input comes out
 
@@ -70,12 +71,17 @@ All findings for this text, worked out by hand:
 
 If you switch off anonymous access first, all devices are locked out at once. This order avoids that. Keep the old files, and make sure that you can reach the machine without MQTT.
 
-1. **Create the password file** with `mosquitto_passwd`, one name per device. (`-c` creates the file and overwrites an existing one; use it for the first name only.) The user that runs the broker must be able to read it, others should not. Devices that already send a name need an entry with exactly the name and password they send now, or step 2 locks them out. The log shows the names at the end of the lines `New client connected`.
-2. **Add `password_file` and a second listener with TLS.** Leave the old listener and `allow_anonymous true` in place. Options such as `certfile` and `max_connections` must stand after the `listener` they belong to. `password_file` alone does not stop clients without a name.
-3. **Move the devices to the new port one by one**, each with your CA certificate, its name and its password. This way the new passwords never travel in plain text. Do not forget bridges and programs on the broker's own machine.
-4. **Set `allow_anonymous false`** when the log shows a name for every client.
+1. **Create the password file** with `mosquitto_passwd`, one name per device. (`-c` creates the file and overwrites an existing one; use it for the first name only.) The user that runs the broker must be able to read it, others should not. Devices that already send a name also need an entry with exactly the name and password they send now, or step 2 locks them out. The log shows the names at the end of the lines `New client connected`.
+2. **Write down what holds now, then add `password_file` and a second listener with TLS.** All in one restart:
+   - If the file has neither `listener` nor `port`, put `listener 1883` in the first line. Otherwise the new listener closes port 1883 and locks out every device. With 2.x such a broker was open to its own machine only: write `listener 1883 127.0.0.1` there.
+   - If clients without a name get in today and the file has no `allow_anonymous`, add `allow_anonymous true`. Otherwise 1.6 refuses them because of the new `password_file`, and 2.x because of the new listener. `password_file` does not stop clients without a name as long as `allow_anonymous true` is there.
+   - Add the new listener, for example `listener 8883`, at the end, and its options after it: `certfile`, `keyfile` and, **with 1.6, also `cafile`. Without that, 1.6 starts it without TLS and without an error**, and the passwords of step 3 travel in plain text.
+   - With `per_listener_settings true`, `password_file` and `allow_anonymous` have to stand after each `listener`.
+   - Restart the broker. A reload (SIGHUP) does not add listeners. Then check from another machine that the new port speaks TLS, for example with `openssl s_client -connect HOST:8883`.
+3. **Move the devices to the new port one by one**, each with your CA certificate, its name and its password. This way the new passwords never travel in plain text. A password that a device has already sent over the old port may be known: give the device a new name and password for the new port, and delete the old entry afterwards. Do not forget bridges and programs on the broker's own machine.
+4. **Set `allow_anonymous false`** when the log shows a name for every client. Wait long enough for devices that connect rarely.
 5. **Add the ACL.** What no rule allows is refused, without an error message for most clients, so list the topics of every device first. Try the rules on a second broker or with one device. `log_type debug` shows refused messages.
-6. **Remove the old listener.**
+6. **Remove the old listener** when the log shows no more lines `New connection` for port 1883, over the same long time. Until then, whoever still uses it sends name and password in plain text.
 
 From version 2.1 on, `mosquitto -c FILE --test-config` checks the configuration before a restart. It does not read the ACL and password files.
 
@@ -105,7 +111,7 @@ Reading the configuration:
 | `MOSQ-OPTION-UNKNOWN` | Medium | unknown option |
 | `MOSQ-OPTION-VERSION` | Medium; Info if the version is unknown | option, or `deny` in the ACL, that not every version in question has |
 | `MOSQ-OPTION-DEPRECATED` | Info | deprecated in 2.1; for 2.1 and unknown |
-| `MOSQ-OPTION-MISPLACED` | Medium | before the `listener`, `connection` or plugin it needs; `per_listener_settings` too late |
+| `MOSQ-OPTION-MISPLACED` | Medium | before the `listener`, `connection` or plugin it needs; `per_listener_settings true` after an option that depends on it |
 | `MOSQ-OPTION-REPEATED` | Medium if a version in question refuses it; otherwise Low, the last one counts | the same option again |
 | `MOSQ-OPTION-NO-LISTENER` | Medium | belongs to a default listener that is not opened, so it has no effect |
 | `MOSQ-VALUE-MISSING`, `MOSQ-VALUE-MALFORMED` | Medium | no value; a value that is refused, or that versions read differently |
@@ -120,8 +126,8 @@ Listeners:
 | `MOSQ-LOCAL-ONLY` | Info | no listener, with 2.x |
 | `MOSQ-LISTENER-IMPLICIT` | Medium | an option before the first `listener` also opens port 1883 |
 | `MOSQ-LISTENER-PLAIN` | Medium | remote listener without TLS |
-| `MOSQ-TLS-INCOMPLETE` | Medium | TLS options that do not fit together. **1.6 needs `cafile` or `capath` too, and otherwise starts the listener without TLS and without an error** |
-| `MOSQ-TLS-VERSION` | Medium; Low for the default of 1.6 | TLS 1.1 is allowed |
+| `MOSQ-TLS-INCOMPLETE` | Medium | TLS options that do not fit together. **1.6 needs `cafile` or `capath` too, and otherwise starts the listener without TLS and without an error**. An unknown version is judged like 1.6 |
+| `MOSQ-TLS-VERSION` | Medium; Low for the default of 1.6, also if the version is unknown | TLS 1.1 is allowed |
 | `MOSQ-PSK-INCOMPLETE` | Medium | `psk_hint` without `psk_file` or plugin, or the reverse |
 | `MOSQ-CERT-NO-TLS` | Medium | certificate options on a listener without TLS |
 | `MOSQ-CERT-NOT-REQUESTED` | Medium | the name is to come from the certificate, but there is no `require_certificate`: nobody gets in |
@@ -139,7 +145,7 @@ Logins and access:
 |---|---|---|
 | `MOSQ-ANONYMOUS` | High; Low if not remote, or if clients need a certificate or a preshared key | clients without a name are accepted |
 | `MOSQ-NAMES-UNCHECKED` | the same | any user name is accepted without a password. In 1.6 also with `allow_anonymous false` |
-| `MOSQ-LOGIN-UNCLEAR` | Medium; Low for 2.0 without a listener, since 2.0.20 and earlier ignored `allow_anonymous false` there | who gets in depends on the version or on a plugin |
+| `MOSQ-LOGIN-UNCLEAR` | High; Medium if not remote, or if clients need a certificate or a preshared key; Low for 2.0 without a listener, since 2.0.20 and earlier ignored `allow_anonymous false` there | who gets in depends on the version; also `per_listener_settings` switched off again, if the version is unknown |
 | `MOSQ-LOGIN-NOBODY` | Medium | nobody can log in |
 | `MOSQ-PLUGIN` | Medium; Low with both `password_file` and `acl_file` on all listeners | a plugin is loaded; its decisions are unknown |
 | `MOSQ-ACL-NONE` | Medium; Low if no such listener is remote. Once | no ACL and no plugin: clients may read and write everything |
@@ -187,6 +193,9 @@ Not seen or not checked:
 - **Plugins:** what they decide, including the dynamic security plugin. If a plugin has an option that ends in `_opt_acl_file`, `MOSQ-ACL-UNUSED` is not reported.
 - **Command-line options** such as `-p`, and whether the running broker uses this file at all.
 - `user root`, logging, persistence, `ciphers`, `crlfile`, `mount_point`, `bind_interface`, `tls_engine`.
+- **`enable_proxy_protocol` (2.1).** The broker then takes the address of a client, and with version 2 of the protocol, `require_certificate` and `use_identity_as_username` its user name too, from what the other side sends first. Only the proxy may reach such a listener.
+- `disable_client_cert_date_checks true` (2.1), which accepts expired client certificates.
+- An ACL file that has only `deny` rules: it refuses everything, but gives no `MOSQ-ACL-EMPTY`.
 - Two bridges with the same name or client id, `psk_file` on a listener with certificates, and other combinations that a broker refuses.
 - Ranges of numbers, except for `port`, `listener`, `max_qos`, `max_packet_size` and `message_size_limit`.
 - Several narrow ACL rules that together open everything, and rules that contradict each other.
@@ -201,7 +210,7 @@ Known differences and simplifications:
 - Host names other than `localhost`, and loopback addresses in unusual spelling (`127.1`, `::ffff:127.0.0.1`), count as remote.
 - Topic filters of bridges are not checked for validity.
 - With `per_listener_settings` and several `acl_file` lines, `MOSQ-ACL-NOT-SUPPLIED` is also reported if all of them name the same file.
-- With `Version::Unknown` a file that suits all versions still gives findings, for example `MOSQ-TLS-INCOMPLETE` without a `cafile`, because 1.6 needs one.
+- With `Version::Unknown` a file that suits all versions still gives findings, for example `MOSQ-TLS-INCOMPLETE` and `MOSQ-LISTENER-PLAIN` without a `cafile`, because 1.6 needs one, and `MOSQ-CA-UNUSED` with it.
 - Patch releases differ. Update to the newest one of your series; this crate knows no list of vulnerabilities.
 
 ## Reused crates vs. new code

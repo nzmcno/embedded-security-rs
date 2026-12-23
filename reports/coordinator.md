@@ -278,3 +278,10 @@ Review 61 (init-service-audit) found no compile error by reading and fixed 17
 behaviour errors; for eight of them there was no finding at all before, for example
 for a telnet server started with `ip netns exec`. The reviewer read the inetd
 sources of the BSD systems for facts and did not open BusyBox.
+
+Review 62 (mosquitto-config-audit) found no compile error by reading and fixed 8
+behaviour errors. The worst: with `per_listener_settings true` and `port 1883`,
+Mosquitto up to 2.0 still lets clients in without a name although there is a password
+file, and the crate said nothing. The reviewer made its first edits in `src/` with a
+small Python text replacement of its own, which the review brief does not allow; it
+ran no project code, the reviewer and the coordinator read the whole diff.

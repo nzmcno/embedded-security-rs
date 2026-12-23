@@ -11,7 +11,8 @@ pub(crate) enum Scope {
     Security,
     /// The current listener. Before the first `listener`, the default listener.
     Listener,
-    /// The same, but refused before the first listener since 2.1.
+    /// The same, but refused before the first listener since 2.1 (`mount_point`: in
+    /// every version).
     AfterListener,
     /// The current bridge.
     Bridge,
@@ -142,7 +143,7 @@ use Version::{V2_0, V2_1};
 pub(crate) static OPTIONS: &[Entry] = &[
     // Listeners
     global("listener", Words).repeat(Each),
-    global("port", Number).deprecated(),
+    global("port", Words).deprecated(),
     global("bind_address", Text).deprecated(),
     listener("bind_interface", Text),
     listener("capath", Text).repeat(LastSince21),
