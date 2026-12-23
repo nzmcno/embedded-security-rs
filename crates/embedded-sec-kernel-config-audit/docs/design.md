@@ -1,0 +1,55 @@
+# Design
+
+## Problem
+
+Find settings that weaken a device in the `.config` of one's own embedded Linux kernel, and be honest about options that are not in the text. Specification with sources, versions and reading rules: `../../../specifications/kernel-config-audit.md`.
+
+## Structure
+
+| Module | Role |
+|---|---|
+| `context` | What the caller knows, and what the audit assumed |
+| `symbol` | Table of options: name, type, versions, architectures, dependencies |
+| `scan` | One pass over the text. Private; types with parts of the text have no `Debug` |
+| `audit` | Entry points, reasons for missing options, judgement |
+| `arguments` | Built-in command line |
+| `finding` | Findings, severities, report |
+
+## Decisions
+
+- **Missing has a reason.** The order is fixed: dependency, architecture, version, then the kind of the text. The first ones hold for a fragment too.
+- **Complete needs proof:** heading, end, and a line "is not set". The caller can replace only the heading. Otherwise a truncated file would turn unknown options into "probably off".
+- **Contradictions make a fact unknown.** The crate does not decide who is right.
+- **The configuration of another project is refused**, because its missing options would look like weaknesses of a kernel.
+- **Several names of one protection:** a name that is off counts more than another one that is on. A name that this version no longer has counts nothing and is reported.
+- **Options from later versions count if they are written**, because stable and vendor kernels take them over.
+- **Lockdown lowers findings only if it surely starts** (`..._EARLY`). Otherwise its start depends on a list that is not judged.
+- **`KEXEC_SIG` is not enough** for `KEXEC_FILE`: without `..._FORCE` an image without a signature still loads.
+- **The command line is judged word by word**, like the boot arguments in `uboot-env-audit`, so that a later argument cannot hide an earlier one.
+- **The numeric value of `MAGIC_SYSRQ_DEFAULT_ENABLE` is returned.** It is a bit mask and cannot hold a secret in practice. Other values are not returned.
+- **A full report keeps severe findings**, because notes about missing options can be many.
+
+## Invariants
+
+- No panic on any input: no indexing, no unchecked arithmetic on input.
+- One pass over the text, one walk over the command line. Each line is compared with 89 names at most.
+- `len + dropped` is the number of findings.
+- `DeviceStage` changes severities, never which findings there are.
+- A finding that says "not judged" has `is_unknown() == true`.
+
+## Error model
+
+There are no errors. A text that cannot be judged gives a finding.
+
+## Threat model
+
+- Hostile file: bounded work, checked access, fuzz target.
+- Leak through reports or logs: excluded by the types, tested with a marker at every position.
+- A file that is false: contradictions are reported, but a well-made false file is believed.
+- Out of scope: process memory, and the caller's handling of the input.
+
+## Open questions
+
+- Severities are judgement.
+- For most options only the first version on any architecture is known. On an architecture that got an option later, a missing one is `Unexplained` instead of `NotYetInVersion`.
+- The headings of BusyBox, ESP-IDF and Linux 2.6 are from general knowledge, not from a source.
