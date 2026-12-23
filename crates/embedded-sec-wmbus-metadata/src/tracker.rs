@@ -12,6 +12,9 @@ use crate::Error;
 /// Default of [`TrackerPolicy::still_limit`]. The value is this crate's own.
 pub const DEFAULT_STILL_LIMIT: u16 = 16;
 
+/// Message counters kept per meter. A meter has one for each of its keys.
+const COUNTERS: usize = 2;
+
 /// Settings of a [`Tracker`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -104,7 +107,8 @@ impl Observation {
 #[derive(Debug, Clone, Copy)]
 struct Last {
     value: u32,
-    /// Bits that must also be equal for a comparison of the content.
+    /// Control bits or key number, which must also be equal for a comparison
+    /// of the content.
     context: u8,
     content: Fingerprint,
     run: u16,
@@ -156,7 +160,7 @@ struct Entry {
     mode: Option<SecurityMode>,
     access: Option<Last>,
     session: Option<Last>,
-    message: Option<Last>,
+    message: [Option<Last>; COUNTERS],
 }
 
 impl Entry {
@@ -169,7 +173,7 @@ impl Entry {
             mode: None,
             access: None,
             session: None,
-            message: None,
+            message: [None; COUNTERS],
         }
     }
 
@@ -274,12 +278,26 @@ impl Entry {
         }
 
         if let Some(counter) = report.message_counter() {
-            match step(&mut self.message, counter.get(), 0, content) {
-                Step::Back => findings.push(FindingCode::MessageCounterDecreased, Evidence::None),
-                Step::Reused => findings.push(FindingCode::MessageCounterReused, Evidence::None),
-                _ => {}
+            let key = report.counter_key();
+            let own =
+                self.message.iter().position(|last| last.is_some_and(|last| last.context == key));
+            let free = self.message.iter().position(Option::is_none);
+            // With more keys than places, a further key takes the first place.
+            if let Some(place) = self.message.get_mut(own.or(free).unwrap_or(0)) {
+                if own.is_none() {
+                    *place = None;
+                }
+                match step(place, counter.get(), key, content) {
+                    Step::Back => {
+                        findings.push(FindingCode::MessageCounterDecreased, Evidence::None);
+                    }
+                    Step::Reused => {
+                        findings.push(FindingCode::MessageCounterReused, Evidence::None);
+                    }
+                    _ => {}
+                }
+                check_run(&*place);
             }
-            check_run(&self.message);
         }
 
         if still {

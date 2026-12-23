@@ -2153,10 +2153,16 @@
       "validation": "NOT_RUN",
       "commit": "66fa2b363becf6785ee51d94e8e6e2b95511e2c478413fa49601080d22a86d04",
       "files": 32,
-      "tests": "36 unit, 52 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "37 unit, 54 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 37,
         "tests": 54
+      },
+      "independent_review": {
+        "reviewer": "reviewer-56",
+        "definite_errors_fixed": "0 compile; 4 behaviour errors (mode 13 trusted after one byte, impossible lengths called encrypted, code in a last fragment, counters of different keys compared), privacy advice",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-56.md"
       }
     },
     {

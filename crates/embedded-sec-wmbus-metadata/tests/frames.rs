@@ -100,9 +100,12 @@ fn configuration_that_does_not_fit() {
     // Two blocks stated, one there.
     let report = mode_5(2, &cipher(16, 1));
     assert!(report.findings.contains(FindingCode::ConfigurationInconsistent));
-    // "All", but not a whole number of blocks.
-    let report = mode_5(15, &cipher(17, 1));
-    assert!(report.findings.contains(FindingCode::ConfigurationInconsistent));
+    // "All" or one block, but not a whole number of blocks: CBC cannot give that.
+    for (blocks, len) in [(15, 17), (15, 5), (1, 15)] {
+        let report = mode_5(blocks, &cipher(len, 1));
+        assert_eq!(report.protection, Protection::Unknown(UnknownReason::Contradiction));
+        assert!(report.findings.contains(FindingCode::ConfigurationInconsistent));
+    }
     // Mode 0 with a block count.
     let report = read(&sent(&short_header(1, 0x0010, &[0xAA; 16])));
     assert_eq!(report.protection, Protection::Clear);
@@ -243,18 +246,45 @@ fn mode_10_with_key_version_and_cut_tag() {
 
 #[test]
 fn mode_13_only_for_application_data_records() {
-    let tls = |record: u8| {
-        let mut data = vec![0x00, record, 0x03, 0x03, 0x00, 0x04];
+    // Protocol type, record type, major version and length of the record. Four
+    // bytes follow the record header.
+    let tls = |protocol: u8, record: u8, major: u8, length: u8| {
+        let mut data = vec![protocol, record, major, 0x03, 0x00, length];
         data.extend(cipher(4, 1));
         read(&sent(&short_header(1, 0x0DFF, &data)))
     };
-    let report = tls(23);
+    let report = tls(1, 23, 3, 4);
     assert_eq!(report.protection, Protection::EncryptedWithAuthentication);
     assert_eq!(report.authentication, Authentication::Tls);
-    // 22 is a handshake.
-    let report = tls(22);
-    assert_eq!(report.protection, Protection::Unknown(UnknownReason::SecurityMode));
-    assert_eq!(codes(&report), [FindingCode::ModeNotJudged]);
+    assert!(report.findings.is_empty(), "{:?}", report.findings);
+    // Another protocol type, a handshake (22), another version, a record that is
+    // longer than the frame, and bytes behind a record that are no record.
+    for report in
+        [tls(0, 23, 3, 4), tls(1, 22, 3, 4), tls(1, 23, 0, 4), tls(1, 23, 3, 5), tls(1, 23, 3, 3)]
+    {
+        assert_eq!(report.protection, Protection::Unknown(UnknownReason::SecurityMode));
+        assert_eq!(codes(&report), [FindingCode::ModeNotJudged]);
+    }
+}
+
+#[test]
+fn mode_13_with_several_records_and_in_a_first_fragment() {
+    // Two records of two bytes each.
+    let mut data = vec![0x01];
+    for _ in 0..2 {
+        data.extend_from_slice(&[23, 3, 3, 0, 2, 0x81, 0x81]);
+    }
+    let report = read(&sent(&short_header(1, 0x0DFF, &data)));
+    assert_eq!(report.protection, Protection::EncryptedWithAuthentication);
+
+    // First fragment: flags 0x4001. The record has 256 bytes, four are here.
+    let mut upper = vec![0x90, 2, 0x01, 0x40];
+    let mut data = vec![0x01, 23, 3, 3, 1, 0];
+    data.extend(cipher(4, 1));
+    upper.extend(short_header(1, 0x0DFF, &data));
+    let report = read(&sent(&upper));
+    assert_eq!(report.authentication, Authentication::NotVisible);
+    assert_eq!(report.protection, Protection::EncryptedAuthenticationNotVisible);
 }
 
 #[test]
@@ -354,6 +384,14 @@ fn fragments() {
     assert_eq!(layer.fragment, FragmentPosition::Last);
     assert_eq!(report.protection, Protection::Unknown(UnknownReason::Fragment));
     assert_eq!(codes(&report), [FindingCode::FragmentNotJudged]);
+
+    // Last fragment without a code: flags 0x0003. In mode 10 the tag is at the end
+    // of the data, so this is not "no authentication".
+    let mut upper = vec![0x90, 2, 0x03, 0x00];
+    upper.extend(cipher(17, 1));
+    let report = read(&sent(&upper));
+    assert_eq!(report.protection, Protection::Unknown(UnknownReason::Fragment));
+    assert_eq!(report.authentication, Authentication::NotVisible);
 
     // Middle fragment: flags 0x4002.
     let mut upper = vec![0x90, 2, 0x02, 0x40];

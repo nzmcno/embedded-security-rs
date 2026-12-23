@@ -230,3 +230,13 @@ replace hostapd, a reader for sshd_config, clients and plugins for mosquitto,
 crates that create firewall rules, and full OPC UA stacks, but none that judges
 such a configuration. BACnet, KNX, OCPP, PROFINET, LLDP and UF2 are well covered
 by existing crates and were not claimed. Each author repeats the search first.
+
+Reviews 54, 55 and 56 fixed 11 behaviour errors in fit-image-inspect,
+ble-mesh-provisioning-audit and wmbus-metadata; no compile error was found by
+reading. suit-manifest-inspect and uboot-env-audit were pushed and are under
+review, which completes the packages of wave 6. When uboot-env-audit was
+committed, the coordinator's check for secrets stopped the commit: two tests held
+the header line of a PEM private key, without any key. The line is now put
+together from two parts. For a few minutes ROADMAP.md said that the package was
+pushed although it was not (commit 043d360e); 1f9c7276 corrected that.
+reviewer-58 also checks the open change in radius-observation.

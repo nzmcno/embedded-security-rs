@@ -70,7 +70,8 @@ pub enum FindingCode {
 
     /// Application data is in clear.
     ApplicationDataNotEncrypted,
-    /// An error, alarm, selection or similar is in clear. Often a rule.
+    /// An error, alarm, selection or similar is in clear. This is the rule for
+    /// application errors and allowed for alarms, but not for all of these.
     ServiceDataNotEncrypted,
     /// Some data behind the encrypted part is in clear.
     PartlyEncrypted,
@@ -126,9 +127,10 @@ pub enum FindingCode {
     SessionNumberReused,
     /// The session number, which holds a time, went back.
     SessionNumberDecreased,
-    /// Two messages have one message counter and different content.
+    /// Two messages have one key number and message counter and different
+    /// content.
     MessageCounterReused,
-    /// The message counter went back.
+    /// The message counter of a key went back. A new key also starts at 0.
     MessageCounterDecreased,
     /// A number did not move for the configured count of frames.
     NumberStandsStill,

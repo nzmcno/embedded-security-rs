@@ -38,7 +38,12 @@ standard.
   extent is still reported as it is stated.
 - **Encryption by the extended link layer hides the rest.** An authentication code could be inside. The
   judgement says so and does not claim that there is none.
-- **TLS** counts as protected only for records of type 23 (application data).
+- **TLS** counts as protected only if the data consists of complete records of type 23 (application data) and
+  the protocol type is "TLS records". One byte with the value 23 is not enough.
+- **Whole blocks.** Modes 5 and 7 can only give whole blocks. Another length contradicts the statement
+  "encrypted", so the frame is not judged.
+- **One message counter per key.** A meter keeps a counter for each key. The tracker holds two per meter. A
+  third key replaces the first one, which is a gap that a forger can use.
 - **Status byte** only for frames from a meter. In the other direction the byte means something else.
 - **No eviction in the tracker.** With eviction, forged frames could push out a real meter unnoticed. Without
   it, they can fill the tracker, but known meters stay and the outcome says that it is full.

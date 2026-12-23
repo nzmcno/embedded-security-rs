@@ -85,6 +85,9 @@ fixed capacity, no memory of a mode that became weaker, no baseline, and it keep
 | S8 | `mbus-kit` 0.5.0, source read for comparison, nothing copied | see "second-hand" |
 | S9 | prEN 13757-7:2023, preview pages (table of contents only) | names of modes 1, 8 and 9 |
 | S10 | RFC 5246 §6.2.1 | TLS record types |
+| S11 | STMicroelectronics AN4772 Rev 1, §5.2, read by reviewer-56 | independent check of formats A and B |
+| S12 | OMS Vol. 2 Annex N release E (2023-12), read in parts by reviewer-56 | comparison with example telegrams |
+| S13 | OMS Vol. 2 Annex F release C (2023-12), §F.3, read by reviewer-56 | mode 13: protocol type, record header |
 
 **Not read:** the bodies of EN 13757-3, -4 and -7 (paid), and BSI TR-03109-3. There is a version 2.0 of
 TR-03109-1; only its title was seen in a search result.
@@ -95,7 +98,7 @@ These are not in the free OMS text that was read:
 
 | Fact | Known from |
 |---|---|
-| Format B: position of its CRCs, invalid totals 129 and 130 | S7 (block sizes), S8 |
+| Format B: position of its CRCs, invalid totals 129 and 130 | S7 (block sizes), S8, S11 (no CRC behind the address; 10 + 1 + 115 bytes before the first CRC; L − 129 bytes in the last block) |
 | Extended link layer 8D: session number, its three parts, payload CRC inside the encrypted part | S7, S8 |
 | Extended link layer 8F: receiver address before the session number | S8 |
 | CI 69, 6A, 6B, 73, 78, 79, 7B | S8 |
@@ -146,12 +149,13 @@ unknown and the status byte is not read as a statement of the meter.
 | 5 | AES-CBC, fixed key (S1 Table 19) | bits 7 to 4 | encrypted; no authentication unless the authentication layer carries a code |
 | 7 | AES-CBC, key per message (S1 Table 20) | bits 7 to 4 | encrypted; needs the authentication layer with counter and code |
 | 10 | AES-CCM, key per message (S1 Tables 22, 23) | bits 7 to 0, bytes | encrypted and with a tag |
-| 13 | TLS (S1 Table 24) | bits 7 to 0, bytes | TLS application data: encrypted and authenticated; other records: cannot be judged |
+| 13 | TLS (S1 Table 24, S13) | bits 7 to 0, bytes | complete TLS records of application data, protocol type 1: encrypted and authenticated; anything else: cannot be judged |
 | 8, 9 | AES-CTR, AES-GCM by name (S9) | not known | cannot be judged |
 | 6, 11, 12, 14, 15, above | reserved or special | – | cannot be judged |
 
 A value of all ones in the extent field means "everything" for modes 5, 7 and 10 (S1 §7.2.4). For mode
-13, 255 means 255 or more. For mode 4 the same rule is an assumption. Mode 10 is judged only with the
+13, S13 always requires 255. For mode 4 the same rule is an assumption. It makes no difference in one frame: 15
+blocks are 240 bytes, and behind the shortest header with a mode a frame has at most 241. Mode 10 is judged only with the
 layout that S1 §7.2.4.5 requires (Z = 1, OO = 01).
 
 ### What the rules say
@@ -159,8 +163,10 @@ layout that S1 §7.2.4.5 requires (Z = 1, OO = 01).
 - S1 §9.1: wireless communication with consumption data shall be encrypted; for wired it is optional.
 - S1 Table 43: profile A is mode 5 without a code, B is mode 7 with an 8-byte CMAC, C is mode 13, D is
   mode 10. Note g: profile A will be deprecated and is not recommended for new developments.
-- S1 Table 42: application errors, some selection messages and pure transport frames are sent in clear by
-  rule; M-Bus responses may be encrypted in part, and some data points must be in clear.
+- S1 Table 42: application errors and pure transport frames are sent in clear by rule, and alarms (74, 75) may
+  be. Selections with a header (53, 55 to 57, 67, 68) and time settings (62, 6C, 6D) must be encrypted if a
+  security profile is used; in clear they give only the Info finding `ServiceDataNotEncrypted`. M-Bus
+  responses may be encrypted in part, and some data points must be in clear.
   Note b: DLMS and SML can protect their data in the application layer instead. For these and for
   security transfer (CI 60, 61, 64, 65, 7C to 7F, C3 to C6), data that the transport layer does not encrypt
   cannot be judged. It is not called clear.
@@ -205,7 +211,8 @@ and, for mode 0, also `ApplicationDataNotEncrypted`: the exception for wired lin
 - The access number is 8 bits, counts only synchronous transmissions, and starts at a random value
   (S1 §7.2.2.1). A smaller number therefore proves nothing and gives no finding. The same number with
   other content in two synchronous frames does.
-- The message counter rises by 1 per message and does not wrap (S1 §9.3.2.2).
+- The message counter rises by 1 per message and does not wrap (S1 §9.3.2.2). There is one counter per key
+  (S1 §9.3.1), and it starts again at 0 with a new master key. Two keys per meter are kept.
 - The session number holds a time in minutes and a counter (S7 §4.2.7). It is compared only for frames
   that the meter sends by itself.
 - Frames with the hop bit set are copies from a repeater and are not compared.
@@ -243,7 +250,7 @@ impl<const N: usize> Tracker<N> {
 
 ## Resource limits
 
-No heap. `Report` below 512 bytes, a tracker entry about 130 bytes (estimates for 32-bit targets, not measured).
+No heap. `Report` below 512 bytes, a tracker entry about 112 bytes (estimates for 32-bit targets, not measured).
 
 ## Error model
 
@@ -282,4 +289,5 @@ look, not proof. A meter that encrypts with a badly chosen key looks the same as
 
 ## Validation status
 
-NOT_RUN. Nothing was compiled or executed. No comparison with real telegrams.
+NOT_RUN. Nothing was compiled or executed. No comparison with real telegrams. Example telegrams of S12 were
+compared with the code by reading; see `docs/validation.md` of the package.

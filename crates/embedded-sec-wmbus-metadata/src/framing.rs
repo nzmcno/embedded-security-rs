@@ -377,6 +377,20 @@ mod tests {
         }
     }
 
+    /// Written out, so it does not depend on the helpers above. Layout from ST
+    /// AN4772 Tables 6 and 7: no CRC behind the address, one CRC at the end,
+    /// and L counts it (12 bytes behind L).
+    #[test]
+    fn format_b_frame_by_hand() {
+        // The register after each byte, calculated by hand: 23D9, 4896, 5E85,
+        // 854E, C1F8, 823F, 3FA6, 4D12, 0CEF, 7EE2, 6D5E. Inverted: 92A1.
+        let frame = [
+            0x0C, 0x44, 0x21, 0x04, 0x01, 0x00, 0x00, 0x00, 0x01, 0x07, 0x78, 0x92, 0xA1,
+        ];
+        assert_eq!(read(&frame, Framing::FormatB).unwrap(), frame[..11]);
+        assert_eq!(probe_framing(&frame), Framing::FormatB);
+    }
+
     #[test]
     fn format_b_impossible_totals() {
         for length in [128u8, 129] {

@@ -8,3 +8,6 @@
 - `Protection` and findings for one frame.
 - `Tracker` for weaker protection, repeated and decreasing numbers, known and unknown meters.
 - Feature `pseudonymize`.
+- After the independent review: message counters are compared per key; mode 13 needs complete TLS records;
+  modes 5 and 7 with an impossible length are `Unknown`; a later fragment without a code no longer says that
+  there is no authentication.

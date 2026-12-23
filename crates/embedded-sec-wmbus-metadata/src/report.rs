@@ -22,6 +22,14 @@ const BLOCK: usize = 16;
 const CCM_TAG: u8 = 8;
 /// TLS record type "application data" (RFC 5246 §6.2.1).
 const TLS_APPLICATION_DATA: u8 = 23;
+/// Major version byte of all TLS records.
+const TLS_MAJOR: u8 = 3;
+/// Length of a TLS record header: type, version, length.
+const TLS_HEADER: usize = 5;
+/// Protocol type of mode 13 for TLS records (OMS Vol. 2 Annex F Table F.5).
+const TLS_PROTOCOL: u8 = 1;
+/// Stands for "no key number in the frame". Real numbers here have four bits.
+const NO_KEY_ID: u8 = u8::MAX;
 
 /// How well the data of a frame is protected, as far as the headers say.
 ///
@@ -31,7 +39,8 @@ const TLS_APPLICATION_DATA: u8 = 23;
 pub enum Protection {
     /// The frame holds no data that would need protection.
     NoApplicationData,
-    /// An error, alarm, selection or similar, in clear. Often a rule.
+    /// An error, alarm, selection or similar, in clear. This is the rule for
+    /// application errors and allowed for alarms, but not for all of these.
     ClearServiceData,
     /// Application data in clear.
     Clear,
@@ -65,7 +74,8 @@ pub enum UnknownReason {
     LinkEncryption,
     /// Later fragment without a transport header.
     Fragment,
-    /// The data claims to be encrypted and looks like clear text.
+    /// The data claims to be encrypted, but looks like clear text or has a
+    /// length that this encryption cannot give.
     Contradiction,
     /// The transport layer encrypts nothing, but the application protocol (DLMS,
     /// SML, security transfer) can protect its data itself.
@@ -249,6 +259,18 @@ impl Report {
         in_header.or(self.authentication_layer.and_then(|layer| layer.counter))
     }
 
+    /// Number of the key that the message counter belongs to. A meter keeps one
+    /// counter per key (OMS Vol. 2 issue 5.0.1 §9.3.1).
+    pub(crate) fn counter_key(&self) -> u8 {
+        let in_header = self.transport.and_then(|transport| transport.key_id);
+        let in_layer = self
+            .authentication_layer
+            .and_then(|layer| layer.key_information)
+            // Four bits, so the conversion keeps the value.
+            .map(|information| (information & 0x0F) as u8);
+        in_header.or(in_layer).unwrap_or(NO_KEY_ID)
+    }
+
     /// Whether this is a synchronous transmission. `None` if no field says it.
     #[must_use]
     pub fn synchronous(&self) -> Option<bool> {
@@ -414,10 +436,12 @@ fn visible_authentication(layer: &AuthenticationLayer) -> Authentication {
     match (layer.declared, layer.code_length) {
         (Some(AuthenticationType::Unknown(_)), _) => Authentication::NotVisible,
         (_, Some(bytes)) => Authentication::CodePresent { bytes },
-        (Some(AuthenticationType::None), None) => Authentication::Absent,
-        (declared, None) => match layer.fragment {
-            FragmentPosition::First if declared.is_some() => Authentication::InLastFragment,
-            FragmentPosition::Unfragmented | FragmentPosition::Last => Authentication::Absent,
+        (declared, None) => match (layer.fragment, declared) {
+            (FragmentPosition::Unfragmented, _)
+            | (FragmentPosition::First, Some(AuthenticationType::None)) => Authentication::Absent,
+            (FragmentPosition::First, Some(_)) => Authentication::InLastFragment,
+            // The end of a later fragment can be the tag of mode 10, which
+            // this layer does not announce.
             _ => Authentication::NotVisible,
         },
     }
@@ -488,7 +512,8 @@ fn read_transport(report: &mut Report, ci: CiField, mut cursor: Cursor<'_>) -> R
         }
         SecurityMode::AesCbcEphemeralKey => {
             // Extension of the configuration field.
-            cursor.u8()?;
+            transport.key_id = Some(cursor.u8()? & 0x0F);
+            report.transport = Some(transport);
             report.fingerprint = Some(Fingerprint::of(cursor));
             let extent = block_extent(report, configuration, cursor);
             judge_encrypted(report, content, cursor, extent);
@@ -508,6 +533,8 @@ fn read_transport(report: &mut Report, ci: CiField, mut cursor: Cursor<'_>) -> R
                 cursor.u8()?;
             }
             transport.counter = Some(LinkableNumber::new(cursor.u32_le()?));
+            // Four bits, so the conversion keeps the value.
+            transport.key_id = Some((extension & 0x0F) as u8);
             report.transport = Some(transport);
             report.fingerprint = Some(Fingerprint::of(cursor));
             if is_first_fragment(report) {
@@ -523,9 +550,9 @@ fn read_transport(report: &mut Report, ci: CiField, mut cursor: Cursor<'_>) -> R
         }
         SecurityMode::Tls => {
             // Extension of the configuration field.
-            cursor.u8()?;
+            let protocol = cursor.u8()? & 0x0F;
             report.fingerprint = Some(Fingerprint::of(cursor));
-            judge_tls(report, configuration, content, cursor);
+            judge_tls(report, configuration, protocol, content, cursor);
         }
         SecurityMode::ManufacturerSpecific => {
             report.fingerprint = Some(Fingerprint::of(cursor));
@@ -684,6 +711,15 @@ fn judge_encrypted(
         report.protection = Protection::Partial;
         note_partial(report);
     }
+    // CBC gives whole blocks only. With another length, not everything is
+    // encrypted as stated; `block_extent` has noted it.
+    if mode != Some(SecurityMode::AesCcm)
+        && extent == EncryptedPart::All
+        && !is_first_fragment(report)
+        && data.remaining() % BLOCK != 0
+    {
+        report.protection = Protection::Unknown(UnknownReason::Contradiction);
+    }
     // Clear text of modes 5 and 7 starts with this marker. Mode 10 has none.
     let marker = data.peek(0) == Some(FILLER) && data.peek(1) == Some(FILLER);
     if marker && mode != Some(SecurityMode::AesCcm) {
@@ -698,29 +734,64 @@ fn judge_encrypted(
 fn judge_tls(
     report: &mut Report,
     configuration: ConfigurationField,
+    protocol: u8,
     content: Content,
     data: Cursor<'_>,
 ) {
     if data.remaining() == 0 {
         judge_clear(report, content, data);
-    } else if data.peek(0) != Some(TLS_APPLICATION_DATA) {
+        return;
+    }
+    let records = if protocol == TLS_PROTOCOL {
+        tls_application_data(data, is_first_fragment(report))
+    } else {
+        None
+    };
+    let Some(complete) = records else {
         // A handshake, or not TLS at all.
         mode_not_judged(report, 13);
-    } else {
-        let extent = byte_extent(report, configuration, data);
-        if extent == EncryptedPart::Nothing {
-            // A TLS record, but the field says that nothing is encrypted.
-            report.note(FindingCode::ConfigurationInconsistent, Evidence::None);
-            mode_not_judged(report, 13);
-            return;
-        }
-        report.encrypted = extent;
+        return;
+    };
+    let extent = byte_extent(report, configuration, data);
+    if extent == EncryptedPart::Nothing {
+        // A TLS record, but the field says that nothing is encrypted.
+        report.note(FindingCode::ConfigurationInconsistent, Evidence::None);
+        mode_not_judged(report, 13);
+        return;
+    }
+    report.encrypted = extent;
+    if complete {
         report.authentication = Authentication::Tls;
         report.protection = Protection::EncryptedWithAuthentication;
-        if has_clear_data(extent, data) {
-            report.protection = Protection::Partial;
-            note_partial(report);
+    } else {
+        report.authentication = Authentication::NotVisible;
+        report.protection = Protection::EncryptedAuthenticationNotVisible;
+    }
+    if has_clear_data(extent, data) {
+        report.protection = Protection::Partial;
+        note_partial(report);
+    }
+}
+
+/// Follows the TLS records in the data. `Some(true)` if all of them are
+/// complete application data, `Some(false)` if the last one `goes_on` in
+/// another fragment, and `None` for anything else.
+fn tls_application_data(data: Cursor<'_>, goes_on: bool) -> Option<bool> {
+    let mut at = 0usize;
+    // Every record moves at least one header forward.
+    while at < data.remaining() {
+        if data.peek(at)? != TLS_APPLICATION_DATA || data.peek(at + 1)? != TLS_MAJOR {
+            return None;
         }
+        let length = u16::from_be_bytes([data.peek(at + 3)?, data.peek(at + 4)?]);
+        at += TLS_HEADER + usize::from(length);
+    }
+    if at == data.remaining() {
+        Some(true)
+    } else if goes_on {
+        Some(false)
+    } else {
+        None
     }
 }
 

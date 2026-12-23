@@ -170,6 +170,29 @@ fn message_counter() {
     assert!(observe(&mut tracker, &mode_7(6, 4)).findings.is_empty());
 }
 
+/// Mode 7 with a key number in the extension of the configuration field.
+fn keyed(key: u8, counter: u32, seed: u8) -> Vec<u8> {
+    let mut upper = authentication_layer(counter);
+    let mut data = vec![0x10 | key];
+    data.extend(cipher(16, seed));
+    upper.extend(short_header(1, 0x0710, &data));
+    sent(&upper)
+}
+
+#[test]
+fn every_key_has_its_own_counter() {
+    let mut tracker = Tracker::<1>::default();
+    for frame in [keyed(0, 500, 1), keyed(8, 3, 2), keyed(0, 501, 3), keyed(8, 4, 4)] {
+        assert!(observe(&mut tracker, &frame).findings.is_empty());
+    }
+    let back = observe(&mut tracker, &keyed(8, 3, 5));
+    assert_eq!(codes(&back), [FindingCode::MessageCounterDecreased]);
+    let reused = observe(&mut tracker, &keyed(0, 501, 6));
+    assert_eq!(codes(&reused), [FindingCode::MessageCounterReused]);
+    // A third key takes the place of the first one: no comparison, no finding.
+    assert!(observe(&mut tracker, &keyed(1, 7, 7)).findings.is_empty());
+}
+
 #[test]
 fn copies_from_a_repeater_are_not_compared() {
     let mut tracker = Tracker::<1>::default();

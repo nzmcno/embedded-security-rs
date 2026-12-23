@@ -297,6 +297,8 @@ pub struct TransportHeader {
     pub configuration: ConfigurationField,
     /// Message counter of mode 10.
     pub counter: Option<LinkableNumber>,
+    /// Number of the key in modes 7 and 10. Every key has its own counter.
+    pub(crate) key_id: Option<u8>,
 }
 
 impl TransportHeader {
@@ -310,6 +312,7 @@ impl TransportHeader {
             status: cursor.u8()?,
             configuration: ConfigurationField(cursor.u16_le()?),
             counter: None,
+            key_id: None,
         })
     }
 }
