@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-crl-inspect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Bounded, allocation-free inspection of DER X.509 v2 CRLs and serial lookup (no_std); does not verify signatures. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "x509", "crl"]
+categories = ["no-std", "embedded", "parser-implementations", "cryptography"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved; no allocating API today.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+# None: the DER walker is written in-crate (see docs/design.md).
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
