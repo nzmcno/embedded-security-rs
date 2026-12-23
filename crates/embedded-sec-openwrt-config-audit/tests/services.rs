@@ -48,6 +48,21 @@ fn ssh_outside() {
     );
 }
 
+/// Every section is a server of its own.
+#[test]
+fn several_ssh_servers() {
+    let text = "config dropbear\noption Interface lan\noption PasswordAuth off\n\
+                config dropbear\noption Interface wan\noption Port 2222\n";
+    assert_eq!(
+        list(ConfigFile::Dropbear, text),
+        [
+            "medium OWA-SSH-OUTSIDE 5",
+            "high OWA-SSH-ROOT-PASSWORD 4",
+            "info OWA-PORT-NOT-LISTED 6"
+        ]
+    );
+}
+
 #[test]
 fn ssh_details() {
     let base = ["option PasswordAuth 0", "option Interface lan"];
@@ -179,6 +194,9 @@ fn logins() {
         ("", Some("high OWA-LOGIN-EMPTY 3")),
         ("$1$c2FsdA$aGFzaA", Some("medium OWA-LOGIN-WEAK-HASH 3")),
         ("green lamp", Some("medium OWA-LOGIN-PLAIN 3")),
+        // Not a hash, although it starts like one.
+        ("$green$lamp", Some("medium OWA-LOGIN-PLAIN 3")),
+        ("$2b$12$aGFzaA", None),
     ] {
         let text = format!(
             "config login\noption username root\n\
@@ -198,4 +216,12 @@ fn logins() {
         list(ConfigFile::Rpcd, text),
         ["low OWA-LOGIN-FULL-ACCESS 4"]
     );
+    let text = text.replace("'*'", "'**'");
+    assert_eq!(
+        list(ConfigFile::Rpcd, &text),
+        ["low OWA-LOGIN-FULL-ACCESS 4"]
+    );
+    assert!(list(ConfigFile::Rpcd, &text.replace("'**'", "'luci-*'")).is_empty());
+    // rpcd reads lists only.
+    assert!(list(ConfigFile::Rpcd, &text.replace("list write", "option write")).is_empty());
 }

@@ -61,6 +61,8 @@ fn weak_encryption() {
         ("sae-mixed", vec!["info OWA-WIFI-WPA2-ALLOWED 2"]),
         ("wpa2", vec![]),
         ("PSK2", vec!["high OWA-WIFI-ENCRYPTION-UNCLEAR 2"]),
+        ("psk2+", vec!["medium OWA-WIFI-ENCRYPTION-UNCLEAR 2"]),
+        ("psk2+none", vec!["high OWA-WIFI-OPEN 2", "low OWA-WIFI-ISOLATE-OFF 1"]),
         ("psk2+rot13", vec!["medium OWA-WIFI-ENCRYPTION-UNCLEAR 2"]),
     ] {
         let line = format!("option encryption '{encryption}'");

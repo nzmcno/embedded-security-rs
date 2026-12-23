@@ -359,3 +359,12 @@ found no compile or logic error by reading. The author read files of U-Boot and 
 for facts about their behaviour and names them in the notices of the package. The licence review
 stays PENDING until review 67 has compared the code with these files. The author used `python3 -I`
 one-liners to read answers of crates.io and to split a byte string; no project code was run.
+
+Review 66 (openwrt-config-audit) found no compile error by reading and fixed 11 logic errors.
+The two that matter most: "rule has no effect" could be said about a rule that does have one,
+which invites somebody to delete it, and an invalid value in the first `defaults` section was
+Medium, although firewall4 then loads no rules at all (by the source of ucode, not tried).
+About 300 lines of source are new. The coordinator read all of them, their tests and the types
+they use, and found no error; confidence that it compiles stays "medium" as the reviewer
+stated it. The reviewer edited text with inline Python; no project code was run. Open points
+are in reports/reviewer-66.md.

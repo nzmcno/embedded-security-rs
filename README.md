@@ -98,7 +98,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-29 |
 | [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-27 |
 | [`embedded-sec-opcua-endpoint-policy`](crates/embedded-sec-opcua-endpoint-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-60 |
-| [`embedded-sec-openwrt-config-audit`](crates/embedded-sec-openwrt-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-openwrt-config-audit`](crates/embedded-sec-openwrt-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-66 |
 | [`embedded-sec-otadata-inspect`](crates/embedded-sec-otadata-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-31 |
 | [`embedded-sec-radius-observation`](crates/embedded-sec-radius-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-48 |
 | [`embedded-sec-report-export`](crates/embedded-sec-report-export/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |

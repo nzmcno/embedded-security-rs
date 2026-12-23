@@ -13,6 +13,8 @@ const MAX_RULES: usize = 16;
 /// More open ports than this in one rule are more than a service needs. This
 /// crate's own limit.
 const MANY_PORTS: u32 = 1000;
+/// So many ports are judged like a rule without a port. This crate's own limit.
+const NEARLY_ALL_PORTS: u32 = 65_000;
 
 /// `input`, `output` and `forward`.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -46,7 +48,116 @@ fn policy_of(value: Value<'_>) -> Option<Verdict> {
     }
 }
 
-const POLICIES: [&str; 3] = ["input", "output", "forward"];
+/// How firewall4 reads an option that takes one value.
+#[derive(Clone, Copy)]
+enum Form {
+    Flag,
+    Policy,
+    Family,
+    /// `25/second`
+    Limit,
+    Number,
+    RejectCode,
+}
+
+impl Form {
+    /// Lists and missing or empty values are looked at elsewhere.
+    fn accepts(self, value: Value<'_>) -> bool {
+        let Some(text) = value.text() else {
+            return true;
+        };
+        match self {
+            Self::Flag => Words::Firewall.read(value) != Flag::Unclear,
+            Self::Policy => verdict(text).is_some(),
+            Self::Family => Family::read(text).is_some(),
+            Self::Limit => is_limit(text),
+            Self::Number => is_number(text),
+            Self::RejectCode => find_word(text, REJECT_CODES).is_some(),
+        }
+    }
+}
+
+/// Options that make firewall4 give up a section if their value is not valid.
+/// The same holds for options that it reads but no longer supports.
+const FORMS: &[(&str, Form)] = &[
+    ("enabled", Form::Flag),
+    ("family", Form::Family),
+    ("input", Form::Policy),
+    ("output", Form::Policy),
+    ("forward", Form::Policy),
+    ("drop_invalid", Form::Flag),
+    ("tcp_reject_code", Form::RejectCode),
+    ("any_reject_code", Form::RejectCode),
+    ("syn_flood", Form::Flag),
+    ("synflood_protect", Form::Flag),
+    ("synflood_rate", Form::Limit),
+    ("synflood_burst", Form::Number),
+    ("auto_helper", Form::Flag),
+    ("flow_offloading", Form::Flag),
+    ("flow_offloading_hw", Form::Flag),
+    ("auto_includes", Form::Flag),
+    ("tcp_syncookies", Form::Flag),
+    ("tcp_ecn", Form::Number),
+    ("tcp_window_scaling", Form::Flag),
+    ("accept_redirects", Form::Flag),
+    ("accept_source_route", Form::Flag),
+    ("custom_chains", Form::Flag),
+    ("disable_ipv6", Form::Flag),
+    ("masq", Form::Flag),
+    ("masq_allow_invalid", Form::Flag),
+    ("masq6", Form::Flag),
+    ("mtu_fix", Form::Flag),
+    ("counter", Form::Flag),
+    ("limit", Form::Limit),
+    ("limit_burst", Form::Number),
+    ("log_limit", Form::Limit),
+    ("utc_time", Form::Flag),
+    ("reflection", Form::Flag),
+    ("fw4_compatible", Form::Flag),
+    ("reload", Form::Flag),
+];
+
+const REJECT_CODES: &[&str] = &[
+    "tcp-reset",
+    "port-unreachable",
+    "admin-prohibited",
+    "host-unreachable",
+    "no-route",
+];
+
+/// `5`, `25/second` or `10/min`, with or without `!`.
+fn is_limit(text: Text<'_>) -> bool {
+    let (_, text) = text.inverted();
+    let (rate, unit) = match text.split_last(b'/') {
+        Some((rate, unit)) => (rate, Some(unit)),
+        None => (text, None),
+    };
+    !rate.is_empty()
+        && rate.bytes().all(|byte| byte.is_ascii_digit())
+        && unit.map_or(true, |unit| {
+            !unit.is_empty()
+                && unit.bytes().all(|byte| byte.is_ascii_lowercase())
+                && find_word(unit, &["second", "minute", "hour", "day"]).is_some()
+        })
+}
+
+/// Refuses only what is certainly no number, such as `yes`.
+fn is_number(text: Text<'_>) -> bool {
+    text.bytes().all(|byte| {
+        byte.is_ascii_hexdigit() || matches!(byte, b'x' | b'X' | b'.' | b'+' | b'-' | b' ')
+    })
+}
+
+/// The first option that makes firewall4 give up the section.
+fn wrong_value<const N: usize>(entry: &Entry<'_, '_, N>) -> Option<&'static str> {
+    entry.unexpected_list().or_else(|| {
+        FORMS
+            .iter()
+            .find(|(name, form)| entry.takes_one(name) && !form.accepts(entry.value(name)))
+            .map(|(name, _)| *name)
+    })
+}
+
 const TARGETS: &[&str] = &[
     "accept",
     "reject",
@@ -176,7 +287,7 @@ pub(crate) fn audit<const N: usize>(
         judge_redirect(&entry, &zones, policy, report);
     }
     for entry in document.entries("include") {
-        if let Some(inactive) = check(&entry, &["fw4_compatible"], &[], None, report) {
+        if let Some(inactive) = check(&entry, None, report) {
             Marked {
                 report: &mut *report,
                 inactive,
@@ -189,32 +300,13 @@ pub(crate) fn audit<const N: usize>(
 /// Looks for a value that makes firewall4 skip the whole section, and reports it.
 /// Otherwise returns whether the section is switched off.
 ///
-/// Limits, times, marks, addresses and the like are not checked.
+/// Times, marks, addresses and the like are not checked.
 fn check<const N: usize>(
     entry: &Entry<'_, '_, N>,
-    flags: &[&'static str],
-    policies: &[&'static str],
     zones: Option<&Zones<'_, '_, N>>,
     report: &mut dyn Report,
 ) -> Option<bool> {
-    let is_unclear =
-        |name: &&'static str| Words::Firewall.read(entry.value(name)) == Flag::Unclear;
-    let is_no_policy = |name: &&'static str| {
-        let value = entry.value(name).text();
-        value.is_some_and(|text| verdict(text).is_none())
-    };
-    let wrong = entry
-        .unexpected_list()
-        .or_else(|| is_unclear(&"enabled").then_some("enabled"))
-        .or_else(|| flags.iter().copied().find(is_unclear))
-        .or_else(|| policies.iter().copied().find(is_no_policy))
-        .or_else(|| {
-            let family = entry.value("family").text();
-            family
-                .is_some_and(|text| Family::read(text).is_none())
-                .then_some("family")
-        });
-    if let Some(option) = wrong {
+    if let Some(option) = wrong_value(entry) {
         skipped(entry, option, report);
         return None;
     }
@@ -251,25 +343,25 @@ fn skipped<const N: usize>(
 }
 
 fn read_defaults<const N: usize>(document: &Document<'_, N>, report: &mut dyn Report) -> Defaults {
-    const FLAGS: &[&str] = &[
-        "drop_invalid",
-        "syn_flood",
-        "synflood_protect",
-        "auto_helper",
-        "flow_offloading",
-        "flow_offloading_hw",
-        "auto_includes",
-    ];
     let mut defaults = Defaults::MISSING;
+    let mut first = None;
     for entry in document.entries("defaults") {
-        if check(&entry, FLAGS, &POLICIES, None, report).is_none() {
-            continue;
-        }
-        if defaults.line.is_some() {
+        if first.is_some() {
             report.add(
                 Finding::new(Severity::Medium, FindingKind::DefaultsIgnored)
                     .at(entry.line)
-                    .related(defaults.line),
+                    .related(first),
+            );
+            continue;
+        }
+        first = Some(entry.line);
+        if let Some(option) = wrong_value(&entry) {
+            // Not skipped like other sections: firewall4 uses the result without
+            // a check and ends with an error.
+            report.add(
+                Finding::new(Severity::High, FindingKind::DefaultsInvalid)
+                    .at(entry.line_of(option))
+                    .option(option),
             );
             continue;
         }
@@ -303,7 +395,8 @@ fn read_defaults<const N: usize>(document: &Document<'_, N>, report: &mut dyn Re
             }
         }
     }
-    if defaults.line.is_none() {
+    // A section that did not fit may be the one.
+    if first.is_none() && !document.incomplete {
         report.add(Finding::new(Severity::Low, FindingKind::DefaultsMissing));
     }
     defaults
@@ -324,14 +417,6 @@ fn read_zones<'d, 'a, const N: usize>(
     policy: &Policy<'_>,
     report: &mut dyn Report,
 ) -> Zones<'d, 'a, N> {
-    const FLAGS: &[&str] = &[
-        "masq",
-        "masq_allow_invalid",
-        "masq6",
-        "mtu_fix",
-        "auto_helper",
-        "counter",
-    ];
     let mut zones = Zones {
         items: [None; MAX_ZONES],
         len: 0,
@@ -339,9 +424,23 @@ fn read_zones<'d, 'a, const N: usize>(
     };
     let mut any_outside = false;
     for entry in document.entries("zone") {
-        let Some(is_off) = check(&entry, FLAGS, &POLICIES, None, report) else {
+        let Some(is_off) = check(&entry, None, report) else {
             continue;
         };
+        // A number here, but a text in rules.
+        if !Form::Number.accepts(entry.value("log")) {
+            skipped(&entry, "log", report);
+            continue;
+        }
+        let blank = ["network", "device"].into_iter().find(|option| {
+            let mut found = false;
+            entry.elements(option, &mut |element| found |= element.inverted().1.is_empty());
+            found
+        });
+        if let Some(option) = blank {
+            skipped(&entry, option, report);
+            continue;
+        }
         let Some(name) = entry
             .value("name")
             .text()
@@ -367,7 +466,7 @@ fn read_zones<'d, 'a, const N: usize>(
         let zone = Zone {
             entry,
             name,
-            outside: is_outside_zone(&entry, name, policy, report),
+            outside: is_outside_zone(&entry, name, any_outside, policy, report),
         };
         any_outside |= zone.outside;
         if let Some(slot) = zones.items.get_mut(zones.len) {
@@ -391,24 +490,40 @@ fn read_zones<'d, 'a, const N: usize>(
 fn is_outside_zone<const N: usize>(
     entry: &Entry<'_, '_, N>,
     name: Text<'_>,
+    has_earlier: bool,
     policy: &Policy<'_>,
     report: &mut dyn Report,
 ) -> bool {
     let mut outside = policy.is_outside(name);
     let mut has_network = false;
-    let mut is_unclear = false;
+    let mut has_device = false;
+    let mut has_exclusion = false;
+    let mut excludes_outside = false;
     entry.elements("network", &mut |network| {
         let (inverted, network) = network.inverted();
-        has_network = true;
-        is_unclear |= inverted;
-        outside |= !inverted && policy.is_outside(network);
+        let is_outside = policy.is_outside(network);
+        if inverted {
+            has_exclusion = true;
+            excludes_outside |= is_outside;
+        } else {
+            has_network = true;
+            outside |= is_outside;
+        }
     });
     entry.elements("device", &mut |device| {
         let (inverted, device) = device.inverted();
-        is_unclear = true;
+        has_device = true;
         outside |= !inverted && policy.is_outside_device(device);
     });
-    if !outside && (is_unclear || !has_network) {
+    // With exclusions only, every other network is in the zone. An earlier zone
+    // for the outside comes first.
+    let is_all_but = has_exclusion && !has_network && !has_device;
+    outside |= is_all_but && !excludes_outside && !has_earlier;
+    // Addresses are usually translated towards an outside network.
+    let is_masked = ["masq", "masq6"]
+        .into_iter()
+        .any(|option| Words::Firewall.read(entry.value(option)) == Flag::On);
+    if !outside && (has_device || has_exclusion || !has_network || is_masked) {
         report.add(Finding::new(Severity::Info, FindingKind::ZoneUnclear).at(entry.line));
     }
     outside
@@ -511,7 +626,7 @@ fn judge_forwarding<const N: usize>(
     zones: &Zones<'_, '_, N>,
     report: &mut dyn Report,
 ) {
-    let Some(inactive) = check(entry, &[], &[], Some(zones), report) else {
+    let Some(inactive) = check(entry, Some(zones), report) else {
         return;
     };
     let source = zones.place(entry.value("src"));
@@ -622,8 +737,7 @@ struct Rules<'z, 'd, 'a, 'p, const N: usize> {
 impl<const N: usize> Rules<'_, '_, '_, '_, N> {
     fn judge(&mut self, entry: &Entry<'_, '_, N>, report: &mut dyn Report) {
         let zones = self.zones;
-        let Some(inactive) = check(entry, &["utc_time", "counter"], &[], Some(zones), report)
-        else {
+        let Some(inactive) = check(entry, Some(zones), report) else {
             return;
         };
         let (target, target_line) = entry.single("target");
@@ -655,8 +769,15 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
             skipped(entry, "proto", report);
             return;
         }
+        if protocols.is_negated() && !entry.value("icmp_type").is_absent() {
+            skipped(entry, "icmp_type", report);
+            return;
+        }
 
         let mut report = Marked { report, inactive };
+        if protocols.is_unclear() {
+            report_protocol(entry, &mut report);
+        }
         let verdict = match known_target {
             None => {
                 let finding = Finding::new(Severity::Low, FindingKind::RuleWithoutTarget);
@@ -671,6 +792,13 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
         };
         // Without a source it is about what the router sends.
         if !zones.covers_outside(source) {
+            if source == Place::Missing
+                && destination == Place::Missing
+                && verdict != Verdict::Accept
+            {
+                let finding = Finding::new(Severity::Low, FindingKind::RuleWithoutSource);
+                report.add(finding.at(entry.line));
+            }
             return;
         }
         let plain = Plain {
@@ -686,8 +814,11 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
             verdict,
             line: entry.line,
         };
-        let earlier = self.plain.iter().flatten();
-        if let Some(first) = earlier.copied().find(|first| first.covers(&plain)) {
+        // Somebody may delete a rule without effect, so this has to be certain.
+        let is_certain = entry.is_certain(PLAIN_OPTIONS);
+        let mut earlier = self.plain.iter().flatten().copied();
+        let first = earlier.find(|first| is_certain && first.covers(&plain));
+        if let Some(first) = first {
             let is_open = first.verdict == Verdict::Accept && verdict != Verdict::Accept;
             let severity = if is_open {
                 Severity::Medium
@@ -701,7 +832,11 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
             );
             return;
         }
-        if !inactive && entry.has_only(PLAIN_OPTIONS) {
+        if !inactive
+            && is_certain
+            && !protocols.is_unclear()
+            && entry.has_only(PLAIN_OPTIONS)
+        {
             if let Some(slot) = self.plain.get_mut(self.len) {
                 *slot = Some(plain);
                 self.len += 1;
@@ -753,18 +888,20 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
             return;
         };
         let ports = &rule.ports;
+        let all = if protocol.tcp {
+            Severity::High
+        } else {
+            Severity::Medium
+        };
         let (severity, kind) = if rule.protocols.is_all() || !ports.is_present() {
-            let severity = if protocol.tcp {
-                Severity::High
-            } else {
-                Severity::Medium
-            };
-            (severity, FindingKind::RuleOpensAll)
+            (all, FindingKind::RuleOpensAll)
         } else if protocol.tcp && self.has_management(ports) {
             (Severity::High, FindingKind::RuleOpensManagement)
         } else if !protocol.tcp && (ports.is_only(68) || ports.is_only(546)) {
             // The router's own DHCP client.
             return;
+        } else if ports.count() >= NEARLY_ALL_PORTS {
+            (all, FindingKind::RuleOpensAll)
         } else if ports.count() > MANY_PORTS {
             (Severity::Medium, FindingKind::RuleOpensPort)
         } else {
@@ -789,7 +926,10 @@ impl<const N: usize> Rules<'_, '_, '_, '_, N> {
             matches!(rule.target, Place::Zone(index) if self.zones.is_outside(index));
         let (severity, kind) = if to_outside {
             (Severity::Info, FindingKind::RuleForwards)
-        } else if rule.protocols.is_all() || !ports.is_present() {
+        } else if rule.protocols.is_all()
+            || !ports.is_present()
+            || ports.count() >= NEARLY_ALL_PORTS
+        {
             let severity = if entry.value("dest_ip").is_absent() {
                 Severity::High
             } else {
@@ -819,6 +959,15 @@ fn has_management(policy: &Policy<'_>, ports: &Ports) -> bool {
         .any(|port| ports.contains(*port))
 }
 
+/// Reports a protocol that this crate cannot judge.
+fn report_protocol<const N: usize>(entry: &Entry<'_, '_, N>, report: &mut dyn Report) {
+    report.add(
+        Finding::new(Severity::Medium, FindingKind::ValueUnclear)
+            .at(entry.line_of("proto"))
+            .option("proto"),
+    );
+}
+
 /// Lowers the severity of an opening that applies to few senders.
 fn limited<const N: usize>(severity: Severity, entry: &Entry<'_, '_, N>) -> Severity {
     if has_limited_sources(entry) {
@@ -834,8 +983,7 @@ fn judge_redirect<const N: usize>(
     policy: &Policy<'_>,
     report: &mut dyn Report,
 ) {
-    let flags = &["utc_time", "reflection", "counter"];
-    let Some(inactive) = check(entry, flags, &[], Some(zones), report) else {
+    let Some(inactive) = check(entry, Some(zones), report) else {
         return;
     };
     if let Some(text) = entry.value("target").text() {
@@ -849,7 +997,7 @@ fn judge_redirect<const N: usize>(
     let Some(Place::Zone(source)) = zones.place(entry.value("src")) else {
         return skipped(entry, "src", report);
     };
-    let protocols = Protocols::read(entry);
+    let protocols = Protocols::read_redirect(entry);
     if !protocols.is_valid() {
         return skipped(entry, "proto", report);
     }
@@ -863,6 +1011,10 @@ fn judge_redirect<const N: usize>(
     let host = entry.value("dest_ip").text();
     if host.is_some_and(|host| host.inverted().0) {
         return skipped(entry, "dest_ip", report);
+    }
+    let mut report = Marked { report, inactive };
+    if protocols.is_unclear() {
+        report_protocol(entry, &mut report);
     }
     if !zones.is_outside(source) {
         return;
@@ -895,7 +1047,13 @@ fn judge_redirect<const N: usize>(
     } else {
         (Severity::Info, FindingKind::RedirectPort)
     };
-    Marked { report, inactive }.add(Finding::new(limited(severity, entry), kind).at(entry.line));
+    // Without `src_dport` everything that arrives is sent to that one port.
+    let severity = if outside_ports.is_present() {
+        severity
+    } else {
+        severity.max(Severity::Medium)
+    };
+    report.add(Finding::new(limited(severity, entry), kind).at(entry.line));
 }
 
 #[cfg(test)]
@@ -923,6 +1081,25 @@ mod tests {
         assert!(is_zone_name(text("wan")) && is_zone_name(text("_a-1/b.c")));
         assert!(!is_zone_name(text("1a")) && !is_zone_name(text("a b")));
         assert!(!is_zone_name(text("'a b'")) && !is_zone_name(text("''")));
+    }
+
+    #[test]
+    fn limits_and_numbers() {
+        for (limit, expected) in [
+            ("5", true),
+            ("1000/sec", true),
+            ("'! 10/minute'", true),
+            ("1/s", true),
+            ("10/minutes", false),
+            ("10/Second", false),
+            ("10/", false),
+            ("/second", false),
+            ("fast", false),
+        ] {
+            assert_eq!(is_limit(text(limit)), expected, "{limit}");
+        }
+        assert!(is_number(text("50")) && is_number(text("0x1f")) && is_number(text("-1")));
+        assert!(!is_number(text("yes")) && !is_number(text("true")));
     }
 
     #[test]

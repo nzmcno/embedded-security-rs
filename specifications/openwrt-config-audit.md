@@ -68,6 +68,9 @@ Read, not copied:
 - **[LUCI]** LuCI, commit `b014e845e02764842b309435002adaea60263940` (2026-12-22),
   Apache-2.0. `wireless.js`, `dropbear.js`, `uhttpd.js`, `dns.js`, `dhcp.js`,
   `zones.js`, `firewall.js`.
+- **[UCODE]** ucode, the language of fw4, branch `master` on 2026-12-23 (commit not
+  recorded), ISC. `vm.c`, `types.c`, `uci.c`, `compiler.c`. Read in the review, for
+  what happens when fw4 reads a property of `false`.
 - **[UCIRS]** `uci_rs` 0.1.2, MIT, for the comparison above.
 
 **[WIKI]** The pages of openwrt.org answer automated requests with a check for bots.
@@ -110,9 +113,16 @@ scripts of dropbear and uhttpd, their shipped configuration files, wifi-scripts.
 
 ## firewall, as firewall4 reads it
 
-- Only the first valid `defaults` section counts. A missing policy is `drop`, not
+- Only the first `defaults` section counts, valid or not. If it has an unreadable
+  value, fw4 reads a property of `false`; by [UCODE] this raises an exception, so no
+  ruleset is made. Found by reading, not tried. A missing policy is `drop`, not
   `REJECT` as in [WIKI].
 - Policies and targets may be abbreviated and in any letter case: `a` is `accept`.
+- Values are also checked for options that fw4 reads but no longer supports.
+- `proto` with an empty value gives no rule. In a redirect the `!` of a protocol is
+  ignored.
+- A zone with exclusions only matches all other networks.
+- `DROP` without `src` and `dest` goes to the output chain.
 - A zone, rule, forwarding, redirect with an unreadable value, a list where one
   value is expected or an unknown zone is skipped as a whole.
 - A second zone with the same name is ignored; the first one counts.

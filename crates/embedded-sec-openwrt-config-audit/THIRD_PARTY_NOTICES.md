@@ -15,6 +15,7 @@ Source code read, not copied. The files are listed in `../../specifications/open
 | uhttpd | commit 93b05e0b65d91c23c5aa8fdde378df1f174ec71d | ISC | 2026-12-23: header of each file read |
 | rpcd | commit 469d7852316ef692805396d8af744ec43604b842 | ISC | 2026-12-23: header of `session.c` |
 | LuCI | commit b014e845e02764842b309435002adaea60263940 | Apache-2.0 | 2026-12-23: `LICENSE` read |
+| ucode | branch `master` on 2026-12-23, commit not recorded | ISC | 2026-12-23: `LICENSE` read. Read by the reviewer |
 | `uci_rs` | 0.1.2 | MIT | 2026-12-23: crates.io metadata |
 
 Documentation of openwrt.org was used through summaries in search results only.

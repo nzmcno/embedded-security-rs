@@ -21,8 +21,8 @@
 - **`Finding::option` is `&'static str`** from the tables, so text of the input cannot get there by mistake.
 - **`dyn Report`** keeps the judging code independent of the number of findings. `Silent` drops findings when a section is read again, `Marked` adds `inactive`.
 - **Unclear is not off.** `Flag` has four states. Each use says what an unclear value means there.
-- **The firewall follows the source of firewall4** in what makes a section void, because a void section is the most surprising mistake in this file.
-- **Rules are compared only if both sides are certain.** An earlier rule counts if it has no option except zone, IP version, protocol and port. Then a covered rule gets one finding and is not judged further, since it has no effect.
+- **The firewall follows the source of firewall4** in what makes a section void, because a void section is the most surprising mistake in this file. The table `FORMS` says which values make a section void. The first `defaults` section is different: firewall4 uses it without a check and ends.
+- **Rules are compared only if both sides are certain.** An earlier rule counts if it has no option except zone, IP version, protocol and port. In both rules these options must be given once and not empty, and every line of the file must be readable (`Entry::is_certain`): somebody may delete a rule that is called useless. Then a covered rule gets one finding and is not judged further, since it has no effect.
 - **Rules for all zones are judged first.** firewall4 puts them before the rules of single zones.
 - **Limited senders lower a severity to Low, never to nothing.**
 - **An empty policy or target is judged as `accept`**: firewall4 looks for the first word that starts with the value. It is not known whether an empty value reaches it.

@@ -2,6 +2,18 @@
 
 use crate::document::{Document, Value};
 use crate::finding::{Finding, FindingKind, Report, Severity};
+use crate::text::Text;
+
+/// Beginnings of password hashes, without MD5. `$p$` stands for the password of a
+/// user in `/etc/shadow`.
+const HASHES: &[&str] = &[
+    "$p$", "$2a$", "$2b$", "$2x$", "$2y$", "$5$", "$6$", "$7$", "$y$", "$gy$",
+];
+
+/// `*`, and patterns such as `**` that fit every name too.
+fn is_everything(pattern: Text<'_>) -> bool {
+    pattern.contains(b'*') && pattern.bytes().all(|byte| matches!(byte, b'*' | b'?'))
+}
 
 pub(crate) fn audit<const N: usize>(document: &Document<'_, N>, report: &mut dyn Report) {
     for login in document.entries("login") {
@@ -15,16 +27,18 @@ pub(crate) fn audit<const N: usize>(document: &Document<'_, N>, report: &mut dyn
             Value::Text(hash) if hash.starts_with("$1$") => {
                 Some((Severity::Medium, FindingKind::LoginWeakHash))
             }
-            // Also `$p$` with the name of a user in /etc/shadow.
-            Value::Text(hash) if hash.starts_with("$") => None,
+            Value::Text(hash) if HASHES.iter().any(|prefix| hash.starts_with(prefix)) => None,
             Value::Text(_) => Some((Severity::Medium, FindingKind::LoginPlainPassword)),
         };
         if let Some((severity, kind)) = result {
             report.add(Finding::new(severity, kind).at(line).option("password"));
         }
 
+        // rpcd reads lists only: `option write '*'` allows nothing.
         let mut everything = false;
-        login.words("write", &mut |group| everything |= group.is("*"));
+        if matches!(login.value("write"), Value::List) {
+            login.elements("write", &mut |group| everything |= is_everything(group));
+        }
         let is_root = login
             .value("username")
             .text()

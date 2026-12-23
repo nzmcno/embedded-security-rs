@@ -85,6 +85,10 @@ impl Encryption {
                 encryption.unknown_part = true;
             }
         }
+        // `psk2+` and `+psk2`: it is not known how the router reads them.
+        let separators = text.bytes().filter(|byte| *byte == b'+').count();
+        let count = text.split(|byte| byte == b'+').count();
+        encryption.unknown_part |= count != separators.saturating_add(1);
         encryption
     }
 
@@ -384,6 +388,8 @@ mod tests {
         assert_eq!(read("sae-mixed"), (false, false, true, true, false));
         assert_eq!(read("wep+shared"), (false, false, false, false, false));
         assert_eq!(read("psk2+open"), (true, false, true, false, false));
+        assert_eq!(read("psk2+"), (true, false, true, false, false));
+        assert_eq!(read("+psk2"), (true, false, true, false, false));
         assert_eq!(read("PSK2"), (true, false, false, false, false));
         assert_eq!(read("+"), (true, false, false, false, false));
         assert!(Encryption::read(Value::List).unknown);

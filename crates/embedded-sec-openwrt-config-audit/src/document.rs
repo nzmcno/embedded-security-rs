@@ -28,6 +28,21 @@ pub(crate) struct Document<'a, const N: usize> {
     empty: bool,
     /// Some sections did not fit.
     pub(crate) incomplete: bool,
+    /// Some statements could not be read, or only with a finding.
+    damaged: bool,
+}
+
+/// Notes whether a finding passes through.
+struct Watched<'r> {
+    report: &'r mut dyn Report,
+    any: bool,
+}
+
+impl Report for Watched<'_> {
+    fn add(&mut self, finding: Finding) {
+        self.any = true;
+        self.report.add(finding);
+    }
 }
 
 /// `option` or `list` line.
@@ -124,13 +139,23 @@ impl<'a, const N: usize> Document<'a, N> {
             len: 0,
             empty: true,
             incomplete: false,
+            damaged: false,
         };
         let mut reader = Reader::new(text);
         let mut in_section = false;
         let mut is_foreign = false;
         let mut foreign = Tally::NONE;
         let mut missed = Tally::NONE;
-        while let Some((line, statement)) = reader.statement(report) {
+        loop {
+            let mut watched = Watched {
+                report: &mut *report,
+                any: false,
+            };
+            let next = reader.statement(&mut watched);
+            document.damaged |= watched.any;
+            let Some((line, statement)) = next else {
+                break;
+            };
             document.empty = false;
             match statement {
                 Statement::Package(name) => {
@@ -165,6 +190,7 @@ impl<'a, const N: usize> Document<'a, N> {
                     }
                 }
                 Statement::Setting { .. } if !in_section => {
+                    document.damaged = true;
                     report.add(Finding::new(Severity::High, FindingKind::Syntax).at(line));
                 }
                 Statement::Setting { key, .. } => {
@@ -309,13 +335,34 @@ impl<'a, const N: usize> Entry<'_, 'a, N> {
         self.single(key).1
     }
 
+    /// The lines that count for an option that may be a list: the last `option`,
+    /// which replaces what was before it, and every `list` after it.
+    fn current(&self, key: &str, visit: &mut dyn FnMut(Setting<'a>)) {
+        let mut total = 0usize;
+        let mut start = 0usize;
+        self.settings(&mut |setting| {
+            if setting.key.is(key) {
+                if !setting.list {
+                    start = total;
+                }
+                total = total.saturating_add(1);
+            }
+        });
+        let mut position = 0usize;
+        self.settings(&mut |setting| {
+            if setting.key.is(key) {
+                if position >= start {
+                    visit(setting);
+                }
+                position = position.saturating_add(1);
+            }
+        });
+    }
+
     /// All elements of an option that may be a list. firewall4 splits an
     /// `option` at white space, but not the elements of a list.
     pub(crate) fn elements(&self, key: &str, visit: &mut dyn FnMut(Text<'a>)) {
-        self.settings(&mut |setting| {
-            if !setting.key.is(key) {
-                return;
-            }
+        self.current(key, &mut |setting| {
             if setting.list {
                 visit(setting.value);
             } else {
@@ -327,10 +374,8 @@ impl<'a, const N: usize> Entry<'_, 'a, N> {
     /// All words of an option that may be a list, split everywhere as shell
     /// scripts do.
     pub(crate) fn words(&self, key: &str, visit: &mut dyn FnMut(Text<'a>)) {
-        self.settings(&mut |setting| {
-            if setting.key.is(key) {
-                setting.value.words().for_each(&mut *visit);
-            }
+        self.current(key, &mut |setting| {
+            setting.value.words().for_each(&mut *visit);
         });
     }
 
@@ -355,11 +400,43 @@ impl<'a, const N: usize> Entry<'_, 'a, N> {
         only
     }
 
+    /// Whether there is only one way to read these options, at most 64: none is
+    /// given twice or without a value, no other section has the same name, and
+    /// the whole text could be read.
+    pub(crate) fn is_certain(&self, keys: &[&str]) -> bool {
+        let mut parts = self.document.sections.iter().flatten();
+        let is_merged = parts.any(|section| section.merged_into == Some(self.index));
+        let mut certain = !is_merged && !self.document.damaged;
+        let mut options = 0u64;
+        let mut lists = 0u64;
+        self.settings(&mut |setting| {
+            let Some(index) = keys.iter().position(|key| setting.key.is(key)) else {
+                return;
+            };
+            let bit = bit_of(index);
+            let is_first = options & bit == 0 && (setting.list || lists & bit == 0);
+            certain &= is_first && setting.value.words().next().is_some();
+            if setting.list {
+                lists |= bit;
+            } else {
+                options |= bit;
+            }
+        });
+        certain
+    }
+
+    /// Whether the tables have this option as one that takes a single value.
+    pub(crate) fn takes_one(&self, key: &str) -> bool {
+        let mut names = self.spec.single.iter().chain(self.spec.ignored);
+        names.any(|name| *name == key)
+    }
+
     /// The first option that is a list but takes one value.
     pub(crate) fn unexpected_list(&self) -> Option<&'static str> {
         self.spec
             .single
             .iter()
+            .chain(self.spec.ignored)
             .copied()
             .find(|key| matches!(self.value(key), Value::List))
     }
@@ -376,10 +453,7 @@ impl<'a, const N: usize> Entry<'_, 'a, N> {
                 return;
             };
             let name = spec.single.iter().chain(spec.lists).nth(index).copied();
-            let bit = u32::try_from(index)
-                .ok()
-                .and_then(|index| 1u64.checked_shl(index))
-                .unwrap_or(0);
+            let bit = bit_of(index);
             let mut add = |severity, kind| {
                 let mut finding = Finding::new(severity, kind).at(setting.line);
                 finding.option = name;
@@ -406,6 +480,14 @@ impl<'a, const N: usize> Entry<'_, 'a, N> {
             }
         });
     }
+}
+
+/// One bit for each index below 64.
+fn bit_of(index: usize) -> u64 {
+    u32::try_from(index)
+        .ok()
+        .and_then(|index| 1u64.checked_shl(index))
+        .unwrap_or(0)
 }
 
 /// Reports an option that is not known if it is certain that it has no effect.
@@ -436,6 +518,7 @@ mod tests {
     use crate::file::ConfigFile;
     use crate::finding::Findings;
     use std::string::String;
+    use std::vec;
     use std::vec::Vec;
 
     fn content(text: Text<'_>) -> String {
@@ -483,6 +566,51 @@ mod tests {
         rule.elements("dest_port", &mut |text| seen.push(content(text)));
         rule.words("dest_port", &mut |text| seen.push(content(text)));
         assert_eq!(seen, ["tcp", "udp", "1 2", "3", "1", "2", "3"]);
+    }
+
+    #[test]
+    fn an_option_replaces_what_was_before_it() {
+        for (body, expected) in [
+            ("option network a\noption network 'b c'", vec!["b", "c"]),
+            ("list network a\noption network b\nlist network c", vec!["b", "c"]),
+            ("option network a\nlist network b", vec!["a", "b"]),
+            ("option network a\noption network ''", vec![]),
+        ] {
+            let text = String::from("config zone\n") + body;
+            let mut findings = Findings::<4>::new();
+            let spec = ConfigFile::Firewall.spec();
+            let document = Document::<4>::read(text.as_bytes(), spec, &mut findings);
+            let zone = document.entries("zone").next().unwrap();
+            let mut elements = Vec::new();
+            zone.elements("network", &mut |text| elements.push(content(text)));
+            assert_eq!(elements, expected, "{body}");
+            let mut words = Vec::new();
+            zone.words("network", &mut |text| words.push(content(text)));
+            assert_eq!(words, expected, "{body}");
+        }
+    }
+
+    #[test]
+    fn certain_sections() {
+        for (text, expected) in [
+            ("config rule\noption src a\nlist proto b\nlist proto c", true),
+            // Only the given options are looked at.
+            ("config rule\noption src a\noption name ''", true),
+            ("config rule\noption src a\noption src b", false),
+            ("config rule\noption proto a\nlist proto b", false),
+            ("config rule\nlist proto a\noption proto b", false),
+            ("config rule\noption src ''", false),
+            ("config rule\noption src ' '", false),
+            ("config rule x\nconfig rule x\noption src b", false),
+            ("config rule\noption src a\nconfig zone\noption name", false),
+            ("config rule\noption src a;", false),
+        ] {
+            let mut findings = Findings::<4>::new();
+            let spec = ConfigFile::Firewall.spec();
+            let document = Document::<4>::read(text.as_bytes(), spec, &mut findings);
+            let rule = document.entries("rule").next().unwrap();
+            assert_eq!(rule.is_certain(&["src", "proto"]), expected, "{text}");
+        }
     }
 
     #[test]

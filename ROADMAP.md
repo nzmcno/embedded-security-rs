@@ -18,7 +18,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6e | Wave 5 gaps (agents 45–50): mcuboot-inspect, radius-observation, stp-observation, account-file-audit, eap-policy, wireguard-config-audit | PUSHED_UNVERIFIED; independent static reviews 47–52 done |
 | 6f | Wave 6 gaps (agents 51–56): fit-image-inspect, suit-manifest-inspect, uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata, espnow-observation | DONE (PUSHED_UNVERIFIED); independent static reviews 53–58 done |
 | 6g | Wave 7 gaps (agents 57–62): hostapd-config-audit, sshd-config-audit, mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy, init-service-audit | PUSHED_UNVERIFIED, reviews 59–64 done |
-| 6h | Wave 8 gaps (agents 63–64): avb-vbmeta-inspect, openwrt-config-audit | PUSHED_UNVERIFIED, review 65 done, review 66 running |
+| 6h | Wave 8 gaps (agents 63–64): avb-vbmeta-inspect, openwrt-config-audit | PUSHED_UNVERIFIED, reviews 65 and 66 done |
 | 6i | Wave 9 gaps (agents 65–69): device-tree-audit, kernel-config-audit, snmpd-config-audit, rauc-config-audit, systemd-unit-audit | IN PROGRESS; device-tree-audit PUSHED_UNVERIFIED, review 67 running |
 | 6j | Wave 10 gaps (agents 70–71): dnsmasq-config-audit, sysctl-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |

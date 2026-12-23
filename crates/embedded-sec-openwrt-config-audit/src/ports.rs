@@ -32,10 +32,43 @@ impl Family {
     }
 }
 
+/// Protocols other than TCP and UDP that this crate knows by name, in lower case.
+/// firewall4 hands over every other name to nftables as it is.
+const NAMES: &[&str] = &[
+    "icmp",
+    "icmpv6",
+    "ipv6-icmp",
+    "igmp",
+    "esp",
+    "ah",
+    "gre",
+    "sctp",
+    "dccp",
+    "udplite",
+    "ospf",
+    "pim",
+    "vrrp",
+    "eigrp",
+    "l2tp",
+    "ipcomp",
+    "ipencap",
+    "ipip",
+    "ipv6",
+    "rsvp",
+    "hip",
+];
+
+fn is_known(name: Text<'_>) -> bool {
+    let has_leading_zero = name.len() > 1 && name.bytes().next() == Some(b'0');
+    let is_number = !has_leading_zero && name.number().is_some_and(|number| number <= 255);
+    is_number || NAMES.iter().any(|other| name.is_ignoring_case(other))
+}
+
 /// The protocols of a rule.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Protocols {
     all: bool,
+    /// Listed, or left out if `negated`. The same for `udp`.
     tcp: bool,
     udp: bool,
     other: bool,
@@ -43,6 +76,8 @@ pub(crate) struct Protocols {
     negated: bool,
     plain: bool,
     invalid: bool,
+    /// A name that is not known, or a `!` without effect.
+    unclear: bool,
 }
 
 /// The protocols that have ports.
@@ -56,16 +91,35 @@ impl Protocols {
     pub(crate) fn read<const N: usize>(entry: &Entry<'_, '_, N>) -> Self {
         let mut protocols = Self::default();
         entry.elements("proto", &mut |text| protocols.add(text));
-        if !protocols.plain && !protocols.negated && !protocols.invalid {
-            protocols.add_name(true, true);
+        protocols.finish()
+    }
+
+    /// The same for a redirect, where firewall4 does not look at the `!`.
+    pub(crate) fn read_redirect<const N: usize>(entry: &Entry<'_, '_, N>) -> Self {
+        let mut protocols = Self::default();
+        entry.elements("proto", &mut |text| {
+            let (inverted, name) = text.inverted();
+            protocols.unclear |= inverted;
+            protocols.add_name(name, false);
+        });
+        protocols.finish()
+    }
+
+    fn finish(mut self) -> Self {
+        if !self.plain && !self.negated && !self.invalid {
+            self.add_ports(true, true);
         }
         // Negated and plain ones cannot be mixed, and not all can be negated.
-        protocols.invalid |= protocols.negated && (protocols.plain || protocols.all);
-        protocols
+        self.invalid |= self.negated && (self.plain || self.all);
+        self
     }
 
     fn add(&mut self, text: Text<'_>) {
         let (inverted, name) = text.inverted();
+        self.add_name(name, inverted);
+    }
+
+    fn add_name(&mut self, name: Text<'_>, inverted: bool) {
         let is = |names: &[&str]| names.iter().any(|other| name.is_ignoring_case(other));
         if name.is_empty() {
             self.invalid = true;
@@ -78,20 +132,19 @@ impl Protocols {
         }
         if is(&["all", "any", "*"]) {
             self.all = true;
-        } else if inverted {
-            // What is left out does not matter: all others are in.
         } else if is(&["tcpudp"]) {
-            self.add_name(true, true);
+            self.add_ports(true, true);
         } else if is(&["tcp", "6"]) {
-            self.add_name(true, false);
+            self.add_ports(true, false);
         } else if is(&["udp", "17"]) {
-            self.add_name(false, true);
+            self.add_ports(false, true);
         } else {
             self.other = true;
+            self.unclear |= !is_known(name);
         }
     }
 
-    fn add_name(&mut self, tcp: bool, udp: bool) {
+    fn add_ports(&mut self, tcp: bool, udp: bool) {
         self.tcp |= tcp;
         self.udp |= udp;
     }
@@ -104,6 +157,10 @@ impl Protocols {
         self.negated
     }
 
+    pub(crate) const fn is_unclear(self) -> bool {
+        self.unclear
+    }
+
     /// Whether ports have no meaning: `all`, or everything but a few.
     pub(crate) const fn is_all(self) -> bool {
         self.all || self.negated
@@ -111,9 +168,16 @@ impl Protocols {
 
     /// `None` if neither TCP nor UDP can pass.
     pub(crate) const fn with_ports(self) -> Option<WithPorts> {
-        if self.is_all() || self.tcp {
+        let (tcp, udp) = if self.all {
+            (true, true)
+        } else if self.negated {
+            (!self.tcp, !self.udp)
+        } else {
+            (self.tcp, self.udp)
+        };
+        if tcp {
             Some(WithPorts { tcp: true })
-        } else if self.udp {
+        } else if udp {
             Some(WithPorts { tcp: false })
         } else {
             None
@@ -374,5 +438,18 @@ mod tests {
         assert!(read(&["tcpudp"]).covers(tcp) && !tcp.covers(read(&["tcp", "esp"])));
         // Everything except TCP: the ports are still open for UDP.
         assert!(read(&["!tcp"]).is_all() && !read(&["!tcp"]).covers(tcp));
+        assert!(read(&["!6"]).with_ports().is_some_and(|ports| !ports.tcp));
+        assert!(read(&["!esp"]).with_ports().is_some_and(|ports| ports.tcp));
+        assert!(read(&["!tcpudp"]).with_ports().is_none());
+    }
+
+    #[test]
+    fn protocol_names() {
+        for name in ["ICMP", "ipv6-icmp", "esp", "0", "47", "255"] {
+            assert!(is_known(text(name)), "{name}");
+        }
+        for name in ["tcp,udp", "'tcp udp'", "06", "0x6", "256", "tpc", "''"] {
+            assert!(!is_known(text(name)), "{name}");
+        }
     }
 }

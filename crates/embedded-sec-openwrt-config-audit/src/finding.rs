@@ -103,12 +103,13 @@ kinds! {
     WifiNoIsolation "OWA-WIFI-ISOLATE-OFF" "clients of an open or guest network can reach each other";
 
     SectionSkipped "OWA-FW-SECTION-SKIPPED" "firewall4 skips the section because of this option";
-    DefaultsMissing "OWA-FW-DEFAULTS-MISSING" "no valid defaults section, firewall4 then drops everything";
+    DefaultsMissing "OWA-FW-DEFAULTS-MISSING" "no defaults section, firewall4 then uses drop for all policies";
+    DefaultsInvalid "OWA-FW-DEFAULTS-INVALID" "firewall4 ends with an error because of this option and loads no rules";
     DefaultsIgnored "OWA-FW-DEFAULTS-IGNORED" "only the first defaults section counts";
     DefaultsInputAccept "OWA-FW-DEFAULT-INPUT" "interfaces without a zone can reach the router";
     DefaultsForwardAccept "OWA-FW-DEFAULT-FORWARD" "traffic between all zones is forwarded";
     ZoneRepeated "OWA-FW-ZONE-REPEATED" "zone name is used before, firewall4 ignores this zone";
-    ZoneUnclear "OWA-FW-ZONE-UNCLEAR" "zone without a listed network, not known whether it is outside";
+    ZoneUnclear "OWA-FW-ZONE-UNCLEAR" "not known whether this zone is outside";
     TooManyZones "OWA-FW-TOO-MANY-ZONES" "more than 16 zones, the rest was not judged";
     OutsideZoneMissing "OWA-FW-OUTSIDE-MISSING" "no zone for the outside networks, access from outside was not judged";
     OutsideNetworkMissing "OWA-FW-NETWORK-NO-ZONE" "an outside network is in no zone, the defaults apply to it";
@@ -123,10 +124,11 @@ kinds! {
     RuleOpensInside "OWA-FW-RULE-INSIDE" "rule forwards all ports from outside to another zone";
     RuleForwards "OWA-FW-RULE-FORWARD" "rule forwards a port from outside to another zone";
     RuleWithoutTarget "OWA-FW-RULE-NO-TARGET" "rule has no target and no effect";
+    RuleWithoutSource "OWA-FW-RULE-NO-SOURCE" "blocking rule without src is about what the router sends, not about what arrives";
     RuleWithoutEffect "OWA-FW-RULE-NO-EFFECT" "an earlier rule decides about the same traffic";
     RuleBlocksOneFamily "OWA-FW-RULE-ONE-FAMILY" "rule blocks one IP version, the other one stays open";
     RedirectToManagement "OWA-FW-REDIRECT-MANAGEMENT" "redirect from outside to a management port";
-    RedirectAllPorts "OWA-FW-REDIRECT-ALL" "redirect without a port sends everything to one host";
+    RedirectAllPorts "OWA-FW-REDIRECT-ALL" "redirect without a port sends everything to one place";
     RedirectPort "OWA-FW-REDIRECT-PORT" "redirect from outside";
     IncludeNotJudged "OWA-FW-INCLUDE" "included file was not judged";
 

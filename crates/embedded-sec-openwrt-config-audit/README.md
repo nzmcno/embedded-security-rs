@@ -123,15 +123,18 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 
 ### `firewall`
 
-"Outside" is a zone called `wan` or like an outside network, or one that contains an outside network.
+"Outside" is a zone called `wan` or like an outside network, or one that contains an outside network. A zone with exclusions only, such as `!guest`, contains all other networks and is outside too, unless it excludes an outside network or an outside zone comes before it.
+
+`OWA-VALUE-UNCLEAR` (Medium) for `proto` means a protocol that this crate does not know, such as `tcp,udp`, or a `!` in a redirect, which firewall4 ignores.
 
 | Code | Severity | When |
 |---|---|---|
-| `OWA-FW-SECTION-SKIPPED` | Medium | firewall4 ignores the whole section because of the named option: unknown value, unknown zone, unexpected list, missing name |
-| `OWA-FW-DEFAULTS-MISSING`, `OWA-FW-DEFAULTS-IGNORED` | Low, Medium | no valid `defaults` section; a second one |
+| `OWA-FW-SECTION-SKIPPED` | Medium | firewall4 ignores the whole section because of the named option: unknown value, wrong limit or number, unknown zone, unexpected list, missing name |
+| `OWA-FW-DEFAULTS-INVALID` | High | unknown value in the first `defaults` section. firewall4 does not skip this one: it ends with an error and loads no rules. After a restart the router has no firewall. Found by reading the source, not tried |
+| `OWA-FW-DEFAULTS-MISSING`, `OWA-FW-DEFAULTS-IGNORED` | Low, Medium | no `defaults` section; a second one |
 | `OWA-FW-DEFAULT-INPUT`, `OWA-FW-DEFAULT-FORWARD` | Medium, High | `ACCEPT` in `defaults` |
 | `OWA-FW-ZONE-REPEATED` | Medium | zone name used before; the first zone counts |
-| `OWA-FW-ZONE-UNCLEAR` | Info | zone by device, subnet or exclusion only, not known to be outside |
+| `OWA-FW-ZONE-UNCLEAR` | Info | not known whether the zone is outside: it is given by device or subnet, has exclusions, or uses `masq` |
 | `OWA-FW-TOO-MANY-ZONES` | High | more than 16 zones |
 | `OWA-FW-OUTSIDE-MISSING` | High | no outside zone found |
 | `OWA-FW-NETWORK-NO-ZONE` | Info; High if the defaults accept | an outside network of the policy is in no zone |
@@ -140,17 +143,18 @@ The severities are this crate's own. High: open to everybody in reach, or not ju
 | `OWA-FW-OUTPUT-ACCEPT` | Info | outside zone accepts output, as shipped |
 | `OWA-FW-ONE-FAMILY` | Info; High if the defaults accept | outside zone for IPv4 or IPv6 only |
 | `OWA-FW-FORWARDING` | High; Low to another outside zone | `forwarding` from outside |
-| `OWA-FW-RULE-ALL` | High; Medium for UDP only | accepting rule without a port, or with `proto 'all'`, where ports do not count |
+| `OWA-FW-RULE-ALL` | High; Medium for UDP only | accepting rule without a port, with 65,000 ports or more, or with `proto 'all'`, where ports do not count |
 | `OWA-FW-RULE-MANAGEMENT` | High | accepting rule includes a management port |
 | `OWA-FW-RULE-PORT` | Info; Medium above 1000 ports | another port |
-| `OWA-FW-RULE-INSIDE` | High; Medium with `dest_ip` | accepting rule to another zone without a port |
+| `OWA-FW-RULE-INSIDE` | High; Medium with `dest_ip` | accepting rule to another zone without a port, or with 65,000 ports or more |
 | `OWA-FW-RULE-FORWARD` | Info; Medium above 1000 ports or for a management port | the same with a port |
 | `OWA-FW-RULE-NO-TARGET` | Low | rule without `target` |
+| `OWA-FW-RULE-NO-SOURCE` | Low | `DROP` or `REJECT` without `src` and `dest`: this stops what the router sends, not what arrives |
 | `OWA-FW-RULE-NO-EFFECT` | Medium if it should block and the earlier rule accepts, else Info | an earlier rule covers it |
 | `OWA-FW-RULE-ONE-FAMILY` | Medium | blocks one IP version while the policy accepts the other |
 | `OWA-FW-REDIRECT-MANAGEMENT` | High to the router, Medium to a host | redirect to a management port |
 | `OWA-FW-REDIRECT-ALL` | High to the router, Medium to a host | redirect without a port |
-| `OWA-FW-REDIRECT-PORT` | Info; Medium above 1000 ports | another redirect |
+| `OWA-FW-REDIRECT-PORT` | Info; Medium above 1000 ports or without `src_dport` | another redirect. Without `src_dport` every outside port leads to `dest_port` |
 | `OWA-FW-INCLUDE` | Low | `include` section |
 
 An opening for narrow `src_ip` ranges (at least /8 for IPv4, /16 for IPv6) or for `src_mac` is Low. Hardware addresses are easy to forge.
@@ -173,8 +177,8 @@ An opening for narrow `src_ip` ranges (at least /8 for IPv4, /16 for IPv6) or fo
 | `OWA-DNS-REBIND-OFF`, `OWA-DNS-NOT-LOCAL` | Medium, Low | `rebind_protection`, `localservice` off |
 | `OWA-DHCP-OUTSIDE` | Medium | `dhcp` section for an outside network without `ignore` |
 | `OWA-LOGIN-EMPTY` | High | empty `password`: rpcd accepts any |
-| `OWA-LOGIN-PLAIN`, `OWA-LOGIN-WEAK-HASH` | Medium | no `$` prefix; MD5 hash |
-| `OWA-LOGIN-FULL-ACCESS` | Low | user other than root with `write '*'` |
+| `OWA-LOGIN-PLAIN`, `OWA-LOGIN-WEAK-HASH` | Medium | no known hash prefix such as `$6$` or `$p$`; MD5 hash |
+| `OWA-LOGIN-FULL-ACCESS` | Low | user other than root with `list write '*'` |
 
 A firewall file with the settings that firewall4 ships gives one Info finding, `OWA-FW-OUTPUT-ACCEPT`.
 
@@ -203,10 +207,11 @@ Installed packages come with their own files. Whether an option is set there dif
 - The pages of openwrt.org refuse automated access. Statements marked "documentation" come from search results that summarise them. Compare them before you rely on a detail.
 - The start scripts of dropbear and uhttpd and the Wi-Fi scripts (GPL) were not read. In `wireless`, only `1`, `true`, `0` and `false` count as certain.
 - **Firewall parts that are invisible here:** files in `/etc/nftables.d/`, included files, rules that programs add at run time (UPnP, VPN and container software), `nat` and `ipset` sections.
-- Invalid limits, times, marks, addresses, device names and helpers also make firewall4 skip a section. They are not checked, so a rule judged here may not exist on the router.
+- Invalid times, marks, addresses, device names, helpers, ICMP types and sets also make firewall4 skip a section, and so do addresses that do not fit `family`. They are not checked, so a rule judged here may not exist on the router. Check with `fw4 print` there: it names the skipped sections.
+- What nftables does with an unknown protocol name was not checked. It may refuse the whole ruleset.
 - `device`, `limit`, `ipset`, `mark`, times and `src_port` do not lower a severity.
 - Rules without `src` (what the router sends) and rules for protocols other than TCP and UDP are not judged.
-- The order of rules is compared with the first 16 simple rules only: zone, protocol, ports and IP version. A rule covered by several others together is not found. A zone that is switched off is not judged.
+- The order of rules is compared with the first 16 simple rules only: zone, protocol, ports and IP version. Rules with repeated or empty options are left out, and nothing is compared if a line of the file cannot be read. A rule covered by several others together is not found. A zone that is switched off is not judged.
 - A redirect to an address of the router itself is taken for one to a host.
 - Findings about syntax and option names are never marked inactive.
 - Wi-Fi: RADIUS settings, WEP keys, SAE password files, fast roaming and the radio's own options are not judged. A `psk` network without a named cipher is not reported for TKIP. `wps_pin` alone may not switch WPS on.
