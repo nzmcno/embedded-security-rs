@@ -313,7 +313,8 @@ mod tests {
     fn max_entries_boundary() {
         let slots: std::vec::Vec<[u8; 32]> =
             (0..MAX_ENTRIES).map(|_| entry(1, 2, 0x9000, 0x1000)).collect();
-        let t = parse_table(&table(&slots)).unwrap();
+        let bytes = table(&slots);
+        let t = parse_table(&bytes).unwrap();
         assert_eq!(t.len(), MAX_ENTRIES);
         assert_eq!(t.entries().last().map(|e| e.slot), Some(94));
     }

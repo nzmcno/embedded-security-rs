@@ -120,7 +120,8 @@ fn max_entries_boundary() {
     let slots: Vec<[u8; 32]> = (0..MAX_ENTRIES)
         .map(|i| entry(1, 0x81, 0x10000 + 0x1000 * u32::try_from(i).unwrap(), 0x1000, b"d", 0))
         .collect();
-    let t = parse_table(&table(&slots, false)).unwrap();
+    let full = table(&slots, false);
+    let t = parse_table(&full).unwrap();
     assert_eq!(t.len(), 95);
     // 95 entries plus an MD5 record leave no room for the end marker.
     let mut with_md5 = slots.clone();

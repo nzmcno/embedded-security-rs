@@ -1,6 +1,6 @@
 SHARED BRIEF (read fully before acting)
 
-You are a package worker in the repository at /Users/can/Desktop/TEMP-PROJECTS/CANSIKINTISI/embedded-rust-esp32-security (public GitHub repo nzmcno/embedded-security-rs). It builds independently reusable, open-source Rust libraries for AUTHORIZED embedded defensive security assessment, diagnostics, interoperability and offline analysis. ESP32-S3 (xtensa-esp32s3-none-elf) is the first target; portable crates must be target-neutral no_std.
+You are a package worker in a checkout of the public GitHub repo nzmcno/embedded-security-rs (all paths below are relative to the repository root). It builds independently reusable, open-source Rust libraries for AUTHORIZED embedded defensive security assessment, diagnostics, interoperability and offline analysis. ESP32-S3 (xtensa-esp32s3-none-elf) is the first target; portable crates must be target-neutral no_std.
 
 FIRST read: AGENTS.md, MASTER_PLAN.md (sections 3-6, 9-11), every file in standards/, every file in templates/crate/ (your starting point), and skim .agents/skills/rust-best-practices/SKILL.md plus .agents/skills/rust-skills/SKILL.md index; open the specific rust-skills rule files relevant to your code (err-*, api-*, own-*, type-*, test-*). Embedded standards override desktop/Tokio/CI advice.
 

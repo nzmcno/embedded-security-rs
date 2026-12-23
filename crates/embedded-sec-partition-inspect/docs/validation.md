@@ -62,3 +62,11 @@ Date: 2026-12-19. Validation: **NOT_RUN**. Documentation only.
   typenum, cfg-if and version_check (build-only). `md-5` 0.10.6 has no `cpufeatures`/`libc` edge.
   Licenses and `rust_version` come from the crates.io API. This set is unresolved until
   `cargo tree -e normal,build --features md5` is run.
+
+## Coordinator text scan (E0716)
+
+Date: 2026-12-23. Validation: **NOT_RUN**.
+
+- `tests/parse.rs` and `src/table.rs` (`max_entries_boundary`): `parse_table(&table(..))`
+  returned a `PartitionTable<'_>` borrowing a temporary `Vec` that was dropped at the end of
+  the `let`. The earlier static review missed this. Fixed by binding the bytes first.
