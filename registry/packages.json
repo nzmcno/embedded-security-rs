@@ -1358,7 +1358,13 @@
       "validation": "NOT_RUN",
       "commit": "085a9e29b99a74b08a8bff957092eb41d2fd1e5294d811f8a8f05b54be095021",
       "files": 32,
-      "tests": "18 unit, 66 integration (6 of them proptest), 1 fuzz target"
+      "tests": "18 unit, 67 integration (6 of them proptest), 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-44",
+        "definite_errors_fixed": "0 compile; 2 ratings (gss names with @, v00 certificate names), 1 wrong citation",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-44.md"
+      }
     },
     {
       "name": "embedded-sec-thread-dataset-audit",

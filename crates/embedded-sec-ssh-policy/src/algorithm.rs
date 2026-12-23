@@ -224,7 +224,8 @@ static KEX_METHODS: &[(&str, KeyExchangeInfo)] = &[
 ];
 
 /// GSS-API method families. An encoded mechanism identifier follows the prefix
-/// (RFC 4462 section 2).
+/// (RFC 4462 section 2). Names with an `@` do not belong to them (IANA SSH
+/// parameters, note on key exchange method names).
 static GSS_FAMILIES: &[(&str, KeyExchangeInfo)] = &[
     ("gss-group1-sha1-", gss(Rating::Weak, RFC_9142)),
     ("gss-group14-sha1-", gss(Rating::Weak, RFC_9142)),
@@ -270,6 +271,9 @@ pub fn classify_key_exchange(name: &str) -> Option<KeyExchangeName> {
         Some(kex(rating, CURVES))
     };
     let gss_family = || {
+        if name.contains('@') {
+            return None;
+        }
         GSS_FAMILIES
             .iter()
             .find(|(prefix, _)| name.len() > prefix.len() && name.starts_with(prefix))
@@ -351,6 +355,7 @@ const fn sha1(reference: &'static str) -> HostKeyInfo {
 const RSA_SHA1: &str = "RFC 8332 sections 1 and 5.2; OpenSSH 8.8 release notes";
 const DSA: &str = "RFC 8332 section 1; OpenSSH 7.0 release notes";
 const CERT: &str = "draft-miller-ssh-cert-06";
+const CERT_V00: &str = "RFC 8332 section 1; OpenSSH 7.0 release notes";
 const U2F: &str = "OpenSSH PROTOCOL.u2f";
 const MLDSA: &str = "draft-sfluhrer-ssh-mldsa-08";
 const COMPOSITE: &str = "draft-ietf-sshm-composite-sigs-00";
@@ -390,6 +395,9 @@ static HOST_KEYS: &[(&str, HostKeyInfo)] = &[
     ("ssh-rsa-cert-v01@openssh.com", sha1(RSA_SHA1)),
     ("ssh-dss-cert", sha1(DSA)),
     ("ssh-dss-cert-v01@openssh.com", sha1(DSA)),
+    // Offered by default up to OpenSSH 6.9.
+    ("ssh-rsa-cert-v00@openssh.com", sha1(CERT_V00)),
+    ("ssh-dss-cert-v00@openssh.com", sha1(CERT_V00)),
     // Keys in security keys. They sign, but offer no key agreement.
     ("sk-ssh-ed25519@openssh.com", signs(U2F)),
     ("sk-ssh-ed25519-cert-v01@openssh.com", signs(U2F)),
@@ -672,7 +680,7 @@ const fn etm(info: MacInfo) -> MacInfo {
 const HMAC_SHA2_256: MacInfo = mac(Rating::Acceptable, 256, "RFC 6668");
 const HMAC_SHA2_512: MacInfo = mac(Rating::Acceptable, 512, "RFC 6668");
 const UMAC_64: MacInfo = mac(Rating::Acceptable, 64, "OpenSSH PROTOCOL section 1.1");
-const UMAC_128: MacInfo = mac(Rating::Acceptable, 128, "OpenSSH PROTOCOL section 1.1");
+const UMAC_128: MacInfo = mac(Rating::Acceptable, 128, "OpenSSH 6.2 release notes");
 /// RFC 6194 sees no indication that the attacks on SHA-1 extend to HMAC.
 const HMAC_SHA1: MacInfo = mac(Rating::Acceptable, 160, "RFC 6194 section 3.3");
 const HMAC_SHA1_96: MacInfo = mac(Rating::Legacy, 96, "OpenSSH 7.2 release notes");

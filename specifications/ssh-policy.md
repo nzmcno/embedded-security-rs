@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (self-review only) |
+| Status | STATIC_REVIEWED |
 | Validation | NOT_RUN |
 | Owner | agent-40 |
 | Date | 2026-12-23 |
@@ -95,6 +95,7 @@ Drafts are works in progress. The strict KEX and AES-GCM names without `@openssh
 - `hmac-sha1` is Acceptable: RFC 6194 section 3.3 sees no indication that the SHA-1 attacks extend to HMAC, and
   OpenSSH still offers it. Operators who disagree list it in `SshPolicy::prohibited`.
 - Registered names whose hash cannot be told from the name (`pgp-sign-*`, `spki-sign-*`) are Unknown.
+- The `gss-*` families do not cover names with `@` (IANA note on key exchange method names). Such names are Unknown.
 
 ## Public API (sketch)
 
@@ -206,8 +207,18 @@ Rules for reporting:
 Unknown names: an unknown method or host key algorithm is assumed to work with signatures, an unknown cipher to
 need a MAC. The result then has `relies_on_unknown_names` set.
 
-Known deviation: OpenSSH takes the first common method without looking at the host key lists (`choose_kex` in
-`kex.c`). The outcomes differ only if the first common method has no suitable common host key.
+Unknown MAC names do not set it. `is_terrapin_exposed` returns `None` if strict KEX is not active and an unknown cipher,
+an unknown MAC next to CBC, or a failed choice leaves the answer open.
+
+Known deviations of implementations:
+
+- OpenSSH takes the first common method without looking at the host key lists (`choose_kex` in `kex.c`). The
+  outcomes differ only if the first common method has no suitable common host key.
+- OpenSSH compares only the first 40 names of a server list (`MAX_PROP` in `match.c`). Dropbear ends the connection
+  if a list has more than 50 names (`MAX_PROPOSED_ALGO`). This crate accepts 256.
+- OpenSSH and Dropbear know only the `-v00@openssh.com` strict KEX markers.
+- RFC 4253 section 7 calls a guess wrong if the preferred host key algorithms differ, section 7.1 speaks of the
+  methods only. This crate follows section 7.1. That matters only without a suitable common host key.
 
 ## What the input cannot show
 

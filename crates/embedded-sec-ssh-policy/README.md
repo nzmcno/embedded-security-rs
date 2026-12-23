@@ -86,7 +86,9 @@ for RC4, OpenSSH release notes and others. The rules are in `docs/design.md`.
 `negotiate` follows RFC 4253 section 7.1, including the dependency of the key exchange method on a usable host
 key algorithm. AES-GCM and ChaCha20-Poly1305 make the MAC implicit (`Choice::ImplicitMac`); the older
 `AEAD_AES_*_GCM` names must be chosen as cipher and as MAC (RFC 5647 section 5.1). OpenSSH ignores the host key
-lists when it chooses the method, so its result differs if the first common method has no usable host key.
+lists when it chooses the method, so its result differs if the first common method has no usable host key. It also
+ignores server names after the 40th; Dropbear refuses lists of more than 50 names. Neither knows the strict KEX
+markers without `-v00@openssh.com`.
 
 ## Resource use (estimates, not measurements)
 
@@ -108,6 +110,7 @@ lists when it chooses the method, so its result differs if the first common meth
   Internet-Drafts may change.
 - `hmac-sha1` is rated acceptable, following RFC 6194 section 3.3. Prohibit it in the policy if yours differs.
 - `pgp-sign-*` and `spki-sign-*` are unknown, because the name does not tell the hash.
+- `is_terrapin_exposed` returns `None` if the names do not tell, for example for CBC with an unknown MAC.
 - No TCP reassembly, no SSH-1 packets, no language negotiation; a guessed key exchange packet is not evaluated.
 - Own limits: 8192 bytes before the identification string, 256 names per list.
 

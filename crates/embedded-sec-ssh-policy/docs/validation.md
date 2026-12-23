@@ -47,3 +47,33 @@ the time of `assess_offer` and `negotiate` for a typical offer and for lists of 
 - `fuzz/fuzz_targets/parse_stream.rs`: all parsers, assessment and negotiation.
 
 All fixtures are synthetic.
+
+## Static review (independent)
+
+- Reviewer: reviewer-44. Date: 2026-12-23. Reading only; nothing was compiled or executed. Validation remains
+  **NOT_RUN**.
+- Checked: every file of the crate and the specification. Every table name was looked up in the IANA registry, the
+  cited documents, or the sources of OpenSSH, Dropbear, libssh2 or Go `x/crypto/ssh`. Ratings were compared with
+  RFC 9142 table 12 and the cited sections and release notes; negotiation with RFC 4253 section 7, the strict KEX
+  draft, OpenSSH `kex.c` and `match.c`, and Dropbear.
+- Definite compile errors found: none. No panic path found.
+- By hand: framing limits, the KEXINIT packet spelled out in `tests/parsing.rs`, the list of maximum size, the
+  largest number of findings, and the expected results in `tests/negotiation.rs`.
+- Fixed (behaviour):
+  - `gss-*` names with `@` were rated like the registered family. They are now unknown, as the IANA note demands.
+  - `ssh-rsa-cert-v00@openssh.com` and `ssh-dss-cert-v00@openssh.com` were unknown (Low). OpenSSH offered them by
+    default up to 6.9. They are now weak with a SHA-1 signature.
+- Fixed (documentation):
+  - UMAC-128 cited OpenSSH `PROTOCOL` section 1.1, which describes UMAC-64 only. Now the 6.2 release notes.
+  - Differences from OpenSSH and Dropbear that were not stated: limits of 40 and 50 names, strict KEX markers, and
+    the two wordings of a wrong guess in RFC 4253.
+  - `is_terrapin_exposed` is false for CBC with an unknown MAC, and `relies_on_unknown_names` does not show it.
+- Tests added: names with `@`, the two certificate names, the documented limit of `is_terrapin_exposed`.
+- Open: see `../../../reports/reviewer-44.md`.
+
+## Change after the review (coordinator, 2026-12-23)
+
+`Negotiation::is_terrapin_exposed` returned `false` if a choice failed or a name was unknown. The review documented
+that. It now returns `Option<bool>`, with `None` for these cases, so that "not known" does not read like "protected".
+Strict KEX on both sides still gives `Some(false)`. Tests in `tests/negotiation.rs` were changed and extended. Not
+independently reviewed, not compiled, not run.

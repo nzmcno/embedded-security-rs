@@ -2,8 +2,8 @@
 
 | Dependency | Kind | Version req | SPDX | Source | License checked |
 |---|---|---|---|---|---|
-| proptest | dev-dependency | `1` | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23, `Cargo.toml` of local copy 1.12.0 |
-| libfuzzer-sys | fuzz harness only (`fuzz/`) | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | UNVERIFIED at exact version |
+| proptest | dev-dependency | `1` | MIT OR Apache-2.0 | https://github.com/proptest-rs/proptest | 2026-12-23: Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read (local copy) |
+| libfuzzer-sys | fuzz harness only (`fuzz/`) | `0.4` | (MIT OR Apache-2.0) AND NCSA | https://github.com/rust-fuzz/libfuzzer | 2026-12-23: read in the 0.4.13 archive (Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file) |
 
 No runtime dependencies. No code was copied from any dependency, crate or tool.
 
@@ -23,6 +23,9 @@ Software read for names and behaviour, not copied:
   `myproposal.h`, `kex.c`, `kex-names.c`, `mac.c`, `cipher.c`, key type tables; `mac.c` and `cipher.c` of V_7_5_P1;
   the release notes at https://www.openssh.org/releasenotes.html.
 - Dropbear (MIT-style licence): `CHANGES`, `algo.h`, `common-algo.c`.
+- Read by the independent review for names and behaviour: OpenSSH `match.c` at the same commit, `sshkey.c` and
+  `myproposal.h` of V_6_9_P1; Dropbear `ssh.h`, `sysoptions.h`, `common-kex.c`, `signkey.c`; libssh2 and Go
+  `x/crypto/ssh` (BSD-style licences).
 - Published sources of the crates compared in the specification.
 
 The database and code of `ssh-audit` were not opened. GPL and LGPL crates were judged by metadata only.

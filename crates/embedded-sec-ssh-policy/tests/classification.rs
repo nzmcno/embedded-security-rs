@@ -85,6 +85,15 @@ fn unknown_names_are_unknown() {
         Rating::Unknown,
         &["gss-", "gss-group1-sha1-", "ecdh-sha2-", "ecdh-sha2-1.2.3"],
     );
+    // IANA: a family covers no names with an at-sign.
+    check(
+        Category::KeyExchange,
+        Rating::Unknown,
+        &[
+            "gss-group14-sha256-x@example.com",
+            "ecdh-sha2-nistp256@example.com",
+        ],
+    );
     // Registered, but the name does not tell the hash.
     check(
         Category::HostKey,
@@ -122,7 +131,14 @@ fn markers_are_not_methods() {
 #[test]
 fn host_key_properties() {
     // RFC 8332: ssh-rsa signs with SHA-1, rsa-sha2-* does not.
-    for name in ["ssh-rsa", "ssh-dss", "ssh-rsa-cert-v01@openssh.com", "x509v3-ssh-rsa"] {
+    for name in [
+        "ssh-rsa",
+        "ssh-dss",
+        "ssh-rsa-cert-v01@openssh.com",
+        "ssh-rsa-cert-v00@openssh.com",
+        "ssh-dss-cert-v00@openssh.com",
+        "x509v3-ssh-rsa",
+    ] {
         let info = classify_host_key(name).unwrap();
         assert!(info.sha1_signature, "{name}");
         assert_eq!(info.rating, Rating::Weak, "{name}");

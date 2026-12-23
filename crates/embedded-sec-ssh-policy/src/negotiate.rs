@@ -96,20 +96,31 @@ impl Negotiation<'_> {
     /// Whether the chosen cipher and MAC of either direction are open to the
     /// Terrapin attack (CVE-2023-48795) because strict KEX is not active.
     ///
-    /// `false` also if a choice failed or a name is unknown.
+    /// `None` if the names do not tell: strict KEX is not active, no direction is
+    /// known to be open, and in one of them the choice failed, the cipher is
+    /// unknown, or the MAC next to a CBC cipher is unknown and may be an
+    /// encrypt-then-MAC mode.
     #[must_use]
-    pub fn is_terrapin_exposed(&self) -> bool {
+    pub fn is_terrapin_exposed(&self) -> Option<bool> {
+        if self.strict_kex {
+            return Some(false);
+        }
         let affected = self.encryption.zip(self.mac).map(|(cipher, mac)| {
+            let mode = classify_cipher(cipher.algorithm()?)?.mode;
             let mac_mode = mac
                 .algorithm()
                 .and_then(classify_mac)
                 .map(|info| info.mode);
-            cipher
-                .algorithm()
-                .and_then(classify_cipher)
-                .is_some_and(|info| info.mode.is_terrapin_affected(mac_mode))
+            if mode == CipherMode::Cbc && mac_mode.is_none() {
+                return None;
+            }
+            Some(mode.is_terrapin_affected(mac_mode))
         });
-        !self.strict_kex && (affected.client_to_server || affected.server_to_client)
+        match (affected.client_to_server, affected.server_to_client) {
+            (Some(true), _) | (_, Some(true)) => Some(true),
+            (Some(false), Some(false)) => Some(false),
+            _ => None,
+        }
     }
 }
 
@@ -127,10 +138,20 @@ impl Negotiation<'_> {
 ///   draft-ietf-sshm-chacha20-poly1305-04 section 5), except for the names of
 ///   RFC 5647, which must be chosen as cipher and as MAC.
 ///
-/// Implementations may deviate. OpenSSH does not look at the host key lists
-/// when it chooses the method, which makes a difference only if the first
-/// common method has no suitable common host key algorithm. Language lists and
-/// `first_kex_packet_follows` are not evaluated.
+/// Implementations may deviate:
+///
+/// - OpenSSH does not look at the host key lists when it chooses the method,
+///   which makes a difference only if the first common method has no suitable
+///   common host key algorithm.
+/// - OpenSSH ignores all names after the 40th of a server list. Dropbear
+///   refuses lists of more than 50 names.
+/// - OpenSSH and Dropbear know only the `-v00@openssh.com` form of the strict
+///   KEX markers.
+///
+/// "Prefer the same method" compares the key exchange lists only, as section
+/// 7.1 words it. Section 7 calls a guess wrong if the preferred host key
+/// algorithms differ, too. Language lists and `first_kex_packet_follows` are
+/// not evaluated.
 #[must_use]
 pub fn negotiate<'a>(client: &KexInit<'a>, server: &KexInit<'a>) -> Negotiation<'a> {
     let mut relies_on_unknown_names = false;

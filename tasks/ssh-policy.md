@@ -6,7 +6,7 @@
 - Package path: `crates/embedded-sec-ssh-policy/`
 - Specification: `specifications/ssh-policy.md`
 - Files authored: 32 (Cargo.toml; src/{lib,algorithm,error,finding,ident,kexinit,namelist,negotiate,packet,policy,printable}.rs; tests/{assessment,classification,negotiation,parsing,properties}.rs + tests/common/mod.rs; examples/audit_offer.rs; fuzz/Cargo.toml + fuzz_targets/parse_stream.rs; README, AGENTS, SECURITY, CONTRIBUTING, CHANGELOG, THIRD_PARTY_NOTICES, LICENSE-MIT, LICENSE-APACHE, .gitignore, docs/design.md, docs/validation.md)
-- Tests authored: 18 unit tests in `src/`; 66 integration tests (17 parsing, 11 classification, 18 assessment, 14 negotiation, 6 proptest properties); 1 fuzz target
+- Tests authored: 18 unit tests in `src/`; 67 integration tests (17 parsing, 11 classification, 18 assessment, 15 negotiation, 6 proptest properties); 1 fuzz target
 - Static review findings: see `reports/agent-40.md`
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)

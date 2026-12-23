@@ -16,7 +16,7 @@ struct Outcome {
     strict_kex: bool,
     relies_on_unknown_names: bool,
     successful: bool,
-    terrapin_exposed: bool,
+    terrapin_exposed: Option<bool>,
 }
 
 fn text(choice: Choice<'_>) -> String {
@@ -97,7 +97,8 @@ fn modern_peers() {
     assert_eq!(outcome.encryption, ["chacha20-poly1305@openssh.com"; 2]);
     assert_eq!(outcome.mac, ["implicit"; 2]);
     assert!(outcome.strict_kex && outcome.successful);
-    assert!(!outcome.terrapin_exposed && !outcome.relies_on_unknown_names);
+    assert!(!outcome.relies_on_unknown_names);
+    assert_eq!(outcome.terrapin_exposed, Some(false));
 }
 
 #[test]
@@ -239,7 +240,9 @@ fn failed_cipher() {
     let outcome = modes(["aes128-ctr", "hmac-sha2-256"], ["aes256-ctr", "hmac-sha2-256"]);
     assert_eq!(outcome.encryption, ["NoCommonName"; 2]);
     assert_eq!(outcome.mac, ["DependsOnFailedChoice"; 2]);
-    assert!(!outcome.successful && !outcome.terrapin_exposed);
+    assert!(!outcome.successful);
+    // Both sides signal strict KEX.
+    assert_eq!(outcome.terrapin_exposed, Some(false));
 }
 
 #[test]
@@ -269,32 +272,63 @@ fn strict_kex_needs_the_same_form_on_both_sides() {
         );
         assert_eq!(outcome.strict_kex, expected, "{client} {server}");
         // The common cipher is ChaCha20-Poly1305.
-        assert_eq!(outcome.terrapin_exposed, !expected, "{client} {server}");
+        assert_eq!(outcome.terrapin_exposed, Some(!expected), "{client} {server}");
     }
 }
 
 #[test]
 fn terrapin_exposure_follows_the_chosen_modes() {
-    let exposed = |cipher, mac| {
+    let exposed = |encryption, mac| {
         run(
             Lists {
                 key_exchange: "curve25519-sha256",
-                encryption: [cipher; 2],
-                mac: [mac; 2],
+                encryption,
+                mac,
                 ..CLIENT
             },
             Lists {
-                encryption: [cipher; 2],
-                mac: [mac; 2],
+                encryption,
+                mac,
                 ..SERVER
             },
         )
         .terrapin_exposed
     };
-    assert!(exposed("aes128-cbc", "hmac-sha2-256-etm@openssh.com"));
-    assert!(!exposed("aes128-cbc", "hmac-sha2-256"));
+    let etm = "hmac-sha2-256-etm@openssh.com";
+    let plain = "hmac-sha2-256";
+    let unknown_mac = "example-etm@example.com";
+    let unknown_cipher = "example@example.com";
+    assert_eq!(exposed(["aes128-cbc"; 2], [etm; 2]), Some(true));
+    assert_eq!(exposed(["aes128-cbc"; 2], [plain; 2]), Some(false));
     // ChaCha20-Poly1305 is offered by both, but not chosen.
-    assert!(!exposed("aes128-ctr,chacha20-poly1305@openssh.com", "hmac-sha2-256"));
+    let both = "aes128-ctr,chacha20-poly1305@openssh.com";
+    assert_eq!(exposed([both; 2], [plain; 2]), Some(false));
+
+    // An unknown name leaves the question open, unless the MAC is irrelevant.
+    assert_eq!(exposed(["aes128-cbc"; 2], [unknown_mac; 2]), None);
+    assert_eq!(exposed(["aes128-ctr"; 2], [unknown_mac; 2]), Some(false));
+    assert_eq!(exposed([unknown_cipher; 2], [plain; 2]), None);
+    // One direction decides if it is open, but not if it is closed.
+    assert_eq!(exposed(["aes128-cbc", unknown_cipher], [etm; 2]), Some(true));
+    assert_eq!(exposed([unknown_cipher, "aes128-cbc"], [etm; 2]), Some(true));
+    assert_eq!(exposed(["aes128-ctr", unknown_cipher], [etm; 2]), None);
+}
+
+#[test]
+fn terrapin_exposure_is_open_without_a_cipher() {
+    let outcome = run(
+        Lists {
+            key_exchange: "curve25519-sha256",
+            encryption: ["aes128-ctr"; 2],
+            ..CLIENT
+        },
+        Lists {
+            encryption: ["aes256-ctr"; 2],
+            ..SERVER
+        },
+    );
+    assert_eq!(outcome.encryption, ["NoCommonName"; 2]);
+    assert_eq!(outcome.terrapin_exposed, None);
 }
 
 #[test]

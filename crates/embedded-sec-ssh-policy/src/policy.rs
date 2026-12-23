@@ -14,6 +14,8 @@ pub struct SshPolicy<'p> {
     /// the 96-bit variants.
     pub min_mac_tag_bits: u16,
     /// Names reported with high severity in any list, whatever their rating.
+    /// `none` therefore also matches the usual absence of compression; cipher
+    /// and MAC `none` have findings of their own.
     pub prohibited: &'p [&'p str],
     /// Names this crate does not know but the operator has checked. They count
     /// as acceptable. Has no effect on names with a rating.
