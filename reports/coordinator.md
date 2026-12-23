@@ -553,8 +553,8 @@ and the tests and found no mismatch. Decision of the coordinator on the open poi
 Info in the stage "development" in every package, High otherwise, because the caller names the stage. The
 review that follows applies it, and also aligns avb-vbmeta-inspect. Nothing was compiled or run.
 
-Review 74 (openvpn-config-audit) found no compile error by reading and fixed nine logic errors and three
-pieces of README advice. The worst: `ns-cert-type server` alone and a `<peer-fingerprint>` block without any
+Review 74 (openvpn-config-audit) found no compile error by reading and fixed twelve errors in the code
+and wrong or incomplete advice in the README. The worst: `ns-cert-type server` alone and a `<peer-fingerprint>` block without any
 entry were taken as proof of the server. The reviewer searched the crate for runs of words that also stand
 in OpenVPN and found only names, facts and everyday phrases; with the coordinator's earlier comparison the
 licence review is DONE. This is a technical reading, not legal advice. The fixes were written after reading
