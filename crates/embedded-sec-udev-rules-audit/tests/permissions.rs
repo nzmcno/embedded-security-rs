@@ -55,6 +55,31 @@ fn certain_devices_are_less_serious() {
             r#"SUBSYSTEM=="block", ENV{ID_SERIAL}=="own", MODE="0644""#,
             "high READABLE-BY-ALL(Storage)",
         ),
+        // These conditions name no certain device.
+        (
+            r#"SUBSYSTEM=="hidraw", DRIVERS=="own", MODE="0666""#,
+            "high WRITABLE-BY-ALL(RawInput)",
+        ),
+        (
+            r#"KERNEL=="hidraw*", ATTRS{idVendor}=="?*", MODE="0666""#,
+            "high WRITABLE-BY-ALL(RawInput)",
+        ),
+        (
+            r#"KERNEL=="event*", ENV{ID_INPUT_JOYSTICK}=="1", MODE="0666""#,
+            "medium WRITABLE-BY-ALL(Input)",
+        ),
+        // Nor do these restrict anything.
+        (r#"KERNELS=="?*", MODE="0666""#, "high WRITABLE-BY-ALL(AllDevices)"),
+        (r#"TEST=="/etc/own", MODE="0666""#, "high WRITABLE-BY-ALL(AllDevices)"),
+        // The subsystem says enough about an unusual name.
+        (
+            r#"SUBSYSTEM=="block", KERNEL=="own0", MODE="0644""#,
+            "high READABLE-BY-ALL(Storage)",
+        ),
+        (
+            r#"ENV{DEVNAME}=="/dev/input/event*", MODE="0644""#,
+            "high READABLE-BY-ALL(Input)",
+        ),
     ]);
 }
 
@@ -102,6 +127,20 @@ fn static_nodes() {
         (
             r#"KERNEL=="tun", MODE="0666", OPTIONS+="static_node=net/tun""#,
             "info WRITABLE-BY-ALL(UsuallyOpen)",
+        ),
+        // They are set up at the start, whatever the conditions say.
+        (
+            r#"ACTION=="remove", MODE="0666", OPTIONS+="static_node=mem""#,
+            "high WRITABLE-BY-ALL(Memory)",
+        ),
+        (
+            r#"KERNEL=="fuse", TAG+="uaccess", OPTIONS+="static_node=uinput""#,
+            "info USER-ACCESS(UsuallyOpen), low USER-ACCESS(VirtualInput)",
+        ),
+        // One certain device, and all of the kind.
+        (
+            r#"KERNEL=="event*", ATTRS{name}=="own", MODE="0666", OPTIONS+="static_node=input/event0""#,
+            "medium WRITABLE-BY-ALL(Input), high WRITABLE-BY-ALL(Input)",
         ),
     ]);
 }
@@ -188,5 +227,15 @@ fn permissions_by_programs() {
         (r#"RUN+="/bin/chmod 0660 /dev/mem""#, "info PERMISSIONS-BY-PROGRAM"),
         (r#"RUN+="/bin/chmod o=u /dev/mem""#, "medium VALUE-UNCLEAR"),
         (r#"RUN+="/bin/chown own /dev/mem""#, "info PERMISSIONS-BY-PROGRAM"),
+        (
+            r#"RUN+="/bin/chmod -R a+rX /dev/input""#,
+            "high READABLE-BY-ALL(Input)",
+        ),
+        (r#"RUN+="/bin/chmod -R 666 /dev""#, "high WRITABLE-BY-ALL(AllDevices)"),
+        (r#"RUN+="/bin/chmod 666 //dev/mem""#, "high WRITABLE-BY-ALL(Memory)"),
+        (
+            r#"RUN+="/bin/chmod u+s /srv/own""#,
+            "low MODE-ODD, info PERMISSIONS-BY-PROGRAM",
+        ),
     ]);
 }

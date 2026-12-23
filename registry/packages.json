@@ -2669,10 +2669,16 @@
       "validation": "NOT_RUN",
       "commit": "4ac0d98cba1e5f42ce60eb64449068d69d7fdc7ea338a5f96117ee1b6c272469",
       "files": 37,
-      "tests": "38 unit, 49 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "40 unit, 52 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 38,
-        "tests": 49
+        "src": 40,
+        "tests": 52
+      },
+      "independent_review": {
+        "reviewer": "reviewer-86",
+        "definite_errors_fixed": "table entry that made harmless names count as storage; conditions such as DRIVERS or ?* that wrongly lowered High to Medium; GOTO behind != on an attribute; static_node in rules for removal; ID_SERIAL and ID_MODEL as text from the device; scripts behind options of shells and interpreters; chmod on directories of /dev; 15 more usual device names",
+        "compile_confidence_estimate": "about 85 percent (estimate)",
+        "report": "reports/reviewer-86.md"
       }
     },
     {

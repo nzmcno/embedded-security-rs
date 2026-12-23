@@ -182,8 +182,11 @@ const KERNEL_ATTRIBUTES: [&[u8]; 29] = [
 ];
 
 /// Attributes with text that the device, a medium or a peer chooses.
-const DEVICE_ATTRIBUTES: [&[u8]; 17] = [
+const DEVICE_ATTRIBUTES: [&[u8]; 20] = [
     b"configuration",
+    // Thunderbolt.
+    b"device_name",
+    b"firmware_rev",
     b"interface",
     b"label",
     b"manufacturer",
@@ -199,6 +202,7 @@ const DEVICE_ATTRIBUTES: [&[u8]; 17] = [
     b"uevent",
     b"uniq",
     b"vendor",
+    b"vendor_name",
     b"wwid",
 ];
 
@@ -249,10 +253,19 @@ const KERNEL_PROPERTIES: [&[u8]; 27] = [
 ];
 
 /// Properties with text that the device, a medium or a peer chooses.
-const DEVICE_PROPERTIES: [&[u8]; 7] = [
+///
+/// Rules of systemd set the ones with `ID_` from attributes such as `serial`, and udev
+/// replaces nothing in `ENV{}` by itself.
+const DEVICE_PROPERTIES: [&[u8]; 13] = [
     b"HID_NAME",
     b"HID_PHYS",
     b"HID_UNIQ",
+    b"ID_MODEL",
+    b"ID_NAME",
+    b"ID_REVISION",
+    b"ID_SERIAL",
+    b"ID_SERIAL_SHORT",
+    b"ID_WWN",
     b"NAME",
     b"PARTNAME",
     b"PHYS",
@@ -266,7 +279,7 @@ fn property(name: &[u8]) -> Meaning {
         Meaning::Kernel
     } else if DEVICE_PROPERTIES.contains(&name) {
         Meaning::Text(TextSource::Device)
-    } else if name.starts_with(b"ID_") {
+    } else if name.starts_with(b"ID_") && !name.starts_with(b"ID_V4L_") {
         Meaning::Text(TextSource::Cleaned)
     } else {
         Meaning::Text(TextSource::Unknown)
@@ -321,6 +334,11 @@ mod tests {
             ("%c{2+}", unknown),
             ("$result{1}", unknown),
             ("%E{ID_FS_LABEL}", cleaned),
+            ("$env{ID_SERIAL}", device),
+            ("$env{ID_MODEL}", device),
+            ("$env{ID_MODEL_ENC}", cleaned),
+            ("$env{ID_V4L_PRODUCT}", unknown),
+            ("$attr{device_name}", device),
             ("$env{ID_BUS}", Meaning::Kernel),
             ("$env{PARTNAME}", device),
             ("$env{OTHER}", unknown),

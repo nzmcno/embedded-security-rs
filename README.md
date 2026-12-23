@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-113 packages authored with 8018 test functions; validation NOT_RUN for all.
+113 packages authored with 8023 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-time-sync-config-audit`](crates/embedded-sec-time-sync-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-82 |
 | [`embedded-sec-uboot-env-audit`](crates/embedded-sec-uboot-env-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-58 |
-| [`embedded-sec-udev-rules-audit`](crates/embedded-sec-udev-rules-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-udev-rules-audit`](crates/embedded-sec-udev-rules-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-86 |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |
 | [`embedded-sec-wireguard-config-audit`](crates/embedded-sec-wireguard-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-52 |
 | [`embedded-sec-wmbus-metadata`](crates/embedded-sec-wmbus-metadata/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-56 |

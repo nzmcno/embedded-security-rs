@@ -88,5 +88,10 @@ fn conditions_that_never_hold() {
         (r#"ACTION==i"ADD", ENV{A}="b""#, "info NEEDS-RELEASE"),
         (r#"ACTION=="add|x", ENV{A}="b""#, ""),
         (r#"ACTION=="*", ENV{A}="b""#, ""),
+        (r#"KERNEL=="/dev/sda", ENV{A}="b""#, "medium NEVER-MATCHES"),
+        (r#"KERNEL=="sda|/dev/sda", ENV{A}="b""#, ""),
+        (r#"SUBSYSTEM=="", ENV{A}="b""#, "medium NEVER-MATCHES"),
+        (r#"DRIVER=="", ENV{A}="b""#, ""),
+        (r#"DEVPATH=="/sys/devices/*", ENV{A}="b""#, "medium NEVER-MATCHES"),
     ]);
 }

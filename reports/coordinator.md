@@ -736,3 +736,9 @@ and the end of `options.rs`, the shared test code and the tests with whole sets 
 The other test files were not read. No error was found. Nothing was compiled or run. reviewer-88 reviews the package, above
 all the argument in `docs/design.md` that no way is missed, and the table of modules, of which 15 are classed from general
 knowledge.
+
+reviewer-86 reviewed udev-rules-audit and found no compile error. One wrong table entry (`*:*`) had made harmless names such
+as `js*` count as storage, and several dangers were rated too mildly, among them 0666 on `hidraw` behind `DRIVERS`, a `GOTO`
+behind `!=` on an attribute, and static nodes in rules for removal; all are fixed. The coordinator ran its text scans, counted
+the entries of all 36 tables with a fixed size, and read the whole diff. No further error was found. Nothing was compiled or
+run. 40 unit and 52 integration tests now.

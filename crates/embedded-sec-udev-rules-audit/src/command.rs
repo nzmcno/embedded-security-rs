@@ -16,6 +16,8 @@ const MAX_WORDS: usize = 32;
 #[derive(Clone, Copy)]
 enum Program {
     Shell,
+    /// `.` of a shell, which runs a file.
+    Source,
     /// Interpreter of another language.
     Interpreter,
     /// Gives no access by itself.
@@ -70,11 +72,14 @@ static WRAPPERS: [Wrapper; 10] = [
     wrapper(b"timeout", &[b"-s", b"-k"], 1),
 ];
 
-const LAUNCHERS: [&[u8]; 19] = [
+const LAUNCHERS: [&[u8]; 26] = [
     b"at",
     b"batch",
+    b"cgexec",
     b"chroot",
+    b"chrt",
     b"doas",
+    b"eval",
     b"flock",
     b"nsenter",
     b"run0",
@@ -83,14 +88,83 @@ const LAUNCHERS: [&[u8]; 19] = [
     b"script",
     b"setpriv",
     b"start-stop-daemon",
+    b"stdbuf",
+    b"strace",
     b"su",
     b"sudo",
     b"systemd-cat",
     b"systemd-run",
+    b"taskset",
     b"tmux",
     b"unshare",
+    b"watch",
     b"xargs",
 ];
+
+/// How a shell or an interpreter gets its script.
+struct ScriptOptions {
+    /// Letters of the options with the text of a script in the next word.
+    text: &'static [u8],
+    /// Letters of the options with another value in the next word.
+    with_value: &'static [u8],
+    long_text: &'static [&'static [u8]],
+    long_with_value: &'static [&'static [u8]],
+    /// The text can also follow in the same word, as in `-e'text'`.
+    can_be_attached: bool,
+}
+
+const fn letters(text: &'static [u8], with_value: &'static [u8]) -> ScriptOptions {
+    ScriptOptions {
+        text,
+        with_value,
+        long_text: &[],
+        long_with_value: &[],
+        can_be_attached: true,
+    }
+}
+
+static OF_SHELL: ScriptOptions = ScriptOptions {
+    long_with_value: &[b"--rcfile", b"--init-file"],
+    can_be_attached: false,
+    ..letters(b"c", b"oO")
+};
+
+/// By the beginning of the name.
+static OF_INTERPRETERS: [(&[u8], ScriptOptions); 5] = [
+    (b"perl", letters(b"eE", b"IMm")),
+    (b"ruby", letters(b"e", b"CEIr")),
+    (b"lua", letters(b"e", b"l")),
+    (b"php", letters(b"BERr", b"cdtz")),
+    (
+        b"node",
+        ScriptOptions {
+            long_text: &[b"--eval", b"--print"],
+            long_with_value: &[b"--require", b"--import"],
+            ..letters(b"ep", b"r")
+        },
+    ),
+];
+
+/// Python, and others that have at most `-c`.
+static OF_OTHERS: ScriptOptions = letters(b"c", b"WX");
+
+impl ScriptOptions {
+    fn of_interpreter(name: &[u8]) -> &'static Self {
+        OF_INTERPRETERS
+            .iter()
+            .find(|(known, _)| name.starts_with(known))
+            .map_or(&OF_OTHERS, |(_, options)| options)
+    }
+}
+
+/// What a shell or an interpreter runs.
+#[derive(Clone, Copy)]
+enum Script<'t> {
+    Text(&'t [u8]),
+    File,
+    /// Neither. It reads its input, or an option has no text.
+    Missing,
+}
 
 const SHELLS: [&[u8]; 24] = [
     b"sh",
@@ -247,6 +321,7 @@ impl Program {
             return Self::Shell;
         }
         match name {
+            b"." | b"source" => return Self::Source,
             b"mount" | b"mount.ntfs" | b"ntfs-3g" | b"systemd-mount" => return Self::Mount,
             b"udisksctl" | b"udisks" | b"udevil" | b"pmount" | b"devmon" | b"udiskie-mount" => {
                 return Self::MountService
@@ -461,17 +536,30 @@ fn judge_simple<'t>(
     let mut at = 0usize;
     if is_in_shell {
         while let Some(word) = words.get(at) {
-            if !KEYWORDS.contains(&word) && !is_assignment(word) {
-                break;
-            }
-            at = at.saturating_add(1);
+            let length = if KEYWORDS.contains(&word) || is_assignment(word) {
+                1
+            } else if at == 0 && word.iter().all(u8::is_ascii_digit) {
+                // The text was divided within `2>&1`.
+                1
+            } else {
+                match redirection(word) {
+                    0 => break,
+                    length => length,
+                }
+            };
+            at = at.saturating_add(length);
         }
     }
     let mut is_searched = is_in_shell;
     let (program, path) = loop {
         let path = words.get(at)?;
         at = at.saturating_add(1);
-        if !judge_program_word(path, is_searched, report) {
+        // `/bin/s'h'`: how the quotes are removed depends on the release.
+        let has_quotes = path.iter().any(|byte| matches!(byte, b'\'' | b'"'));
+        if has_quotes && !is_in_shell {
+            report.add(Severity::Medium, FindingKind::ProgramUnclear);
+        }
+        if !judge_program_word(path, is_searched, report) || (has_quotes && !is_in_shell) {
             // The name is not known.
             if !is_in_shell {
                 judge_arguments(words.from(at), report);
@@ -489,19 +577,30 @@ fn judge_simple<'t>(
     match program {
         Program::Shell => {
             report.add(Severity::Info, FindingKind::StartsShell);
-            let (text, next) = judge_script(&words, at, b"c", report);
-            if text.is_some() && is_in_shell {
-                report.add(Severity::Medium, FindingKind::ProgramUnclear);
-            } else {
-                script = text;
+            let (found, next) = judge_script(&words, at, &OF_SHELL, report);
+            match found {
+                Script::File => {}
+                // Also a shell that reads commands from another program.
+                Script::Text(_) | Script::Missing if is_in_shell => {
+                    report.add(Severity::Medium, FindingKind::ProgramUnclear);
+                }
+                Script::Text(text) => script = Some(text),
+                Script::Missing => {}
             }
+            at = next;
+        }
+        Program::Source => {
+            let (_, next) = judge_script(&words, at, &OF_SHELL, report);
             at = next;
         }
         Program::Interpreter => {
             report.add(Severity::Info, FindingKind::ProgramNotJudged);
-            let (text, next) = judge_script(&words, at, b"ce", report);
-            for source in sources(text.unwrap_or_default()) {
-                report.add(in_shell(source), FindingKind::TextInShell(source));
+            let options = ScriptOptions::of_interpreter(basename(path));
+            let (found, next) = judge_script(&words, at, options, report);
+            if let Script::Text(text) = found {
+                for source in sources(text) {
+                    report.add(in_shell(source), FindingKind::TextInShell(source));
+                }
             }
             at = next;
         }
@@ -533,6 +632,11 @@ fn judge_simple<'t>(
         Program::ChangeMode => judge_chmod(&words, at, scope, report),
         Program::ChangeOwner => report.add(Severity::Info, FindingKind::PermissionsByProgram),
         Program::Launcher => report.add(Severity::Medium, FindingKind::ProgramUnclear),
+        Program::Other
+            if basename(path) == b"ip" && words.from(at).any(|word| word == b"exec") =>
+        {
+            report.add(Severity::Medium, FindingKind::ProgramUnclear);
+        }
         Program::Other if is_script(path) => {
             report.add(Severity::Info, FindingKind::StartsScript);
         }
@@ -545,20 +649,43 @@ fn judge_simple<'t>(
     script
 }
 
+/// Reports inserted text in the name of a program or script. Returns whether there is any.
+fn judge_program_texts(path: &[u8], report: &mut Report<'_>) -> bool {
+    let mut is_text = false;
+    for source in sources(path) {
+        is_text = true;
+        let severity = match source {
+            TextSource::Device => Severity::High,
+            TextSource::Unknown | TextSource::Cleaned => Severity::Medium,
+        };
+        report.add(severity, FindingKind::TextInProgram(source));
+    }
+    is_text
+}
+
+/// How many words a redirection such as `2>/dev/null` or `< file` has. 0 if the word is
+/// none.
+fn redirection(word: &[u8]) -> usize {
+    let is_sign = |byte: &u8| matches!(byte, b'<' | b'>');
+    let signs = word
+        .iter()
+        .position(|byte| !byte.is_ascii_digit())
+        .and_then(|start| word.get(start..))
+        .unwrap_or_default();
+    if !signs.first().is_some_and(is_sign) {
+        0
+    } else if signs.iter().all(is_sign) {
+        2
+    } else {
+        1
+    }
+}
+
 /// Judges the word that names the program. Returns whether the name is known.
 fn judge_program_word(path: &[u8], is_searched: bool, report: &mut Report<'_>) -> bool {
     judge_place(path, report);
     if has_signs(path) {
-        let mut is_text = false;
-        for source in sources(path) {
-            is_text = true;
-            let severity = match source {
-                TextSource::Device => Severity::High,
-                TextSource::Unknown | TextSource::Cleaned => Severity::Medium,
-            };
-            report.add(severity, FindingKind::TextInProgram(source));
-        }
-        if !is_text {
+        if !judge_program_texts(path, report) {
             report.add(Severity::Medium, FindingKind::ProgramUnclear);
         }
         return false;
@@ -592,33 +719,62 @@ fn behind_wrapper(wrapper: &Wrapper, words: &Words<'_>, mut at: usize) -> usize 
     at
 }
 
-/// Finds the script of a shell or interpreter. Returns the text behind an option with
-/// one of `letters`, and where the arguments of the script begin.
+/// Finds the script of a shell or interpreter. Also returns where the arguments of the
+/// script begin.
 fn judge_script<'t>(
     words: &Words<'t>,
     mut at: usize,
-    letters: &[u8],
+    options: &ScriptOptions,
     report: &mut Report<'_>,
-) -> (Option<&'t [u8]>, usize) {
+) -> (Script<'t>, usize) {
     let mut is_text = false;
     while let Some(word) = words.get(at) {
         at = at.saturating_add(1);
-        if word.starts_with(b"-") || word.starts_with(b"+") {
-            let is_short = !word.starts_with(b"--") && word.starts_with(b"-");
-            is_text |= is_short && word.iter().any(|byte| letters.contains(byte));
+        let is_minus = word.starts_with(b"-");
+        if word.len() < 2 || !(is_minus || word.starts_with(b"+")) {
+            if is_text {
+                return (Script::Text(word), at);
+            }
+            if word == b"-" {
+                continue;
+            }
+            judge_place(word, report);
+            judge_program_texts(word, report);
+            report.add(Severity::Info, FindingKind::StartsScript);
+            return (Script::File, at);
+        }
+        if word.starts_with(b"--") {
+            is_text |= options.long_text.contains(&word);
+            if options.long_with_value.contains(&word) {
+                // A file that runs in front of the script.
+                judge_place(words.get(at).unwrap_or_default(), report);
+                at = at.saturating_add(1);
+            }
             continue;
         }
-        if is_text {
-            return (Some(word), at);
+        let mut rest = word.get(1..).unwrap_or_default();
+        while let [letter, tail @ ..] = rest {
+            if is_minus && options.text.contains(letter) {
+                if options.can_be_attached && !tail.is_empty() {
+                    return (Script::Text(tail), at);
+                }
+                is_text = true;
+            } else if options.with_value.contains(letter) {
+                if tail.is_empty() {
+                    at = at.saturating_add(1);
+                }
+                if options.can_be_attached {
+                    // The rest of the word is the value.
+                    break;
+                }
+            }
+            rest = tail;
         }
-        judge_place(word, report);
-        report.add(Severity::Info, FindingKind::StartsScript);
-        return (None, at);
     }
     if is_text {
         report.add(Severity::Medium, FindingKind::ValueUnclear);
     }
-    (None, at)
+    (Script::Missing, at)
 }
 
 /// Looks for device text in arguments.
@@ -683,7 +839,11 @@ fn judge_chmod(words: &Words<'_>, at: usize, scope: Scope, report: &mut Report<'
         report.add(Severity::Info, FindingKind::PermissionsByProgram);
         return;
     };
-    if parse_mode(mode).is_some_and(|mode| mode & 0o7000 != 0) {
+    let is_odd = match parse_mode(mode) {
+        Some(mode) => mode & 0o7000 != 0,
+        None => mode.split(|byte| *byte == b',').any(gives_special_rights),
+    };
+    if is_odd {
         report.add(Severity::Low, FindingKind::ModeOdd);
     }
     let Some(access) = access_of_others(mode) else {
@@ -693,7 +853,7 @@ fn judge_chmod(words: &Words<'_>, at: usize, scope: Scope, report: &mut Report<'
     let mut is_open = false;
     for path in arguments {
         let scope = scope_of_path(path, scope);
-        if let Some(severity) = scope.kind().severity(access, scope.is_specific) {
+        if let Some(severity) = scope.kind().severity(access, scope.is_specific()) {
             is_open = true;
             report.add(severity, open_to_all(access, scope));
         }
@@ -715,12 +875,27 @@ pub(crate) fn open_to_all(access: u16, scope: Scope) -> FindingKind {
 /// What a path is about. `scope` holds if the path depends on the device.
 fn scope_of_path(path: &[u8], scope: Scope) -> Scope {
     if has_signs(path) {
-        scope
-    } else if path.starts_with(b"/dev/") {
-        Scope::of_name(path)
-    } else {
-        Scope::of_directories(path)
+        return scope;
     }
+    let ([first, ..], depth) = resolve(path);
+    if first != b"dev" || depth == 0 {
+        return Scope::of_directories(path);
+    }
+    if depth == 1 {
+        return Scope::EVERYTHING;
+    }
+    // The path can have double slashes in front.
+    let start = path.windows(5).position(|part| part == b"/dev/");
+    Scope::of_name(start.and_then(|start| path.get(start..)).unwrap_or(path))
+}
+
+/// Whether a part of a symbolic mode, such as `u+s`, sets setuid, setgid or sticky.
+fn gives_special_rights(clause: &[u8]) -> bool {
+    clause
+        .iter()
+        .position(|byte| matches!(byte, b'+' | b'='))
+        .and_then(|sign| clause.get(sign..))
+        .is_some_and(|rights| rights.iter().any(|byte| matches!(byte, b's' | b't')))
 }
 
 /// What a mode of `chmod` gives to others: 2 for writing and 4 for reading. `None` if
@@ -931,7 +1106,26 @@ mod tests {
     }
 
     #[test]
+    fn redirections() {
+        for (word, length) in [
+            (">x", 1),
+            ("2>/dev/null", 1),
+            ("<", 2),
+            (">>", 2),
+            ("2>", 2),
+            ("x>y", 0),
+            ("12", 0),
+            ("", 0),
+        ] {
+            assert_eq!(redirection(word.as_bytes()), length, "{word}");
+        }
+    }
+
+    #[test]
     fn modes_of_chmod() {
+        for (mode, is_special) in [("u+s", true), ("=rwt", true), ("u-s", false), ("a+rw", false)] {
+            assert_eq!(gives_special_rights(mode.as_bytes()), is_special, "{mode}");
+        }
         for (mode, access) in [
             ("666", Some(6)),
             ("0660", Some(0)),

@@ -1,7 +1,5 @@
 //! Judges the rules of a text one after the other.
 
-use core::iter::once;
-
 use crate::command::{
     judge, judge_builtin, judge_place, judge_text, judge_unit, open_to_all, report_invalid,
 };
@@ -150,16 +148,22 @@ fn judge_rule(
         report.add(Severity::Medium, FindingKind::NeverMatches);
     }
     if scope.is_removal {
+        // Nodes of `static_node` get their permissions at the start, whatever the
+        // conditions say.
+        let has_nodes = static_nodes(rule, text).next().is_some();
         let has_no_effect = |token: Token| match token.key {
-            Key::Owner | Key::Group | Key::Mode => true,
+            Key::Owner | Key::Group | Key::Mode => !has_nodes,
             Key::Name | Key::Symlink => !token.is_condition(),
             _ => false,
         };
         if rule.tokens().any(has_no_effect) {
             report.add(Severity::Low, FindingKind::NoEffectOnRemove);
         }
+        if has_nodes {
+            judge_access(rule, text, None, closed, report);
+        }
     } else {
-        judge_access(rule, text, scope, closed, report);
+        judge_access(rule, text, Some(scope), closed, report);
         judge_links(rule, text, report);
     }
     for token in rule.tokens() {
@@ -187,14 +191,25 @@ fn never_matches(token: Token, text: &[u8]) -> bool {
                     }
                 })
         }),
-        // Values of conditions are not substituted.
+        // They begin with `/devices/`.
+        Key::Devpath => {
+            alternatives(value).all(|path| path.is_empty() || path.starts_with(b"/sys/"))
+        }
         Key::Kernel
         | Key::Kernels
         | Key::Subsystem
         | Key::Subsystems
         | Key::Driver
         | Key::Drivers => {
-            Substitutions::new(value).any(|part| part.meaning != Meaning::Invalid)
+            // Every device has a name and a subsystem, and the name has no directory.
+            let is_wrong = |name: &[u8]| match token.key {
+                Key::Kernel | Key::Kernels => name.is_empty() || name.starts_with(b"/"),
+                Key::Subsystem => name.is_empty(),
+                _ => false,
+            };
+            // Values of conditions are not substituted.
+            alternatives(value).all(is_wrong)
+                || Substitutions::new(value).any(|part| part.meaning != Meaning::Invalid)
         }
         _ => false,
     }
@@ -205,26 +220,32 @@ fn options(value: &[u8]) -> impl Iterator<Item = &[u8]> {
     value.split(|byte| *byte == b',').map(<[u8]>::trim_ascii)
 }
 
-/// The devices of the rule, and those that `static_node` names.
-fn scopes<'t>(
+/// The devices that `static_node` names.
+fn static_nodes<'t>(
     rule: &'t Rule,
     text: &'t [u8],
-    scope: Scope,
 ) -> impl Iterator<Item = Scope> + 't {
-    let kind = scope.kind();
-    let nodes = rule
-        .values(Key::Options, text)
+    rule.values(Key::Options, text)
         .flat_map(options)
         .filter_map(|option| option.strip_prefix(b"static_node="))
         .map(Scope::of_name)
-        .filter(move |node| node.kind() != kind);
-    once(scope).chain(nodes)
 }
 
+/// The devices of the rule, and those that `static_node` names. The report leaves out
+/// what it has already.
+fn scopes<'t>(
+    rule: &'t Rule,
+    text: &'t [u8],
+    scope: Option<Scope>,
+) -> impl Iterator<Item = Scope> + 't {
+    scope.into_iter().chain(static_nodes(rule, text))
+}
+
+/// Judges who gets access. `scope` is `None` if only static nodes count.
 fn judge_access(
     rule: &Rule,
     text: &[u8],
-    scope: Scope,
+    scope: Option<Scope>,
     closed: &mut Closed,
     report: &mut Report<'_>,
 ) {
@@ -259,7 +280,7 @@ fn judge_access(
                 }
                 continue;
             }
-            let Some(severity) = kind.severity(access, scope.is_specific) else {
+            let Some(severity) = kind.severity(access, scope.is_specific()) else {
                 continue;
             };
             let earlier = closed.get(kind).filter(|place| *place != report.place());
@@ -281,13 +302,16 @@ fn judge_access(
             Key::Tag if !token.is_condition() && token.operator != Operator::Remove => {
                 let tag = token.value(text);
                 if tag == b"uaccess" || tag.starts_with(b"xaccess") {
-                    let kind = scope.kind();
-                    let severity = if kind.is_sensitive(scope.is_specific) {
-                        Severity::Low
-                    } else {
-                        Severity::Info
-                    };
-                    report.add(severity, FindingKind::UserAccess(kind));
+                    // Static nodes get the tag too.
+                    for scope in scopes(rule, text, scope) {
+                        let kind = scope.kind();
+                        let severity = if kind.is_sensitive(scope.is_specific()) {
+                            Severity::Low
+                        } else {
+                            Severity::Info
+                        };
+                        report.add(severity, FindingKind::UserAccess(kind));
+                    }
                 }
             }
             _ => {}
@@ -333,7 +357,7 @@ fn judge_account(
     for scope in scopes {
         let kind = scope.kind();
         let severity = kind
-            .severity(access, scope.is_specific)
+            .severity(access, scope.is_specific())
             .map_or(Severity::Info, lower);
         if SHARED.contains(&name) {
             report.add(severity.max(Severity::Low), FindingKind::SharedAccount(kind));
@@ -474,7 +498,7 @@ fn judge_attribute(name: &[u8], value: &[u8], scope: Scope, report: &mut Report<
     }
     match value {
         b"1" => {
-            let severity = if scope.is_specific {
+            let severity = if scope.is_specific() {
                 Severity::Info
             } else {
                 Severity::Low

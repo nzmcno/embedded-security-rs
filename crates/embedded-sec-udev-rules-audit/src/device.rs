@@ -6,8 +6,9 @@
 use core::fmt;
 
 use crate::finding::Severity;
-use crate::pattern::{alternatives, can_match, covers};
+use crate::pattern::{alternatives, can_match, covers, has_literal};
 use crate::rule::{Key, Operator, Token};
+use crate::value::has_signs;
 
 /// The kind of device that a rule is about, as far as its text says so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -85,6 +86,12 @@ impl DeviceKind {
                 (High, High)
             }
         }
+    }
+
+    /// For comparing kinds: the higher severity, that for writing and that for reading.
+    fn rank(self) -> (Severity, Severity, Severity) {
+        let (write, read) = self.severities();
+        (write.max(read), write, read)
     }
 
     /// How serious it is if others get `access`, bit 2 for writing and bit 4 for
@@ -189,7 +196,7 @@ const fn sample(name: &'static str, subsystem: &'static str, kind: DeviceKind) -
     }
 }
 
-const SAMPLES: usize = 86;
+const SAMPLES: usize = 101;
 
 pub(crate) static TABLE: [Sample; SAMPLES] = [
     sample("mem", "mem", DeviceKind::Memory),
@@ -219,6 +226,17 @@ pub(crate) static TABLE: [Sample; SAMPLES] = [
     sample("mmcblk#rpmb", "mmc_rpmb", DeviceKind::Storage),
     sample("nvme#n#*", "block", DeviceKind::Storage),
     sample("nvme#*", "nvme", DeviceKind::Storage),
+    sample("ng#n#*", "nvme-generic", DeviceKind::Storage),
+    sample("pmem#*", "block", DeviceKind::Storage),
+    sample("dax#*", "dax", DeviceKind::Storage),
+    sample("bcache#*", "block", DeviceKind::Storage),
+    sample("dasd@*", "block", DeviceKind::Storage),
+    sample("drbd#*", "block", DeviceKind::Storage),
+    sample("rbd#*", "block", DeviceKind::Storage),
+    sample("ublkb#*", "block", DeviceKind::Storage),
+    sample("zd#*", "block", DeviceKind::Storage),
+    sample("msblk#*", "block", DeviceKind::Storage),
+    sample("mspblk#*", "block", DeviceKind::Storage),
     sample("mtdblock#*", "block", DeviceKind::Storage),
     sample("ubiblock#*", "block", DeviceKind::Storage),
     sample("dm-#*", "block", DeviceKind::Storage),
@@ -228,13 +246,16 @@ pub(crate) static TABLE: [Sample; SAMPLES] = [
     sample("ram#*", "block", DeviceKind::Storage),
     sample("zram#*", "block", DeviceKind::Storage),
     sample("sr#*", "block", DeviceKind::Storage),
+    sample("scd#*", "block", DeviceKind::Storage),
     sample("fd#*", "block", DeviceKind::Storage),
     sample("mtd#*", "mtd", DeviceKind::Storage),
     sample("ubi#*", "ubi", DeviceKind::Storage),
     sample("sg#*", "scsi_generic", DeviceKind::Storage),
     sample("st#*", "scsi_tape", DeviceKind::Storage),
+    sample("nst#*", "scsi_tape", DeviceKind::Storage),
     sample("raw#*", "raw", DeviceKind::Storage),
-    sample("*:*", "bsg", DeviceKind::Storage),
+    // With `*:*`, every pattern with a star at its end would match.
+    sample("#*:#*", "bsg", DeviceKind::Storage),
     sample("loop-control", "misc", DeviceKind::Storage),
     sample("device-mapper", "misc", DeviceKind::Storage),
     sample("btrfs-control", "misc", DeviceKind::Storage),
@@ -242,6 +263,7 @@ pub(crate) static TABLE: [Sample; SAMPLES] = [
     sample("event#*", "input", DeviceKind::Input),
     sample("mouse#*", "input", DeviceKind::Input),
     sample("mice", "input", DeviceKind::Input),
+    sample("psaux", "misc", DeviceKind::Input),
     sample("js#*", "input", DeviceKind::UsuallyOpen),
     sample("hidraw#*", "hidraw", DeviceKind::RawInput),
     sample("hiddev#*", "usbmisc", DeviceKind::RawInput),
@@ -275,24 +297,131 @@ pub(crate) static TABLE: [Sample; SAMPLES] = [
     sample("rtc#*", "rtc", DeviceKind::Clock),
     sample("ptp#*", "ptp", DeviceKind::Clock),
     sample("uio#*", "uio", DeviceKind::DirectAccess),
+    sample("msr#*", "msr", DeviceKind::DirectAccess),
     // The real names are plain numbers, which would fit too many patterns.
     sample("vfio-group", "vfio", DeviceKind::DirectAccess),
     sample("rfkill", "misc", DeviceKind::RadioSwitch),
     sample("rfkill", "rfkill", DeviceKind::RadioSwitch),
 ];
 
-/// More device files that are usually open. They stand apart to keep a rule for the
-/// whole subsystem `misc` at its most serious kind.
-const USUALLY_OPEN: [&str; 8] = [
-    "fuse",
-    "kvm",
-    "tun",
-    "udmabuf",
-    "vfio",
-    "vhost-net",
-    "vhost-vsock",
-    "vsock",
+impl Sample {
+    /// The directory below `/dev` and the name in it. Most are the same as the name that
+    /// the kernel gives.
+    fn place(&self) -> (&'static str, &'static str) {
+        match (self.subsystem, self.name) {
+            ("input", name) => ("input/", name),
+            ("sound", name) => ("snd/", name),
+            ("drm", name) => ("dri/", name),
+            ("bsg", name) => ("bsg/", name),
+            ("raw", name) => ("raw/", name),
+            ("usb", _) => ("bus/usb/", "#*/#*"),
+            ("usbmisc", "hiddev#*") => ("usb/", "hiddev#*"),
+            ("misc", "device-mapper") => ("mapper/", "control"),
+            ("msr", _) => ("cpu/", "#*/msr"),
+            ("vfio", _) => ("vfio/", "#*"),
+            (_, name) => ("", name),
+        }
+    }
+}
+
+/// More device files that are usually open, with their directory below `/dev`. They
+/// stand apart to keep a rule for the whole subsystem `misc` at its most serious kind.
+const USUALLY_OPEN: [(&str, &str); 8] = [
+    ("", "fuse"),
+    ("", "kvm"),
+    ("net/", "tun"),
+    ("", "udmabuf"),
+    ("vfio/", "vfio"),
+    ("", "vhost-net"),
+    ("", "vhost-vsock"),
+    ("", "vsock"),
 ];
+
+/// Directories below `/dev`, and the subsystem of the devices or links in them.
+static DIRECTORIES: [(&[u8], &[u8]); 11] = [
+    (b"block", b"block"),
+    (b"bsg", b"bsg"),
+    (b"bus", b"usb"),
+    (b"disk", b"block"),
+    (b"dri", b"drm"),
+    (b"input", b"input"),
+    (b"mapper", b"block"),
+    (b"raw", b"raw"),
+    (b"snd", b"sound"),
+    (b"v4l", b"video4linux"),
+    (b"vfio", b"vfio"),
+];
+
+/// Subsystems of parent devices that have no device files, and the subsystem of the
+/// devices below them.
+const PARENTS: [(&str, &[u8]); 5] = [
+    ("hid", b"hidraw"),
+    ("memstick", b"block"),
+    ("mmc", b"block"),
+    ("nvme-subsystem", b"block"),
+    ("scsi", b"block"),
+];
+
+/// Beginnings of the names of properties that all devices of a class have.
+const COMMON_PROPERTIES: [&[u8]; 11] = [
+    b"DEVLINKS",
+    b"ID_FOR_SEAT",
+    b"ID_MODEL",
+    b"ID_REVISION",
+    b"ID_SERIAL",
+    b"ID_USB",
+    b"ID_VENDOR",
+    b"MODALIAS",
+    b"PRODUCT",
+    b"TAGS",
+    b"USEC_",
+];
+
+/// Attributes that name a class of devices or a place, but no product.
+const CLASS_ATTRIBUTES: [&[u8]; 11] = [
+    b"bDeviceClass",
+    b"bDeviceProtocol",
+    b"bDeviceSubClass",
+    b"bInterfaceClass",
+    b"bInterfaceProtocol",
+    b"bInterfaceSubClass",
+    b"busnum",
+    b"maxchild",
+    b"removable",
+    b"speed",
+    b"version",
+];
+
+/// The longest path of a device file in the form of a sample.
+const MAX_PATH: usize = 30;
+
+/// The path of a device file, such as `/dev/input/event#*`.
+struct DevicePath {
+    bytes: [u8; MAX_PATH],
+    len: usize,
+}
+
+impl DevicePath {
+    fn new(directory: &str, name: &str) -> Self {
+        let mut path = Self {
+            bytes: [0; MAX_PATH],
+            len: 0,
+        };
+        let parts = ["/dev/", directory, name];
+        for byte in parts.iter().flat_map(|part| part.bytes()) {
+            if let Some(place) = path.bytes.get_mut(path.len) {
+                *place = byte;
+                path.len = path.len.saturating_add(1);
+            }
+        }
+        path
+    }
+
+    fn text(&self) -> &str {
+        let bytes = self.bytes.get(..self.len).unwrap_or_default();
+        core::str::from_utf8(bytes).unwrap_or_default()
+    }
+}
 
 /// Entries of the table, one bit for each.
 type Set = u128;
@@ -329,10 +458,14 @@ fn worst(set: Set) -> Option<DeviceKind> {
         .enumerate()
         .filter(|(index, _)| set & bit(*index) != 0)
         .map(|(_, sample)| sample.kind);
-    kinds.max_by_key(|kind| {
-        let (write, read) = kind.severities();
-        (write.max(read), write, read, *kind as u8)
-    })
+    kinds.max_by_key(|kind| (kind.rank(), *kind as u8))
+}
+
+/// The kind that all entries have. `None` if they differ or if there is none.
+fn only_kind(set: Set) -> Option<DeviceKind> {
+    let kind = worst(set)?;
+    let same = select(|sample| sample.kind == kind);
+    (set & !same == 0).then_some(kind)
 }
 
 /// The devices to which conditions restrict a rule.
@@ -340,13 +473,24 @@ fn worst(set: Set) -> Option<DeviceKind> {
 pub(crate) struct Scope {
     /// Entries of the table that are still possible.
     possible: Set,
+    /// The same by conditions on the subsystem alone. It says what a device with a name
+    /// is that the table does not have.
+    of_subsystem: Set,
     /// Entries that a condition on a parent device or property suggests. 0 if there
     /// is none.
     hint: Set,
-    /// Names the usually open devices outside of the table, and nothing else.
+    /// Names one of the usually open devices outside of the table.
     is_usually_open: bool,
-    /// A condition picks certain devices, but not by a name in the table.
-    pub(crate) is_specific: bool,
+    /// Names also a device that neither the table nor the list has.
+    has_unknown_name: bool,
+    /// The device or a parent of it is a USB device.
+    is_usb: bool,
+    /// Something restricts the rule that the table does not explain.
+    is_restricted: bool,
+    /// A condition picks certain devices of a kind, such as one product.
+    is_certain: bool,
+    /// The same, but only for USB devices.
+    is_certain_usb: bool,
     /// Only the removal of devices.
     pub(crate) is_removal: bool,
 }
@@ -354,9 +498,14 @@ pub(crate) struct Scope {
 impl Scope {
     pub(crate) const EVERYTHING: Self = Self {
         possible: ALL,
+        of_subsystem: ALL,
         hint: 0,
         is_usually_open: false,
-        is_specific: false,
+        has_unknown_name: false,
+        is_usb: false,
+        is_restricted: false,
+        is_certain: false,
+        is_certain_usb: false,
         is_removal: false,
     };
 
@@ -365,13 +514,18 @@ impl Scope {
         let both = self.hint & other.hint;
         Self {
             possible: self.possible & other.possible,
+            of_subsystem: self.of_subsystem & other.of_subsystem,
             hint: if both == 0 {
                 self.hint | other.hint
             } else {
                 both
             },
             is_usually_open: self.is_usually_open || other.is_usually_open,
-            is_specific: self.is_specific || other.is_specific,
+            has_unknown_name: self.has_unknown_name || other.has_unknown_name,
+            is_usb: self.is_usb || other.is_usb,
+            is_restricted: self.is_restricted || other.is_restricted,
+            is_certain: self.is_certain || other.is_certain,
+            is_certain_usb: self.is_certain_usb || other.is_certain_usb,
             is_removal: self.is_removal || other.is_removal,
         }
     }
@@ -380,13 +534,18 @@ impl Scope {
     pub(crate) const fn or(self, other: Self) -> Self {
         Self {
             possible: self.possible | other.possible,
+            of_subsystem: self.of_subsystem | other.of_subsystem,
             hint: if self.hint == 0 || other.hint == 0 {
                 0
             } else {
                 self.hint | other.hint
             },
             is_usually_open: self.is_usually_open || other.is_usually_open,
-            is_specific: self.is_specific && other.is_specific,
+            has_unknown_name: self.has_unknown_name || other.has_unknown_name,
+            is_usb: self.is_usb && other.is_usb,
+            is_restricted: self.is_restricted && other.is_restricted,
+            is_certain: self.is_certain && other.is_certain,
+            is_certain_usb: self.is_certain_usb && other.is_certain_usb,
             is_removal: self.is_removal && other.is_removal,
         }
     }
@@ -395,86 +554,157 @@ impl Scope {
         if self.possible == ALL {
             return match worst(self.hint) {
                 Some(kind) => kind,
-                None if self.is_specific => DeviceKind::Unknown,
+                None if self.is_restricted => DeviceKind::Unknown,
                 None => DeviceKind::AllDevices,
             };
         }
-        if self.possible == 0 && self.is_usually_open {
-            return DeviceKind::UsuallyOpen;
-        }
         let at_usb = self.possible & select(|sample| sample.kind.can_be_usb());
-        let is_at_usb = self.hint & usb() != 0 && at_usb != 0;
-        let set = if is_at_usb { at_usb } else { self.possible };
-        worst(set)
-            .or_else(|| worst(self.hint))
+        let set = if self.is_usb && at_usb != 0 {
+            at_usb
+        } else {
+            self.possible
+        };
+        let known = worst(set).or(self.is_usually_open.then_some(DeviceKind::UsuallyOpen));
+        // What a device is that has a name of its own.
+        let unknown = (self.has_unknown_name || known.is_none()).then(|| {
+            only_kind(self.of_subsystem)
+                .or_else(|| worst(self.hint))
+                .unwrap_or(DeviceKind::Unknown)
+        });
+        unknown
+            .into_iter()
+            .chain(known)
+            .max_by_key(|kind| kind.rank())
             .unwrap_or(DeviceKind::Unknown)
+    }
+
+    /// Whether the rule names certain devices of the kind.
+    pub(crate) fn is_specific(self) -> bool {
+        self.is_certain
+            || self.is_certain_usb && (self.is_usb || self.kind() == DeviceKind::Usb)
     }
 
     /// What one condition leaves.
     pub(crate) fn of(token: Token, text: &[u8]) -> Self {
         let value = token.value(text);
+        let is_unequal = token.operator == Operator::Unequal;
         let everything = Self::EVERYTHING;
-        let specific = Self {
-            is_specific: token.operator != Operator::Unequal && !is_always_true(value)
-                || token.operator == Operator::Unequal && value.is_empty(),
+        let is_restricted = if is_unequal {
+            value.is_empty()
+        } else {
+            !is_always_true(value)
+        };
+        let restricted = Self {
+            is_restricted,
             ..everything
         };
-        let hinted = |hint: Set| Self {
-            hint: if specific.is_specific { hint } else { 0 },
-            ..specific
+        // Certain devices, if every alternative has a character that says so.
+        let certain = |says_so: fn(u8) -> bool| Self {
+            is_certain: is_restricted
+                && alternatives(value).all(|pattern| has_literal(pattern, says_so)),
+            ..restricted
         };
         // A whole class of devices, not certain ones.
         let class = |hint: Set| Self {
-            is_specific: specific.is_specific && hint == 0,
-            ..hinted(hint)
+            hint: if is_restricted { hint } else { 0 },
+            ..restricted
+        };
+        let at_usb = |scope: Self| Self {
+            hint: if is_restricted { usb() } else { 0 },
+            is_usb: is_restricted,
+            ..scope
         };
         match token.key {
             Key::Kernel => Self::by_name(token, value),
             Key::Subsystem => Self::by_subsystem(token, value),
             Key::Action => Self {
-                is_removal: token.operator != Operator::Unequal && value == b"remove",
+                is_removal: !is_unequal && value == b"remove",
                 ..everything
             },
-            Key::Kernels => specific,
+            // Every device has a name. Most have a driver, or a parent with one.
+            Key::Kernels | Key::Drivers | Key::Subsystems if fits_all_names(value) => everything,
+            // Names without a number, such as `usb*`, stand for many devices.
+            Key::Kernels => certain(|byte| byte.is_ascii_digit()),
+            Key::Subsystems if value == b"usb" => at_usb(restricted),
+            Key::Subsystems if is_unequal => restricted,
             Key::Subsystems => {
-                let hint = Self::by_subsystem(token, value).possible;
-                class(if hint == ALL { 0 } else { hint })
+                let fits = |name: &str| {
+                    alternatives(value).any(|pattern| can_match(pattern, name, token.any_case))
+                };
+                class(select(|sample| {
+                    fits(sample.subsystem)
+                        || PARENTS.iter().any(|(parent, below)| {
+                            *below == sample.subsystem.as_bytes() && fits(parent)
+                        })
+                }))
             }
-            Key::Devpath => hinted(select(|sample| {
-                value
-                    .split(|byte| b"/|*".contains(byte))
-                    .any(|part| part == sample.subsystem.as_bytes())
-            })),
+            Key::Devpath if fits_all_paths(value) => everything,
+            Key::Devpath => Self {
+                hint: class(select(|sample| {
+                    value
+                        .split(|byte| b"/|*".contains(byte))
+                        .any(|part| part == sample.subsystem.as_bytes())
+                }))
+                .hint,
+                ..certain(|byte| byte.is_ascii_digit())
+            },
             Key::Env => match token.attribute(text) {
                 b"DEVNAME" => Self::by_name(token, value),
                 b"SUBSYSTEM" => Self::by_subsystem(token, value),
+                b"ACTION" | b"SEQNUM" => everything,
                 // Every device file has them.
-                b"MAJOR" | b"MINOR" | b"DEVPATH" | b"ACTION" | b"SEQNUM"
-                    if is_always_true(value) || value == b"?*" || value.is_empty() =>
+                b"MAJOR" | b"MINOR" | b"DEVPATH"
+                    if fits_all_names(value) || value.is_empty() =>
                 {
                     everything
                 }
-                b"DEVTYPE" => match value {
-                    b"usb_device" | b"usb_interface" => class(usb()),
-                    b"disk" | b"partition" | b"disk|partition" => class(subsystem(b"block")),
-                    _ => specific,
+                b"DEVTYPE" if alternatives(value).all(|name| name.starts_with(b"usb_")) => {
+                    at_usb(restricted)
+                }
+                b"DEVTYPE"
+                    if alternatives(value)
+                        .all(|name| name == b"disk" || name.starts_with(b"part")) =>
+                {
+                    class(subsystem(b"block"))
+                }
+                b"ID_BUS" if value == b"usb" => at_usb(restricted),
+                b"MAJOR" | b"MINOR" | b"DEVPATH" | b"DEVTYPE" | b"ID_BUS" | b"ID_SEAT"
+                | b"ID_TYPE" | b"ID_USB_DRIVER" | b"ID_USB_INTERFACES" => restricted,
+                // Usually open to every user.
+                b"ID_INPUT_JOYSTICK" => Self {
+                    is_certain: is_restricted,
+                    ..class(subsystem(b"input"))
                 },
-                b"ID_BUS" if value == b"usb" => class(usb()),
                 name if name.starts_with(b"ID_INPUT") => class(subsystem(b"input")),
                 name if name.starts_with(b"ID_FS_") || name.starts_with(b"ID_PART_") => {
                     class(subsystem(b"block"))
                 }
-                _ => specific,
+                name if name.starts_with(b"ID_PATH") => certain(|byte| byte.is_ascii_digit()),
+                name if COMMON_PROPERTIES.iter().any(|known| name.starts_with(known)) => {
+                    certain(|_| true)
+                }
+                // That the property exists already says which devices are meant.
+                _ => Self {
+                    is_certain: is_restricted,
+                    ..restricted
+                },
             },
             Key::Attr | Key::Attrs => match token.attribute(text) {
-                b"idVendor" | b"idProduct" => hinted(usb()),
+                b"idVendor" | b"idProduct" => at_usb(certain(|_| true)),
                 // Whether a device waits for this rule says nothing about which one it is.
                 b"authorized" | b"authorized_default" => everything,
-                _ => specific,
+                // `[dmi/id]product_name` is about another device, mostly the computer.
+                name if name.starts_with(b"[") => everything,
+                name if CLASS_ATTRIBUTES.contains(&name) => restricted,
+                _ => certain(|_| true),
             },
+            // The same for `TEST=="/sys/..."` and `TEST=="[net/eth0]..."`.
+            Key::Test if matches!(value.first(), Some(b'/' | b'[')) && !has_signs(value) => {
+                everything
+            }
             // Whether a program succeeds is not known.
             Key::Program => Self {
-                is_specific: true,
+                is_restricted: true,
                 ..everything
             },
             Key::Driver
@@ -484,7 +714,7 @@ impl Scope {
             | Key::Symlink
             | Key::Tag
             | Key::Tags
-            | Key::Test => specific,
+            | Key::Test => restricted,
             // They do not restrict devices, or are no conditions.
             _ => everything,
         }
@@ -492,20 +722,55 @@ impl Scope {
 
     fn by_name(token: Token, value: &[u8]) -> Self {
         let is_unequal = token.operator == Operator::Unequal;
-        let fits = |sample: &str| {
+        // `ENV{DEVNAME}` has the whole path.
+        let is_path = token.key == Key::Env;
+        let can_be = |pattern: &[u8], (directory, name): (&str, &str)| {
+            can_match(pattern, name, token.any_case)
+                || is_path
+                    && can_match(
+                        pattern,
+                        DevicePath::new(directory, name).text(),
+                        token.any_case,
+                    )
+        };
+        let is_out = |(directory, name): (&str, &str)| {
             alternatives(value).any(|pattern| {
-                // `ENV{DEVNAME}` has the whole path.
-                let pattern = pattern.strip_prefix(b"/dev/").unwrap_or(pattern);
-                if is_unequal {
-                    covers(pattern, sample, token.any_case)
+                if is_path {
+                    covers(
+                        pattern,
+                        DevicePath::new(directory, name).text(),
+                        token.any_case,
+                    )
                 } else {
-                    can_match(pattern, sample, token.any_case)
+                    covers(pattern, name, token.any_case)
                 }
             })
         };
+        let place = |sample: &Sample| {
+            if is_path {
+                sample.place()
+            } else {
+                ("", sample.name)
+            }
+        };
+        if is_unequal {
+            return Self {
+                possible: select(|sample| !is_out(place(sample))),
+                ..Self::EVERYTHING
+            };
+        }
+        let is_known = |pattern: &[u8]| {
+            TABLE.iter().any(|sample| can_be(pattern, place(sample)))
+                || USUALLY_OPEN.iter().any(|open| can_be(pattern, *open))
+        };
         Self {
-            possible: select(|sample| fits(sample.name) != is_unequal),
-            is_usually_open: !is_unequal && USUALLY_OPEN.iter().any(|sample| fits(sample)),
+            possible: select(|sample| {
+                alternatives(value).any(|pattern| can_be(pattern, place(sample)))
+            }),
+            is_usually_open: USUALLY_OPEN
+                .iter()
+                .any(|open| alternatives(value).any(|pattern| can_be(pattern, *open))),
+            has_unknown_name: alternatives(value).any(|pattern| !is_known(pattern)),
             ..Self::EVERYTHING
         }
     }
@@ -521,8 +786,10 @@ impl Scope {
                 }
             })
         };
+        let possible = select(|sample| fits(sample.subsystem) != is_unequal);
         Self {
-            possible: select(|sample| fits(sample.subsystem) != is_unequal),
+            possible,
+            of_subsystem: possible,
             ..Self::EVERYTHING
         }
     }
@@ -535,7 +802,16 @@ impl Scope {
     ) -> Self {
         let mut all = conditions.clone();
         if let (Some(only), None) = (all.next(), all.next()) {
-            return Self::of(only.opposite(), text);
+            if !matches!(only.key, Key::Attr | Key::Attrs) {
+                return Self::of(only.opposite(), text);
+            }
+            // The condition is false for a device without the attribute, with `!=` too.
+            // So all of these stay. Only USB devices have these two for certain.
+            let is_product = matches!(only.attribute(text), b"idVendor" | b"idProduct");
+            return Self {
+                is_certain_usb: is_product && Self::of(only.opposite(), text).is_certain,
+                ..Self::EVERYTHING
+            };
         }
         let mut leaving = ALL;
         for token in conditions {
@@ -559,12 +835,33 @@ impl Scope {
 
     /// The scope of a device file with this name, as in `static_node=` or a path.
     pub(crate) fn of_name(name: &[u8]) -> Self {
-        let last = name.rsplit(|byte| *byte == b'/').next().unwrap_or_default();
-        let is = |sample: &str| can_match(last, sample, false);
-        Self {
-            possible: select(|sample| is(sample.name)),
-            is_usually_open: USUALLY_OPEN.iter().any(|sample| is(sample)),
+        let path = name.strip_prefix(b"/dev/").unwrap_or(name);
+        let mut parts = path
+            .split(|byte| *byte == b'/')
+            .filter(|part| !part.is_empty() && *part != b".");
+        let first = parts.next().unwrap_or_default();
+        let last = parts.last().unwrap_or(first);
+        let directory = DIRECTORIES.iter().find(|(name, _)| *name == first);
+        let is = |(place, name): (&str, &str), kernel_name: &str| {
+            let full = DevicePath::new(place, name);
+            let below_dev = full.text().strip_prefix("/dev/").unwrap_or_default();
+            // In a directory that is known, a name alone says nothing:
+            // `disk/by-label/null` is a disk.
+            can_match(path, below_dev, false)
+                || directory.is_none() && can_match(last, kernel_name, false)
+        };
+        let scope = Self {
+            possible: select(|sample| is(sample.place(), sample.name)),
+            is_usually_open: USUALLY_OPEN.iter().any(|open| is(*open, open.1)),
             ..Self::EVERYTHING
+        };
+        match directory {
+            // A link, a directory, or a device that the table does not have.
+            Some((_, name)) if scope.possible == 0 && !scope.is_usually_open => Self {
+                possible: subsystem(name),
+                ..scope
+            },
+            _ => scope,
         }
     }
 
@@ -583,6 +880,28 @@ impl Scope {
 /// Whether the value also fits if there is nothing, or fits everything.
 fn is_always_true(value: &[u8]) -> bool {
     alternatives(value).any(|pattern| pattern.iter().all(|byte| *byte == b'*'))
+}
+
+/// Whether the pattern fits every text that is not empty, as `?*` does.
+fn is_any_text(pattern: &[u8]) -> bool {
+    pattern.contains(&b'*')
+        && pattern.iter().all(|byte| matches!(byte, b'*' | b'?'))
+        && pattern.iter().filter(|byte| **byte == b'?').count() <= 1
+}
+
+fn fits_all_names(value: &[u8]) -> bool {
+    alternatives(value).any(is_any_text)
+}
+
+/// The same for `DEVPATH`, which always begins with `/devices/`.
+fn fits_all_paths(value: &[u8]) -> bool {
+    alternatives(value).any(|pattern| {
+        let rest = pattern
+            .strip_prefix(b"/devices/")
+            .or_else(|| pattern.strip_prefix(b"/"))
+            .unwrap_or(pattern);
+        is_any_text(rest)
+    })
 }
 
 #[cfg(test)]
@@ -619,6 +938,12 @@ mod tests {
                 .replace('@', "a")
                 .replace('%', "A");
             assert_ne!(Scope::of_name(name.as_bytes()).possible, 0, "{name}");
+        }
+        // Paths fit into their buffer.
+        let places = TABLE.iter().map(Sample::place).chain(USUALLY_OPEN);
+        for (directory, name) in places {
+            let path = std::format!("/dev/{directory}{name}");
+            assert_eq!(DevicePath::new(directory, name).text(), path);
         }
     }
 
@@ -657,8 +982,41 @@ mod tests {
             (r#"ENV{DEVNAME}=="/dev/mem""#, DeviceKind::Memory),
             (r#"KERNEL==i"MEM""#, DeviceKind::Memory),
             (r#"KERNEL=="own0""#, DeviceKind::Unknown),
+            // `ENV{DEVNAME}` has the directory too.
+            (r#"ENV{DEVNAME}=="/dev/input/event0""#, DeviceKind::Input),
+            (r#"ENV{DEVNAME}=="*/event*""#, DeviceKind::Input),
+            (r#"ENV{DEVNAME}=="/dev/net/tun""#, DeviceKind::UsuallyOpen),
+            (r#"ENV{DEVNAME}=="/dev/bus/usb/*""#, DeviceKind::Usb),
+            (r#"ENV{DEVNAME}!="mem", KERNEL=="mem""#, DeviceKind::Memory),
+            // The subsystem says what a name means that is not in the table.
+            (r#"SUBSYSTEM=="block", KERNEL=="own0""#, DeviceKind::Storage),
+            (r#"SUBSYSTEM=="misc", KERNEL=="own0""#, DeviceKind::Unknown),
+            (r#"KERNEL=="null|own0""#, DeviceKind::Unknown),
+            (r#"KERNEL=="fuse|own0""#, DeviceKind::Unknown),
+            (r#"KERNEL=="mem|own0""#, DeviceKind::Memory),
+            (r#"KERNEL=="pmem0""#, DeviceKind::Storage),
+            (r#"KERNEL=="nst0""#, DeviceKind::Storage),
         ] {
             assert_eq!(kind(text), expected, "{text}");
+        }
+    }
+
+    #[test]
+    fn kinds_by_path() {
+        for (path, expected) in [
+            ("/dev/mem", DeviceKind::Memory),
+            ("net/tun", DeviceKind::UsuallyOpen),
+            ("snd/seq", DeviceKind::Sound),
+            ("mapper/control", DeviceKind::Storage),
+            ("/dev/bus/usb/001/002", DeviceKind::Usb),
+            ("/dev/input", DeviceKind::Input),
+            ("/dev/input/", DeviceKind::Input),
+            ("/dev/input/js0", DeviceKind::UsuallyOpen),
+            ("/dev/disk/by-id/own", DeviceKind::Storage),
+            ("/dev/disk/by-label/null", DeviceKind::Storage),
+            ("/dev/own", DeviceKind::Unknown),
+        ] {
+            assert_eq!(Scope::of_name(path.as_bytes()).kind(), expected, "{path}");
         }
     }
 
@@ -679,6 +1037,23 @@ mod tests {
             (r#"ENV{ID_INPUT_KEYBOARD}=="1""#, DeviceKind::Input),
             (r#"ENV{ID_FS_USAGE}=="filesystem""#, DeviceKind::Storage),
             (r#"DEVPATH=="*/block/*""#, DeviceKind::Storage),
+            // True for every device, or about another one.
+            (r#"KERNELS=="?*""#, DeviceKind::AllDevices),
+            (r#"SUBSYSTEMS=="?*""#, DeviceKind::AllDevices),
+            (r#"DEVPATH=="/devices/*""#, DeviceKind::AllDevices),
+            (r#"TEST=="/sys/own""#, DeviceKind::AllDevices),
+            (r#"TEST=="/sys$devpath/own""#, DeviceKind::Unknown),
+            (r#"TEST=="own""#, DeviceKind::Unknown),
+            (r#"ATTR{[dmi/id]board_name}=="own""#, DeviceKind::AllDevices),
+            (r#"ENV{ACTION}=="add""#, DeviceKind::AllDevices),
+            (r#"DRIVERS=="own""#, DeviceKind::Unknown),
+            // Parents.
+            (r#"SUBSYSTEMS=="scsi""#, DeviceKind::Storage),
+            (r#"SUBSYSTEMS=="hid""#, DeviceKind::RawInput),
+            (r#"ENV{DEVTYPE}=="usb_*""#, DeviceKind::Usb),
+            (r#"ENV{DEVTYPE}=="partition|disk""#, DeviceKind::Storage),
+            (r#"SUBSYSTEMS=="usb", KERNEL=="uio*|ttyS*""#, DeviceKind::Serial),
+            (r#"SUBSYSTEMS=="usb|pci", KERNEL=="uio*|ttyS*""#, DeviceKind::DirectAccess),
         ] {
             assert_eq!(kind(text), expected, "{text}");
         }
@@ -691,9 +1066,20 @@ mod tests {
             (r#"SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device""#, false),
             (r#"SUBSYSTEM=="usb", ATTR{idVendor}=="1209""#, true),
             (r#"SUBSYSTEM=="usb", ATTR{authorized}=="0""#, false),
-            (r#"SUBSYSTEMS=="own""#, true),
+            (r#"SUBSYSTEM=="usb", ATTR{idVendor}=="?*""#, false),
+            (r#"SUBSYSTEM=="usb", ATTR{idVendor}=="1209|*[0-9]""#, false),
+            (r#"SUBSYSTEM=="usb", ENV{ID_SERIAL}=="?*""#, false),
+            (r#"SUBSYSTEM=="usb", ENV{ID_SERIAL}=="own*""#, true),
+            (r#"SUBSYSTEM=="usb", ENV{OWN}=="?*""#, true),
+            (r#"ATTRS{bInterfaceClass}=="03""#, false),
+            (r#"KERNELS=="1-1.2""#, true),
+            (r#"KERNELS=="usb*""#, false),
+            (r#"SUBSYSTEMS=="own""#, false),
+            (r#"DRIVERS=="own""#, false),
+            (r#"TAG=="own""#, false),
+            (r#"PROGRAM=="/usr/bin/own""#, false),
         ] {
-            assert_eq!(scopes(text).0.is_specific, expected, "{text}");
+            assert_eq!(scopes(text).0.is_specific(), expected, "{text}");
         }
         assert!(scopes(r#"ACTION=="remove""#).0.is_removal);
         assert!(!scopes(r#"ACTION=="add|remove""#).0.is_removal);
@@ -710,9 +1096,17 @@ mod tests {
             // Memory devices stay if the second condition does not hold.
             (r#"SUBSYSTEM=="mem", ENV{X}=="1""#, DeviceKind::AllDevices),
             (r#"SUBSYSTEM=="mem", KERNEL=="mem""#, DeviceKind::Memory),
+            // Devices without the attribute stay.
+            (r#"ATTR{idVendor}!="1209""#, DeviceKind::AllDevices),
+            (r#"ATTRS{own}!="1""#, DeviceKind::AllDevices),
         ] {
             assert_eq!(scopes(text).1.kind(), expected, "{text}");
         }
+        // USB devices without the attribute do not exist.
+        let left = scopes(r#"ATTR{idVendor}!="1209""#).1;
+        assert!(!left.is_specific());
+        assert!(left.and(scopes(r#"SUBSYSTEM=="usb""#).0).is_specific());
+        assert!(!left.and(scopes(r#"KERNEL=="hidraw*""#).0).is_specific());
         assert!(scopes(r#"ACTION!="remove""#).1.is_removal);
     }
 

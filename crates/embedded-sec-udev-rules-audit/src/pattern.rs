@@ -23,6 +23,19 @@ pub(crate) fn covers(pattern: &[u8], sample: &str, any_case: bool) -> bool {
     compare(pattern, sample.as_bytes(), any_case, true)
 }
 
+/// Whether the pattern has a character that stands for itself and that is wanted.
+/// Without one, as in `?*` or `[0-9]*`, it hardly picks anything.
+pub(crate) fn has_literal(pattern: &[u8], is_wanted: fn(u8) -> bool) -> bool {
+    let mut rest = pattern;
+    while let Some((symbol, next)) = next_symbol(rest) {
+        if matches!(symbol, Symbol::Byte(byte) if is_wanted(byte)) {
+            return true;
+        }
+        rest = next;
+    }
+    false
+}
+
 /// Goes through the pattern and keeps the places of the sample that can be reached,
 /// one bit for each. The work is the length of the pattern times that of the sample.
 fn compare(pattern: &[u8], sample: &[u8], any_case: bool, all: bool) -> bool {
@@ -54,8 +67,9 @@ fn compare(pattern: &[u8], sample: &[u8], any_case: bool, all: bool) -> bool {
             } else if places & place == 0 {
                 continue;
             } else if *wanted == b'*' {
-                // The star of the sample takes this character and can take more.
-                if !all {
+                // The star of the sample takes this character and can take more. Names
+                // have no slash.
+                if !all && !matches!(symbol, Symbol::Byte(b'/')) {
                     following |= place;
                 }
             } else if symbol.fits(names(*wanted), any_case, all) {
@@ -117,7 +131,11 @@ impl Symbol<'_> {
             Self::Byte(byte) if any_case => Some(byte.eq_ignore_ascii_case(&character)),
             Self::Byte(byte) => Some(byte == character),
             Self::Class { is_negated, body } => {
-                if body.windows(2).any(|pair| pair == b"[:") {
+                let is_unclear = body.contains(&b'\\')
+                    || body
+                        .windows(2)
+                        .any(|pair| matches!(pair, b"[:" | b"[=" | b"[."));
+                if is_unclear {
                     return None;
                 }
                 let is_inside = if any_case {
@@ -182,10 +200,15 @@ fn read_class(text: &[u8]) -> Option<(Symbol<'_>, &[u8])> {
                 let body = text.get(..end)?;
                 return Some((Symbol::Class { is_negated, body }, rest));
             }
-            // A name such as `[:digit:]`.
-            [b'[', b':', rest @ ..] => {
-                let length = rest.windows(2).position(|pair| pair == b":]")?;
-                end = end.saturating_add(length).saturating_add(4);
+            // The next character has no special meaning.
+            [b'\\', _, ..] => end = end.saturating_add(2),
+            // A name such as `[:digit:]`. Without its end, the bracket is a character.
+            [b'[', kind @ (b':' | b'=' | b'.'), rest @ ..] => {
+                let length = rest
+                    .windows(2)
+                    .position(|pair| pair == [*kind, b']'].as_slice())
+                    .map_or(1, |length| length.saturating_add(4));
+                end = end.saturating_add(length);
             }
             _ => end = end.saturating_add(1),
         }
@@ -227,6 +250,10 @@ mod tests {
             ("[]m]em", "mem"),
             ("[[:alpha:]]em", "mem"),
             ("[^[:digit:]x]em", "mem"),
+            // Brackets with an escape, or with a name that does not end.
+            (r"[\]m]em", "mem"),
+            ("[[:m]em", "mem"),
+            ("[[=m=]]em", "mem"),
         ] {
             assert!(can(pattern, sample), "{pattern} {sample}");
         }
@@ -247,6 +274,7 @@ mod tests {
             ("ttyUSB*", "tty#*"),
             ("tty[a-z]*", "tty%*"),
             ("foo*", "#:#*"),
+            ("sda/x", "sd@*"),
             ("mem?", "mem"),
         ] {
             assert!(!can(pattern, sample), "{pattern} {sample}");
@@ -284,5 +312,18 @@ mod tests {
     fn parts() {
         let count = |value: &str| alternatives(value.as_bytes()).count();
         assert_eq!((count(""), count("a|b"), count("a|")), (1, 2, 2));
+        for (pattern, expected) in [
+            ("a", true),
+            ("[0-9]*x", true),
+            (r"\*", true),
+            ("[", true),
+            ("", false),
+            ("?*", false),
+            ("[0-9a-f][!x]*", false),
+        ] {
+            assert_eq!(has_literal(pattern.as_bytes(), |_| true), expected, "{pattern}");
+        }
+        assert!(has_literal(b"usb1", |byte| byte.is_ascii_digit()));
+        assert!(!has_literal(b"usb[0-9]*", |byte| byte.is_ascii_digit()));
     }
 }

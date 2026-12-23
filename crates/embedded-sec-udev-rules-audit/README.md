@@ -23,9 +23,11 @@ This crate also reports broken lines, wrong operators and missing labels, becaus
 
 - **One mistake switches a whole rule off.** An unknown key, `MODE=="0600"` with two `=`, or a value without quotes: udev writes a log line and ignores the rule. A forgotten comma does no harm.
 - **`GOTO` without its label skips nothing.** The rules behind it then apply to every device.
+- **`ATTR{idVendor}!="1209", GOTO="end"` does not skip a device without this attribute.** The condition is false then, although it says `!=`. Put `SUBSYSTEM!="usb", GOTO="end"` in front.
+- **`OPTIONS+="static_node=NAME"` does not wait for the conditions.** The device file gets the mode, group and tags of the rule when udev starts, and at that time there may be no device to compare. The manual does not say so in these words.
 - **A later file can open what an earlier one closed.** All directories are sorted together by file name. A file in `/etc/udev/rules.d` replaces the one with the same name in `/usr/lib/udev/rules.d`.
 - **Without `MODE`, a device file is closed (0600)**, or 0660 if the rule sets a `GROUP`. The kernel or other rules can choose another mode.
-- **Programs run as root.** `$attr{serial}`, `$attr{product}` and the like are chosen by whoever built the device. Do not put them into the text of a shell. `$env{ID_...}` has unusual characters replaced in most cases. A script can read the same values from its environment: write `$$ID_FS_LABEL` in the rule, and quote the variable in the script.
+- **Programs run as root.** `$attr{serial}`, `$attr{product}` and the like are chosen by whoever built the device. Do not put them into the text of a shell. Not every `$env{ID_...}` is safer: rules of systemd copy `ID_SERIAL` and `ID_MODEL` of some disks from the device as they are. A script can read the same values from its environment: write `$$ID_FS_LABEL` in the rule, and quote the variable in the script.
 - **Programs from rules have to end quickly.** What still runs after the event is killed. With systemd, mounting and network access do not work there. Start a unit instead: `TAG+="systemd", ENV{SYSTEMD_WANTS}="name.service"`.
 - **`TAG+="uaccess"`** gives access to the user who is logged in at the device. On a device without a screen there is usually no such user. The tag has to be set in a file whose name sorts before `73-seat-late.rules`.
 - **`TAG+="systemd"`** only makes a device visible to systemd. It gives no finding.
@@ -92,7 +94,7 @@ The severities are this crate's own. High: every user or a connected device can 
 |---|---|---|
 | all devices, memory, storage | High | High |
 | input, raw input (`hidraw`, `usbmon`) | High; Medium if the rule names certain devices | the same |
-| virtual input (`uinput`), direct access (`uio`, groups of `vfio`) | High | Medium |
+| virtual input (`uinput`), direct access (`uio`, `msr`, groups of `vfio`) | High | Medium |
 | USB | High; Medium if the rule names certain devices | Info |
 | console (`tty1`, `console`, `vcs`, `kmsg`) | Medium | High |
 | serial, watchdog, I2C, SPI, security chip, video, sound, display | Medium | Medium |
@@ -109,7 +111,7 @@ The severities are this crate's own. High: every user or a connected device can 
 | `UDEV-UNUSUAL-ACCOUNT` | Medium for memory and all devices; Low for storage, virtual input, direct access | an owner other than root, or a group other than the usual one |
 | `UDEV-NON-SYSTEM-ACCOUNT` | Low | a number from 1000 to 65533. systemd 258 and 259 ignore such accounts, 260 warns |
 | `UDEV-OPEN-FINAL` | Low | `MODE:=` with a mode that is Medium or High |
-| `UDEV-MODE-ODD` | Low | bits to execute, setuid, setgid or sticky; with `chmod` only the last three |
+| `UDEV-MODE-ODD` | Low | bits to execute, setuid, setgid or sticky; with `chmod` only the last three, also as `u+s` |
 | `UDEV-USER-ACCESS` | Low if writing is High in the table, else Info | tag `uaccess` or `xaccess...` |
 | `UDEV-PERMISSIONS-BY-PROGRAM` | Info | `chown`, `setfacl`, or a `chmod` that opens nothing to others |
 
@@ -118,7 +120,7 @@ The severities are this crate's own. High: every user or a connected device can 
 | Code | Severity | When |
 |---|---|---|
 | `UDEV-TEXT-IN-SHELL` | High from the device; Medium if the origin is unknown; Low if characters were replaced | inserted text in a command for a shell or an interpreter |
-| `UDEV-TEXT-IN-PROGRAM` | High from the device, else Medium | inserted text in the name of the program |
+| `UDEV-TEXT-IN-PROGRAM` | High from the device, else Medium | inserted text in the name of the program, or of a script behind `sh` and the like |
 | `UDEV-TEXT-IN-PATH` | Medium from the device, else Low | inserted text behind a slash in an argument, or in `IMPORT{file}` |
 | `UDEV-TEXT-IN-ARGUMENT` | Low from the device, else Info | other arguments, names of units |
 | `UDEV-TEXT-IN-LINK` | Low; Info if characters were replaced; one step more with `string_escape=none` | `SYMLINK`, `NAME` |
@@ -129,7 +131,7 @@ The severities are this crate's own. High: every user or a connected device can 
 | `UDEV-NET-TOOL` | Medium | `nc`, `socat` and similar |
 | `UDEV-MOUNT` | Medium; Low with `nosuid` and `nodev`, or `-a` | `mount`, `systemd-mount`, `ntfs-3g` |
 | `UDEV-AUTOMATIC-MOUNT` | Low | `udisksctl` and similar, `ENV{UDISKS_AUTO}="1"` |
-| `UDEV-PROGRAM-UNCLEAR` | Medium | started through `sudo`, `systemd-run`, `at` and similar, a shell in a shell, or a variable as the name |
+| `UDEV-PROGRAM-UNCLEAR` | Medium | started through `sudo`, `systemd-run`, `at`, `taskset`, `ip netns exec` and similar, a shell in a shell, `eval`, quotes within the name, or a variable as the name |
 | `UDEV-PROGRAM-RELATIVE` | Low | no absolute path, and not a program that udev brings |
 | `UDEV-RUN-LIST-REPLACED` | Low | `RUN=` or `RUN:=` |
 | `UDEV-SHELL`, `UDEV-SCRIPT`, `UDEV-PROGRAM` | Info | a shell, a script, another program. **What scripts and programs do was not checked** |
@@ -159,12 +161,12 @@ udev ignores rules with the first four codes. They are reported and judged as if
 | `UDEV-CONTINUED-AT-END` | Medium | a backslash at the end of the file. udev ignores the rule |
 | `UDEV-VALUE-WRONG` | Medium | a `MODE` that is not octal, an account that is empty or has blanks, `..` in a link |
 | `UDEV-VALUE-UNCLEAR` | Medium | an unknown substitution or escape, an open quote, or a value that only the running system knows |
-| `UDEV-NEVER-MATCHES` | Medium | an unknown `ACTION`; a substitution in a condition such as `KERNEL=="%k"` |
+| `UDEV-NEVER-MATCHES` | Medium | an unknown `ACTION`; a substitution in a condition such as `KERNEL=="%k"`; an empty `KERNEL`, `SUBSYSTEM` or `DEVPATH`; a path such as `KERNEL=="/dev/sda"` or `DEVPATH=="/sys/..."` |
 | `UDEV-LABEL-MISSING` | Medium | no `LABEL` of this name behind the `GOTO` |
 | `UDEV-OPTION-REMOVED` | Medium | `last_rule`, `ignore_device`, `ignore_remove` |
 | `UDEV-OPTION-UNKNOWN` | Low | another option that is not in the manual |
 | `UDEV-RULE-SKIPPED` | Low | the first rule behind a `GOTO` without a condition |
-| `UDEV-NO-EFFECT-ON-REMOVE` | Low | names or permissions for `ACTION=="remove"` |
+| `UDEV-NO-EFFECT-ON-REMOVE` | Low | names or permissions for `ACTION=="remove"`; permissions not if there is a `static_node`, which is judged |
 | `UDEV-COMMENT-IN-RULE` | Low | a comment between continued lines |
 | `UDEV-NEEDS-RELEASE` | Info | `e"..."` needs systemd 247, `i"..."` 257, `CONST{}` 244, `CONST{cvm}` 254 |
 
@@ -197,11 +199,13 @@ Typical files, from `tests/typical.rs`:
 
 ## How the kind of device is found
 
-A table has 86 usual names and subsystems of device files. The conditions of a rule, and those of `GOTO` in front of it, are compared with all of them. Patterns are followed, so `KERNEL=="s?a"` counts as storage. If several kinds are possible, the most serious one is reported: `SUBSYSTEM=="tty"` is a console, not a serial port. `KERNEL=="ttyUSB*"` is a serial port.
+A table has 101 usual names and subsystems of device files. The conditions of a rule, and those of `GOTO` in front of it, are compared with all of them. Patterns are followed, so `KERNEL=="s?a"` counts as storage. If several kinds are possible, the most serious one is reported: `SUBSYSTEM=="tty"` is a console, not a serial port. `KERNEL=="ttyUSB*"` is a serial port. If the table does not have a name, a subsystem with only one kind of device decides, such as `block`.
+
+A rule names **certain devices** if a condition picks a product or a place: `ATTRS{idVendor}`, `ATTRS{name}`, `ENV{ID_SERIAL}` with a text, `KERNELS=="1-1.2"`, or a property of your own. `DRIVERS`, `TAGS`, `PROGRAM`, `ATTRS{bInterfaceClass}` and patterns such as `?*` do not.
 
 ## Resource use (estimates, not measurements)
 
-About 16 KB of stack besides the result, mostly for one rule of 4096 bytes and the open jumps. That is much for a microcontroller task; give it a stack of its own size. About 40 bytes per finding. About 30 KB of code and tables in flash on a 32-bit target. No heap, no recursion. Each text is read four times.
+About 17 KB of stack besides the result, mostly for one rule of 4096 bytes and the open jumps. That is much for a microcontroller task; give it a stack of its own size. About 40 bytes per finding. About 30 KB of code and tables in flash on a 32-bit target. No heap, no recursion. Each text is read four times.
 
 ## Limitations
 
@@ -219,13 +223,17 @@ About 16 KB of stack besides the result, mostly for one rule of 4096 bytes and t
 - `MODE="0600"` in a later file does not take back a finding about an earlier rule.
 - Unusual names of devices are unknown, so 0666 is Medium although they may be harmless. The same goes for conditions such as `TAGS` or `PROGRAM`.
 - Two different `GOTO` that meet can cancel a restriction that holds in fact. The rule then counts for more devices.
-- `$name`, `%k` and the numbers of a device count as harmless, `ID_*` as text with replaced characters. A rule can give such a property another value.
+- `$name`, `%k` and the numbers of a device count as harmless. `ID_*` counts as text with replaced characters, apart from `ID_MODEL`, `ID_NAME`, `ID_REVISION`, `ID_SERIAL`, `ID_SERIAL_SHORT` and `ID_WWN` (text from the device) and `ID_V4L_*` (unknown). A rule can give such a property another value, and for USB devices these characters may be replaced in fact.
 
 **It can miss:**
 
 - An unusual name of a device with much power, such as a vendor's memory driver: Medium as unknown, not High.
 - A property that a rule fills with `$attr{...}` and another one uses: unknown origin, so Medium instead of High in a shell.
 - What a shell does behind redirections, functions, `$(...)` within quotes and variables. The text is only divided at `;`, `&`, `|`, brackets and backticks. Files that a shell writes are not judged.
+- `SUBSYSTEMS=="usb"` or `ATTRS{idVendor}` alone also fit disks and keyboards behind USB. They count as USB, so `MODE="0644"` is only Info.
+- `ENV{LD_PRELOAD}`, `ENV{PATH}` and similar, which reach the programs of the rule.
+- Devices that are named only by their numbers, as in `ENV{MAJOR}=="1"`: unknown.
+- Code of `awk`, `sed` and `find -exec`.
 - Programs under another name. They give `UDEV-PROGRAM`.
 - Places that only your system makes writable.
 - `ATTR{}` other than USB authorisation, `SYSCTL{}`, `SECLABEL{}`, `TEST` and the names of builtins: accepted without a judgement of the value.

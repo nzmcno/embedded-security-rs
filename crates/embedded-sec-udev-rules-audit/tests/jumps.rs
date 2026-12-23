@@ -21,6 +21,16 @@ MODE=\"0666\"
 }
 
 #[test]
+fn a_jump_by_attribute() {
+    let rest = "ATTR{idVendor}!=\"1209\", GOTO=\"end\"\nMODE=\"0666\"\nLABEL=\"end\"\n";
+    // The condition is false for a device without the attribute, so it stays.
+    assert_eq!(check(rest), "high WRITABLE-BY-ALL(AllDevices) 2");
+    // All USB devices have it.
+    let text = format!("SUBSYSTEM!=\"usb\", GOTO=\"end\"\n{rest}");
+    assert_eq!(check(&text), "medium WRITABLE-BY-ALL(Usb) 3");
+}
+
+#[test]
 fn several_conditions() {
     // USB and hidraw are left.
     let text = "SUBSYSTEM!=\"usb\", KERNEL!=\"hidraw*\", GOTO=\"end\"

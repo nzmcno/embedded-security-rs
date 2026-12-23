@@ -63,12 +63,70 @@ fn shells() {
             r#"RUN+="/bin/sh -c '$$OWN x'""#,
             "info SHELL, medium PROGRAM-UNCLEAR",
         ),
+        (
+            r#"RUN+="/bin/sh -c '. /tmp/own'""#,
+            "info SHELL, high WRITABLE-PLACE, info SCRIPT",
+        ),
+        (
+            r#"RUN+="/bin/sh -c 'cat /run/own | sh'""#,
+            "info SHELL, medium PROGRAM-UNCLEAR",
+        ),
+        (
+            r#"RUN+="/bin/sh -c 'eval x'""#,
+            "info SHELL, medium PROGRAM-UNCLEAR",
+        ),
+        (
+            r#"RUN+="/bin/sh -c '</dev/null telnetd'""#,
+            "info SHELL, high CLEAR-TEXT-SERVICE",
+        ),
+        (r#"RUN+="/bin/sh -c 'echo x > /run/own 2>&1'""#, "info SHELL"),
+        (r#"RUN+="/bin/s'h' -c x""#, "medium PROGRAM-UNCLEAR"),
+    ]);
+}
+
+#[test]
+fn programs_that_start_others() {
+    check_each(&[
+        (
+            r#"RUN+="/usr/bin/taskset 1 /usr/bin/own""#,
+            "medium PROGRAM-UNCLEAR",
+        ),
+        (
+            r#"RUN+="/sbin/ip netns exec own /usr/bin/own""#,
+            "medium PROGRAM-UNCLEAR",
+        ),
+        (r#"RUN+="/sbin/ip link set own up""#, "info PROGRAM"),
+    ]);
+}
+
+#[test]
+fn text_behind_options() {
+    let in_shell = "info SHELL, high TEXT-IN-SHELL(Device)";
+    let in_language = "info PROGRAM, high TEXT-IN-SHELL(Device)";
+    check_each(&[
+        (r#"RUN+="/bin/bash -o pipefail -c 'echo $attr{serial}'""#, in_shell),
+        (r#"RUN+="/bin/bash -ec 'echo $attr{serial}'""#, in_shell),
+        (r#"RUN+="/bin/bash --rcfile /run/a -c 'echo $attr{serial}'""#, in_shell),
+        (r#"RUN+="/usr/bin/python3 -W ignore -c 'x $attr{serial}'""#, in_language),
+        (r#"RUN+="/usr/bin/php -r 'x $attr{serial}'""#, in_language),
+        (r#"RUN+="/usr/bin/node --eval 'x $attr{serial}'""#, in_language),
+        (r#"RUN+="/usr/bin/perl -e'x $attr{serial}'""#, in_language),
+        // The name of the script.
+        (
+            r#"RUN+="/bin/sh /srv/$attr{serial}""#,
+            "info SHELL, high TEXT-IN-PROGRAM(Device), info SCRIPT",
+        ),
     ]);
 }
 
 #[test]
 fn inserted_text() {
     check_each(&[
+        // Rules of systemd take it from the device as it is.
+        (
+            r#"RUN+="/bin/sh -c 'echo $env{ID_SERIAL}'""#,
+            "info SHELL, high TEXT-IN-SHELL(Device)",
+        ),
         (
             r#"RUN+="/bin/sh -c 'echo $attr{serial}'""#,
             "info SHELL, high TEXT-IN-SHELL(Device)",

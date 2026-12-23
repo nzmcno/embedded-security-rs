@@ -20,11 +20,13 @@
 
 - **The text is copied, one rule at a time.** Continued lines have to be joined and escapes removed. A buffer of 4096 bytes on the stack does both. Limits for the number of rules are not needed, because no rule is kept.
 - **Rules that udev ignores are judged as if they worked.** Whoever sees `MODE=="0666"` in the report repairs it, and then memory is open. Releases also differ in what they ignore. Labels, jumps and closed devices of such a rule do not count, since that would hide something.
-- **A set of possible devices instead of a guess.** Looking for names such as `mem` in the text would miss `KERNEL=="m?m"` and `KERNEL!="null"`. Each condition removes entries of a table of 86 usual device files, kept as the bits of a `u128`. A device is removed only if the condition excludes it for certain. The comparison keeps all reachable places of the name in a `u32`, so its work is the length of the pattern times that of the name, without recursion or going back.
+- **A set of possible devices instead of a guess.** Looking for names such as `mem` in the text would miss `KERNEL=="m?m"` and `KERNEL!="null"`. Each condition removes entries of a table of 101 usual device files, kept as the bits of a `u128`. A device is removed only if the condition excludes it for certain. The comparison keeps all reachable places of the name in a `u32`, so its work is the length of the pattern times that of the name, without recursion or going back.
 - **The most serious kind that is left counts.** A doubtful condition can raise a finding, never remove it.
-- **What a condition does not say is `Unknown`, not "fine".** 0666 for an unknown kind is Medium.
+- **What a condition does not say is `Unknown`, not "fine".** 0666 for an unknown kind is Medium. If one name in `KERNEL=="null|own"` is not known, the rule is not "usually open". If the subsystem has only one kind, as `block` does, that kind counts.
+- **"Restricted" and "certain" are two things.** Any condition that is not explained turns "all devices" into "unknown". Only a condition that picks a product or a place lowers High to Medium. `DRIVERS=="hid-generic"` or `ATTRS{idVendor}=="?*"` fits every keyboard.
+- **`!=` on an attribute in front of `GOTO` keeps nothing away**, because udev(7) says that the condition is false if the attribute cannot be read. USB devices always have `idVendor`, so for them the usual form still counts as certain.
 - **Jumps by scope.** Between a `GOTO` and its label, the opposite of the condition holds. Several jumps can overlap. When one lands, restrictions that began on its way are dropped, because these devices never saw them. If the rule in front of the label is always skipped, only the arriving devices are left. This covers the usual form with one section for each kind of device. If a table is full, nothing counts as skipped.
-- **Text is judged by who chooses it.** `$attr{serial}` comes from the device. `ID_*` properties are counted as cleaned; that udev replaces unusual characters in them is from general knowledge, not from a manual that was read, so a shell still gives Low. Everything unknown is Medium in a shell.
+- **Text is judged by who chooses it.** `$attr{serial}` comes from the device. `ID_*` properties are counted as cleaned; that udev replaces unusual characters in them is from general knowledge, not from a manual that was read, so a shell still gives Low. `ID_SERIAL`, `ID_MODEL` and four others are not: published rules of systemd set them from `$attr{...}` for some disks, and udev(7) says that `ENV{}` is not cleaned unless `string_escape=replace` is set. Everything unknown is Medium in a shell.
 - **`$$NAME` in a shell gives no finding.** The shell inserts the variable itself and does not read it as a command.
 - **No recursion for a shell in a shell.** The outer text is divided at `;`, `&`, `|`, brackets and backticks, and each part is judged once. Another shell inside gives `UDEV-PROGRAM-UNCLEAR`.
 - **One finding of a kind for each rule**, so a value that inserts the same thing three times is reported once.
@@ -74,7 +76,8 @@ There is no dependency between them.
 
 ## Assumptions without a source that was read
 
-- `ID_*` properties have unusual characters replaced.
+- `ID_*` properties other than the six in `src/value.rs` have unusual characters replaced.
+- `static_node` takes effect whatever the conditions of the rule say. Published rules use it behind `ACTION!="add", GOTO=...`.
 - Backslash, `^` and names such as `[:digit:]` in patterns mean what they mean for `fnmatch`. The manual names only `*`, `?`, `[]`, `!` and `|`. Named classes count as "can match".
 - Thunderbolt has an attribute `authorized` like USB.
 - 100 is the group `users` on many systems.

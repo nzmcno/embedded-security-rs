@@ -82,8 +82,9 @@ BusyBox was opened.
   <https://kernel.googlesource.com/pub/scm/linux/hotplug/udev/+/master/NEWS>.
 - `man/udev.xml` of eudev, main branch: <https://github.com/eudev-project/eudev>. It
   describes many rules that it shares with systemd in more detail than systemd's own page.
-- Published rules `50-udev-default.rules.in`, `70-uaccess.rules.in`, `80-drivers.rules` and
-  the unit `systemd-udevd.service.in` of systemd, for usual groups and modes. Not copied.
+- Published rules `50-udev-default.rules.in`, `60-persistent-storage.rules.in`,
+  `70-uaccess.rules.in`, `80-drivers.rules` and the unit `systemd-udevd.service.in` of
+  systemd, for usual groups, modes and properties. Not copied.
 - BusyBox command help: <https://busybox.net/downloads/BusyBox.html>.
 - USB authorisation: <https://docs.kernel.org/usb/authorization.html>.
 
@@ -113,7 +114,11 @@ values for `MODE` the last counts; `:=` forbids later changes.
 
 **Values.** `PROGRAM` and `IMPORT` take `=`, `:=` and `+=` with the meaning of `==`. Match
 values are patterns (`*`, `?`, `[]`, `|`) and are not substituted, so `KERNEL=="%k"` is
-literal. `$` and `%` begin a substitution, `$$` and `%%` stand for the character.
+literal. `$` and `%` begin a substitution, `$$` and `%%` stand for the character. If an
+attribute cannot be read, `ATTR` and `ATTRS` are false, also with `!=`. An unset property
+counts as empty. In values for `ENV{}` nothing is replaced unless `string_escape=replace` is
+set; published rules of systemd fill `ID_SERIAL`, `ID_MODEL` and similar from `$attr{...}`
+for NVMe, virtio and MMC disks.
 
 **GOTO** jumps forward to a `LABEL` in the same file. Without such a label it is ignored,
 and the rules behind it apply to every device.
@@ -167,16 +172,26 @@ comparison asks whether the pattern *can* match a name of the entry, so `s?a`, `
 `*` are seen. For `!=` only entries that the pattern covers completely are taken out. What
 is left is the set of possible kinds, and the most serious one is reported.
 
-- No restriction left: all devices.
+- `ENV{DEVNAME}` is compared with the whole path, such as `/dev/input/event0`.
+- A name that the table does not have: the kind of the subsystem if that has only one kind,
+  else unknown.
+- No restriction left: all devices. Conditions that are true for every device, such as
+  `KERNELS=="?*"`, or that are about another one, such as `TEST=="/etc/own"` and
+  `ATTR{[dmi/id]board_name}`, are no restriction.
 - Only restrictions that the text does not explain, such as `ENV{X}=="1"`: kind unknown.
 - `SUBSYSTEMS`, `ATTRS{idVendor}`, `ENV{ID_INPUT}`, `ENV{ID_FS_USAGE}`, `DEVPATH` and similar
   are hints that are used if the first two say nothing.
+- Only a condition that picks a product or a place makes the devices "certain" and lowers the
+  severity for USB and input devices. A driver, a tag, a class of interfaces, the result of a
+  program or a pattern such as `?*` does not.
 - `ACTION`, `CONST`, `SYSCTL` and `IMPORT` do not restrict devices.
-- `GOTO` with one condition restricts the rules up to its label to the opposite. With several
+- `GOTO` with one condition restricts the rules up to its label to the opposite. A condition on
+  `ATTR` or `ATTRS` restricts nothing, since devices without the attribute stay. With several
   conditions only devices that match all of them for certain are taken out. A jump that lands
   behind another `GOTO` cancels the restriction of that one. If that one has no condition, only
   the devices that jumped are left.
-- `OPTIONS="static_node=NAME"` counts as a further device of that name.
+- `OPTIONS="static_node=NAME"` counts as a further device of that name, whatever the
+  conditions say, also in a rule for `ACTION=="remove"`.
 
 ## Public API (sketch)
 
