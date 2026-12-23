@@ -499,6 +499,20 @@
       }
     },
     {
+      "name": "embedded-sec-flow-acl",
+      "capability": "flow-acl",
+      "path": "crates/embedded-sec-flow-acl",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-flow-acl",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ffbc30f0e76bdc765cc1ebd7239a93772385bd99d86c59b138d34ed1e382f8c9",
+      "files": 30,
+      "tests": "37 unit, 47 integration (11 of them proptest), 1 fuzz target; includes the paper's figure 1 policy with documentation addresses"
+    },
+    {
       "name": "embedded-sec-hid-descriptor-inspect",
       "capability": "hid-descriptor-inspect",
       "path": "crates/embedded-sec-hid-descriptor-inspect",

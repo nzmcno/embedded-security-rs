@@ -2134,17 +2134,26 @@
       "priority": "P2",
       "scope": "First-match allow/deny rule evaluation over observed flow tuples (CIDR, ports, protocol) plus static rule-set analysis: shadowed/redundant rules, overly broad allows, default policy",
       "source": "wave-3 gap from Nmap/arpwatch inventory and policy families: scope-policy covers assessment authorization, not traffic policy",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://rboutaba.cs.uwaterloo.ca/Papers/Journals/2005/Ehab05.pdf",
+        "https://crates.io/crates/nullnet-firewall",
+        "https://crates.io/crates/firewall_audit",
+        "https://crates.io/crates/ts_packetfilter",
+        "https://crates.io/crates/ipnet",
+        "https://crates.io/crates/cidr",
+        "https://www.rfc-editor.org/rfc/rfc4942",
+        "https://www.rfc-editor.org/rfc/rfc7112"
+      ],
+      "gap": "No allocation-free no_std first-match flow evaluator with static rule-set anomaly analysis was found.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-36",
-      "repo": null,
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-flow-acl",
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "ffbc30f0e76bdc765cc1ebd7239a93772385bd99d86c59b138d34ed1e382f8c9"
     },
     {
       "id": "boot-log-posture",
