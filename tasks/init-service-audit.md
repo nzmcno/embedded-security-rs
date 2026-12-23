@@ -6,7 +6,7 @@
 - Package path: crates/embedded-sec-init-service-audit/
 - Files authored: Cargo.toml; src/{lib,audit,command,finding,inetd,inittab,input,program}.rs; tests/{commands,files,robustness}.rs, tests/common/mod.rs; examples/audit_image.rs; fuzz/Cargo.toml, fuzz/fuzz_targets/init_files.rs; README.md, AGENTS.md, SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, LICENSE-MIT, LICENSE-APACHE (verbatim root copies), THIRD_PARTY_NOTICES.md, docs/{design,validation}.md, .gitignore; specifications/init-service-audit.md; reports/agent-62.md
 - Tests authored: 53 test functions, 3 of them property tests, and one documentation test; listed in the package's docs/validation.md
-- Static review findings: see reports/agent-62.md; an independent review is still needed
+- Static review findings: see reports/agent-62.md; independent review: reports/reviewer-61.md
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)
-- Next action: independent review, then the validation commands in docs/validation.md
+- Next action: the validation commands in docs/validation.md

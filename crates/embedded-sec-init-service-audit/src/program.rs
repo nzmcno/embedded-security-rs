@@ -8,6 +8,8 @@ use crate::finding::ClearTextService;
 pub(crate) enum Program {
     /// Gives no access by itself.
     Quiet,
+    /// `ip`, quiet unless it runs a program, as in `ip netns exec`.
+    Ip,
     /// A word of the shell language in front of a command.
     Keyword,
     Shell,
@@ -46,6 +48,8 @@ pub(crate) struct Wrapper {
     pub(crate) shell_by_default: bool,
     /// Connects the program with a port.
     pub(crate) network: bool,
+    /// Starts the program in another directory tree, with other files.
+    pub(crate) other_root: bool,
 }
 
 impl Wrapper {
@@ -57,6 +61,7 @@ impl Wrapper {
             number: false,
             shell_by_default: false,
             network: false,
+            other_root: false,
         }
     }
 
@@ -72,6 +77,11 @@ impl Wrapper {
 
     const fn on_network(mut self) -> Self {
         self.network = true;
+        self
+    }
+
+    const fn in_other_root(mut self) -> Self {
+        self.other_root = true;
         self
     }
 
@@ -111,10 +121,10 @@ static WRAPPERS: [Wrapper; 26] = [
     Wrapper::new(b"stdbuf", b"ioe", 0),
     Wrapper::new(b"chrt", b"TPD", 0).with_number(),
     Wrapper::new(b"taskset", b"", 1),
-    Wrapper::new(b"setarch", b"", 1),
-    Wrapper::new(b"linux32", b"", 0),
-    Wrapper::new(b"linux64", b"", 0),
-    Wrapper::new(b"chroot", b"", 1).with_shell(),
+    Wrapper::new(b"setarch", b"", 1).with_shell(),
+    Wrapper::new(b"linux32", b"", 0).with_shell(),
+    Wrapper::new(b"linux64", b"", 0).with_shell(),
+    Wrapper::new(b"chroot", b"", 1).with_shell().in_other_root(),
     Wrapper::new(b"setuidgid", b"", 1),
     Wrapper::new(b"envuidgid", b"", 1),
     Wrapper::new(b"envdir", b"", 1),
@@ -190,8 +200,9 @@ const INTERPRETERS: [&[u8]; 10] = [
 ];
 
 /// Programs and shell commands without a finding. They start nothing that gives
-/// access.
-const QUIET: [&[u8]; 72] = [
+/// access. `mdev`, `ifup`, `ifdown` and `modprobe` are not here, because they can
+/// run commands from their own configuration files.
+const QUIET: [&[u8]; 67] = [
     b"mount",
     b"umount",
     b"swapon",
@@ -207,7 +218,6 @@ const QUIET: [&[u8]; 72] = [
     b"mkdir",
     b"mkfifo",
     b"mknod",
-    b"mdev",
     b"ln",
     b"rm",
     b"cp",
@@ -233,13 +243,9 @@ const QUIET: [&[u8]; 72] = [
     b"kill",
     b"killall",
     b"pkill",
-    b"modprobe",
     b"insmod",
     b"depmod",
     b"ifconfig",
-    b"ifup",
-    b"ifdown",
-    b"ip",
     b"route",
     b"loadkmap",
     b"loadfont",
@@ -286,6 +292,9 @@ impl Program {
         }
         if is(&QUIET) {
             return Self::Quiet;
+        }
+        if name == b"ip" {
+            return Self::Ip;
         }
         if is(&KEYWORDS) {
             return Self::Keyword;
@@ -372,7 +381,7 @@ pub(crate) fn basename(path: &[u8]) -> &[u8] {
 /// Whether some part of the word names a program for which `wanted` holds, as in
 /// `EXEC:/bin/sh,pty` or `--command=/bin/sh`.
 pub(crate) fn mentions(word: &[u8], wanted: fn(Program) -> bool) -> bool {
-    word.split(|&byte| is_blank(byte) || b":,=;&|()'\"`".contains(&byte))
+    word.split(|&byte| is_blank(byte) || b":,=;&|()'\"`{}[]<>".contains(&byte))
         .any(|part| wanted(Program::of(basename(part))))
 }
 
@@ -418,8 +427,7 @@ pub(crate) fn in_writable_place(path: &[u8]) -> bool {
 /// Whether the path is a terminal or another open file, not a script.
 pub(crate) fn is_device(path: &[u8]) -> bool {
     let ([first, _], depth) = resolve(path);
-    path.starts_with(b"/")
-        && depth > 1
+    depth > 1
         && (first == b"dev" || first == b"proc")
         && !in_writable_place(path)
 }
@@ -486,6 +494,7 @@ mod tests {
         assert!(mentions(b"EXEC:/bin/sh,pty", Program::is_listed));
         assert!(mentions(b"--run=/usr/sbin/telnetd", Program::is_listed));
         assert!(mentions(b"/bin/sh -i", Program::is_listed));
+        assert!(mentions(b"{sh,-i}", Program::is_listed));
         assert!(!mentions(b"/etc/shells", Program::is_listed));
         assert!(!mentions(b"", Program::is_listed));
     }
@@ -525,6 +534,7 @@ mod tests {
         assert!(!is_script(b"/sbin/getty"));
         assert!(is_device(b"/dev/ttyS0"));
         assert!(is_device(b"/proc/self/fd/0"));
+        assert!(is_device(b"dev/ttyS0"));
         assert!(!is_device(b"/dev/shm/x"));
         assert!(!is_device(b"/etc/x"));
     }

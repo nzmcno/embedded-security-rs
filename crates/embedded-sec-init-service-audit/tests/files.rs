@@ -208,6 +208,11 @@ fn internal_services() {
         inetd("tcpmux stream tcp nowait root internal\n"),
         ["low INTERNAL 1"]
     );
+    // The BSD programs compare the letter case and would start a program.
+    assert_eq!(
+        inetd("99 stream tcp nowait nobody Internal x\n"),
+        ["info PROGRAM 1"]
+    );
 }
 
 #[test]
@@ -244,6 +249,8 @@ fn other_lines_of_inetd() {
         ["high KEY-VALUE 1", "high CLEAR-TEXT 1"]
     );
     assert_eq!(inetd("telnet off\n"), ["high KEY-VALUE 1"]);
+    assert_eq!(inetd("telnet off#x\n"), ["high KEY-VALUE 1"]);
+    assert_eq!(inetd("x on#x\n"), ["high KEY-VALUE 1"]);
     assert_eq!(
         inetd("#telnet stream tcp nowait root /usr/sbin/telnetd telnetd\n"),
         NOTHING

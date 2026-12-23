@@ -1,7 +1,9 @@
 //! `/etc/inetd.conf`.
 //!
-//! The rules for lines, quotes and addresses are those of the NetBSD, OpenBSD and
-//! FreeBSD programs. How BusyBox inetd reads its file is not documented.
+//! The rules for lines and addresses are those of the NetBSD, OpenBSD and FreeBSD
+//! programs, the rules for quotes those of NetBSD. FreeBSD sees quotes only at the
+//! start of a word, OpenBSD not at all. How BusyBox inetd reads its file is not
+//! documented.
 
 use crate::audit::{Auditor, Origin, MAX_DEPTH};
 use crate::command::{is_blank, lines, split_words, Grammar, Span, Words};
@@ -126,7 +128,9 @@ fn is_root(user: &[u8]) -> bool {
 fn looks_like_entry(line: &[u8]) -> bool {
     let mut words = line
         .split(|&byte| is_blank(byte))
-        .filter(|word| !word.is_empty());
+        .filter(|word| !word.is_empty())
+        // `address:` in front of the service.
+        .skip_while(|word| word.ends_with(b":"));
     words.nth(1).is_some_and(is_socket_type) && words.nth(3).is_some()
 }
 
@@ -220,13 +224,15 @@ impl<F: FnMut(Finding)> Auditor<F> {
         let protocol = field(2);
         let udp =
             base_protocol(protocol).starts_with(b"udp") || before(socket_type, b",:") == b"dgram";
-        let key_values = socket_type == b"on" || socket_type == b"off";
-        let named = if socket_type == b"off" {
+        // NetBSD allows a comment directly behind the word, as in `on#comment`.
+        let state = before(socket_type, b"#");
+        let key_values = state == b"on" || state == b"off";
+        let named = if state == b"off" {
             Named::Other
         } else {
             Named::of(service, udp)
         };
-        let internal = field(5).eq_ignore_ascii_case(b"internal");
+        let internal = field(5) == b"internal";
         let as_root = is_root(field(4));
         let count = words.len().saturating_sub(base);
         let has_known_values = (count < 2 || is_socket_type(socket_type))
@@ -285,11 +291,18 @@ impl<F: FnMut(Finding)> Auditor<F> {
                     words.set(name_index, Span { start, end: name.end });
                 }
             } else if program != b"tcpd" {
+                // But the path can be a link to BusyBox.
+                let shown = name.of(text);
+                let shown = basename(shown.strip_prefix(b"-").unwrap_or(shown));
+                if Program::of(shown).is_listed() && !Program::of(program).is_listed() {
+                    self.report(Severity::Medium, FindingKind::CommandUnclear);
+                }
                 words.set(name_index, path);
             }
             first = name_index;
         }
         self.check_command(text, words, first, Origin::Network, MAX_DEPTH);
+        self.other_root = false;
     }
 }
 
@@ -358,6 +371,7 @@ mod tests {
     #[test]
     fn indented_entries() {
         assert!(looks_like_entry(b"  telnet stream tcp nowait root /x"));
+        assert!(looks_like_entry(b" *: telnet stream tcp nowait root /x"));
         assert!(!looks_like_entry(b"  telnet stream tcp nowait root"));
         assert!(!looks_like_entry(b"  -a b c d e f g"));
     }

@@ -1051,10 +1051,16 @@
       "validation": "NOT_RUN",
       "commit": "9e705fbd37a9c3000253c3506d3c5a939ea5c3032575a508de55aaa33fd2c9d0",
       "files": 27,
-      "tests": "23 unit, 30 integration (3 property), 1 doc test, 1 fuzz target",
+      "tests": "23 unit, 31 integration (3 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 23,
         "tests": 31
+      },
+      "independent_review": {
+        "reviewer": "reviewer-61",
+        "definite_errors_fixed": "0 compile; 17 behaviour errors, 8 of them silent before (for example ip netns exec telnetd, busybox -sh, chroot with init or inetd)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-61.md"
       }
     },
     {

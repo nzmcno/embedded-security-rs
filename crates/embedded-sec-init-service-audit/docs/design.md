@@ -22,11 +22,12 @@ Find access without a login, and services in clear text, in the `inittab` and `i
 - **`askfirst` is as serious as `respawn`.** Enter is not a password.
 - **What a command starts decides, not its first word.** Wrappers are followed with a table of their options. The table is short; a wrapper that is not in it gives `ISA-UNCLEAR` if a shell or listed service is among its arguments, otherwise `ISA-PROGRAM`.
 - **Scripts and unknown programs are always named as such.** Otherwise a clean report would hide that `rcS` starts everything else.
-- **A quiet list** keeps `mount`, `reboot` and similar from filling the report. Behind a network port the same programs give `ISA-PROGRAM`.
+- **A quiet list** keeps `mount`, `reboot` and similar from filling the report. Behind a network port or `chroot` the same programs give `ISA-PROGRAM`. Programs that run commands from their own configuration are not on the list.
 - **Words are resolved in place** in one buffer of a line. The text gets shorter, never longer.
 - **The SysV form is recognised by actions that only it has.** A SysV file without `initdefault` and the like cannot be told apart and is judged as BusyBox. `ISA-RUNLEVELS` is then the hint.
 - **Lines that may be joined are evaluated separately** in `inittab`, because joining is not documented. In `inetd.conf`, indented lines are joined as in the BSD programs, and evaluated alone if they look like an entry.
-- **`argv[0]` in `inetd.conf`** decides for BusyBox and `tcpd`. For other programs it is only a name, and the path counts.
+- **`argv[0]` in `inetd.conf`** decides for BusyBox and `tcpd`. For other programs it is only a name, and the path counts. If it names a shell or listed service and the path does not, `ISA-UNCLEAR` is added, because the path can be a link to BusyBox.
+- **A line that names `nc`, `socat` or `/dev/tcp/`** is judged as if all its commands were on the network. Pipes and named files between them are not followed.
 - **Listen addresses do not lower a severity.** Forwarded ports and other programs on the device reach loopback too.
 
 ## Invariants
@@ -51,4 +52,4 @@ There are no errors. What cannot be read is a finding.
 
 - Behaviour of BusyBox init and inetd that is not documented. Tests on a running system could answer it without reading the source (`validation.md`).
 - Severities, the list of programs and the list of writable places are judgement.
-- Brace expansion (`{sh,-i}`) and `case` patterns are not understood; they give `ISA-PROGRAM` or nothing for the pattern itself. Commands inside `case` are found.
+- Brace expansion (`{sh,-i}`) and `case` patterns are not understood; they give `ISA-UNCLEAR` or `ISA-PROGRAM`. Commands inside `case` are found.

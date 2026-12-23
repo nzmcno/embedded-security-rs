@@ -36,6 +36,7 @@ pub fn visit_findings(files: &InitFiles<'_>, purpose: ImagePurpose, sink: impl F
         file: InitFile::Inittab,
         line: None,
         named: None,
+        other_root: false,
     };
     match files.inittab {
         FileInput::Supplied(bytes) => {
@@ -75,6 +76,8 @@ pub(crate) struct Auditor<F> {
     pub(crate) line: Option<u32>,
     /// Service already reported because of its name or port in `inetd.conf`.
     pub(crate) named: Option<ClearTextService>,
+    /// The command runs behind `chroot`, so its files are not those of the image.
+    pub(crate) other_root: bool,
 }
 
 impl<F: FnMut(Finding)> Auditor<F> {
@@ -141,6 +144,26 @@ impl<F: FnMut(Finding)> Auditor<F> {
         self.report(Severity::Info, FindingKind::Script);
     }
 
+    /// Checks a file from which a shell reads commands.
+    fn check_script(&mut self, path: &[u8], origin: Origin) {
+        if is_device(path) {
+            self.shell(origin);
+        } else if is_dynamic(path) {
+            // The name can be empty or a terminal.
+            self.unclear();
+        } else {
+            self.script(path);
+        }
+    }
+
+    /// Reports a program that is harmless at the console, if a port leads to it or
+    /// if it works with files that are not those of the image.
+    fn quiet(&mut self, origin: Origin) {
+        if self.other_root || matches!(origin, Origin::Network) {
+            self.report(Severity::Info, FindingKind::ProgramNotJudged);
+        }
+    }
+
     /// Checks the text of a shell command. `depth` is the number of levels that
     /// may still follow, this one included.
     pub(crate) fn check_text(&mut self, text: &mut [u8], origin: Origin, depth: u8) {
@@ -148,6 +171,13 @@ impl<F: FnMut(Finding)> Auditor<F> {
             self.unclear();
             return;
         }
+        // A pipe or file can connect the network with any command of the text.
+        let origin = if uses_network(text) {
+            Origin::Network
+        } else {
+            origin
+        };
+        let other_root = self.other_root;
         let mut start = 0;
         while start < text.len() {
             let piece = next_command(text, start);
@@ -157,6 +187,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
             if let Some(command) = text.get_mut(start..piece.end) {
                 let mut words = split_words(command, Grammar::Shell);
                 self.check_command(command, &mut words, 0, origin, depth);
+                self.other_root = other_root;
             }
             start = piece.next;
         }
@@ -201,24 +232,29 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 self.report(Severity::High, FindingKind::WritablePlace);
             }
             match program {
-                Program::Quiet => {
-                    // Harmless at the console, but not if a port leads to it.
-                    if matches!(origin, Origin::Network) {
-                        self.report(Severity::Info, FindingKind::ProgramNotJudged);
+                Program::Quiet => return self.quiet(origin),
+                Program::Ip => {
+                    if ip_runs_commands(text, words, arguments) {
+                        self.unclear();
+                    } else {
+                        self.quiet(origin);
                     }
                     return;
                 }
                 Program::Keyword => at = arguments,
-                Program::BusyBox => match words.get(arguments) {
-                    Some(applet) if !applet.of(text).starts_with(b"-") => at = arguments,
-                    // Without an applet it prints its help or installs links.
-                    _ => return,
+                Program::BusyBox => match words.get(arguments).map(|span| span.of(text)) {
+                    // It prints its help, lists applets or installs links.
+                    None | Some([b'-', b'-', _, ..]) => return self.quiet(origin),
+                    // `busybox -sh` is not documented.
+                    Some([b'-', ..]) => return self.unclear(),
+                    Some(_) => at = arguments,
                 },
                 Program::Wrapper(wrapper) => match wrapper.program(text, words, arguments) {
                     Some(index) => {
                         if wrapper.network {
                             origin = Origin::Network;
                         }
+                        self.other_root |= wrapper.other_root;
                         at = index;
                     }
                     None => {
@@ -226,6 +262,8 @@ impl<F: FnMut(Finding)> Auditor<F> {
                             self.shell(origin);
                         } else if words.get(arguments).is_some() {
                             self.unclear();
+                        } else {
+                            self.quiet(origin);
                         }
                         return;
                     }
@@ -246,7 +284,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 }
                 Program::Source => {
                     if let Some(script) = words.get(arguments) {
-                        self.script(script.of(text));
+                        self.check_script(script.of(text), origin);
                     }
                     return;
                 }
@@ -334,7 +372,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
             return;
         }
         match operand {
-            Some(span) if !from_input && !is_device(span.of(text)) => self.script(span.of(text)),
+            Some(span) if !from_input => self.check_script(span.of(text), origin),
             _ => self.shell(origin),
         }
     }
@@ -383,13 +421,20 @@ impl<F: FnMut(Finding)> Auditor<F> {
     fn check_interpreter(&mut self, text: &[u8], words: &Words, first: usize, origin: Origin) {
         let mut at = first;
         let mut has_script = false;
+        // `-i` often means a prompt behind the script, and code behind `-c` can
+        // start a shell.
+        let mut unclear = any_mentions(text, words, first, Program::is_listed);
         while let Some(span) = words.get(at) {
             let word = span.of(text);
-            has_script |= !word.starts_with(b"-");
+            has_script |= !word.starts_with(b"-") && !is_device(word);
+            unclear |= word == b"-i";
             if in_writable_place(word) {
                 self.report(Severity::High, FindingKind::WritablePlace);
             }
             at += 1;
+        }
+        if unclear {
+            self.unclear();
         }
         if has_script {
             self.report(Severity::Info, FindingKind::Script);
@@ -449,6 +494,10 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 self.shell(origin);
                 false
             }
+            Program::Login if has_force(path) => {
+                self.login(origin, true);
+                false
+            }
             Program::Login | Program::Sulogin if parts.next().is_none() => true,
             _ => {
                 let severity = match (origin, self.purpose) {
@@ -506,6 +555,9 @@ impl<F: FnMut(Finding)> Auditor<F> {
     }
 
     fn check_inetd_call(&mut self, text: &[u8], words: &Words, first: usize) {
+        if self.other_root {
+            self.report(Severity::Medium, FindingKind::OtherInetdConfig);
+        }
         let mut options = Options::new(words, first, b"qRCcsap");
         while let Some(arg) = options.read(text) {
             if let Arg::Operand(index) = arg {
@@ -529,6 +581,7 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 Arg::Short(b'K', _) => return None,
                 Arg::Short(b'x', value) => program = value,
                 Arg::Short(b'a', value) => name = value,
+                Arg::Short(b'r', _) => self.other_root = true,
                 Arg::Long(option, value) => {
                     let option = option.of(text);
                     if option == b"stop" {
@@ -542,6 +595,8 @@ impl<F: FnMut(Finding)> Auditor<F> {
                         program = value;
                     } else if option.starts_with(b"starta") {
                         name = value;
+                    } else if option.starts_with(b"chr") {
+                        self.other_root = true;
                     }
                 }
                 Arg::End(index) => {
@@ -605,6 +660,35 @@ fn has_force(options: &[u8]) -> bool {
 
 fn is_shell(program: Program) -> bool {
     matches!(program, Program::Shell)
+}
+
+fn is_network_tool(program: Program) -> bool {
+    matches!(program, Program::NetworkTool)
+}
+
+/// Whether the text names a tool for network connections, or one of the paths
+/// with which bash opens a connection.
+fn uses_network(text: &[u8]) -> bool {
+    mentions(text, is_network_tool)
+        || text
+            .windows(b"/dev/tcp/".len())
+            .any(|part| part == b"/dev/tcp/" || part == b"/dev/udp/")
+}
+
+/// Whether `ip` runs a program (`netns exec`, `vrf exec`) or a file with commands
+/// (`-batch`). It accepts shortened words.
+fn ip_runs_commands(text: &[u8], words: &Words, first: usize) -> bool {
+    let mut at = first;
+    while let Some(span) = words.get(at) {
+        let word = span.of(text);
+        if (!word.is_empty() && b"exec".starts_with(word))
+            || (word.len() > 1 && b"-batch".starts_with(word))
+        {
+            return true;
+        }
+        at += 1;
+    }
+    false
 }
 
 /// Whether a word from `first` on names a program for which `wanted` holds.

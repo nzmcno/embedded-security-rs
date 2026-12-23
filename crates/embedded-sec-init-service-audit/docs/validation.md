@@ -35,4 +35,18 @@ No hardware is needed. In a disposable virtual machine with a BusyBox image and 
 
 ## Static review
 
-By the author on 2026-12-23, reading only; see `../../../reports/agent-62.md`. An independent review is still needed.
+By the author on 2026-12-23, reading only; see `../../../reports/agent-62.md`.
+
+## Static review (independent)
+
+Reviewer: reviewer-61, 2026-12-23. Reading and tracing by hand; nothing was compiled or run. Details:
+`../../../reports/reviewer-61.md`.
+
+- Checked: all files for compile errors (MSRV 1.81), panics, limits, redaction, severities, README advice, and the
+  expected results of the tests. The reading of `inetd.conf` was compared with the sources of NetBSD, OpenBSD and
+  FreeBSD inetd.
+- Compile errors found: none. Fixed: spellings that gave no finding or one that was too weak, reading of `on#`, `off#`
+  and `internal`, statement about quotes, README advice. Tests were added.
+- Open: undocumented behaviour of BusyBox init and inetd; options of interpreters that take a value
+  (`python3 -W ignore` looks like a script); programs that start others and are not in the table; an `inittab` without
+  entries is Medium for both purposes, a missing one is Info for `Development`.

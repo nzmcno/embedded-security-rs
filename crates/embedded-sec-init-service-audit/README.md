@@ -69,7 +69,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `ISA-LOGIN
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `ISA-NET-SHELL` | High | A shell on a port without a login |
+| `ISA-NET-SHELL` | High | A shell on a port without a login. Also a shell in the same command line as `nc`, `socat` or `/dev/tcp/` |
 | `ISA-CLEAR-TEXT` | High: telnet, rsh, rlogin, rexec, login on a port. Medium: FTP, TFTP. Low: finger | Everything is transmitted in clear text. Whether an FTP server uses TLS cannot be seen here |
 | `ISA-DEBUG` | High | `gdbserver`, `lldb-server`, `adbd`, `tcf-agent`, `frida-server`, `openocd`, `iperf` |
 | `ISA-NET-TOOL` | Medium | `nc`, `socat` and similar, without a shell in the arguments |
@@ -83,10 +83,10 @@ High findings of this table are Info for `ImagePurpose::Development`; `ISA-LOGIN
 |---|---|---|
 | `ISA-WRITABLE` | High | Program or script below `/tmp`, `/var/tmp`, `/usr/tmp`, `/dev/shm`, `/dev/mqueue`, `/run/shm`, `/run/lock` or `/var/lock` |
 | `ISA-SCRIPT` | Info | A script is started. **What it does was not checked.** Read it yourself |
-| `ISA-PROGRAM` | Info | A program that this crate does not know |
-| `ISA-UNCLEAR` | Medium | The command could not be followed: a variable or pattern as the program, an open quote, a substitution in double quotes, too much nesting, or an unknown program that gets the name of a shell or listed service |
+| `ISA-PROGRAM` | Info | A program that was not judged: this crate does not know it, it runs commands from its own configuration (`mdev`, `ifup`, `ifdown`, `modprobe`), or an otherwise harmless program runs behind a port or `chroot` |
+| `ISA-UNCLEAR` | Medium | The command could not be followed: a variable or pattern as the program or script, an open quote, `$'...'`, a substitution in double quotes, too much nesting, `ip netns exec`, an interpreter with `-i`, or a program that gets the name of a shell or listed service, also as `argv[0]` in `inetd.conf` |
 | `ISA-HASH` | Medium | A `#` inside a word of an inittab command. BusyBox init may end the line there |
-| `ISA-INETD-CONFIG` | Medium | inetd is started with another file than `/etc/inetd.conf`. Audit that file too |
+| `ISA-INETD-CONFIG` | Medium | inetd is started with another file than `/etc/inetd.conf`, or behind `chroot`. Audit that file too |
 
 ### Files and lines
 
@@ -114,10 +114,10 @@ High findings of this table are Info for `ImagePurpose::Development`; `ISA-LOGIN
 ## What to do about it
 
 1. **Decide first how you will get into the device**, and test that way on a test device. For example SSH with keys, or a login at the console with a password that is different on each device. If you remove the only shell or the telnet service first, you can lock yourself out of every device that gets the update.
-2. **Then replace the shell at the console** by a getty with a login, or remove the entry. Do not delete the whole `inittab`: BusyBox init then starts shells by itself.
+2. **Then replace the shell at the console** by a getty with a login, or remove the entry. A getty lets nobody in if every account is locked or root may not log in at this terminal (`/etc/securetty`), so set up an account first and try it. Do not delete the whole `inittab`: BusyBox init then starts shells by itself.
 3. **Check the accounts.** A login does not help if root has no password or the same password on every device.
 4. **`sulogin --force` and a locked root account do not go together.** Without `--force`, a locked root account can mean that nobody can use the rescue login. Decide which one you want.
-5. **Replace telnet, FTP and rsh** by SSH or another encrypted protocol. Remove the small services if nothing uses them.
+5. **Replace telnet, FTP and rsh** by SSH or another encrypted protocol. If you install updates or read logs through one of them, move that first. Remove the small services if nothing uses them.
 6. **Run services as their own user.** Test it: ports below 1024 are opened by inetd, but the service may need files that only root can read.
 
 ETSI EN 303 645 V3.1.3 asks for encryption that follows best practice (5.5-1), disabled unused interfaces (5.6-1), disabled or protected debug interfaces (5.6-4A) and, as a recommendation, only the services that are needed (5.6-5) and least privilege (5.6-7). Whether your product meets them cannot be seen in these two files.
@@ -126,14 +126,16 @@ ETSI EN 303 645 V3.1.3 asks for encryption that follows best practice (5.5-1), d
 
 - **Not covered:** systemd, procd, runit, OpenRC, s6, scripts under `init.d` and `rc.local`, xinetd, `inetd.d`, included files, cron, the kernel command line (`init=`) and the boot loader. A telnet server that starts in `rcS` is not found.
 - **Programs are recognised by name.** A renamed or linked program gives only `ISA-PROGRAM` or, below `/etc` or with the ending `.sh`, `ISA-SCRIPT`.
-- **The BusyBox source code was not read**, because of its licence (GPL-2.0). The form of `inittab`, the actions and the built-in defaults come from the comments in its example file. How it treats `#` inside a line, a backslash at the end, blanks, letter case and missing fields is not documented. The findings on lines tell you where to look. How BusyBox inetd reads its file is not documented either; the rules for lines, quotes and addresses are those of the NetBSD, OpenBSD and FreeBSD programs.
+- **The BusyBox source code was not read**, because of its licence (GPL-2.0). The form of `inittab`, the actions and the built-in defaults come from the comments in its example file. How it treats `#` inside a line, a backslash at the end, blanks, letter case and missing fields is not documented. The findings on lines tell you where to look. How BusyBox inetd reads its file is not documented either; the rules for lines and addresses are those of the NetBSD, OpenBSD and FreeBSD programs. Quotes are resolved as in NetBSD; FreeBSD sees them only at the start of a word, OpenBSD not at all.
 - Commands in `inittab` run as root. That is not a finding.
 - If two entries name the same terminal, both are evaluated.
 - Comments are not evaluated. They can contain old commands and passwords.
 - Addresses are not judged. A service on `127.0.0.1` has the same severity as on all addresses.
 - `tcp` means IPv4 only in the BSD programs, but can include IPv6 in GNU inetutils. Check that your firewall covers both.
 - Accounts other than `root` with UID 0 are not recognised in the user field. `account-file-audit` finds them.
-- Settings of SSH and web servers are not checked.
+- Settings of SSH and web servers are not checked. `dropbear -B`, which allows empty passwords, gives only `ISA-PROGRAM`.
+- Programs that start others and are not in the table (`unshare`, `sudo`, `switch_root`, `flock`, `xargs`) are not followed. They give `ISA-UNCLEAR` if a shell or listed service is named, otherwise `ISA-PROGRAM`. A long option with its value in the next word (`timeout --signal KILL`) has the same effect.
+- `cd /tmp && ./x` gives `ISA-PROGRAM`, not `ISA-WRITABLE`.
 - False alarms are preferred to silence: an entry with a misspelt action is evaluated although init probably ignores it.
 
 ## Resource estimates (not measured)

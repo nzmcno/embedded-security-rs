@@ -133,17 +133,25 @@ pub(crate) struct Piece {
     pub(crate) end: usize,
     /// Where to go on. Larger than the start, unless the text is at its end.
     pub(crate) next: usize,
-    /// There is a substitution inside double quotes. Its command is not seen.
+    /// There is a substitution inside double quotes, whose command is not seen, or
+    /// a `$'...'`, whose end is not certain.
     pub(crate) hidden: bool,
 }
 
 /// Finds the end of the command that begins at `start`. Commands end at `;`, `&`,
 /// `|`, parentheses, backquotes, line ends and comments outside quotes.
+///
+/// `a &>b c` is one command in bash and two in a POSIX shell. It is divided, so
+/// that `c` is looked at.
 pub(crate) fn next_command(text: &[u8], start: usize) -> Piece {
     let mut at = start;
     let mut quote: Option<u8> = None;
     let mut hidden = false;
-    let mut previous = b' ';
+    // Behind `$(...)` and backquotes a word can go on, so `#` starts no comment.
+    let mut previous = match start.checked_sub(1).and_then(|before| text.get(before)) {
+        Some(&(end @ (b')' | b'`'))) => end,
+        _ => b' ',
+    };
     while let Some(&byte) = text.get(at) {
         let next = text.get(at.saturating_add(1)).copied();
         match quote {
@@ -158,7 +166,10 @@ pub(crate) fn next_command(text: &[u8], start: usize) -> Piece {
             Some(_) => {}
             None => match byte {
                 b'\\' => at += 1,
-                b'\'' | b'"' => quote = Some(byte),
+                b'\'' | b'"' => {
+                    hidden |= byte == b'\'' && previous == b'$';
+                    quote = Some(byte);
+                }
                 b'#' if is_blank(previous) => {
                     let rest = text.get(at..).unwrap_or_default();
                     let length = rest
@@ -171,8 +182,8 @@ pub(crate) fn next_command(text: &[u8], start: usize) -> Piece {
                         hidden,
                     };
                 }
-                // Parts of the redirections `>&`, `<&`, `&>` and `>|`.
-                b'&' if matches!(previous, b'<' | b'>') || next == Some(b'>') => {}
+                // Parts of the redirections `>&`, `<&` and `>|`.
+                b'&' if matches!(previous, b'<' | b'>') => {}
                 b'|' if previous == b'>' => {}
                 b';' | b'&' | b'|' | b'(' | b')' | b'`' | b'\n' => {
                     return Piece {
@@ -476,9 +487,13 @@ mod tests {
     fn commands_are_divided() {
         assert_eq!(commands("a;b&&c|d"), ["a", "b", "", "c", "d"]);
         assert_eq!(commands("a ';' \"&\" \\; b"), ["a ';' \"&\" \\; b"]);
-        assert_eq!(commands("a >&2 &>b >|c"), ["a >&2 &>b >|c"]);
+        assert_eq!(commands("a >&2 <&3 >|c"), ["a >&2 <&3 >|c"]);
+        assert_eq!(commands("a &>b c"), ["a ", ">b c"]);
         assert_eq!(commands("a # b; c"), ["a "]);
         assert_eq!(commands("a#b"), ["a#b"]);
+        assert_eq!(commands("a;#b;c"), ["a", ""]);
+        assert_eq!(commands("$(a)#;b"), ["$", "a", "#", "b"]);
+        assert_eq!(commands("`a`#;b"), ["", "a", "#", "b"]);
         assert_eq!(commands("(a)"), ["", "a"]);
         assert_eq!(commands("a\\"), ["a\\"]);
     }
@@ -489,6 +504,8 @@ mod tests {
         assert!(next_command(b"a \"`b`\"", 0).hidden);
         assert!(!next_command(b"a '$(b)'", 0).hidden);
         assert!(!next_command(b"a \"$b\"", 0).hidden);
+        assert!(next_command(br"a $'\'' ; b", 0).hidden);
+        assert!(!next_command(br"a \$'b' '$'", 0).hidden);
     }
 
     #[test]

@@ -59,7 +59,7 @@ All read on 2026-12-23.
 | [`agetty(8)`](https://man7.org/linux/man-pages/man8/agetty.8.html), [`sulogin(8)`](https://man7.org/linux/man-pages/man8/sulogin.8.html), [`mingetty(8)`](https://manpages.debian.org/bookworm/mingetty/mingetty.8.en.html) | Automatic login, login program, `sulogin --force` |
 | [`telnetd(8)`](https://manpages.debian.org/bookworm/inetutils-telnetd/telnetd.8.en.html) of GNU inetutils, [`telnetd(8)`](https://linux.die.net/man/8/telnetd) of netkit | `-E`, `-L` |
 | [NetBSD](https://man.netbsd.org/inetd.8) (12 October 2021), [OpenBSD](https://man.openbsd.org/inetd.8) (10 February 2020), [FreeBSD 14.3](https://man.freebsd.org/cgi/man.cgi?query=inetd&sektion=8) (29 September 2022) `inetd(8)`; [GNU inetutils manual](https://www.gnu.org/software/inetutils/manual/inetutils.html) | Fields, addresses, IPv6, built-in services |
-| Source code under BSD licences: NetBSD `usr.sbin/inetd/parse.c` 1.6; OpenBSD `usr.sbin/inetd/inetd.c` 1.165; FreeBSD `usr.sbin/inetd/inetd.c`, functions `skip` and `nextline` | Continuation lines, quotes, comments, line length |
+| Source code under BSD licences: NetBSD `usr.sbin/inetd/parse.c` 1.6; OpenBSD `usr.sbin/inetd/inetd.c` 1.165; FreeBSD `usr.sbin/inetd/inetd.c`, functions `skip` and `nextline` | Continuation lines, quotes (NetBSD: anywhere in a word; FreeBSD: only at its start; OpenBSD: none), comments, line length |
 | `unbidden` 0.3.4 (MIT) | What it says about BusyBox init; marked below |
 | [ETSI EN 303 645 V3.1.3](https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf), provisions 5.5-1, 5.5-5, 5.6-1, 5.6-4A, 5.6-5, 5.6-7 | Requirements named in the README |
 
@@ -106,14 +106,20 @@ A listen address never lowers a severity.
 3. The name behind the last `/` is looked up. Wrappers, `exec`, `busybox`, shell keywords and
    `start-stop-daemon` are followed to the program that they start; `sh -c`, `su -c` and `eval` to their text, at
    most four levels deep.
-4. A name from a variable or pattern, an unclosed quote, a substitution inside double quotes, more than 48 words
-   and too much nesting give `ISA-UNCLEAR`.
+4. A program or script from a variable or pattern, an unclosed quote, `$'...'`, a substitution inside double quotes,
+   more than 48 words, too much nesting and `ip netns exec` give `ISA-UNCLEAR`.
 5. An unknown program gives `ISA-PROGRAM` (Info). If one of its arguments is the name of a shell or of a listed
    service, it gives `ISA-UNCLEAR` (Medium) instead.
 
 So every command that is started ends in a finding, except programs on a short list that give no access by themselves
 (`mount`, `reboot`, `syslogd` and others), `inetd` with its usual file, and commands that start nothing, such as
-`start-stop-daemon -K`. Behind a network port the programs of the list give `ISA-PROGRAM` too.
+`start-stop-daemon -K`. Behind a network port or `chroot` the programs of the list give `ISA-PROGRAM` too. `mdev`,
+`ifup`, `ifdown` and `modprobe` are not on the list, because they run commands from their own configuration.
+
+If a command text names `nc`, `socat` or `/dev/tcp/`, all its commands are judged as if a port led to them.
+
+In `inetd.conf`, `argv[0]` decides for BusyBox and `tcpd`. If it names a shell or listed service behind another path,
+the result is `ISA-UNCLEAR`, because the path can be a link to BusyBox.
 
 ## Public API (sketch)
 

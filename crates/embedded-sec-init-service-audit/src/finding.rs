@@ -157,15 +157,16 @@ pub enum FindingKind {
     WritablePlace,
     /// A script is started. What it does cannot be seen here.
     Script,
-    /// The program is not known to this crate. What it does was not judged.
+    /// What the program does was not judged: it is not known to this crate, runs
+    /// commands from its own configuration, or runs behind `chroot` or a port.
     ProgramNotJudged,
-    /// The command could not be followed to the end, or an unknown program gets
-    /// the name of a shell or of a listed service.
+    /// The command could not be followed to the end, or a program gets the name of
+    /// a shell or of a listed service without a known meaning.
     CommandUnclear,
     /// The command contains a `#` inside a word. Some programs end the line there.
     HashInCommand,
     /// `inetd` is started with a configuration file other than
-    /// `/etc/inetd.conf`. That file was not evaluated.
+    /// `/etc/inetd.conf`, or behind `chroot`. That file was not evaluated.
     OtherInetdConfig,
     /// A network service is started as root.
     RunsAsRoot,
@@ -274,7 +275,7 @@ impl fmt::Display for FindingKind {
             Self::NetworkTool => "tool that connects a network port with a program or file",
             Self::WritablePlace => "program or script from a directory that every user can write",
             Self::Script => "script is started; what it does was not checked",
-            Self::ProgramNotJudged => "program is not known and was not judged",
+            Self::ProgramNotJudged => "program was not judged",
             Self::CommandUnclear => "command could not be followed to the end",
             Self::HashInCommand => "command contains a # that may end the line",
             Self::OtherInetdConfig => "inetd uses another configuration file, not evaluated",

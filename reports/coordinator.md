@@ -273,3 +273,8 @@ firewall-ruleset-audit was pushed as the fifth package of wave 7. Review 59
 errors, one of which was too strict and three of which were silent, and changed four
 severities that ranked less protection below more. Most simple client files now get
 a Medium finding, because the defaults of wpa_supplicant accept WPA1 and TKIP.
+
+Review 61 (init-service-audit) found no compile error by reading and fixed 17
+behaviour errors; for eight of them there was no finding at all before, for example
+for a telnet server started with `ip netns exec`. The reviewer read the inetd
+sources of the BSD systems for facts and did not open BusyBox.
