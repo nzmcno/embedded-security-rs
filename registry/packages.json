@@ -799,6 +799,20 @@
       }
     },
     {
+      "name": "embedded-sec-otadata-inspect",
+      "capability": "otadata-inspect",
+      "path": "crates/embedded-sec-otadata-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-otadata-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "ff5cf29251907b4edf4324e591df8e748985732429d033939adba677a9c9142a",
+      "files": 30,
+      "tests": "54 unit, 45 integration, 5 proptest properties, 1 fuzz target; all 22 finding codes covered"
+    },
+    {
       "name": "embedded-sec-partition-inspect",
       "capability": "partition-inspect",
       "path": "crates/embedded-sec-partition-inspect",

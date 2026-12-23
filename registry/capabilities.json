@@ -1992,17 +1992,39 @@
       "priority": "P2",
       "scope": "ESP-IDF OTA data partition (otadata) inspection: select entries, sequence/CRC validity, active slot derivation, app rollback state posture",
       "source": "wave-3 gap: partition-inspect only checks otadata presence; firmware-metadata parses the app descriptor",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/bootloader_support/src/bootloader_utility.c",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/bootloader_support/src/bootloader_common_loader.c",
+        "https://github.com/espressif/esp-idf/blob/v6.1.1/components/app_update/esp_ota_ops.c",
+        "https://crates.io/crates/esp-bootloader-esp-idf",
+        "https://crates.io/crates/esp-hal-ota",
+        "https://crates.io/crates/esp-ota",
+        "https://crates.io/crates/esp-ota-nostd",
+        "https://crates.io/crates/rustyfarian-esp-hal-network"
+      ],
+      "gap": "Existing crates are device-side updaters; none found offers portable read-only otadata analysis with boot prediction and typed findings.",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-31",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-otadata-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "ff5cf29251907b4edf4324e591df8e748985732429d033939adba677a9c9142a"
     },
     {
       "id": "advisory-match",
