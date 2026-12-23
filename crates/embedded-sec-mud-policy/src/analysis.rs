@@ -1,5 +1,7 @@
 //! Checks of the MUD file itself.
 
+use core::net::IpAddr;
+
 use crate::acl::{Ace, Acl, AclType, Action, Defect, Direction, L4Match, TCP, UDP};
 use crate::evaluate::{Effect, EntryRef, Reason};
 use crate::file::{MudFile, SUPPORTED_VERSION};
@@ -13,6 +15,13 @@ const CACHE_VALIDITY_RANGE: core::ops::RangeInclusive<u32> = 1..=168;
 const RECOMMENDED_CACHE_VALIDITY: u32 = 24;
 /// Recommended maximum of `systeminfo` (section 3.7).
 const MAX_SYSTEMINFO_CHARS: usize = 60;
+/// Longest prefix that still counts as "any peer": an eighth of the address space. 2000::/3 is
+/// all of today's global IPv6 unicast, and 0.0.0.0/0 can be written as two /1 prefixes.
+/// Multicast (/4, /8), link-local (/10) and unique local (/7) prefixes are longer.
+const MAX_ANY_PREFIX: u8 = 3;
+/// Most ports a criterion may match to count as a limit: half of them. More is "any port"
+/// written differently, for example 1 to 65535, `neq` 0 or `gte` 1024.
+const MAX_LIMITED_PORTS: u32 = 32_768;
 
 /// Which effects an access list can have, as a set of IP versions for each effect.
 #[derive(Clone, Copy, Default)]
@@ -200,10 +209,7 @@ fn check_entry<'a>(
         Action::Reject => report(Finding::RejectAction { entry }),
         Action::Other(name) => report(Finding::UnsupportedAction { entry, name }),
     }
-    if ace
-        .ip
-        .is_some_and(|ip| ip.source.is_some() || ip.destination.is_some())
-    {
+    if uses_ip_address(ace) {
         report(Finding::IpAddressUsed { entry });
     }
     if ace.mud.count() > 1 {
@@ -211,11 +217,34 @@ fn check_entry<'a>(
     }
 }
 
-fn has_empty_name(ace: &Ace<'_>) -> bool {
-    let (source, destination) = match ace.ip {
+/// The entry has a prefix, or an address where a name is expected. The YANG type of the DNS
+/// names and of `manufacturer`, `inet:host`, allows both.
+fn uses_ip_address(ace: &Ace<'_>) -> bool {
+    let (source, destination) = dns_names(ace);
+    ace.ip
+        .is_some_and(|ip| ip.source.is_some() || ip.destination.is_some())
+        || [ace.mud.manufacturer, source, destination]
+            .into_iter()
+            .flatten()
+            .any(is_ip_address)
+}
+
+/// `inet:ip-address` of RFC 6991, which may end with a zone such as `%eth0`.
+fn is_ip_address(host: &str) -> bool {
+    let address = host.split_once('%').map_or(host, |(address, _zone)| address);
+    address.parse::<IpAddr>().is_ok()
+}
+
+/// DNS names as (source, destination).
+fn dns_names<'a>(ace: &Ace<'a>) -> (Option<&'a str>, Option<&'a str>) {
+    match ace.ip {
         Some(ip) => (ip.source_dns, ip.destination_dns),
         None => (None, None),
-    };
+    }
+}
+
+fn has_empty_name(ace: &Ace<'_>) -> bool {
+    let (source, destination) = dns_names(ace);
     [
         ace.mud.manufacturer,
         ace.mud.model,
@@ -247,7 +276,7 @@ fn check_direction<'a>(
         any_remote &= sides.remote_dns.is_none()
             && sides
                 .remote_network
-                .map_or(true, |network| network.prefix() == 0);
+                .map_or(true, |network| network.prefix() <= MAX_ANY_PREFIX);
     }
     if any_remote && ace.action == Action::Accept && ace.unsupported_match.is_none() {
         report(if is_limited_service(ace) {
@@ -258,7 +287,8 @@ fn check_direction<'a>(
     }
 }
 
-/// The entry is limited to some ports, to ICMP, or to a protocol other than TCP and UDP.
+/// The entry is limited to at most half of the ports, to ICMP, or to a protocol other than TCP
+/// and UDP.
 fn is_limited_service(ace: &Ace<'_>) -> bool {
     match ace.l4 {
         Some(L4Match::Icmp { .. }) => true,
@@ -267,7 +297,7 @@ fn is_limited_service(ace: &Ace<'_>) -> bool {
             [source, destination]
                 .into_iter()
                 .flatten()
-                .any(|port| !port.is_any())
+                .any(|port| port.count() <= MAX_LIMITED_PORTS)
         }
         None => ace
             .ip

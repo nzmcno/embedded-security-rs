@@ -31,22 +31,38 @@ Records borrowed from the caller. Mapping from the JSON text (RFC 7951):
 |---|---|
 | `ietf-mud:mud` / `mud-version`, `mud-url`, `last-update`, `is-supported` | `MudFile::new`; all four are mandatory, so reject a file without them |
 | `mud-signature`, `cache-validity`, `systeminfo`, `extensions` | `with_signature`, `with_cache_validity`, `with_systeminfo`, `with_extensions` |
-| `from-device-policy` / `access-lists` / `access-list` / `name` | `with_from_device_policy` |
-| `to-device-policy` / ... | `with_to_device_policy` |
+| `from-device-policy` / `access-lists` / `access-list` / `name` | `with_from_device_policy`; reject a policy with other nodes but no `access-lists` (the tree diagram in RFC 8520 section 2.1 calls it `acls`), or it looks empty |
+| `to-device-policy` / ... | `with_to_device_policy`, likewise |
 | `ietf-access-control-list:acls` / `acl` | `Acl::new(name, type.map(AclType::from_yang), aces)` |
-| `aces` / `ace`, `actions` / `forwarding` | `Ace::new(name, Action::from_yang(forwarding))`; keep the order |
-| `matches` / `ietf-mud:mud` | `MudMatch`; empty nodes appear as `[null]` |
+| `aces` / `ace`, `actions` / `forwarding` | `Ace::new(name, Action::from_yang(forwarding))`; keep the order. `forwarding` is mandatory: if it is missing, use `Action::Other("")` |
+| `matches` / `ietf-mud:mud` | `MudMatch`; `same-manufacturer`, `local-networks` and `my-controller` count as set only if the value is exactly `[null]` |
 | `matches` / `ipv4`, `ipv6` | `IpMatch::new(family)`; prefixes with `str::parse::<Network>` |
-| `ietf-acldns:src-dnsname`, `dst-dnsname` | `with_source_dns`, `with_destination_dns` |
+| `ietf-acldns:src-dnsname`, `ietf-acldns:dst-dnsname` in `ipv4`, `ipv6` | `with_source_dns`, `with_destination_dns` |
 | `matches` / `tcp`, `udp`, `icmp` | `L4Match` |
-| `ietf-mud:direction-initiated` in `tcp` | `Direction::from_yang` |
-| `source-port`, `destination-port` with `operator`, `port` | `PortMatch::from_operator`; `eq` if `operator` is missing |
-| ... with `lower-port`, `upper-port` | `PortMatch::Range` |
-| **any other node inside `matches`**, or a value the records cannot hold | `Ace::with_unsupported_match(node name)` |
+| `ietf-mud:direction-initiated` in `tcp` | `Direction::from_yang`; `None` is a value the records cannot hold |
+| `source-port`, `destination-port` with `operator`, `port` | `PortMatch::from_operator`; `eq` if `operator` is missing; `None` is a value the records cannot hold |
+| ... with `lower-port` and `upper-port` | `PortMatch::Range` |
+| **anything else inside `matches`** (see below) | `Ace::with_unsupported_match(node name)` |
+| any other node of an `ace`, except `actions` / `logging` and `statistics` | `Ace::with_unsupported_match(node name)` as well: an extension may limit the entry there |
 | unknown nodes elsewhere | may be ignored; the extension should be in `extensions` |
 
-Also reject JSON objects with duplicate keys: parsers disagree on which value counts. The `actions/logging` node has no
-effect on the result.
+"Anything else inside `matches`" applies at every depth, also inside `ietf-mud:mud`, `ipv4`, `ipv6`, `tcp`, `udp`, `icmp`,
+`source-port` and `destination-port`. Each of the following would make the entry wider if it were skipped:
+
+- A node without a field in the records, for example `dscp`, TCP `flags`, or an augmentation such as a TLS profile.
+- A known node under another name. `ietf-mud:` and `ietf-acldns:` are required as shown, the other names have no prefix
+  (RFC 7951 section 4). A caller that knows better may accept both spellings, but not skip one.
+- A value of the wrong type or range: `null`, `true` or `[]` instead of `[null]`, port 65536, an invalid prefix, an unknown
+  operator or direction.
+- An incomplete or contradictory choice: `lower-port` without `upper-port`, `operator` without `port`, a range together with
+  `port`, or two of `tcp`, `udp`, `icmp`, or both `ipv4` and `ipv6`. The records hold only one of them.
+- An empty container, for example `"tcp": {}`. YANG gives it no meaning (RFC 7950 section 7.5.1), so the entry would apply
+  to every protocol, while the author probably meant TCP. Leave the record out and name the node. Exceptions: `tcp`, `udp`
+  or `icmp` next to the same number in `protocol`, and `ipv4` or `ipv6` in a list of that type. There the meaning is the
+  same either way.
+
+Reject JSON text with duplicate keys in one object: parsers disagree on which value counts, and many do not report it. The
+`actions/logging` node has no effect on the result.
 
 ## Design choices
 
@@ -69,7 +85,9 @@ effect on the result.
 
 ## Invariants
 
-A definite outcome holds for every value of the unknown facts. Evaluation is deterministic for a given resolver. The
+A definite outcome holds for every value of the unknown facts. The reverse is not promised: the outcome can be
+`Undetermined` although every value leads to the same result, for example if two entries depend on the same unresolved
+class. Both statements take the given order of the lists and the readings listed in the specification as fixed. Evaluation is deterministic for a given resolver. The
 resolver only sees the peer's address, and only if the packet's own criteria do not exclude the entry.
 
 ## Resource limits (estimates)

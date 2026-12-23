@@ -81,8 +81,9 @@ The task pointed to sections 3 and 8 for the implicit rules; they are in section
 with caller-provided storage would be larger than the rest of the crate; and records can be `const` tables in
 firmware. The mapping is written down in `docs/design.md` and shown in `examples/check_light_bulb.rs`.
 
-One rule makes the mapping safe: **a match node that the records cannot express must be passed to
-`Ace::with_unsupported_match`.** Dropping it would widen the entry.
+One rule makes the mapping safe: **a match node or value that the records cannot express must be passed to
+`Ace::with_unsupported_match`.** Dropping it would widen the entry. This includes misspelled or unprefixed names,
+unknown operators, incomplete port ranges, a second container of the same choice and empty containers.
 
 **Output:** `Evaluation` (outcome plus signature status) and `Finding` values given to a closure.
 
@@ -129,12 +130,25 @@ pub enum Finding<'a>;    // code(), severity()
 8. `direction-initiated` is a match criterion for TCP (section 4.8). If it does not match, evaluation goes on; a
    later entry can still permit the packet.
 
+Three of these are readings of unclear text, not quotations:
+
+- Rule 6. RFC 8519 calls the type the "primary intended type of match criteria" and says that an entry without
+  matches matches "any packet". Taken literally, such an entry in an IPv4 list would also match IPv6. The separate
+  IPv4 and IPv6 lists in RFC 8520 Appendix A suggest the reading used here.
+- Rule 8. Section 4.8 says both that the node "matches packets when the flow was initiated in the corresponding
+  direction" and that other packets towards the Thing "MUST be dropped". The second sentence could be read as a
+  drop that no later entry can undo. The first describes a match, like every other node in `matches`.
+- An L4 or IP record without criteria restricts the entry to that protocol or IP version. An *empty container in the
+  file* has no meaning in YANG (RFC 7950 section 7.5.1; RFC 8519 section 4.1: "any packet will match that
+  container"), so the mapping sends it to `with_unsupported_match` unless both readings agree.
+
 ### What cannot be decided
 
 Every criterion yields yes, no or unknown. "No" wins over "unknown". An entry that might match is remembered and
 evaluation continues. The final result is returned only if **no** remembered entry could have changed it;
 otherwise the outcome is `Undetermined` with the reason and the entry. So a permitted or not-permitted outcome
-holds for every possible value of what is unknown.
+holds for every possible value of what is unknown. The reverse does not hold: each entry is treated as if its
+unknowns were independent of the others.
 
 Reasons: direction, initiator, protocol, ports or ICMP type of the flow not known; class not resolved (names the
 class); `same-manufacturer` with an unusable MUD URL; list missing or ambiguous; unsupported match, action, list
@@ -164,7 +178,7 @@ Deliberate deviations from the RFC, all towards "undetermined":
 |---|---|---|---|
 | MUD-001 | UnsupportedVersion | Error | 3.1 |
 | MUD-002 | MudUrlNotHttps | Error | 1.5 MUST |
-| MUD-003 | MudUrlInvalid | Error | no usable authority; RFC 3986 characters |
+| MUD-003 | MudUrlInvalid | Error | RFC 3986 characters and authority; user information and percent-encoded hosts refused |
 | MUD-004 | InvalidLastUpdate | Warning | 3.4, RFC 6991 |
 | MUD-005 | CacheValidityOutOfRange | Error | 3.5, section 7 range 1..168 |
 | MUD-006 | CacheValidityShort | Info | 3.5 RECOMMENDED at least 24 |
@@ -199,10 +213,15 @@ Notes:
   and retrieval through that leaf. Hence a warning, not an error.
 - The RFC requires neither `https` nor the same authority for the signature; MUD-010 and MUD-011 are hints.
 - MUD-017: `access-list` has no `ordered-by user`, so its order has no defined meaning. It is reported if a later
-  list has the opposite effect of an earlier one for a common IP family. Evaluation uses the given order.
+  list has the opposite effect of an earlier one for a common IP family. Whether the entries overlap is not examined.
+  Evaluation uses the given order.
+- MUD-027: also for an address in place of a DNS name or manufacturer, because `inet:host` allows both.
 - MUD-029: accept, no restriction on the remote side, and neither ports nor a protocol other than TCP/UDP.
   MUD-030: the same, but limited to ports, ICMP or another protocol. The RFC's printer (section 1.7) is a legitimate
   case, hence only informational. `direction-initiated` is not considered.
+- Thresholds of MUD-029 and MUD-030, so that a slightly different spelling makes no difference: a remote prefix of at
+  most 3 bits is no restriction (two /1 prefixes, or 2000::/3, are the whole Internet), and a port criterion that more
+  than 32768 ports satisfy is no limit (1 to 65535, `neq`, `gte` 1024). Entries split further are not recognised.
 
 ## Invariants
 

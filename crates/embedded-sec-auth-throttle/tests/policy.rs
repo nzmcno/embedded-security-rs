@@ -154,6 +154,15 @@ fn local_pin_preset() {
 }
 
 #[test]
+fn one_pin_in_several_buckets_needs_the_same_global_lockout() {
+    // A global lockout at 100 leaves 8 * 10 guesses at the same PIN.
+    let loose = Limits::new(Policy::LOCAL_PIN, Policy::ONLINE_GUESSING);
+    assert_eq!(loose.guesses_within(8, u64::MAX), 80);
+    let strict = Limits::new(Policy::LOCAL_PIN, Policy::LOCAL_PIN);
+    assert_eq!(strict.guesses_within(8, u64::MAX), 10);
+}
+
+#[test]
 fn default_limits_with_several_buckets() {
     let limits = Limits::default();
     // Global policy: 10 at once, one at 30 s, then one per minute:
@@ -162,6 +171,10 @@ fn default_limits_with_several_buckets() {
         assert_eq!(limits.guesses_within(buckets, HOUR), hour, "{buckets} buckets, one hour");
         assert_eq!(limits.guesses_within(buckets, DAY), day, "{buckets} buckets, one day");
     }
+    // Eight buckets: 12 attempts each up to 3810 s, the 13th of each at 7410 s.
+    assert_eq!(limits.guesses_within(8, 7_410 * SECOND - 1), 96);
+    assert_eq!(limits.guesses_within(8, 7_410 * SECOND), 100);
+
     let capped = limits.with_total_limit(50).unwrap();
     assert_eq!(capped.guesses_within(1, DAY), 34);
     assert_eq!(capped.guesses_within(2, DAY), 50);

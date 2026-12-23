@@ -172,10 +172,31 @@ impl PortMatch {
             _ => false,
         }
     }
+
+    /// Number of ports that satisfy the criterion.
+    pub(crate) const fn count(self) -> u32 {
+        match self {
+            Self::Eq(_) => 1,
+            Self::Neq(_) => 65_535,
+            Self::Lte(p) => p as u32 + 1,
+            Self::Gte(p) => 65_536 - p as u32,
+            Self::Range { lower, upper } => {
+                if lower > upper {
+                    0
+                } else {
+                    upper as u32 - lower as u32 + 1
+                }
+            }
+        }
+    }
 }
 
-/// Transport criteria: the `tcp`, `udp` or `icmp` container. A container without criteria
-/// still restricts the entry to that protocol.
+/// Transport criteria: the `tcp`, `udp` or `icmp` container.
+///
+/// A record without criteria still restricts the entry to that protocol. **An empty container
+/// in a file does not say that**: in YANG it is the same as no container (RFC 7950 section
+/// 7.5.1). If `{ "tcp": {} }` is not confirmed by `protocol` 6, leave the record out and use
+/// [`Ace::with_unsupported_match`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum L4Match {
@@ -233,7 +254,8 @@ pub(crate) struct Sides<'a> {
 }
 
 impl<'a> IpMatch<'a> {
-    /// An `ipv4` or `ipv6` container without further criteria.
+    /// An `ipv4` or `ipv6` container without further criteria. It restricts the entry to that
+    /// IP version; see [`L4Match`] about containers that are empty in the file.
     #[must_use]
     pub const fn new(family: IpFamily) -> Self {
         Self {
@@ -610,6 +632,23 @@ mod tests {
         assert!(!range(0, 65534).is_any() && !range(1, 65535).is_any());
         assert!(range(2, 1).is_inverted() && !range(1, 1).is_inverted());
         assert!(!range(2, 1).matches(1) && !range(2, 1).matches(2));
+    }
+
+    #[test]
+    fn port_counts() {
+        for (criterion, count) in [
+            (PortMatch::Eq(443), 1),
+            (PortMatch::Neq(443), 65_535),
+            (PortMatch::Lte(0), 1),
+            (PortMatch::Lte(65_535), 65_536),
+            (PortMatch::Gte(0), 65_536),
+            (PortMatch::Gte(65_535), 1),
+            (PortMatch::Range { lower: 0, upper: 65_535 }, 65_536),
+            (PortMatch::Range { lower: 5, upper: 5 }, 1),
+            (PortMatch::Range { lower: 2, upper: 1 }, 0),
+        ] {
+            assert_eq!(criterion.count(), count, "{criterion:?}");
+        }
     }
 
     #[test]

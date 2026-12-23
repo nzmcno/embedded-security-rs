@@ -223,6 +223,37 @@ fn a_single_slot_is_lost_by_a_cut_and_needs_an_explicit_recovery() {
 }
 
 #[test]
+fn a_recovery_replaces_the_readable_slot_first() {
+    // An older record of this format next to a newer one with another number of
+    // buckets. The state cannot be used, and the caller chooses `Locked`.
+    let older = Throttle::<1>::recover(limits(), Recovery::FirstBoot, Now::uptime(0)).record();
+    let newer = Throttle::<2>::recover(limits(), Recovery::FirstBoot, Now::uptime(0)).record();
+    let locked = Throttle::<1>::recover(limits(), Recovery::Locked, Now::uptime(0)).record();
+    let mismatch = DecodeError::BucketCountMismatch { stored: 2 };
+
+    for cut in 0..=RECORD_LEN {
+        // First write, over the readable slot: still an error at the next boot.
+        let slots = [*older.as_bytes(), *newer.as_bytes()];
+        let mut flash = Flash { slots, next: Slot::First };
+        assert_eq!(flash.load().unwrap_err(), mismatch);
+        assert_eq!(flash.write_until(&locked, cut).is_ok(), cut == RECORD_LEN);
+        assert_eq!(flash.load().unwrap_err(), mismatch);
+
+        // Second write: the recovered state is used, complete or not.
+        let slots = [*locked.as_bytes(), *newer.as_bytes()];
+        let mut flash = Flash { slots, next: Slot::Second };
+        assert_eq!(flash.write_until(&locked, cut).is_ok(), cut == RECORD_LEN);
+        assert!(matches!(flash.boot().check(0, Now::uptime(0)), Err(Refusal::Locked(_))));
+    }
+
+    // The other order brings the older state back.
+    let slots = [*older.as_bytes(), *newer.as_bytes()];
+    let mut flash = Flash { slots, next: Slot::Second };
+    assert!(flash.write_until(&locked, 60).is_err());
+    assert_eq!(flash.boot().check(0, Now::uptime(0)), Ok(()));
+}
+
+#[test]
 fn monotonic_counter_detects_an_older_copy() {
     let (mut throttle, mut flash) = device(1);
     let mut copy = flash.clone();

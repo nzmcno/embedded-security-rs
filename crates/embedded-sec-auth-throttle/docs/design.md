@@ -56,8 +56,10 @@ write sizes (1 to 32 bytes).
 
 ## Invariants
 
-- Permits up to real time t, without a success, never exceed `Limits::guesses_within(B, t)`, as long as uptime and
-  the passed wall clock do not run ahead of real time.
+- Permits up to real time t, without a success, never exceed `Limits::guesses_within(B, t)`, as long as neither
+  uptime nor the passed wall clock advances by more than the real time that passed between two readings, and the
+  stored state is not lost. Readings that are merely not ahead of real time are not enough: an outdated reading
+  followed by a correct one counts as time that has passed.
 - Refusals leave the record unchanged.
 - The sequence number grows with every change, until it saturates.
 
@@ -92,6 +94,10 @@ None. `alloc` and `std` are reserved.
 
 ## Open questions
 
+- Uptime that goes backwards is treated as a wrapped counter. Treating it as an outdated reading instead (always use
+  the highest value seen) would make outdated readings harmless, but a wrapped 32-bit counter would then block for up
+  to 49.7 days. The two cannot be told apart without knowing the width of the counter.
+- The order of the two writes after a recovery is left to the caller. A function that returns it would be safer.
 - A permit has no expiry. A caller with long dialogues should set a timeout of its own.
 - Permits carry no identity of their throttle. Mixing two instances with the same number of resets is not detected.
 - A migration for a changed number of buckets could keep the counters instead of requiring a recovery.

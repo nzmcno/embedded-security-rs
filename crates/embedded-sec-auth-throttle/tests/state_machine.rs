@@ -288,6 +288,31 @@ fn accounts_must_not_share_a_bucket() {
 }
 
 #[test]
+fn a_bucket_without_successes_fills_the_global_lockout() {
+    // Bucket 1 stands for unknown user names: nobody can succeed there.
+    let delays = Delays::Doubling { first_ms: 5_000, longest_ms: 5_000 };
+    let global = Policy::new(4, delays, Some(6)).unwrap();
+    let mut throttle: Throttle<2> = fresh(Limits::new(policy(None), global));
+    let mut uptime = 0;
+    for failures in 1..=5 {
+        // 20 s are longer than every delay here.
+        uptime += 20_000;
+        begin(&mut throttle, 1, Now::uptime(uptime)).fail();
+        // The owner logs in after each of them, which does not help.
+        uptime += 20_000;
+        let permit = begin(&mut throttle, 0, Now::uptime(uptime));
+        succeed(&mut throttle, permit);
+        assert_eq!(throttle.failures(1), Some(failures));
+    }
+    uptime += 20_000;
+    begin(&mut throttle, 1, Now::uptime(uptime)).fail();
+    assert_eq!(
+        throttle.check(0, Now::uptime(u64::MAX)),
+        Err(Refusal::Locked(LockReason::GlobalLimit))
+    );
+}
+
+#[test]
 fn the_longer_wait_is_reported() {
     let delays = Delays::Doubling { first_ms: 1_500, longest_ms: 1_500 };
     let global = Policy::new(3, delays, None).unwrap();
@@ -415,6 +440,18 @@ fn uptime_going_backwards_starts_the_wait_again() {
     assert_eq!(throttle.check(0, Now::uptime(5)), wait(1_000, Scope::Bucket));
     assert_eq!(throttle.check(0, Now::uptime(1_004)), wait(1, Scope::Bucket));
     assert_eq!(throttle.check(0, Now::uptime(1_005)), Ok(()));
+}
+
+/// Not wanted, but unavoidable if a wrapped counter must not block for days. It
+/// is why `Now::uptime` asks for a fresh reading at every call.
+#[test]
+fn an_outdated_uptime_reading_ends_the_wait_early() {
+    let mut throttle: Throttle<1> = fresh(Limits::new(policy(None), loose()));
+    fail_times(&mut throttle, 0, Now::uptime(10_000), 3);
+    assert_eq!(throttle.check(0, Now::uptime(10_000)), wait(1_000, Scope::Bucket));
+    // A time stamp taken nine seconds earlier, then a current one again.
+    assert_eq!(throttle.check(0, Now::uptime(1_000)), wait(1_000, Scope::Bucket));
+    assert_eq!(throttle.check(0, Now::uptime(10_000)), Ok(()));
 }
 
 #[test]

@@ -34,6 +34,8 @@ pub enum Class<'a> {
     },
     /// `src-dnsname` or `dst-dnsname`: hosts this name resolves to (section 8). Answer from
     /// what the Thing itself was told, if possible: another resolver may give other addresses.
+    /// The YANG type also allows an IP address as text. It is passed on unchanged; compare it as
+    /// an address or answer [`Membership::Unknown`], but do not look it up as a name.
     DnsName(&'a str),
 }
 
@@ -117,6 +119,10 @@ pub trait Resolver {
 }
 
 /// The complete member list of one class. An empty list means that nobody belongs to it.
+///
+/// Complete includes both IP versions: a list with only the IPv4 addresses of a host says that
+/// its IPv6 addresses are **not** members. If only one version is known, use a [`Resolver`] that
+/// answers [`Membership::Unknown`] for the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct ClassEntry<'a> {

@@ -58,6 +58,10 @@ fn boot(storage: &mut Storage, provisioned: bool, now: Now) -> Result<Throttle<2
             };
             println!("{error}: starting with {recovery:?}");
             let throttle = Throttle::recover(limits, recovery, now);
+            // Replace a record that is still readable first. In the other order,
+            // a power cut in between would bring that older state back.
+            let second_is_readable = StoredState::<2>::decode(&storage.slots[1]).is_ok();
+            storage.next = if second_is_readable { Slot::Second } else { Slot::First };
             storage.write(&throttle.record())?;
             storage.write(&throttle.record())?;
             Ok(throttle)

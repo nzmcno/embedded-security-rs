@@ -182,10 +182,12 @@ impl<const B: usize> StoredState<B> {
     }
 
     /// Decodes two alternately written slots and returns the newer state with
-    /// its slot. Write the next record to [`Slot::other`].
+    /// its slot. Write the next record to [`Slot::other`]. Change to the other
+    /// slot only after a write that succeeded; after an error write to the same
+    /// slot again, because the other one holds the last good record.
     ///
-    /// A damaged or erased slot next to a valid one is an interrupted write. No
-    /// credential was checked for it, so the valid slot is used.
+    /// A damaged or erased slot next to a valid one is taken for an interrupted
+    /// write. No credential was checked for it, so the valid slot is used.
     ///
     /// # Errors
     ///
@@ -193,7 +195,10 @@ impl<const B: usize> StoredState<B> {
     /// intact but not usable (for example of another version) is an error even
     /// if the other one is valid, because it may be the newer one. After
     /// choosing a [`Recovery`](crate::Recovery), write
-    /// [`Throttle::record`](crate::Throttle::record) to **both** slots.
+    /// [`Throttle::record`](crate::Throttle::record) to **both** slots, first to
+    /// one that [`decode`](Self::decode) still accepts, if there is one. In the
+    /// other order, a power cut during the recovery leaves that older state as
+    /// the only or the newest valid one, and it is used at the next boot.
     pub fn decode_newest(first: &[u8], second: &[u8]) -> Result<(Slot, Self), DecodeError> {
         match (Self::decode(first), Self::decode(second)) {
             (Ok(a), Ok(b)) => {

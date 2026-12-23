@@ -6,7 +6,7 @@
 - Package path: `crates/embedded-sec-auth-throttle/`
 - Specification: `specifications/auth-throttle.md`
 - Files authored: 26 (Cargo.toml; src/{lib,clock,error,policy,record,throttle}.rs; tests/{encoding,policy,power_cut,properties,state_machine}.rs; examples/guarded_login.rs; fuzz/Cargo.toml + fuzz_targets/decode_record.rs; README, AGENTS, SECURITY, CONTRIBUTING, CHANGELOG, THIRD_PARTY_NOTICES, LICENSE-MIT, LICENSE-APACHE, .gitignore, docs/design.md, docs/validation.md)
-- Tests authored: 17 unit tests in `src/` (2 of them proptest properties); 57 integration tests (23 state machine, 12 policy, 10 power cut, 7 encoding, 5 proptest properties); 5 doc tests (1 `compile_fail`); 1 fuzz target
+- Tests authored: 17 unit tests in `src/` (2 of them proptest properties); 61 integration tests (25 state machine, 13 policy, 11 power cut, 7 encoding, 5 proptest properties); 5 doc tests (1 `compile_fail`); 1 fuzz target
 - Static review findings: see `reports/agent-44.md`
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)

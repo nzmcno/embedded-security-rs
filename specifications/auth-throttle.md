@@ -64,7 +64,8 @@ above the repository's 1.81 floor.
   https://csrc.nist.gov/pubs/sp/800/63/b/4/final.
   - Section 3.2.2 "Rate Limiting (Throttling)": consecutive failed attempts with one authenticator on one account
     are limited to **no more than 100**, by disabling the authenticator. It suggests waits that grow, for example
-    from 30 seconds up to an hour. After a success, earlier failures should be disregarded.
+    from 30 seconds up to an hour. After a success, earlier failures should be disregarded. A disabled authenticator
+    has to be bound to the account again; `administrative_reset` with an unchanged credential is less than that.
   - Section 3.2.10 "Activation Secrets": for a secret checked locally, such as a PIN, **no more than 10**
     consecutive failures.
   - Section 3.1.3, for out-of-band authentication: generating a new secret does not reset the failure count. The
@@ -157,7 +158,10 @@ Defaults:
 | global policy of `Limits::default()` | 10 | 30 s, then 1 min | 100 |
 
 The default global delay is short on purpose: it bounds rotation between buckets, while the owner on another
-interface waits a minute at most. The lockout at 100 bounds the sum for a credential that several buckets share.
+interface waits a minute at most. The lockout at 100 bounds the sum for a credential that several buckets share. It
+does not suit a bucket for unknown user names: nobody succeeds there, so its failures add up until everybody is locked
+out. Such a device needs a global policy without lockout. For a PIN that several buckets check, `LOCAL_PIN` has to be
+the global policy as well; per bucket alone, eight buckets allow 80 guesses.
 
 ## Time
 
@@ -168,7 +172,8 @@ interface waits a minute at most. The lockout at 100 bounds the sum for a creden
   wait. It is ignored within the same boot. A caller that passes it asserts that it cannot be forged.
 - Uptime earlier than the start of the wait (a clock set back, a wrapped 32-bit counter): the full delay starts
   again from the new value. Wall time going backwards gives no credit. All differences saturate.
-- A forward jump of uptime cannot be told from real time. Uptime must come from a monotonic counter.
+- A forward jump of uptime cannot be told from real time. Uptime must come from a monotonic counter and be read anew
+  for every call, under the throttle's lock. An outdated reading followed by a correct one ends a wait early.
 
 ## Persisted format, version 1
 
@@ -197,7 +202,8 @@ valid record is only detected if the caller keeps a monotonic counter elsewhere:
 
 `decode_newest` takes two slots written alternately. A damaged slot next to a valid one is a torn write, which
 never belongs to a checked attempt, so the valid one is used. A slot that is intact but unusable (other version,
-other bucket count, invalid field) is an error, because it may be the newer one.
+other bucket count, invalid field) is an error, because it may be the newer one. The caller changes to the other slot
+only after a write that succeeded.
 
 ### Recovery
 
@@ -211,7 +217,11 @@ Decoding never yields "no failures" for bad input. The caller chooses:
 
 `Erased` alone does not prove a first boot: a power cut between erase and write leaves the same bytes.
 `LongestDelay` marks every bucket: it must wait the longest delay before every attempt, until a success in that
-bucket or an administrative reset.
+bucket or an administrative reset. It counts from zero. If an attacker can make the state unreadable repeatedly (a
+single slot and power cuts), no lockout is reached and one guess per longest delay and bucket remains.
+
+The recovered record goes to both slots, first to one that `decode` still accepts, if there is one. Otherwise a power
+cut during the recovery leaves the older state as the valid one.
 
 ## Number of guesses
 
@@ -227,8 +237,8 @@ per hour. One hour gives 11. One day gives 12 + floor((86400 - 3810) / 3600) = 1
 ## Invariants
 
 - For any sequence of attempts, reboots, power cuts and clock steps without a success, the permits issued up to
-  real time t do not exceed `Limits::guesses_within(B, t)`, provided uptime and the passed wall clock never run
-  ahead of real time.
+  real time t do not exceed `Limits::guesses_within(B, t)`, provided that neither uptime nor the passed wall clock
+  advances by more than the real time that passed between two readings, and that the stored state is not lost.
 - A refusal never needs a write.
 - A permit is only released after the caller reported a completed write.
 

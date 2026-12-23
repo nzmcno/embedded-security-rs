@@ -282,6 +282,17 @@ fn entry_findings() {
         accept.with_ip(v4.with_destination("192.0.2.0/24".parse().unwrap())),
         &[Finding::IpAddressUsed { entry }],
     );
+    // An address in place of a name is an address all the same.
+    for host in ["198.51.100.5", "2001:db8::5", "fe80::5%eth0"] {
+        expect_entry(
+            accept.with_ip(v4.with_destination_dns(host)),
+            &[Finding::IpAddressUsed { entry }],
+        );
+        expect_entry(
+            Ace::new("e", Action::Accept).with_mud(MudMatch::new().with_manufacturer(host)),
+            &[Finding::IpAddressUsed { entry }],
+        );
+    }
     // Source is the Thing in the from-device policy.
     expect_entry(
         accept.with_ip(v4.with_source("192.0.2.0/24".parse().unwrap())),
@@ -341,6 +352,36 @@ fn broad_entries() {
         accept.with_ip(v4.with_destination("0.0.0.0/0".parse().unwrap())),
         &[Finding::IpAddressUsed { entry }, broad[0]],
     );
+
+    // The same written differently: almost all ports, or a large part of all addresses.
+    let range = |lower, upper| PortMatch::Range { lower, upper };
+    for ports in [
+        range(1, 65_535),
+        range(0, 32_768),
+        PortMatch::Neq(0),
+        PortMatch::Gte(1024),
+        PortMatch::Lte(65_534),
+    ] {
+        expect_entry(accept.with_l4(tcp(Some(ports))), &broad);
+    }
+    for ports in [range(0, 32_767), PortMatch::Gte(32_768), PortMatch::Lte(1023)] {
+        expect_entry(accept.with_l4(tcp(Some(ports))), &any_remote);
+    }
+    let v6 = IpMatch::new(IpFamily::V6);
+    let address = Finding::IpAddressUsed { entry };
+    for ip in [
+        v4.with_destination("0.0.0.0/1".parse().unwrap()),
+        v4.with_destination("128.0.0.0/1".parse().unwrap()),
+        v6.with_destination("2000::/3".parse().unwrap()),
+    ] {
+        expect_entry(accept.with_ip(ip), &[address, broad[0]]);
+    }
+    for ip in [
+        v4.with_destination("224.0.0.0/4".parse().unwrap()),
+        v6.with_destination("fc00::/7".parse().unwrap()),
+    ] {
+        expect_entry(accept.with_ip(ip), &[address]);
+    }
 
     expect_entry(accept.with_l4(tcp(Some(PortMatch::Eq(631)))), &any_remote);
     expect_entry(accept.with_ip(v4.with_protocol(47)), &any_remote);

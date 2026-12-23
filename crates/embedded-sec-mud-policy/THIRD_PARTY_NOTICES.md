@@ -9,9 +9,11 @@ No runtime dependencies.
 Specifications consulted (cited, not copied; YANG node and identity names are used as identifiers):
 
 - RFC 8520, Manufacturer Usage Description Specification, with its errata as of 2026-12-23.
-- RFC 8519, YANG Data Model for Network Access Control Lists.
-- RFC 7950 section 7.7.7 (list order), RFC 7951 section 6.8 (identities in JSON), RFC 6991 (`date-and-time`,
-  prefixes), RFC 3339 section 5.6, RFC 3986, RFC 7230 section 2.7.1 (user information in URLs).
+- RFC 8519, YANG Data Model for Network Access Control Lists, with its errata as of 2026-12-23.
+- RFC 7950 sections 7.5.1 (empty containers) and 7.7.7 (list order), RFC 7951 sections 4 (names) and 6.8 (identities in
+  JSON), RFC 6991 (`date-and-time`, prefixes, `host`), RFC 3339 section 5.6, RFC 3986, RFC 7230 section 2.7.1 (user
+  information in URLs).
+- WHATWG URL Standard, https://url.spec.whatwg.org/, section 3.5 (how browsers read hosts).
 - RFC 9761 (TLS profiles for MUD) and the IANA MUD registry, for the names of extensions only.
 - RFC 4942 section 2.2 (IPv4-mapped addresses on the wire).
 - RFC 5737, RFC 3849, RFC 2606 (documentation addresses and names).

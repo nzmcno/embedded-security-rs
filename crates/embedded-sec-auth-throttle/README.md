@@ -80,7 +80,11 @@ rejected.
 
 `Limits::default()` uses `ONLINE_GUESSING` for each bucket, and for all buckets together ten free attempts, then
 30 seconds, then one minute after every failure, and a lockout at 100. `with_total_limit` adds a limit that
-successes do not clear; the owner's typing errors use it up as well.
+successes do not clear; the owner's typing errors use it up as well, and reaching it locks every bucket.
+
+Both NIST limits count failures against one authenticator of one account, not per interface. If several buckets
+check the same short PIN, `LOCAL_PIN` per bucket is not enough: eight buckets allow 80 guesses. Use
+`Limits::new(Policy::LOCAL_PIN, Policy::LOCAL_PIN)`.
 
 ETSI EN 303 645 V3.1.3, provision 5.1-5, requires a mechanism that makes brute-force attacks over network
 interfaces impracticable. This crate can be part of one. Using it does not establish conformity with either
@@ -110,7 +114,16 @@ setting avoids both.
 - **With several accounts, never let two of them share a bucket.** A success clears the whole bucket. Someone with an
   account of their own could guess the administrator's password twice, log in as themselves, and repeat without ever
   waiting. Use one bucket per account, the same one on every interface, and one more for unknown user names. If there
-  are more accounts than buckets, set `with_total_limit`; it is the only limit that successes do not clear.
+  are more accounts than buckets, set `with_total_limit`; it is the only limit that successes do not clear. The
+  price: anyone who fails that often locks every account until an administrative reset.
+- **With a bucket for unknown user names, do not use `Limits::default()`.** Nobody can succeed in that bucket, so its
+  failures stay in the global sum. After 100 mistyped or invented names, however far apart, every account is locked
+  until an administrative reset. Use a global policy without lockout; the lockout per bucket still limits the
+  guesses at each account to 100. The global delay stays at its longest value once the sum is high. Different
+  answers for this bucket and for a real account can also reveal which names exist.
+- **A lockout per bucket can be forced too.** With the defaults 100 failures lock one bucket after 3.7 days at the
+  earliest. An attacker who can use all eight buckets reaches the global lockout after about two hours. Only a
+  policy without lockout avoids a permanent lock.
 - The global policy covers the sum of all buckets. Without it, an attacker who can choose the bucket, for example
   through a spoofable address, gets the full number of guesses in each. It also makes the owner wait: with the
   defaults one minute at most after an attacker's attempt.
@@ -129,8 +142,10 @@ only makes it longer. An impatient owner who restarts the device waits longer to
 With a **trustworthy** wall clock, at the attempt and after the reboot, the time in between is credited. A forged
 clock would end the wait, so do not pass unauthenticated network time. Within one boot the wall clock is ignored.
 
-If uptime goes backwards, for example because a 32-bit counter wrapped, the current wait starts again. A forward
-jump cannot be told from real time.
+**Read the uptime for every call, while holding the throttle's lock.** If uptime goes backwards, for example because
+a 32-bit counter wrapped, the current waits start again from the new value, and a later forward jump cannot be told
+from real time. A time stamp taken when a connection was opened therefore ends waits early: after one call with a
+reading from an hour ago, the next correct reading looks like an hour of waiting.
 
 ## Stored state
 
@@ -142,7 +157,10 @@ One record has 128 bytes: counters, a sequence number and a CRC-32. The layout i
   `record.sequence()` inside the write closure, after the record, and pass its value to `require_sequence`. Such
   counters often have few steps, and every attempt uses one.
 - **Use two slots or a power-fail-safe store.** With a single flash sector, a power cut between erase and write
-  leaves no state at all.
+  leaves no state at all. An attacker can repeat that: with `LongestDelay` the count then starts at zero each time,
+  no lockout is ever reached, and one guess per longest delay and bucket remains (24 per day with the defaults).
+- With two slots, change to the other slot only after a write that succeeded. After an error write to the same slot
+  again, because the other one holds the last good record.
 - Decoding reports erased flash, damage, unknown versions and another bucket count as different errors. Then
   choose:
 
@@ -152,16 +170,21 @@ One record has 128 bytes: counters, a sequence number and a CRC-32. The layout i
 | `LongestDelay` | the longest wait before every attempt, until a success in that bucket | damaged or missing state, if the owner must be able to get in |
 | `Locked` | refuse everything | damaged state, if there is an administrative path |
 
-After a recovery write `throttle.record()` to both slots, so that no older copy wins later.
+`LongestDelay` counts from zero, so a lockout that had been reached is gone. Until every bucket has had a success, the
+global policy uses its longest delay too, also after each reboot. An unused bucket keeps it that way.
+
+After a recovery write `throttle.record()` to both slots, so that no older copy wins later. **Begin with a slot that
+`StoredState::decode` still accepts, if there is one.** In the other order, a power cut between the two writes brings
+that older state back.
 
 ### Flash wear
 
 One write per attempt, one more for a success, none for a refused attempt.
 
-- Failures: with the default delays one bucket causes at most 34 writes on the first day, and the lockout ends it
-  at 100. A policy of one hour per failure without lockout allows 24 writes per day, about 8,760 per year. In two
-  alternating sectors that is 4,380 erase cycles per sector and year, or about 22 years at 100,000 cycles. That
-  number is a common rating, not a guarantee; check the data sheet.
+- Failures: with the default delays and without a success in between, one bucket causes at most 34 writes on the
+  first day, and the lockout ends it at 100. A policy of one hour per failure without lockout allows 24 writes per
+  day, about 8,760 per year. In two alternating sectors that is 4,380 erase cycles per sector and year, or about 23
+  years at 100,000 cycles. That number is a common rating, not a guarantee; check the data sheet.
 - Successes are not throttled. Someone with a valid credential who logs in once per second causes two writes per
   second and uses up two such sectors in about 28 hours. Limit the login rate of valid users, or use a store that
   spreads writes. Appending 128-byte records to a 4 KiB sector needs one erase per 32 writes.

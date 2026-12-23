@@ -17,7 +17,13 @@ pub enum Recovery {
     FirstBoot,
     /// Assume the worst without locking: every attempt in a bucket waits the
     /// longest delay, also the first one, until an attempt in that bucket
-    /// succeeds. Failures are counted from zero.
+    /// succeeds. Until every bucket has had a success, the global policy uses its
+    /// longest delay as well.
+    ///
+    /// Failures are counted from zero, so a lockout starts anew. An attacker who
+    /// can make the state unreadable again and again, for example by power cuts
+    /// with a single storage slot, never reaches it and keeps one guess per
+    /// longest delay and bucket.
     LongestDelay,
     /// Refuse every attempt until an administrative reset.
     Locked,
@@ -31,7 +37,7 @@ pub enum Recovery {
 ///
 /// A permit can be neither copied nor cloned:
 ///
-/// ```compile_fail
+/// ```compile_fail,E0277
 /// fn needs_clone<T: Clone>() {}
 /// needs_clone::<embedded_sec_auth_throttle::Permit>();
 /// ```
@@ -173,7 +179,8 @@ impl<const B: usize> Throttle<B> {
     /// Starts without a stored state, see [`Recovery`].
     ///
     /// Write [`record`](Self::record) after a recovery, to both slots if two are
-    /// used. The sequence starts at zero; if a monotonic counter is used, add
+    /// used, in the order given at [`StoredState::decode_newest`]. The sequence
+    /// starts at zero; if a monotonic counter is used, add
     /// [`with_sequence_floor`](Self::with_sequence_floor) before that.
     #[must_use]
     pub fn recover(limits: Limits, recovery: Recovery, now: Now) -> Self {

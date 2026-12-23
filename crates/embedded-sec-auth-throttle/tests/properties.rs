@@ -207,7 +207,9 @@ fn attack() -> impl Strategy<Value = Attack> {
     ]
 }
 
-/// Clocks that never run ahead of real time.
+/// Clocks that may fall back at any time but never advance faster than real
+/// time. A clock that falls back and then catches up is not covered; see
+/// `an_outdated_uptime_reading_ends_the_wait_early` in `state_machine.rs`.
 struct Clocks {
     real_ms: u64,
     booted_ms: u64,

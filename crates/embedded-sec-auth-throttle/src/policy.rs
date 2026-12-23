@@ -118,7 +118,8 @@ impl Policy {
     /// seconds doubling up to one hour, locked after 10 consecutive failures.
     ///
     /// 10 is the upper limit of NIST SP 800-63B-4, section 3.2.10, for
-    /// activation secrets.
+    /// activation secrets. It applies to the PIN, not to the bucket: if several
+    /// buckets check the same PIN, use this policy as the global one as well.
     pub const LOCAL_PIN: Self = Self {
         free_attempts: 3,
         delays: Delays::Doubling { first_ms: 30_000, longest_ms: 3_600_000 },
@@ -231,6 +232,11 @@ impl Limits {
     /// bucket's guesses once per bucket. Its delays also hold up the owner on
     /// every other bucket, so keep them short, and its lockout locks everybody
     /// out.
+    ///
+    /// A success takes only its own bucket out of the sum. Failures in a bucket
+    /// where nobody can succeed, such as one for unknown user names, stay in it
+    /// until an administrative reset and in the end reach a global lockout. Use
+    /// a global policy without lockout then.
     #[must_use]
     pub const fn new(bucket: Policy, global: Policy) -> Self {
         Self { bucket, global, total: None }
@@ -238,7 +244,8 @@ impl Limits {
 
     /// Locks after `failures` failures in total, counted since the last
     /// administrative reset. Successes do not clear this count, so the owner's
-    /// own typing errors use it up as well.
+    /// own typing errors use it up as well. Reaching it locks every bucket, which
+    /// an attacker can do on purpose.
     ///
     /// # Errors
     ///

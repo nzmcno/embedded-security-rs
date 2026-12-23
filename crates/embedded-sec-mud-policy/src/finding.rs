@@ -28,7 +28,8 @@ pub enum Finding<'a> {
     },
     /// The MUD URL does not use `https` (section 1.5).
     MudUrlNotHttps,
-    /// The MUD URL has no host, contains user information or characters that are not allowed.
+    /// The MUD URL contains characters that are not allowed, or its authority is not usable; see
+    /// [`mud_url_authority`](crate::mud_url_authority).
     MudUrlInvalid,
     /// `last-update` is not a `yang:date-and-time` (section 3.4).
     InvalidLastUpdate,
@@ -50,7 +51,7 @@ pub enum Finding<'a> {
     /// There is no `mud-signature`, so the signature that section 13 requires cannot be
     /// found through the file.
     SignatureMissing,
-    /// The signature reference is not an `https` URL. This crate's own hint.
+    /// The signature reference is not a usable `https` URL. This crate's own hint.
     SignatureNotHttps,
     /// The signature is stored under another authority than the MUD URL. The RFC allows it;
     /// check that it is intended. This crate's own hint.
@@ -85,8 +86,9 @@ pub enum Finding<'a> {
         /// The name.
         name: &'a str,
     },
-    /// This access list has the opposite effect of an earlier one in the same policy, but the
-    /// order of the references has no defined meaning (RFC 7950 section 7.7.7). Another
+    /// This access list has an entry with the opposite effect of an entry in an earlier list of
+    /// the same policy, but the order of the references has no defined meaning (RFC 7950
+    /// section 7.7.7). If the two entries overlap, which is not examined, another
     /// implementation may decide differently.
     OrderUnspecified {
         /// The policy.
@@ -150,8 +152,9 @@ pub enum Finding<'a> {
         /// The entry.
         entry: EntryRef,
     },
-    /// An entry contains an IP prefix. Files should use abstractions or names, and should not
-    /// be applied automatically if they contain addresses (section 2).
+    /// An entry contains an IP prefix, or an IP address in place of a name. Files should use
+    /// abstractions or names, and should not be applied automatically if they contain addresses
+    /// (section 2).
     IpAddressUsed {
         /// The entry.
         entry: EntryRef,
@@ -162,7 +165,8 @@ pub enum Finding<'a> {
         entry: EntryRef,
     },
     /// An entry accepts traffic with any peer, without limiting ports or protocol further
-    /// than to TCP or UDP. This crate's own criterion.
+    /// than to TCP or UDP. This crate's own criterion. A prefix of at most 3 bits counts as any
+    /// peer, and a criterion that more than half of all ports satisfy counts as no limit.
     BroadAccept {
         /// The entry.
         entry: EntryRef,
@@ -273,7 +277,7 @@ impl fmt::Display for Finding<'_> {
             Self::NotSupported => f.write_str("the manufacturer no longer supports the device"),
             Self::SystemInfoTooLong => f.write_str("systeminfo is longer than 60 characters"),
             Self::SignatureMissing => f.write_str("no reference to a signature"),
-            Self::SignatureNotHttps => f.write_str("signature reference is not an https url"),
+            Self::SignatureNotHttps => f.write_str("signature reference is not a usable https url"),
             Self::SignatureOtherAuthority => {
                 f.write_str("signature is stored under another authority than the mud url")
             }
@@ -296,7 +300,7 @@ impl fmt::Display for Finding<'_> {
             ),
             Self::OrderUnspecified { direction, name } => write!(
                 f,
-                "{} policy: access list {name:?} contradicts an earlier one, the order is undefined",
+                "{} policy: access list {name:?} may contradict an earlier one, the order is undefined",
                 direction.as_str()
             ),
             Self::DuplicateAclName { acl } => {
@@ -325,19 +329,19 @@ impl fmt::Display for Finding<'_> {
             }
             Self::RejectAction { entry } => write!(f, "{entry}: reject is treated as drop"),
             Self::IpAddressUsed { entry } => {
-                write!(f, "{entry}: ip prefix instead of an abstraction or name")
+                write!(f, "{entry}: ip address or prefix instead of an abstraction or name")
             }
             Self::CombinedAbstractions { entry } => {
                 write!(f, "{entry}: combines several abstractions")
             }
             Self::BroadAccept { entry, direction } => write!(
                 f,
-                "{entry}: accepts any peer on any port in {} policy",
+                "{entry}: accepts all or most peers on all or most ports in {} policy",
                 direction.as_str()
             ),
             Self::AnyRemoteAccept { entry, direction } => write!(
                 f,
-                "{entry}: accepts any peer for a limited service in {} policy",
+                "{entry}: accepts all or most peers for a limited service in {} policy",
                 direction.as_str()
             ),
         }

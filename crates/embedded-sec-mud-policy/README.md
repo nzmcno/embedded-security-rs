@@ -83,7 +83,8 @@ A MUD file mostly names groups of hosts, not addresses. Answer through the `Reso
 | `manufacturer`, `same-manufacturer`, `model` | `Manufacturer`, `SameManufacturer`, `Model` | inventory of the MUD URLs of other devices |
 | `src-dnsname`, `dst-dnsname` | `DnsName` | DNS answers that the device received |
 
-Answer `Unknown` when in doubt. "Not configured" is not "not a member".
+Answer `Unknown` when in doubt. "Not configured" is not "not a member". An entry of a `ClassTable` has to be complete for
+IPv4 and IPv6: whatever is not in it is not a member.
 
 The direction of the flow, who opened a TCP connection, ports hidden by fragmentation and so on also stay unknown
 until you set them. Never use placeholders such as port 0.
@@ -96,8 +97,9 @@ overrides the defaults.
 
 ## From JSON to records
 
-`docs/design.md` has the complete table. The important rule: **a match node without a field in the records must go to
-`Ace::with_unsupported_match`.** If you drop it, the entry matches more than the manufacturer wrote.
+`docs/design.md` has the complete table. The important rule: **a match node without a field in the records, or with a
+value that does not fit, must go to `Ace::with_unsupported_match`.** If you drop it, the entry matches more than the
+manufacturer wrote. This includes unknown operators, a second transport container and empty containers.
 
 ## Findings
 
@@ -151,14 +153,22 @@ optional in the data model, while section 13 requires a signature.
   announcement. A device can claim to be another product (RFC 8520 section 16). The crate sees neither.
 - `last-update` is checked for its form only; the crate has no clock. Cache expiry is up to you.
 - The order of several access lists in one policy has no defined meaning in YANG. Evaluation uses the order you give;
-  MUD-017 reports lists that contradict each other.
+  MUD-017 reports lists that may contradict each other. It does not examine whether their entries overlap.
 - Where RFC 8520 tells a manager to ignore an unknown node or action, an entry that contains one makes the outcome
   `Undetermined` instead. Ignoring it could widen the entry.
-- `Undetermined` names one reason. There may be more.
+- `Undetermined` names one reason. There may be more. It can also appear although every possible answer leads to the same
+  result, for example if two entries depend on the same unresolved class.
+- MUD-029 and MUD-030 look at one entry at a time. "Any peer" is a prefix of at most 3 bits, "any port" more than half of
+  all ports. An entry split into several with longer prefixes or smaller port ranges avoids MUD-029; every prefix is still
+  reported as MUD-027. A limit on the Thing's own port counts, even if it only covers ephemeral ports.
+- MUD-014 does not notice a policy whose lists have no entries. Names are checked only for being empty, not for the syntax
+  of host names or URIs. Duplicate entry names within a list are not reported.
 - Extensions are not evaluated, in particular (D)TLS profiles (RFC 9761).
 - Not modelled as criteria: Ethernet, DSCP, ECN, length, TTL, TCP flags, fragments, interfaces.
 - `mfg-name`, `model-name`, `firmware-rev`, `software-rev` and `documentation` are not modelled.
 - Authorities are compared as written, apart from ASCII case and a trailing dot. `host` and `host:443` differ.
+  A MUD URL that parsers read differently (user information, percent encoding in the host) is reported as MUD-003, and
+  `same-manufacturer` stays undetermined.
 - Flows with IPv4-mapped IPv6 addresses are refused; see `FlowError::Ipv4Mapped`.
 - Entries that can never apply because of earlier ones are not reported.
 

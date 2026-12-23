@@ -37,3 +37,33 @@ use of `evaluate` with 64 lists of 256 entries.
   containment.
 
 `Debug` of `Flow` omits addresses; reproduce a failing property case from the persisted proptest seed.
+
+## Static review (independent)
+
+Reviewer-42, 2026-12-23. Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**.
+
+Checked: every file of the package and the specification; RFC 8520 and RFC 8519 with their errata, compared rule by rule
+without relying on the reference model in `tests/properties.rs`; the example files of RFC 8520 section 9 and Appendix B and
+the default entries of Appendix A, evaluated by hand; the reasoning behind "definite"; const functions against the Rust
+1.81 documentation; expected values of the tests.
+
+Fixed:
+
+- `src/text.rs`: malformed authorities were accepted (`[b1.example.com`, `b1.example.com:x`, port 65536), and so were
+  percent-encoded hosts, which browsers read as another host than other parsers do.
+- `src/analysis.rs`: MUD-029 could be avoided with ports 1 to 65535, `neq`, `gte 1`, two /1 prefixes or 2000::/3.
+- `src/analysis.rs`: MUD-027 could be avoided by writing the address in a DNS name or `manufacturer` node.
+- `docs/design.md`: a caller who followed the JSON table could still build a wrong entry: empty containers, two containers
+  of one choice, incomplete port ranges, values other than `[null]`, unprefixed names, extensions of an entry outside
+  `matches`, missing `forwarding`.
+- Wording of MUD-010, MUD-017, MUD-027, MUD-029 and MUD-030. Tests added for the changes in the code.
+
+Open:
+
+- Three readings of unclear RFC text are now marked as such in the specification: typed lists with empty entries,
+  `direction-initiated` as a match and not as a final drop, and empty containers. The tests and the reference model share
+  these readings and cannot confirm them.
+- `Undetermined` can appear although every completion gives the same result. MUD-029 still misses entries split into many
+  smaller ones. MUD-014 misses lists without entries.
+- An empty `mud-url` together with `my-controller` gives the reason `EmptyName`, which points at the entry and not at the
+  URL. The outcome is right.

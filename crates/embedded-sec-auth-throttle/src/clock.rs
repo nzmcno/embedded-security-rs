@@ -11,9 +11,12 @@ impl Now {
     /// Milliseconds since boot, from a monotonic counter that nobody but the
     /// hardware advances.
     ///
-    /// A value that goes backwards, for example a 32-bit millisecond counter
-    /// that wraps after 49.7 days, starts the current wait again. It never
-    /// shortens it. A forward jump cannot be told from time that has passed.
+    /// Read the counter for every call, while holding the same lock as the
+    /// throttle. **An outdated reading can end a wait early**: a value that goes
+    /// backwards, for example a 32-bit millisecond counter that wraps after 49.7
+    /// days, starts the current waits again from that value, and a later forward
+    /// jump cannot be told from time that has passed. Never use a time stamp
+    /// from the start of a connection or a request.
     #[must_use]
     pub const fn uptime(uptime_ms: u64) -> Self {
         Self { uptime_ms, wall_ms: None }
@@ -24,7 +27,9 @@ impl Now {
     ///
     /// It is used for one purpose: to shorten a wait that a reboot has started
     /// again. Pass it only if an attacker cannot influence it, at the attempt
-    /// *and* after the reboot. Unauthenticated network time does not qualify.
+    /// *and* after the reboot. Unauthenticated network time does not qualify. A
+    /// clock that was behind at the attempt and has been corrected since gives
+    /// too much credit; pass it only once it is set.
     #[must_use]
     pub const fn with_trusted_wall_clock(self, unix_ms: u64) -> Self {
         Self {

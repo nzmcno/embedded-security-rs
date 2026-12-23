@@ -1,5 +1,7 @@
 //! Checks on the text values of a MUD file: `https` URLs and `yang:date-and-time`.
 
+use core::net::Ipv6Addr;
+
 /// Why a URL has no usable `https` authority.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum UrlProblem {
@@ -20,20 +22,58 @@ pub(crate) fn https_authority(url: &str) -> Result<&str, UrlProblem> {
         return Err(UrlProblem::Invalid);
     }
     let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    // User information hides the real host and is an error in URLs from untrusted sources
-    // (RFC 7230 section 2.7.1). A leading `:` means an empty host.
-    if authority.is_empty() || authority.starts_with(':') || authority.contains('@') {
-        return Err(UrlProblem::Invalid);
+    if is_host_and_port(authority) {
+        Ok(authority)
+    } else {
+        Err(UrlProblem::Invalid)
     }
-    Ok(authority)
+}
+
+/// `host [ ":" port ]` of RFC 3986 section 3.2, without forms that common parsers read
+/// differently.
+///
+/// Not accepted although the grammar allows it: user information, which hides the real host
+/// (RFC 7230 section 2.7.1 calls it an error in URLs from untrusted sources), and percent
+/// encoding in the host, which browsers decode and other parsers do not.
+fn is_host_and_port(authority: &str) -> bool {
+    let port = if let Some(rest) = authority.strip_prefix('[') {
+        let Some((literal, rest)) = rest.split_once(']') else {
+            return false;
+        };
+        if literal.parse::<Ipv6Addr>().is_err() {
+            return false;
+        }
+        match rest.strip_prefix(':') {
+            Some(port) => port,
+            None if rest.is_empty() => rest,
+            None => return false,
+        }
+    } else {
+        let (host, port) = authority.split_once(':').unwrap_or((authority, ""));
+        if host.is_empty() || !host.bytes().all(is_host_byte) {
+            return false;
+        }
+        port
+    };
+    // The grammar allows an empty port. `u16::from_str` alone would accept a leading `+`.
+    port.is_empty() || (port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok())
+}
+
+/// `unreserved` and `sub-delims` of RFC 3986.
+fn is_host_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=".contains(&byte)
 }
 
 /// The authority component (host and optional port) of an `https` MUD URL, as written.
 ///
 /// This is what `same-manufacturer` and `manufacturer` compare (RFC 8520 sections 4.1 and
 /// 4.2). Compare authorities without regard to ASCII case. `None` if the URL is not `https`,
-/// has no host, contains user information, or contains characters that RFC 3986 does not
-/// allow.
+/// contains characters that RFC 3986 does not allow, or has an authority that is invalid or
+/// that parsers read differently: no host, user information, percent encoding in the host,
+/// brackets without an IPv6 address, or a port that is not a number up to 65535.
+///
+/// Nothing is normalised. Browsers read `https://3221225985/` as `192.0.2.1`; here the
+/// authority is `3221225985`.
 ///
 /// ```rust
 /// use embedded_sec_mud_policy::mud_url_authority;
@@ -133,6 +173,10 @@ mod tests {
             ("https://b1.example.com#x", "b1.example.com"),
             ("HTTPS://b1.example.com:8443/x@y", "b1.example.com:8443"),
             ("https://[2001:db8::1]/x", "[2001:db8::1]"),
+            ("https://[2001:db8::1]:8443/x", "[2001:db8::1]:8443"),
+            ("https://b1.example.com:/x", "b1.example.com:"),
+            ("https://b1.example.com:65535", "b1.example.com:65535"),
+            ("https://b1.example.com/%2e%2e/[x]", "b1.example.com"),
         ] {
             assert_eq!(https_authority(url), Ok(authority), "{url:?}");
         }
@@ -152,6 +196,16 @@ mod tests {
             "https://b1.example.com/a b",
             "https://b1.example.com/\n",
             "https://bücher.example/x",
+            "https://b1.example.com%2eother.example/x",
+            "https://b1.example.com:65536/x",
+            "https://b1.example.com:+443/x",
+            "https://b1.example.com:https/x",
+            "https://b1.example.com:443:443/x",
+            "https://2001:db8::1/x",
+            "https://[2001:db8::1/x",
+            "https://[2001:db8::1]x/x",
+            "https://[b1.example.com]/x",
+            "https://b1.example.com]/x",
         ] {
             assert_eq!(https_authority(url), Err(UrlProblem::Invalid), "{url:?}");
         }
