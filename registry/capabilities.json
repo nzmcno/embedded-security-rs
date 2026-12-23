@@ -3273,17 +3273,36 @@
       "priority": "P2",
       "scope": "Audit of OpenWrt UCI configuration text (wireless, firewall, dropbear, uhttpd, network services) from the owner's router: open or weak Wi-Fi, wan zone accepting input, password login over SSH, web interface without TLS or open to wan; no keys or passwords are returned",
       "source": "wave-8 gap: crates found parse and write UCI files; none found that judges them",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/ucifer",
+        "https://docs.rs/uci_rs/0.1.2",
+        "https://crates.io/crates/ubus-zero",
+        "https://crates.io/crates/uci2",
+        "https://crates.io/crates/rust-uci"
+      ],
+      "gap": "The crates found read or write UCI files, or talk to a running router; none was found that judges the settings",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-64",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-openwrt-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "1c7f593d36501dceeb2323d5ba6e4114b8b5827e858667d9abd606e6eb8a6bee"
     },
     {
       "id": "device-tree-audit",

@@ -1496,6 +1496,24 @@
       }
     },
     {
+      "name": "embedded-sec-openwrt-config-audit",
+      "capability": "openwrt-config-audit",
+      "path": "crates/embedded-sec-openwrt-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-openwrt-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "1c7f593d36501dceeb2323d5ba6e4114b8b5827e858667d9abd606e6eb8a6bee",
+      "files": 36,
+      "tests": "35 unit, 49 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 35,
+        "tests": 49
+      }
+    },
+    {
       "name": "embedded-sec-otadata-inspect",
       "capability": "otadata-inspect",
       "path": "crates/embedded-sec-otadata-inspect",
@@ -2008,7 +2026,7 @@
       "files": 32,
       "tests": "30 unit, 47 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 30,
+        "src": 31,
         "tests": 47
       }
     },

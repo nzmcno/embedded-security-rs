@@ -317,3 +317,10 @@ tests. The reviewer edited with inline Python replacements that ran no project c
 avb-vbmeta-inspect (agent-63) is pushed. Its author computed digests of published test
 keys with `openssl`, `bc`, `xxd` and `shasum` from the public `.pem` files, and ran no
 project code.
+
+openwrt-config-audit (agent-64) is pushed. The coordinator read all source and test files
+and found no compile error by reading. Two edits before the push: a borrowing iterator in
+a tail expression of `tests/syntax.rs`, as a precaution, and an empty line. The pages of
+openwrt.org refuse automated requests; the author did not circumvent that and marked what
+rests on search summaries. The author also downloaded the archive of `ucifer`
+(GPL-3.0-or-later) before its licence was known, and reports having deleted it unread.
