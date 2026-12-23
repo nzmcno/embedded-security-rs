@@ -85,7 +85,8 @@ Read on 2026-12-23:
 | [CVE-2014-8156](https://www.openwall.com/lists/oss-security/2015/01/27/25), [bug 18961](https://bugs.freedesktop.org/show_bug.cgi?id=18961) | advice on rules without a destination |
 | lintian: `dbus-policy-without-send-destination`, `dbus-policy-excessively-broad`, `dbus-policy-at-console` | the same |
 | dbus-broker **v37**, `src/launch/{config,policy}.c`, `src/bus/policy.c`, manual, wiki page "Deviations" | what it does differently |
-| `docs/reference/policy-evaluation.md` of `lamco-dbus-tools` | two statements about dbus-daemon, marked below |
+| `docs/reference/policy-evaluation.md` of `lamco-dbus-tools` | statements about dbus-daemon, marked below |
+| Expat, [reference manual](https://github.com/libexpat/libexpat/blob/master/expat/doc/reference.html) | the encodings that it knows by itself: UTF-8, UTF-16, ISO-8859-1, US-ASCII |
 
 The source of the reference implementation (AFL-2.1 OR GPL-2.0-or-later) was not
 opened. Its maintainers call it the only authoritative reference for the policy
@@ -119,8 +120,10 @@ according to `lamco-dbus-tools`.
 - `*_requested_reply="false"` in an allow includes replies that nobody asked for.
 - Not together: `send_*` with `receive_*`; `user` or `group` with anything else;
   `send_destination` with `send_destination_prefix`.
-- Without rules: only the user of the bus may connect. The standard system bus
-  denies method calls and names, and allows signals and expected replies.
+- Without rules: only the user of the bus may connect. What no rule allows is
+  denied, also names and messages. The manual does not say this; dbus-broker v37
+  does it, and dbus-daemon according to `lamco-dbus-tools`. The standard system bus
+  denies method calls and names once more, and allows signals and expected replies.
 - According to `lamco-dbus-tools`, not to the manual: dbus-daemon refuses a rule
   with a member but no interface and no path, and a message without a member, path
   or error name matches a rule that names one.
@@ -132,7 +135,8 @@ according to `lamco-dbus-tools`.
 | `send_broadcast`, `min_fds`, `max_fds` | 1.11.18. The release notes call them `min_unix_fds` and `max_unix_fds`; the manual and dbus-broker do not |
 | `/var/run/console` no longer used for `at_console` by default; support for the old modules removed | 1.11.18; 1.15.0 |
 | eavesdropping deprecated in favour of monitors | 1.11.14 |
-| `send_destination_prefix` | 1.13.12 |
+| `send_destination_prefix` | 1.13.12, so 1.14 is the first stable version. What older ones do with it is not documented |
+| `unix:tmpdir=` creates a socket with a path, like `unix:dir=`. Before, it was abstract on Linux | 1.15.2 |
 
 `at_console` is still in the manual. Lintian and dbus-broker call it deprecated.
 
@@ -143,7 +147,8 @@ according to `lamco-dbus-tools`.
 | Unknown element | ignored with all that is in it |
 | Unknown attribute or value | dropped, **and the rest of the rule holds** |
 | `send_destination_prefix` | unknown, so a rule with other attributes holds for all services |
-| Attributes that cannot stand together | the rule is ignored |
+| `send_*` with `receive_*`, either with `own`, `own` with `own_prefix`, `user` with `group`, `user` or `group` in a policy for one user or group | the rule is ignored |
+| `eavesdrop`, `min_fds`, `max_fds` or `log` next to `own`, `user` or `group` | not checked, **the rule holds** |
 | `send_error`, `receive_error`, `log` | read, but without effect |
 | Rules about replies and errors | ignored; only expected replies are passed |
 | Eavesdropping | not supported |
@@ -173,6 +178,8 @@ There is no public parsed configuration.
 | Entities | the five of XML and numbers; any other gives a finding |
 | DTD | the name of an external one is skipped; declarations inside of the file give a finding, since they can add attributes and entities |
 | UTF-8, with or without byte order mark | read |
+| US-ASCII or ISO-8859-1 declared | read; finding if a character is not ASCII |
+| Another declared encoding | read as UTF-8, finding |
 | UTF-16, other bytes | not evaluated, finding |
 | First error in the XML | finding; what follows is not evaluated, as in the bus |
 | Element in a wrong place, unknown element | finding, not evaluated |

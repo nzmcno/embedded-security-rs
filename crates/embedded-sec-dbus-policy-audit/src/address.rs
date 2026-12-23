@@ -55,7 +55,9 @@ fn unix(options: &str) -> Address {
                 return Address::Unclear;
             }
             result = Some(match key {
-                // On Linux, `tmpdir` may choose a socket without a path.
+                // Since dbus 1.15.2 the same as `dir`. On Linux, older versions choose a
+                // socket without a path.
+                "tmpdir" if is_temporary(value) == Some(true) => Address::Temporary,
                 "abstract" | "tmpdir" => Address::Abstract,
                 "runtime" => Address::Local,
                 // `%` starts an escaped byte.
@@ -148,6 +150,7 @@ mod tests {
             ("unix:path=/%74mp/x", Address::Unclear),
             ("unix:path=x", Address::Unclear),
             ("unix:tmpdir=/run/x", Address::Abstract),
+            ("unix:tmpdir=/tmp", Address::Temporary),
             ("unix:abstract=/run/x", Address::Abstract),
             ("unix:runtime=yes", Address::Local),
             ("unix:path=/run/x,abstract=x", Address::Unclear),

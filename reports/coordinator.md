@@ -717,3 +717,8 @@ reported, and 46 more names are known. 106 codes now. The coordinator read the c
 `setting.rs`, `setup.rs`, `description.rs`, the texts of the findings and five test files, not the changes to
 `tests/services.rs` and `tests/format.rs`, and corrected one wording: the report was written by another agent, not by a
 person. Nothing was compiled or run. reviewer-87 reviews the changes.
+
+reviewer-85 reviewed dbus-policy-audit and found no compile error and no wrong test. Allows that lift a deny in unusual
+spellings were silent, and rules such as `<allow own="*" eavesdrop="true"/>` were set aside as contradictory although
+dbus-broker 37 applies them; both are fixed. The coordinator ran its text scans, read the whole diff of the source and the
+new tests, and compared them with the functions they call. Nothing was compiled or run. 42 integration tests now.

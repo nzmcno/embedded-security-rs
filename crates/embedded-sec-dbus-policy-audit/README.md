@@ -34,7 +34,8 @@ A mistake can stop the bus, and with it the network, the login or the updates of
 </busconfig>
 ```
 
-4. If the service does **not** check its callers, put the second rule into a policy for the one user or group that needs it, instead of `context="default"`.
+   `updater` is the account that the service runs as. Create it before the bus reads the file: a policy for an unknown account is dropped, and the service cannot take its name.
+4. If the service does **not** check its callers, put the second rule into a policy for the one user or group that needs it, instead of `context="default"`. On a usual system bus, programs that run as root then need such a rule as well.
 5. Name the destination in every rule about sending. Without one, the rule holds for all services on the bus.
 6. Prefer allowing what is needed to forbidding single methods. A deny is easy to get around: see `DBP-DENY-LIFTED` and `DBP-DENY-INTERFACE`.
 
@@ -72,8 +73,8 @@ review before use
 
 ## API
 
-- `audit_text::<N>(text, bus)` audits one file, `audit_files::<N>(files, bus)` all files of a bus. Put the main file first and the others in the order in which the bus reads them.
-- `ConfigFile::new(name, text)`. The name is the path on the device. It is used only to find out which included files were supplied, and never printed.
+- `audit_text::<N>(text, bus)` audits one file, `audit_files::<N>(files, bus)` all files of a bus. Put the main file first and the others in the order in which the bus reads them, directory by directory.
+- `ConfigFile::new(name, text)`. The name is the path on the device. It is used only to find out which included files were supplied and which files are in one directory, and never printed.
 - `Bus::System` or `Bus::Session`. State `System` if you do not know, or if programs with different rights share the bus.
 - `Finding`: `severity`, `kind`, `place`, `related` (another place, such as the deny that is lifted), `count`. `Place` has the index of the file from 0 and the line from 1. `FindingKind::code` is the stable code, `FindingKind::item` the element, attribute or limit for the kinds that name one.
 - `Findings::highest_severity` includes dropped findings. **`contains` looks at stored findings only**, so check `dropped` as well.
@@ -95,7 +96,7 @@ The severities are this crate's own. High: every local user, or somebody in the 
 | `DBP-OWN-PREFIX` | - | Medium | `own_prefix` with fewer than three parts, such as `com.example` |
 | `DBP-SEND-ANYWHERE` | High | Medium | allow method calls without a destination, interface, path or member, or with `*` |
 | `DBP-SEND-NO-DESTINATION` | Medium; High with only a path or member, or with `org.freedesktop.DBus.Properties` | one step lower | allow method calls without a destination (CVE-2014-8156) |
-| `DBP-SEND-PREFIX` | Medium | Low | `send_destination_prefix` with fewer than three parts |
+| `DBP-SEND-PREFIX` | Medium; High for a single part, such as `org`, without interface, path or member | one step lower | `send_destination_prefix` with fewer than three parts |
 | `DBP-WHOLE-SERVICE` | Info | - | one destination without interface, path or member. **This is the usual pattern, and it is right if the service checks its callers** |
 | `DBP-EAVESDROP` | High | Medium | allow with `eavesdrop="true"` |
 | `DBP-UNREQUESTED-REPLY` | Low | Info | allow with `send_requested_reply="false"` or `receive_requested_reply="false"` |
@@ -104,8 +105,8 @@ The severities are this crate's own. High: every local user, or somebody in the 
 
 | Code | Severity | When |
 |---|---|---|
-| `DBP-DENY-LIFTED` | Medium | an allow that comes later in the order of the bus meets everything that a deny forbids, for the same users or more. An exception for one user is not reported. Looks for one allow that does this alone; several that do it together are missed |
-| `DBP-DENY-ORDER` | Low | the same, but which one wins depends on the order of the files in a directory. The manual leaves it open |
+| `DBP-DENY-LIFTED` | Medium | an allow that comes later in the order of the bus meets everything that a deny forbids, for the same users or more. An exception for one user is not reported. For sending, method calls without file descriptors are what counts, unless the deny names something else. `at_console` counts as if it could mean any user or group. Looks for one allow that does this alone; several that do it together are missed |
+| `DBP-DENY-ORDER` | Low | the same, but the deny comes later only if the files are read in the order in which you supplied them. That is open for files of one directory, for files without a directory in their name, and if the main file was not supplied first |
 | `DBP-DENIES-NOT-COMPARED` | Medium, count | more than 32 denies, or one with more than 6 attributes |
 | `DBP-DENY-NO-DESTINATION` | Medium | deny with an interface, path or member, but without a destination |
 | `DBP-DENY-INTERFACE` | Info | deny with an interface. A method call need not name one |
@@ -128,7 +129,7 @@ The severities are this crate's own. High: every local user, or somebody in the 
 | `DBP-AUTH-UNKNOWN` | Medium | another mechanism |
 | `DBP-LISTEN-REMOTE` | High | `tcp:` or `nonce-tcp:` with an address that is not surely loopback |
 | `DBP-LISTEN-LOOPBACK` | Medium | the same on `127.x.x.x`, `::1` or `localhost` |
-| `DBP-LISTEN-ABSTRACT` | Low | `unix:abstract=` or `unix:tmpdir=` |
+| `DBP-LISTEN-ABSTRACT` | Low | `unix:abstract=`, or `unix:tmpdir=` with a directory that is not listed under `DBP-PATH-TEMPORARY`. Before dbus 1.15.2, `tmpdir` gave an abstract socket on Linux |
 | `DBP-LISTEN-UNCLEAR` | Medium | another transport, a relative path, escaped or missing values |
 | `DBP-PATH-TEMPORARY` | High; for `listen` Medium, on a session bus Low | `include`, `includedir`, `servicedir`, `servicehelper` or `listen` below `/tmp`, `/var/tmp`, `/usr/tmp`, `/dev/shm`, `/run/shm`, `/run/lock` or `/var/lock` |
 | `DBP-BUS-AS-ROOT` | Medium | system bus: no `user`, or root |
@@ -147,7 +148,7 @@ The severities are this crate's own. High: every local user, or somebody in the 
 | `DBP-INCLUDE` | Medium; Low with `ignore_missing="yes"` | no supplied file has this path, or lies directly in this directory |
 | `DBP-NAME-NOT-READ` | Low | the name of a file does not end with `.conf` |
 | `DBP-ENCODING` | High | UTF-16, NUL bytes or invalid UTF-8; not evaluated |
-| `DBP-ENCODING-DECLARED` | Medium | the file declares another encoding. Not for ISO-8859 if all characters are ASCII |
+| `DBP-ENCODING-DECLARED` | Medium | the file declares another encoding than UTF-8. Not for US-ASCII and ISO-8859-1 if all characters are ASCII |
 | `DBP-SYNTAX` | High | the first error in the XML, a missing end tag or a repeated attribute. What stands before it is judged |
 | `DBP-NOT-BUSCONFIG` | High | another outermost element; not evaluated |
 | `DBP-ENTITY` | High | an entity that XML does not define |
@@ -155,7 +156,7 @@ The severities are this crate's own. High: every local user, or somebody in the 
 | `DBP-TOO-DEEP` | High, once per file | more than 16 levels |
 | `DBP-ELEMENT-UNKNOWN`, `DBP-ELEMENT-MISPLACED` | Medium | not evaluated, with all that is inside |
 | `DBP-ATTRIBUTE-UNKNOWN` | Medium | also a typing error. **The rest of the rule is judged as if the attribute were not there**, as dbus-broker does it |
-| `DBP-ATTRIBUTE-MISPLACED` | Medium | known, but without a meaning in this element |
+| `DBP-ATTRIBUTE-MISPLACED` | Medium | known, but without a meaning in this element, or not next to the others: `eavesdrop`, `min_fds` or `max_fds` in a rule about names or connecting, `send_destination_prefix` next to `send_destination`. **The rest of the rule is judged**, as dbus-broker does it |
 | `DBP-VALUE` | Medium | no valid name, path, number or word; empty; or a text of more than 512 bytes. `foo.*` is no pattern |
 | `DBP-STRAY-TEXT` | Medium | text where only elements belong |
 | `DBP-MISLEADING-CHAR` | Medium, count of lines | control, invisible or text direction characters, also in comments |
@@ -194,8 +195,11 @@ About 7 KB of stack on a 32-bit target, half of it for 32 denies, or 11 KB if th
 
 **Not judged:**
 
-- The rules that a system bus needs at the start: `deny own="*"` and `deny send_type="method_call"`. If they are missing, there is no finding.
-- What a user may do in the end. Several allows that lift a deny only together are not noticed.
+- Missing general denies, such as `deny own="*"`. They are not needed for safety: what no rule allows is denied. That is so in dbus-broker 37, and in dbus-daemon according to `lamco-dbus-tools`; the manual does not say it.
+- What a user may do in the end. Several allows that lift a deny only together are not noticed, nor is one that lifts only a part of it, such as an allow by interface behind a deny by member. The same holds for a deny of a name and an allow for another name of the same service.
+- An allow for a group, or for a user, behind a deny for everybody. It counts as an exception, also if the group is `users`.
+- Denies about receiving. `receive_interface` misses messages without an interface, like `send_interface`, but has no finding.
+- Where a socket of `systemd:` listens. The unit decides that, and it can be TCP.
 - Whether a rule makes sense for a certain service, such as one for `org.freedesktop.systemd1`.
 - Signals. A rule that lets everybody send or receive signals gets no finding.
 - Settings that are missing in files that were not supplied, except for the finding about the include.
@@ -203,7 +207,7 @@ About 7 KB of stack on a 32-bit target, half of it for 32 denies, or 11 KB if th
 - Entries of `if_selinux_enabled` and `selinux_root_relative`: such an include is treated like any other.
 - Names of accounts that are shared in another way than those listed above, such as a group that every user of your device has.
 
-**Order.** The files are taken in the order in which you supply them, after the main file as a whole. Rules that stand behind an include in the main file have the finding `DBP-ORDER`.
+**Order.** The files are taken in the order in which you supply them, each as a whole. The main file is the first one with `type`, `user`, `listen`, `auth` or similar. If you do not supply it first, a `DBP-DENY-LIFTED` between it and an earlier file can be wrong. Files of different directories keep your order. Rules that stand behind an include in the main file have the finding `DBP-ORDER`.
 
 ## Reused crates vs. new code
 

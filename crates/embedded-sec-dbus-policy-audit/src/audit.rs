@@ -35,14 +35,16 @@ pub(crate) fn audit(files: &[ConfigFile<'_>], bus: Bus, report: &mut Report<'_>)
     // An allow can stand in front of the deny that it lifts, so the denies are
     // collected first.
     let mut denies = Denies::new();
-    let mut is_main = [false; MAX_FILES];
+    let mut main = None;
     let mut order = 0u32;
-    for ((index, file), is_main) in files.iter().enumerate().zip(&mut is_main) {
+    for (index, file) in files.iter().enumerate() {
         let Ok(text) = text::decode(file.text) else {
             continue;
         };
         walk(text, &mut |step| match step {
-            Step::Start(item, _) => *is_main |= item.is_main(),
+            Step::Start(item, _) if item.is_main() => {
+                main.get_or_insert(index);
+            }
             Step::Rule(rule) => {
                 order = order.saturating_add(1);
                 if !rule.is_allow {
@@ -58,7 +60,7 @@ pub(crate) fn audit(files: &[ConfigFile<'_>], bus: Bus, report: &mut Report<'_>)
         bus,
         report,
         denies,
-        is_main,
+        main,
         file: 0,
         order: 0,
         comment: None,
@@ -84,8 +86,8 @@ struct Audit<'f, 'a, 'r, 'p> {
     bus: Bus,
     report: &'r mut Report<'p>,
     denies: Denies<'a>,
-    /// Files with settings of the bus itself.
-    is_main: [bool; MAX_FILES],
+    /// The first file with settings of the bus itself.
+    main: Option<usize>,
     file: usize,
     /// Number of the rule in all files.
     order: u32,
@@ -393,8 +395,12 @@ impl<'a> Audit<'_, 'a, '_, '_> {
             return;
         }
         for attribute in Item::attributes() {
-            let value = rule.tag.get(attribute);
-            if value.is_some_and(|value| !rule::is_valid(attribute, value)) {
+            let Some(value) = rule.tag.get(attribute) else {
+                continue;
+            };
+            if rule::is_superfluous(rule.tag, kind, attribute) {
+                self.push(Severity::Medium, FindingKind::AttributeMisplaced(attribute), line);
+            } else if !rule::is_valid(attribute, value) {
                 self.invalid(attribute, line);
             }
         }
@@ -421,7 +427,7 @@ impl<'a> Audit<'_, 'a, '_, '_> {
         {
             self.push(Severity::Medium, FindingKind::MemberAlone, tag.line);
         }
-        if tag.has(Item::SendDestinationPrefix) {
+        if rule::destination_prefix(tag).is_some() {
             // A bus that does not know the attribute ignores an allow that has nothing
             // else. Another allow then holds for every destination, and a deny either
             // for every destination or not at all.
@@ -457,7 +463,7 @@ impl<'a> Audit<'_, 'a, '_, '_> {
             Kind::Send => {
                 rule::passes_calls(tag)
                     && rule::limit(tag, Item::SendDestination).is_none()
-                    && !tag.has(Item::SendDestinationPrefix)
+                    && rule::destination_prefix(tag).is_none()
             }
             _ => tag.is(Item::Eavesdrop, "true"),
         };
@@ -475,7 +481,7 @@ impl<'a> Audit<'_, 'a, '_, '_> {
             // Root can do all of this without the bus.
             return;
         }
-        if tag.is(Item::Eavesdrop, "true") {
+        if tag.is(Item::Eavesdrop, "true") && matches!(kind, Kind::Send | Kind::Receive) {
             self.push(by_who(who, Severity::High), FindingKind::Eavesdrop, line);
         }
         let is_unrequested = tag.is(Item::SendRequestedReply, "false")
@@ -514,9 +520,15 @@ impl<'a> Audit<'_, 'a, '_, '_> {
         let is_limited = interface.is_some()
             || rule::limit(tag, Item::SendPath).is_some()
             || rule::limit(tag, Item::SendMember).is_some();
-        let prefix = tag.get(Item::SendDestinationPrefix);
+        let prefix = rule::destination_prefix(tag);
         let (severity, kind) = if prefix.is_some_and(|prefix| prefix.parts() < 3) {
-            (by_who(who, Severity::Medium), FindingKind::SendPrefixBroad)
+            // A few prefixes of one part, such as `org`, cover nearly every service.
+            let severity = if !is_limited && prefix.is_some_and(|prefix| prefix.parts() < 2) {
+                Severity::High
+            } else {
+                Severity::Medium
+            };
+            (by_who(who, severity), FindingKind::SendPrefixBroad)
         } else if prefix.is_none() && rule::limit(tag, Item::SendDestination).is_none() {
             if !is_limited {
                 (by_who(who, Severity::High), FindingKind::SendAnywhere)
@@ -550,7 +562,7 @@ impl<'a> Audit<'_, 'a, '_, '_> {
             || rule::limit(tag, Item::SendPath).is_some()
             || rule::limit(tag, Item::SendMember).is_some();
         let has_destination = rule::limit(tag, Item::SendDestination).is_some()
-            || tag.has(Item::SendDestinationPrefix);
+            || rule::destination_prefix(tag).is_some();
         if !has_destination && is_limited {
             let kind = FindingKind::DenyWithoutDestination;
             self.push(Severity::Medium, kind, tag.line);
@@ -561,12 +573,8 @@ impl<'a> Audit<'_, 'a, '_, '_> {
     }
 
     fn compare(&mut self, allow: &Rule<'_, 'a>) {
-        let own = self.file;
-        let is_main = &self.is_main;
-        // Files of a directory are read in any order. The main file is not one.
-        let is_drop_in = |file: usize| !is_main.get(file).copied().unwrap_or_default();
         let found = self.denies.compare(allow, self.order, |file| {
-            file != own && is_drop_in(file) && is_drop_in(own)
+            may_change_order(self.files, self.main, file, self.file)
         });
         let Some((relation, deny)) = found else {
             return;
@@ -590,7 +598,6 @@ impl<'a> Audit<'_, 'a, '_, '_> {
             let finding = Finding::new(Severity::Medium, FindingKind::DeniesNotCompared);
             (self.report)(finding.at(place).counted(count));
         }
-        let has_main = self.is_main.contains(&true);
         if let Some(place) = self.allow_anonymous {
             let is_open = self.anonymous.is_some() || !self.has_auth;
             let finding = if is_open {
@@ -609,7 +616,7 @@ impl<'a> Audit<'_, 'a, '_, '_> {
                 (self.report)(finding.at(place));
             }
         }
-        if !has_main {
+        if self.main.is_none() {
             (self.report)(Finding::new(Severity::Info, FindingKind::MainFileMissing));
             return;
         }
@@ -622,6 +629,28 @@ impl<'a> Audit<'_, 'a, '_, '_> {
         if self.bus == Bus::System && !self.has_limit {
             (self.report)(Finding::new(Severity::Info, FindingKind::LimitsDefault));
         }
+    }
+}
+
+/// Whether the bus may read these two files in another order than the one in which
+/// they were supplied. Files of one directory have no order. The main file is read
+/// before the files that it includes, so there is doubt if it was supplied later.
+fn may_change_order(
+    files: &[ConfigFile<'_>],
+    main: Option<usize>,
+    one: usize,
+    other: usize,
+) -> bool {
+    if one == other {
+        return false;
+    }
+    if let Some(main) = main.filter(|main| *main == one || *main == other) {
+        return main > one.min(other);
+    }
+    let directory = |index: usize| files.get(index).and_then(|file| file.directory());
+    match (directory(one), directory(other)) {
+        (Some(one), Some(other)) => one == other,
+        _ => true,
     }
 }
 

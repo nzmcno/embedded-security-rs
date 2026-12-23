@@ -36,6 +36,10 @@ fn addresses() {
             "<listen>unix:path=/tmp/x</listen>",
             "medium PATH-TEMPORARY(listen) 0:23",
         ),
+        (
+            "<listen>unix:tmpdir=/tmp</listen>",
+            "medium PATH-TEMPORARY(listen) 0:23",
+        ),
         ("<listen>/run/x</listen>", "medium LISTEN-UNCLEAR 0:23"),
         ("<listen/>", "medium VALUE(listen) 0:23"),
         (

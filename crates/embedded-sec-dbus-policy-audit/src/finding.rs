@@ -67,7 +67,8 @@ pub enum FindingKind {
     ElementMisplaced(Item),
     /// Not an attribute that this crate knows.
     AttributeUnknown,
-    /// The attribute has no meaning in this element.
+    /// The attribute has no meaning in this element, or not next to the others. The
+    /// rest is judged without it.
     AttributeMisplaced(Item),
     /// Text where only elements belong.
     StrayText,
@@ -121,7 +122,7 @@ pub enum FindingKind {
     AtConsole,
     /// A rule without attributes.
     RuleEmpty,
-    /// Attributes that cannot stand together, or not in this policy.
+    /// Attributes that cannot stand together, or not in this policy. Not evaluated.
     RuleConflict,
     /// `send_member` or `receive_member` without an interface or path.
     MemberAlone,
@@ -218,7 +219,7 @@ impl FindingKind {
             ),
             Self::AttributeMisplaced(_) => (
                 "DBP-ATTRIBUTE-MISPLACED",
-                "has no meaning in this element",
+                "has no meaning at this place, the rest is judged without it",
             ),
             Self::StrayText => ("DBP-STRAY-TEXT", "text where only elements belong"),
             Self::ValueInvalid(_) => (
@@ -315,7 +316,7 @@ impl FindingKind {
             ),
             Self::PrefixNotPortable => (
                 "DBP-PREFIX",
-                "send_destination_prefix is ignored before dbus 1.14 and by dbus-broker up to 37",
+                "send_destination_prefix is not known before dbus 1.14, and ignored by dbus-broker up to 37",
             ),
             Self::OwnAny => ("DBP-OWN-ANY", "may take any free name, and so act as any service"),
             Self::OwnByAll => (

@@ -233,14 +233,12 @@ impl<'a> Reader<'a> {
     }
 
     /// Whether a text in this encoding has the same characters when it is read as
-    /// UTF-8.
+    /// UTF-8. Expat, which the buses use, knows no others without help but UTF-16.
     fn is_readable(&self, encoding: &str) -> bool {
-        let is_latin = encoding
-            .get(..9)
-            .is_some_and(|start| start.eq_ignore_ascii_case("iso-8859-"));
-        encoding.eq_ignore_ascii_case("utf-8")
-            || encoding.eq_ignore_ascii_case("us-ascii")
-            || (is_latin && self.text.is_ascii())
+        let is_one_of = |names: &[&str]| {
+            names.iter().any(|name| encoding.eq_ignore_ascii_case(name))
+        };
+        is_one_of(&["utf-8"]) || (is_one_of(&["us-ascii", "iso-8859-1"]) && self.text.is_ascii())
     }
 
     fn attribute(&mut self, name: &str, has_prefix: bool, value: &'a str, line: u32) {
@@ -401,9 +399,14 @@ mod tests {
             let text = format!("<?xml version=\"1.0\" encoding=\"{name}\"?><a/>");
             assert_eq!(events(&text), "<a@1+0?0 \"\">", "{name}");
         }
+        for name in ["ISO-8859-1", "US-ASCII"] {
+            let text = format!("<?xml version='1.0' encoding='{name}'?><a user='\u{e4}'/>");
+            assert_eq!(events(&text), "Encoding@1 <a@1+1?0 \"\">", "{name}");
+        }
+        // The bus does not know this one, whatever characters follow.
         assert_eq!(
-            events("<?xml version='1.0' encoding='ISO-8859-1'?><a user='\u{e4}'/>"),
-            "Encoding@1 <a@1+1?0 \"\">"
+            events("<?xml version='1.0' encoding='ISO-8859-15'?><a/>"),
+            "Encoding@1 <a@1+0?0 \"\">"
         );
     }
 

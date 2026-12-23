@@ -650,10 +650,16 @@
       "validation": "NOT_RUN",
       "commit": "8e51fe697308d3af8c53b0d49e9e89467742895312afcdac379d9fdd6a53cbe1",
       "files": 33,
-      "tests": "33 unit, 39 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "33 unit, 42 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 33,
-        "tests": 39
+        "tests": 42
+      },
+      "independent_review": {
+        "reviewer": "reviewer-85",
+        "definite_errors_fixed": "spellings of an allow that lifts a deny, rules with attributes without a meaning, order of files by directory, main file, prefix with one part, tmpdir, declared encodings",
+        "compile_confidence_estimate": "high (estimate)",
+        "report": "reports/reviewer-85.md"
       }
     },
     {

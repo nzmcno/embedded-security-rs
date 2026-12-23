@@ -107,9 +107,10 @@ impl<'a> Subject<'a> {
         self.rank == MANDATORY
     }
 
-    /// Whether everybody for whom `other` is, is also meant here.
+    /// Whether everybody for whom `other` is, is also meant here. `at_console` can
+    /// mean any user or group, and wins over rules for them.
     fn includes(self, other: Subject<'_>) -> bool {
-        if matches!(self.rank, DEFAULT | MANDATORY) {
+        if matches!(self.rank, DEFAULT | MANDATORY) || (self.is_console() && other.is_named()) {
             return true;
         }
         self.rank == other.rank
@@ -202,12 +203,7 @@ pub(crate) fn kind(tag: &Tag<'_>) -> Kind {
     let has_both = |one, other| tag.has(one) && tag.has(other);
     let is_own = tag.has_one_of(&[Item::Own, Item::OwnPrefix]);
     let is_connect = tag.has_one_of(&[Item::User, Item::Group]);
-    let is_about_messages = tag.has_one_of(&[Item::Eavesdrop, Item::MinFds, Item::MaxFds]);
-    if has_both(Item::Own, Item::OwnPrefix)
-        || has_both(Item::User, Item::Group)
-        || has_both(Item::SendDestination, Item::SendDestinationPrefix)
-        || ((is_own || is_connect) && is_about_messages)
-    {
+    if has_both(Item::Own, Item::OwnPrefix) || has_both(Item::User, Item::Group) {
         return Kind::Conflict;
     }
     let is_send = tag.has_one_of(&SEND);
@@ -221,6 +217,24 @@ pub(crate) fn kind(tag: &Tag<'_>) -> Kind {
         (false, false, false, false) => Kind::Empty,
         _ => Kind::Conflict,
     }
+}
+
+/// Whether an attribute has no meaning next to the others. dbus-broker leaves it out
+/// and applies the rest of the rule, so the rule is judged without it.
+pub(crate) fn is_superfluous(tag: &Tag<'_>, kind: Kind, attribute: Item) -> bool {
+    match attribute {
+        Item::SendDestinationPrefix => tag.has(Item::SendDestination),
+        Item::Eavesdrop | Item::MinFds | Item::MaxFds => {
+            matches!(kind, Kind::Own | Kind::Connect)
+        }
+        _ => false,
+    }
+}
+
+/// The value of `send_destination_prefix`, unless it is superfluous.
+pub(crate) fn destination_prefix<'a>(tag: &Tag<'a>) -> Option<Value<'a>> {
+    tag.get(Item::SendDestinationPrefix)
+        .filter(|_| !tag.has(Item::SendDestination))
 }
 
 /// The value of an attribute, unless it matches everything.
@@ -285,35 +299,84 @@ struct Deny<'a> {
 }
 
 impl<'a> Deny<'a> {
+    /// The value of an attribute, unless it matches everything.
     fn get(&self, attribute: Item) -> Option<Value<'a>> {
         self.values
             .iter()
             .flatten()
             .find(|(item, _)| *item == attribute)
             .map(|&(_, raw)| Value::attribute(raw))
+            .filter(|value| !value.is_any())
     }
 
-    /// Whether an allow with these attributes meets all that this deny meets. For
-    /// kinds of messages, method calls are what counts.
+    fn is(&self, attribute: Item, text: &str) -> bool {
+        self.get(attribute).is_some_and(|value| value.is(text))
+    }
+
+    /// Whether an allow with these attributes meets all that this deny meets. For a
+    /// deny of all types of sent messages, method calls are what counts, and for the
+    /// number of file descriptors the smallest that the deny meets.
     fn is_covered_by(&self, allow: &Tag<'_>) -> bool {
         COMPARED.iter().all(|attribute| {
-            let allowed = allow.get(*attribute);
-            let denied = self.get(*attribute);
+            if is_superfluous(allow, self.kind, *attribute) {
+                return true;
+            }
+            let allowed = limit(allow, *attribute);
             match attribute {
-                Item::Eavesdrop => {
-                    !denied.is_some_and(|value| value.is("true")) || allow.is(*attribute, "true")
-                }
+                Item::Eavesdrop => !self.is(*attribute, "true") || allow.is(*attribute, "true"),
                 // Only for replies. For other messages the bus ignores it.
                 Item::SendRequestedReply | Item::ReceiveRequestedReply => {
                     !self.is_for_replies()
                         || allow.is(Item::SendRequestedReply, "false")
                         || allow.is(Item::ReceiveRequestedReply, "false")
                 }
-                _ => allowed.map_or(true, |allowed| {
-                    allowed.is_any() || self.is_met(*attribute, allowed, denied)
-                }),
+                // A message that is no error has no such name, and the rule meets it.
+                Item::SendError | Item::ReceiveError if !self.is_for_replies() => true,
+                Item::SendBroadcast => self.is_met_by_broadcast(allowed),
+                Item::SendType | Item::ReceiveType => {
+                    allowed.map_or(true, |allowed| self.is_met_by_type(*attribute, allowed))
+                }
+                Item::MinFds => {
+                    let number = |value: Option<Value<'_>>| value.and_then(Value::number);
+                    let fewest = number(self.get(Item::MinFds)).unwrap_or(0);
+                    number(allowed).unwrap_or(0) <= fewest
+                        && number(allow.get(Item::MaxFds)).unwrap_or(u32::MAX) >= fewest
+                }
+                // Compared together with the other one.
+                Item::MaxFds => true,
+                _ => allowed.map_or(true, |allowed| self.is_met(*attribute, allowed)),
             }
         })
+    }
+
+    /// `send_broadcast="true"` means signals without a destination, `false` all other
+    /// messages.
+    fn is_met_by_broadcast(&self, allowed: Option<Value<'_>>) -> bool {
+        let is_broadcast = self.is(Item::SendBroadcast, "true");
+        match allowed {
+            Some(allowed) if allowed.is("true") => is_broadcast,
+            Some(allowed) if allowed.is("false") => {
+                let may_be_broadcast = self.is(Item::SendType, "signal")
+                    && !self.is(Item::SendBroadcast, "false")
+                    && self.get(Item::SendDestination).is_none()
+                    && self.get(Item::SendDestinationPrefix).is_none();
+                !is_broadcast && !may_be_broadcast
+            }
+            _ => true,
+        }
+    }
+
+    fn is_met_by_type(&self, attribute: Item, allowed: Value<'_>) -> bool {
+        if !allowed.is_one_of(&["method_call", "method_return", "signal", "error"]) {
+            // Another value is left out, see `is_valid`.
+            return true;
+        }
+        match self.get(attribute) {
+            Some(denied) => denied.is_same_as(allowed),
+            None if attribute == Item::ReceiveType => false,
+            None if self.is(Item::SendBroadcast, "true") => allowed.is("signal"),
+            None => allowed.is("method_call"),
+        }
     }
 
     /// Such a deny is by default about replies that nobody asked for.
@@ -324,7 +387,8 @@ impl<'a> Deny<'a> {
         })
     }
 
-    fn is_met(&self, attribute: Item, allowed: Value<'_>, denied: Option<Value<'_>>) -> bool {
+    fn is_met(&self, attribute: Item, allowed: Value<'_>) -> bool {
+        let denied = self.get(attribute);
         let is_below = |name| {
             [denied, self.get(name)]
                 .into_iter()
@@ -334,7 +398,6 @@ impl<'a> Deny<'a> {
         match attribute {
             Item::OwnPrefix => is_below(Item::Own),
             Item::SendDestinationPrefix => is_below(Item::SendDestination),
-            Item::SendType if denied.is_none() => allowed.is("method_call"),
             _ => denied.is_some_and(|denied| denied.is_same_as(allowed)),
         }
     }
@@ -368,10 +431,11 @@ impl<'a> Denies<'a> {
     /// `order` is the number of the rule in all files.
     pub(crate) fn add(&mut self, rule: &Rule<'_, 'a>, place: Place, order: u32) {
         let kind = kind(rule.tag);
+        let has_meaning = |attribute| !is_superfluous(rule.tag, kind, attribute);
         let is_specific = COMPARED
             .iter()
             .take(NAMES)
-            .any(|attribute| limit(rule.tag, *attribute).is_some());
+            .any(|attribute| limit(rule.tag, *attribute).is_some() && has_meaning(*attribute));
         if matches!(kind, Kind::Empty | Kind::Conflict) || !is_specific {
             return;
         }
@@ -385,7 +449,7 @@ impl<'a> Denies<'a> {
         let mut fits = true;
         let mut free = deny.values.iter_mut();
         for attribute in COMPARED {
-            if let Some(value) = rule.tag.get(attribute) {
+            if let Some(value) = rule.tag.get(attribute).filter(|_| has_meaning(attribute)) {
                 match free.next() {
                     Some(slot) => *slot = Some((attribute, value.raw())),
                     None => fits = false,
@@ -467,10 +531,13 @@ mod tests {
             ("log='true' max_fds='1'", Kind::Empty),
             ("own='a.b' own_prefix='a.b'", Kind::Conflict),
             ("user='a' group='a'", Kind::Conflict),
-            ("send_destination='a.b' send_destination_prefix='a.b'", Kind::Conflict),
             ("send_path='/' receive_path='/'", Kind::Conflict),
             ("user='a' send_path='/'", Kind::Conflict),
-            ("own='a.b' eavesdrop='true'", Kind::Conflict),
+            ("own='a.b' send_path='/' eavesdrop='true'", Kind::Conflict),
+            // One attribute has no meaning here. The rest is still a rule.
+            ("send_destination='a.b' send_destination_prefix='a.b'", Kind::Send),
+            ("own='a.b' eavesdrop='true'", Kind::Own),
+            ("user='a' min_fds='0' max_fds='1'", Kind::Connect),
         ] {
             assert_eq!(read(attributes).0, expected, "{attributes}");
         }
@@ -588,6 +655,49 @@ mod tests {
             ("receive_sender='a.b'", "receive_type='signal'", false),
             ("receive_sender='a.b'", "eavesdrop='true'", true),
             ("user='a'", "user='*'", true),
+            ("user='a'", "group='*'", true),
+            // `*` in a deny is the same as no limit.
+            ("send_destination='a.b' send_type='*'", "send_path='*' send_type='method_call'", true),
+            // An allow for everything but broadcasts, and one for broadcasts only.
+            ("send_destination='a.b'", "send_destination='a.b' send_broadcast='false'", true),
+            ("send_destination='a.b'", "send_destination='a.b' send_broadcast='true'", false),
+            ("send_interface='a.b' send_type='signal'", "send_broadcast='false'", false),
+            ("send_destination='a.b' send_type='signal'", "send_broadcast='false'", true),
+            ("send_interface='a.b' send_broadcast='true'", "send_broadcast='false'", false),
+            ("send_interface='a.b' send_broadcast='true'", "send_type='method_call'", false),
+            ("send_interface='a.b' send_broadcast='true'", "send_type='signal'", true),
+            // Numbers of file descriptors. The smallest that the deny meets counts.
+            ("send_destination='a.b'", "send_type='*' min_fds='0'", true),
+            ("send_destination='a.b'", "send_type='*' min_fds='1'", false),
+            ("send_destination='a.b'", "send_type='*' max_fds='00'", true),
+            ("send_destination='a.b' min_fds='1'", "send_type='*' max_fds='0'", false),
+            ("send_destination='a.b' min_fds='2'", "send_type='*' min_fds='1' max_fds='2'", true),
+            ("send_destination='a.b' min_fds='2'", "send_type='*' min_fds='3'", false),
+            ("receive_sender='a.b' min_fds='1'", "receive_sender='*'", true),
+            // The name of an error does not limit calls.
+            ("send_destination='a.b'", "send_error='a.b'", true),
+            ("send_destination='a.b' send_type='error'", "send_error='a.b'", false),
+            // A value that no bus knows does not limit the allow.
+            ("send_destination='a.b'", "send_destination='a.b' send_type='call'", true),
+            // Attributes without a meaning next to the others.
+            ("own='a.b'", "own='a.b' eavesdrop='true' min_fds='1'", true),
+            ("own='a.b' eavesdrop='true'", "own='a.b'", true),
+            (
+                "send_destination='a.b'",
+                "send_destination='a.b' send_destination_prefix='c.d'",
+                true,
+            ),
+            (
+                "send_destination='a.b' send_destination_prefix='c.d'",
+                "send_destination_prefix='c.d'",
+                false,
+            ),
+            // The rest of this deny is a general one.
+            (
+                "send_destination='*' send_destination_prefix='c.d'",
+                "send_destination='*'",
+                false,
+            ),
         ] {
             let text =
                 format!("<policy context='default'><deny {deny}/><allow {allow}/></policy>");
@@ -616,6 +726,10 @@ mod tests {
             ("user='a'", "user='a'", Some(Relation::DependsOnOrder)),
             ("group='a'", "user='a'", None),
             ("at_console='true'", "at_console='false'", None),
+            // The user may be at the console, and then this allow comes last.
+            ("at_console='true'", "user='a'", Some(Relation::Lifted)),
+            ("at_console='false'", "group='a'", Some(Relation::Lifted)),
+            ("at_console='true'", "context='default'", None),
         ] {
             assert_eq!(relation(&text(allow, deny)), expected, "{allow} / {deny}");
         }

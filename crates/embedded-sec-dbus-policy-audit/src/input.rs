@@ -22,16 +22,22 @@ pub struct ConfigFile<'a> {
 impl<'a> ConfigFile<'a> {
     /// `name` is the path on the device, for example
     /// `/etc/dbus-1/system.d/com.example.Updater.conf`. It serves only to find out
-    /// which included files were supplied. An empty name is allowed.
+    /// which included files were supplied, and which files are in one directory, since
+    /// those have no order. An empty name is allowed.
     #[must_use]
     pub const fn new(name: &'a str, text: &'a [u8]) -> Self {
         Self { name, text }
     }
 
+    /// The directory of the file. `None` if the name does not have one.
+    pub(crate) fn directory(&self) -> Option<&'a str> {
+        self.name.rsplit_once('/').map(|(directory, _)| directory)
+    }
+
     /// Whether an include with this path means this file.
     pub(crate) fn is_included_by(&self, path: &str, is_directory: bool) -> bool {
         let name = if is_directory {
-            let Some((directory, _)) = self.name.rsplit_once('/') else {
+            let Some(directory) = self.directory() else {
                 return false;
             };
             directory
@@ -92,6 +98,8 @@ mod tests {
         }
         assert!(!ConfigFile::new("", b"").is_included_by("", false));
         assert!(!ConfigFile::new("a.conf", b"").is_included_by("system.d", true));
+        assert_eq!(file.directory(), Some("/usr/share/dbus-1/system.d"));
+        assert_eq!(ConfigFile::new("a.conf", b"").directory(), None);
     }
 
     #[test]

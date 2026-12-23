@@ -125,6 +125,17 @@ impl<'a> Value<'a> {
         is_digits && (1..=9).contains(&digits)
     }
 
+    /// The number, if it is one that this crate reads.
+    pub(crate) fn number(self) -> Option<u32> {
+        if !self.is_number() {
+            return None;
+        }
+        let digits = self.chars().filter_map(|character| character.to_digit(10));
+        Some(digits.fold(0u32, |number, digit| {
+            number.saturating_mul(10).saturating_add(digit)
+        }))
+    }
+
     /// Writes the text without blanks at its ends into `buffer`. `None` if it is too
     /// long.
     pub(crate) fn decode<'b>(self, buffer: &'b mut [u8; MAX_TEXT]) -> Option<&'b str> {
@@ -316,6 +327,16 @@ mod tests {
         assert!(!Value::attribute("").is_number());
         assert!(!Value::attribute("-1").is_number());
         assert!(!Value::attribute("1234567890").is_number());
+        for (raw, expected) in [
+            ("0", Some(0)),
+            ("0&#49;2", Some(12)),
+            ("999999999", Some(999_999_999)),
+            ("1234567890", None),
+            ("", None),
+            ("1x", None),
+        ] {
+            assert_eq!(Value::attribute(raw).number(), expected, "{raw}");
+        }
     }
 
     #[test]
