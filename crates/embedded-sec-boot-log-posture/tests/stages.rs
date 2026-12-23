@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use embedded_sec_boot_log_posture::{
     AnalyzerConfig, BootMode, Confidence, Fact, FindingCode, FlashEncryptionMessage as Fe,
-    ResetReason, SecureBootMessage as Sb, Stage, Text,
+    ResetReason, SecureBootMessage as Sb, SecurityControl, Stage, Text,
 };
 
 const ENABLED: Fact = Fact::SecureBoot(Sb::AlreadyEnabled);
@@ -101,6 +101,29 @@ fn spoof_during_app_startup_is_low_too() {
 fn genuine_position_is_not_flagged() {
     let analyzer = trusted(&protected_boot());
     assert!(finding(&analyzer, FindingCode::BootloaderClaimAfterAppStart).is_none());
+}
+
+#[test]
+fn unused_digest_slot_warnings_show_which_image_runs() {
+    let fact = Fact::ControlLeftOpen(SecurityControl::UnusedDigestSlot);
+    for (tag, message, expected) in [
+        (
+            "secure_boot_v2",
+            "Unused key digest slot (1) left un-revoked due to the config SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS",
+            (Stage::Handoff, Confidence::Medium),
+        ),
+        // The bootloader uses the tag "secure_boot" too, but not for this message.
+        (
+            "secure_boot",
+            "Unused SECURE_BOOT_DIGEST1 should be revoked. It will not be fixed due to the config",
+            (Stage::AppStartup, Confidence::Low),
+        ),
+    ] {
+        let analyzer = trusted(&(rom() + &bootloader() + &log('W', tag, message)));
+        assert_eq!(origin(&analyzer, fact), expected, "{tag}");
+        assert!(finding(&analyzer, FindingCode::ControlLeftOpen).is_some());
+        assert!(finding(&analyzer, FindingCode::BootloaderClaimAfterAppStart).is_none());
+    }
 }
 
 #[test]

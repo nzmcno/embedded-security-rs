@@ -69,7 +69,7 @@ fn package_identity_is_exact() {
     for item in [
         PackageVersion::new("npm", "demo", "1.0.0"),
         PackageVersion::new("crates.io", "Demo", "1.0.0"),
-        PackageVersion::new("crates.io:other", "demo", "1.0.0"),
+        PackageVersion::new("crates.io-other", "demo", "1.0.0"),
     ] {
         assert_eq!(evaluate(&CRATE_ADVISORY, &item), Verdict::NotApplicable, "{item:?}");
     }
@@ -224,6 +224,24 @@ fn ecosystem_suffix_on_one_side_only_is_indeterminate() {
     }
     let other = PackageVersion::new("Debian", "other", "1.0-1");
     assert_eq!(evaluate(&scoped, &other), Verdict::NotApplicable);
+}
+
+#[test]
+fn ecosystem_suffix_does_not_hide_other_entries() {
+    const BOTH: &[Affected<'static>] = &[
+        Affected::new(Package::new("Debian:12", "demo"), &[], &["1.0-1"]),
+        Affected::new(Package::new("Debian", "demo"), &[], &["1.0-2"]),
+    ];
+    let advisory = Advisory::new("TEST-BOTH", BOTH);
+    let unscoped = |version| PackageVersion::new("Debian", "demo", version);
+    // The exact entry is still evaluated and can match.
+    assert!(matches!(
+        evaluate(&advisory, &unscoped("1.0-2")),
+        Verdict::Affected(Evidence::VersionList { affected_index: 1, .. })
+    ));
+    // If it does not match, the undecided entry prevents `NotAffected`.
+    let undecided = evaluate(&advisory, &unscoped("1.0-3"));
+    assert_eq!(reason(undecided), Some(IndeterminateReason::EcosystemSuffix));
 }
 
 #[test]

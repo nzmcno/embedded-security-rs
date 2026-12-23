@@ -63,5 +63,22 @@ proptest seed and print `flow.src()` and `flow.dst()`.
 
 The reviewer listed as open that U+000B, U+000C, U+0085, U+2028 and U+2029 were still accepted in comments.
 They are now rejected like a lone carriage return, and so are the bidirectional controls U+202A to U+202E and
-U+2066 to U+2069. The reviewer's variant `StrayCarriageReturn` became `MisleadingCharacter`. Not independently
-reviewed; nothing was compiled or executed.
+U+2066 to U+2069. The reviewer's variant `StrayCarriageReturn` became `MisleadingCharacter`. Independently
+reviewed afterwards, see below; nothing was compiled or executed.
+
+## Review of the change after the review (reviewer-38, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**.
+
+- Checked: the character set against the Unicode property `Bidi_Control` (`PropList.txt`), the order of the
+  check and comment removal, error columns, CRLF, all matches on `ParseErrorKind`, tests, fuzz target and
+  documentation.
+- Fixed: the documentation said that Unicode bidirectional controls are errors, but U+061C, U+200E and U+200F
+  were accepted in comments.
+- Fixed: control characters such as ESC, U+009B, backspace and NUL were accepted in comments. In a terminal,
+  `# note<ESC>[Edeny ...` shows the deny on a line of its own, which is the attack the check is meant to stop.
+  All control characters except TAB are now errors. Test cases added for both.
+- Correct as written: CRLF and a CR at the very end of the text are accepted; columns are byte offsets of the
+  offending character plus 1. Invalid UTF-8 cannot reach the parser, which takes `&str`.
+- Open: letters of right-to-left scripts are allowed in comments and can reorder the text next to them on the
+  same line. Other invisible characters (U+200B, U+FEFF) are also allowed there; they do not move text.

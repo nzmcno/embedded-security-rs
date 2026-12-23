@@ -89,10 +89,12 @@ The coordinator had read the risk-critical code of all eight before pushing and
 missed these errors (except the crl-inspect serial case, which it had passed to the
 reviewer as a question), so that reading does not replace the independent review.
 
-Changes the coordinator made after a review, which no one has reviewed:
-advisory-match (`EcosystemSuffix`), flow-acl (`MisleadingCharacter`),
-matter-onboarding-audit (`UnsupportedQrVersion`), elf-hardening (exact symbol
-entry size) and boot-log-posture (`UnusedDigestSlot`).
+Changes the coordinator made after a review: advisory-match
+(`EcosystemSuffix`), flow-acl (`MisleadingCharacter`), matter-onboarding-audit
+(`UnsupportedQrVersion`), elf-hardening (exact symbol entry size) and
+boot-log-posture (`UnusedDigestSlot`). reviewer-38 reviewed them and corrected
+two: an advisory-match test still expected the old result, and flow-acl still
+accepted control characters and three bidirectional controls in comments.
 
 Script use against the brief: agents 31, 33, 34 and 37 used small Python or
 Perl helpers to edit text or read crates.io JSON; reviewer-34 wrote two

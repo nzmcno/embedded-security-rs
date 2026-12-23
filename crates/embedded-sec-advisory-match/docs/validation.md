@@ -83,4 +83,26 @@ Ecosystem strings that differ only by a `:` suffix on one side now give
 `Indeterminate(EcosystemSuffix)` instead of `NotApplicable`. OSV schema 1.9.3 makes the
 suffix optional for several ecosystems, so the two sides may mean the same package. For
 ecosystems where the missing suffix has a fixed meaning (`Homebrew`) this is over-cautious.
-One integration test added. Not independently reviewed; nothing was compiled or executed.
+One integration test added. Independently reviewed afterwards, see below; nothing was compiled
+or executed.
+
+## Review of the change after the review (reviewer-38, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**.
+
+Checked: `may_name`, `has_suffix`, the control flow in `evaluate_pair`, exhaustive matches, the
+tests and the documentation, and every ecosystem row of OSV schema 1.9.3 that mentions a suffix.
+
+- An undecided entry always takes precedence over `NotAffected`, and an exact entry is still
+  evaluated after it. No panic path: the code only uses `strip_prefix` and `starts_with`.
+- Nested suffixes work: `Ubuntu:22.04` and `Ubuntu:22.04:LTS`, or `FreeBSD:ports` and
+  `FreeBSD:ports:14.3`, are indeterminate.
+- Fixed: `package_identity_is_exact` still expected `NotApplicable` for `crates.io:other`
+  against `crates.io`, which the change made indeterminate. The test would have failed.
+- Added: test `ecosystem_suffix_does_not_hide_other_entries`; a README limitation.
+
+Open:
+
+- Two different suffixes give `NotApplicable` without a finding even where they concern the same
+  system. `Ubuntu:Pro:18.04:LTS` names fixes for 18.04 that a system recorded as
+  `Ubuntu:18.04:LTS` may lack. An empty suffix (`Debian:`) does not match `Debian:12` either.

@@ -78,4 +78,19 @@ settle the one assumed pattern. Do not commit the captures.
 The reviewer listed as open that the warnings about un-revoked Secure Boot key digest slots were not
 recognised. Both messages (`secure_boot_v2/secure_boot.c:354`, bootloader; `secure_boot.c:141`, application) now
 give `ControlLeftOpen(UnusedDigestSlot)` and `BLP-008`; the cited lines were compared with the ESP-IDF v6.1.1
-files. Two cases added to `tests/facts.rs`. Not independently reviewed; nothing was compiled or executed.
+files. Two cases added to `tests/facts.rs`. Independently reviewed afterwards, see below; nothing was compiled
+or executed.
+
+## Review of the change after the review (reviewer-38, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**. No error found.
+
+- Both patterns match ESP-IDF v6.1.1 in tag, text and line (354 and 141). `secure_boot_v2/secure_boot.c` is
+  compiled only into the ESP32-S3 bootloader (`CMakeLists.txt`); the code in `secure_boot.c` stands inside
+  `#ifndef BOOTLOADER_BUILD`, so only the application prints it.
+- Stage logic: the application pattern moves the stage to `AppStartup` although the bootloader also uses the
+  tag `secure_boot`. Its confidence is therefore low, and it does not raise `BLP-009`. The bootloader pattern
+  keeps `Handoff` and medium confidence.
+- Neither message counts as a statement that Secure Boot is enabled, so neither clears `BLP-001`.
+- Count: 77 rules, 72 entries in `tagged_cases` plus 5 tested elsewhere.
+- Added: test `unused_digest_slot_warnings_show_which_image_runs` in `tests/stages.rs`.

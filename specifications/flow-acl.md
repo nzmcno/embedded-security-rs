@@ -93,8 +93,9 @@ pub enum Finding { … }     // code(), severity(), Display
 
 ```text
 file      = line *(LF line)                          ; one CR at the end of a line is ignored; any
-                                                     ; other line break and bidirectional controls
-                                                     ; are errors, also in comments
+                                                     ; other line break, control character except
+                                                     ; TAB, or bidirectional control is an error,
+                                                     ; also in comments
 line      = [statement] ["#" comment]                ; words separated by spaces or tabs
 statement = "default" action                         ; at most one per file, anywhere; deny if absent
           / action *clause                           ; each clause at most once, any order

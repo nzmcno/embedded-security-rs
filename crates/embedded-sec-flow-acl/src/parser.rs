@@ -33,9 +33,9 @@ pub enum ParseErrorKind {
     /// Extra text after a complete `default` statement.
     UnexpectedToken,
     /// A character that can make the text look different from what is parsed,
-    /// also inside a comment: a carriage return outside CRLF, another line
-    /// break that is not LF, or a Unicode bidirectional control. A statement
-    /// after it could look active although a comment swallows it.
+    /// also inside a comment: a carriage return outside CRLF, any other control
+    /// character except TAB, U+2028, U+2029, or a Unicode bidirectional control.
+    /// A statement after it could look active although a comment swallows it.
     MisleadingCharacter,
     /// An address, port or whole rule was rejected, or the rule set is full.
     Invalid(Error),
@@ -53,7 +53,7 @@ impl fmt::Display for ParseErrorKind {
             Self::InvalidDirection => "expected in, out or any",
             Self::InvalidProtocol => "expected a protocol name, any or 0-255",
             Self::UnexpectedToken => "unexpected text after the statement",
-            Self::MisleadingCharacter => "misleading line break or text direction character",
+            Self::MisleadingCharacter => "misleading control, line break or text direction character",
             Self::Invalid(error) => return fmt::Display::fmt(error, f),
         };
         f.write_str(text)
@@ -140,19 +140,20 @@ pub(crate) fn parse_rule_set<const N: usize>(text: &str) -> Result<RuleSet<N>, P
     Ok(set)
 }
 
-/// Line breaks other than LF (some editors honour them), and the Unicode
-/// embedding, override and isolate controls, which reorder displayed text.
+/// Control characters except TAB: some break lines in editors, and terminals act
+/// on others (ESC, U+009B and backspace can move the cursor out of a comment).
+/// Also U+2028, U+2029 and the characters with the Unicode property
+/// `Bidi_Control`, which break lines or reorder displayed text.
 fn is_misleading(c: char) -> bool {
-    matches!(
-        c,
-        '\r' | '\u{0B}'
-            | '\u{0C}'
-            | '\u{85}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202A}'..='\u{202E}'
-            | '\u{2066}'..='\u{2069}'
-    )
+    (c.is_control() && c != '\t')
+        || matches!(
+            c,
+            '\u{061C}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+        )
 }
 
 fn parse_line<const N: usize>(

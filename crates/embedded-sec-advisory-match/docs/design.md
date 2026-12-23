@@ -66,6 +66,9 @@ schema's pseudocode returns false for it, but it carries no evidence that a vers
 unaffected. The same holds for an entry with only `versions` if the package version is empty,
 or is not SemVer in a listed ecosystem.
 
+An entry whose ecosystem differs from the package's only by a `:` suffix on one side is
+`Indeterminate(EcosystemSuffix)`; its ranges and versions are not evaluated.
+
 ## Default SemVer ecosystems
 
 | Ecosystem | Evidence (2026-12-23) |

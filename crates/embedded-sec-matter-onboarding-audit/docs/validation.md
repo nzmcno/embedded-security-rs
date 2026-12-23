@@ -61,4 +61,14 @@ Open:
 
 ## Change after the review (coordinator, 2026-12-23)
 
-`parse_qr` and `parse_qr_payloads` reject a payload version other than 0 with `Error::UnsupportedQrVersion` (`MOB-E-QR-VERSION`), as the manual code parser already did. `QrPayload::version`, `FindingKind::QrVersionUnsupported` and `MOB-QR-VERSION` are gone. Unit, integration and property tests and the fuzz target were adapted. Not independently reviewed; nothing was compiled or executed.
+`parse_qr` and `parse_qr_payloads` reject a payload version other than 0 with `Error::UnsupportedQrVersion` (`MOB-E-QR-VERSION`), as the manual code parser already did. `QrPayload::version`, `FindingKind::QrVersionUnsupported` and `MOB-QR-VERSION` are gone. Unit, integration and property tests and the fuzz target were adapted. Independently reviewed afterwards, see below; nothing was compiled or executed.
+
+## Review of the change after the review (reviewer-38, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**. No error found, no code changed.
+
+- No reference to the removed items is left outside this file and the changelog.
+- The version is the lowest three bits of the first byte, as in connectedhomeip v1.6.1.0 (`SetupPayload.h`, `QRCodeSetupPayloadParser.cpp`, `readBits`).
+- The error has no fields. It tells only that one of these three bits is set; the passcode starts at bit 57. The decoded bytes are dropped with the stack frame (not zeroized, a documented limitation).
+- Order of errors: Base-38 errors and `QrPayloadTooShort` come before the version check, so a short payload of another version is reported as too short.
+- At most nine findings per payload still holds; `tests/findings.rs` was recounted.

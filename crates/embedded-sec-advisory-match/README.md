@@ -97,7 +97,8 @@ budget: 500 packages against 10 000 advisories is already 5 million pairs.
   mismatch gives no finding, so make sure both sides use the same spelling. The one
   exception: if only one side has a `:` suffix (`Debian` and `Debian:12`), the result is
   `Indeterminate(EcosystemSuffix)`. Two different suffixes (`Debian:11` and `Debian:12`) do
-  not match.
+  not match and give no finding, even if they concern the same release (`Ubuntu:18.04:LTS`
+  and `Ubuntu:Pro:18.04:LTS`) or one is empty (`Debian:` and `Debian:12`).
 - Outside `MatchConfig::semver_ecosystems`, listed versions are compared byte-exactly: if an
   entry lists only `1.0` and no ranges, `1.0.0` is `NotAffected`. Listed strings that are
   not SemVer, such as the Git tag `v1.0.0`, are compared byte-exactly in every ecosystem.

@@ -65,9 +65,10 @@ sport any | port | first-last               proto tcp or udp only
 dport any | port | first-last
 ```
 
-Lines end with LF or CRLF. Any other line break (a lone CR, vertical tab, form feed, U+0085, U+2028, U+2029)
-and Unicode bidirectional controls are errors, also in comments: a comment could otherwise hide a statement
-that an editor shows as active. Errors give a line and a byte column, both starting at 1.
+Lines end with LF or CRLF. Any other line break (a lone CR, vertical tab, form feed, U+0085, U+2028, U+2029),
+every other control character except TAB (such as NUL, backspace and ESC) and Unicode bidirectional controls
+are errors, also in comments: a comment could otherwise hide a statement that an editor or terminal shows as
+active. Errors give a line and a byte column, both starting at 1.
 
 ## How a verdict is reached
 

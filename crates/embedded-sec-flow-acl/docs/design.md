@@ -30,8 +30,9 @@ not proof of absence.
   The evaluator then returns `Allow` only if no hidden value could lead to `Deny`.
 - **Equal sets have equal representations.** `any` next to an IPv4 network is stored as `0.0.0.0/0`, so
   relations and `==` agree.
-- **Line breaks other than LF and CRLF, and bidirectional controls, are errors**, also in comments. Otherwise a
-  deny after `# note<CR>` would look active in many editors but be part of the comment.
+- **Line breaks other than LF and CRLF, control characters except TAB, and bidirectional controls are errors**,
+  also in comments. Otherwise a deny after `# note<CR>` would look active in many editors but be part of the
+  comment. An escape sequence such as `ESC [ E` (next line) has the same effect in a terminal.
 - **Findings go to a closure.** There is no output buffer to size and no truncation to report.
 - **No implicit unmapping of IPv4-mapped addresses.** Whether both forms reach the same service depends on
   the observed stack, and unmapping addresses forged on the wire would let them match IPv4 allow rules.

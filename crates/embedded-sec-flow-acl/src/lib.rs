@@ -50,8 +50,9 @@
 //! # Rule text
 //!
 //! One statement per line, words separated by spaces or tabs, `#` starts a
-//! comment. Keywords are lower case. Lines end with LF or CRLF; other line breaks
-//! and Unicode bidirectional controls are errors, also in comments.
+//! comment. Keywords are lower case. Lines end with LF or CRLF; other line breaks,
+//! control characters except TAB, and Unicode bidirectional controls are errors,
+//! also in comments.
 //!
 //! ```text
 //! default (allow | deny)                      at most once; deny if absent

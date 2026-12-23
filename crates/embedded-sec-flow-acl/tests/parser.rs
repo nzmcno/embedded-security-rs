@@ -57,15 +57,22 @@ fn misleading_characters_cannot_hide_a_statement() {
     // Only one CR belongs to the line ending.
     fails("deny\r\r\n", 1, 5, MisleadingCharacter);
     for c in [
-        '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}', '\u{202A}', '\u{202E}', '\u{2066}',
-        '\u{2069}',
+        // Line breaks.
+        '\u{0B}', '\u{0C}', '\u{85}', '\u{2028}', '\u{2029}',
+        // Other controls: NUL, backspace, ESC, DEL, and U+009B, a one-character "ESC [".
+        '\0', '\u{08}', '\u{1B}', '\u{1F}', '\u{7F}', '\u{80}', '\u{9B}', '\u{9F}',
+        // Unicode Bidi_Control.
+        '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202E}', '\u{2066}', '\u{2069}',
     ] {
         // "# a" is columns 1..=3.
         fails(&format!("# a{c}deny"), 1, 4, MisleadingCharacter);
         fails(&format!("deny{c}"), 1, 5, MisleadingCharacter);
     }
     // Neighbours of the rejected ranges, and other text, stay allowed in comments.
-    for c in ['\t', '\u{2027}', '\u{202F}', '\u{2065}', '\u{206A}', 'é', '中'] {
+    for c in [
+        '\t', '~', '\u{A0}', '\u{061B}', '\u{200D}', '\u{2010}', '\u{2027}', '\u{202F}',
+        '\u{2065}', '\u{206A}', 'é', '中',
+    ] {
         assert_eq!(Set::parse(&format!("deny # a{c}b")), Set::parse("deny"));
     }
     // CR at the end of the text, without LF, hides nothing.

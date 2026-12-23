@@ -82,5 +82,20 @@ Open:
 
 The reviewer listed as open that a symbol entry size above the structure size was used as the stride and that
 trailing bytes were ignored, so a crafted table could cause a false `ELFH-008`. Such a symbol table is now
-unreadable (`ELFH-009`). Three cases added to `elfh_009_reasons`. Not independently reviewed; nothing was
-compiled or executed.
+unreadable (`ELFH-009`). Three cases added to `elfh_009_reasons`. Independently reviewed afterwards, see
+below; nothing was compiled or executed.
+
+## Review of the change after the review (reviewer-38, 2026-12-23)
+
+Reading only; nothing was compiled or executed. Validation remains **NOT_RUN**. No error found, no code changed.
+
+- Toolchains: GNU BFD writes `sh_entsize = sizeof_sym` and a multiple of it as `sh_size` (`bfd/elf.c:8766-8767`,
+  `bfd/elflink.c:12993`, Espressif fork, branch `esp-gdb-17.1`); LLD sets the entry size to `sizeof(Sym)`
+  (`lld/ELF/SyntheticSections.cpp`, main). BFD and LLVM (`llvm/Object/ELF.h`) also refuse to read symbol tables
+  with another entry size, so the strict check rejects nothing that the usual tools accept.
+- New cases, ELF32 with two 16-byte symbols (32 bytes): entry sizes 17 and 32 differ from 16; size 31 leaves a
+  remainder of 15. All three give `Unreadable`.
+- `Builder::symbols` and the `X86_64` fixture (entry size 24, size 48) satisfy the check, and so do the patched
+  headers in the shared-budget test.
+- Open: a table shortened by whole entries, or a section whose type was changed, still hides symbols. This is
+  covered by the threat model ("a malicious file can still hide facts").
