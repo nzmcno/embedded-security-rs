@@ -148,6 +148,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | bacnet-observation | P2 | RESEARCH | CLAIMED |  |
 | bootloader-config-audit | P2 | RESEARCH | CLAIMED |  |
 | crontab-audit | P2 | RESEARCH | CLAIMED |  |
+| dnp3-observation | P2 | RESEARCH | CLAIMED |  |
 | esphome-config-audit | P2 | RESEARCH | CLAIMED |  |
 | knx-observation | P2 | RESEARCH | CLAIMED |  |
 | ocpp-config-audit | P2 | RESEARCH | CLAIMED |  |

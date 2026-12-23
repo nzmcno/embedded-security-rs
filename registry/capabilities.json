@@ -4360,6 +4360,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "dnp3-observation",
+      "package": "embedded-sec-dnp3-observation",
+      "priority": "P2",
+      "scope": "Read-only metadata of DNP3 frames (TCP, UDP or serial) that the owner captured in the own network of pumps, meters or substations: link, transport and application layer, kind of function and objects, and typed findings against a policy: controls and settings from unexpected masters, restarts and stopped applications, broadcasts, unsolicited messages switched off, file access, missing Secure Authentication, damaged frames",
+      "source": "wave-24 gap: modbus-observation covers Modbus only; the DNP3 crates found are masters, outstations and codecs, none was seen that judges observed traffic",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-104",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
