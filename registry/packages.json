@@ -18,8 +18,8 @@
       "files": 24,
       "tests": "47 test functions (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 18,
-        "tests": 29
+        "src": 19,
+        "tests": 30
       }
     },
     {
@@ -654,7 +654,7 @@
       "tests": "26 unit, 49 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 26,
-        "tests": 49
+        "tests": 54
       }
     },
     {
@@ -817,6 +817,24 @@
       "test_functions": {
         "src": 19,
         "tests": 31
+      }
+    },
+    {
+      "name": "embedded-sec-fit-image-inspect",
+      "capability": "fit-image-inspect",
+      "path": "crates/embedded-sec-fit-image-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-fit-image-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "fa2751904dc92626038e79f61c647ae8567fb1a45b7b497fd7bf93657b7840e0",
+      "files": 28,
+      "tests": "23 unit, 56 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 23,
+        "tests": 56
       }
     },
     {
@@ -1041,7 +1059,7 @@
       "files": 31,
       "tests": "33 unit, 47 integration (proptest among them), 1 fuzz target",
       "test_functions": {
-        "src": 33,
+        "src": 34,
         "tests": 47
       }
     },
@@ -1799,7 +1817,7 @@
       "tests": "29 unit, 42 integration (3 property), 1 fuzz target",
       "test_functions": {
         "src": 29,
-        "tests": 42
+        "tests": 45
       }
     },
     {
@@ -2018,7 +2036,7 @@
       "tests": "27 unit, 43 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 27,
-        "tests": 43
+        "tests": 46
       }
     },
     {

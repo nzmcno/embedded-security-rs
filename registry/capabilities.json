@@ -2749,17 +2749,37 @@
       "priority": "P2",
       "scope": "Security posture of U-Boot FIT images from supplied bytes: signed configurations against signed images only, hash and signature algorithms, required keys in the control device tree, unsigned nodes, external data",
       "source": "wave-6 gap: firmware-metadata and mcuboot-inspect do not cover the boot format of embedded Linux gateways",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/fitimage",
+        "https://crates.io/crates/dtoolkit",
+        "https://crates.io/crates/fdt-raw",
+        "https://crates.io/crates/fdt-rs",
+        "https://github.com/open-source-firmware/flat-image-tree",
+        "https://nvd.nist.gov/vuln/detail/CVE-2026-46728"
+      ],
+      "gap": "No crate found that reports which parts of a U-Boot FIT image are signed and whether U-Boot requires a signature.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-51",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-fit-image-inspect",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "fa2751904dc92626038e79f61c647ae8567fb1a45b7b497fd7bf93657b7840e0"
     },
     {
       "id": "suit-manifest-inspect",
