@@ -660,7 +660,7 @@
       "tests": "45 unit, 49 integration (5 property), 1 fuzz target",
       "test_functions": {
         "src": 47,
-        "tests": 49
+        "tests": 53
       }
     },
     {

@@ -3492,6 +3492,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "openvpn-config-audit",
+      "package": "embedded-sec-openvpn-config-audit",
+      "priority": "P2",
+      "scope": "Audit of OpenVPN server and client configuration text from the owner's gateway or device: missing or weak encryption and authentication, static key mode, server identity not verified, old TLS versions, compression, scripts and plugins, management interface, privileges kept, keys written in the file; unknown options are reported, key material is never returned",
+      "source": "wave-11 gap: searches for openvpn-config, ovpn and an OpenVPN configuration parser found protocol codecs, bindings and VPN managers; none found that judges a configuration",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-72",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "fstab-audit",
+      "package": "embedded-sec-fstab-audit",
+      "priority": "P2",
+      "scope": "Audit of an fstab text from the owner's firmware image: writable system partitions, removable or data partitions without nosuid, nodev and noexec, temporary file systems without limits, network file systems with weak options, credentials in options, options that cancel each other; what is mounted elsewhere is stated as unknown",
+      "source": "wave-11 gap: fstab, mount-fstab, linuxutils-mount and reforge-systemd-fstab parse or edit the file; none found that judges mount options for security without std",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-73",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

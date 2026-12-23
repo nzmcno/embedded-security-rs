@@ -382,3 +382,9 @@ and all tests and traced most expected results by hand; no error was found, and 
 compiled or run. The author read sources of RAUC and GLib, both LGPL, for facts and says that
 nothing was copied; the licence review stays PENDING until review 69 has compared them. The
 author made text edits with `sed` and inline Python on own files; no project code was run.
+
+Wave 11: openvpn-config-audit (agent-72) and fstab-audit (agent-73) are claimed after searches on
+crates.io. For OpenVPN these found protocol codecs, bindings and managers, but nothing that reads
+the configuration to judge it. For fstab they found parsers and editors (`fstab` 0.4.0 and
+`mount-fstab` 0.1.1, both MIT; `linuxutils-mount` 0.2.0, MIT; `reforge-systemd-fstab` 0.1.0,
+LGPL-2.1-or-later), judged here by their descriptions only. The authors look closer.
