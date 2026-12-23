@@ -730,6 +730,24 @@
       }
     },
     {
+      "name": "embedded-sec-espnow-observation",
+      "capability": "espnow-observation",
+      "path": "crates/embedded-sec-espnow-observation",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-espnow-observation",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "d48fb36a6ffa04024f49e112d204a72248ac7a383caf9d35215c49b9695dec7e",
+      "files": 27,
+      "tests": "19 unit, 55 integration (3 property), 1 fuzz target",
+      "test_functions": {
+        "src": 19,
+        "tests": 55
+      }
+    },
+    {
       "name": "embedded-sec-evidence-manifest",
       "capability": "evidence-manifest",
       "path": "crates/embedded-sec-evidence-manifest",

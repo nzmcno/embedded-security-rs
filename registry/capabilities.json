@@ -2839,17 +2839,36 @@
       "priority": "P2",
       "scope": "ESP-NOW frame metadata from supplied 802.11 frames: vendor action framing, version, protected or plain, broadcast use, peers and rates against a baseline",
       "source": "wave-6 gap: the protocol specific to ESP32 devices has drivers but no receive-only analysis",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://docs.espressif.com/projects/esp-idf/en/v6.1.1/esp32s3/api-reference/network/esp_now.html",
+        "https://github.com/espressif/esp-idf/issues/2833",
+        "https://crates.io/crates/ieee80211",
+        "https://crates.io/crates/esp-radio",
+        "https://github.com/sp4rkie/espnow-sniff"
+      ],
+      "gap": "No crate found that analyses ESP-NOW frames for unprotected links and unknown devices.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-56",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-espnow-observation",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "d48fb36a6ffa04024f49e112d204a72248ac7a383caf9d35215c49b9695dec7e"
     }
   ]
 }
