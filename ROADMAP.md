@@ -19,6 +19,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6f | Wave 6 gaps (agents 51–56): fit-image-inspect, suit-manifest-inspect, uboot-env-audit, ble-mesh-provisioning-audit, wmbus-metadata, espnow-observation | DONE (PUSHED_UNVERIFIED); independent static reviews 53–58 done |
 | 6g | Wave 7 gaps (agents 57–62): hostapd-config-audit, sshd-config-audit, mosquitto-config-audit, firewall-ruleset-audit, opcua-endpoint-policy, init-service-audit | PUSHED_UNVERIFIED, reviews 59–62 done, reviews 63 and 64 running |
 | 6h | Wave 8 gaps (agents 63–64): avb-vbmeta-inspect, openwrt-config-audit | IN PROGRESS |
+| 6i | Wave 9 gaps (agents 65–68): device-tree-audit, kernel-config-audit, snmpd-config-audit, rauc-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

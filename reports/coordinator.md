@@ -298,3 +298,10 @@ may refuse that (E0597). The documentation that was read does not say whether it
 does so if the hidden type has no destructor, so this is a precaution. Twelve places
 now store the result first: eleven in the tests of wifi-mgmt-anomaly and one in
 sshd-config-audit.
+
+Wave 9 (claimed 2026-12-23): device-tree-audit, kernel-config-audit,
+snmpd-config-audit and rauc-config-audit. A crates.io keyword search found parsers
+and editors for device trees, SNMP codecs and agents, and programs that call RAUC,
+but none that judges such a file. For the kernel configuration, `hardhat` and
+`kcheck-utils` exist and are read first; if they cover the need, the decision is
+REUSE. Not claimed yet: dnsmasq, sysctl and systemd units.
