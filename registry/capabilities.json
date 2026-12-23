@@ -4397,6 +4397,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "stunnel-config-audit",
+      "package": "embedded-sec-stunnel-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of stunnel.conf (and files of its include folder) of the own device: clients that check no certificate, old protocol versions and ciphers, private keys in open places, services that listen for everybody or pass a cleartext service on, weak pre-shared keys, programs started for a connection, rights and debug settings",
+      "source": "wave-25 gap: lighttpd-config-audit and mosquitto-config-audit judge other servers; no crate was found that reads or judges stunnel.conf",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-105",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "crypttab-audit",
+      "package": "embedded-sec-crypttab-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of /etc/crypttab of the own device or image: keys in the image or in open places, random keys on the wrong volume, plain mode without a hash, weak ciphers and key sizes, discard, unlocking without a person (TPM, tokens), options that a given program ignores, swap, and lines that do nothing or destroy data",
+      "source": "wave-25 gap: fstab-audit judges mounts and names crypttab as out of its scope; crates found unlock or list volumes, none was seen that judges the file",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-106",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

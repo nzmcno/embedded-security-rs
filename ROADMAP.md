@@ -38,6 +38,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6y | Wave 22 gaps (agents 99–101): esphome-config-audit, bootloader-config-audit, ocpp-config-audit | IN PROGRESS |
 | 6z | Wave 23 gaps (agents 102–103): bacnet-observation, knx-observation | IN PROGRESS |
 | 6za | Wave 24 gap (agent 104): dnp3-observation | IN PROGRESS |
+| 6zb | Wave 25 gaps (agents 105–106): stunnel-config-audit, crypttab-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
