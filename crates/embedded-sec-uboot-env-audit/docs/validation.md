@@ -39,7 +39,8 @@ In a separate environment, with synthetic values only:
 - `tests/commands.rs`: each command class; commands without a finding; reach; roots; `run`; values set by scripts;
   cycles; depth, visit, set and lookup limits at the limit and one above; escaped line ends; parentheses.
 - `tests/arguments.rs`: each kind of argument; hardened arguments; stages; references; circles; word limit;
-  parentheses; root hash from a variable; `systemd.verity`; lookup limit.
+  parentheses; root hash from a variable; `systemd.verity`; lookup limit; weak dm-verity options, also from
+  variables; blanks in stored values; lists without a console, empty lists, long lists; many equal names.
 - `tests/disclosure.rs`: a marker in every value never appears in `Debug` or `Display`.
 - `tests/robustness.rs` (proptest): arbitrary text, command-like text, arbitrary images, valid blocks with arbitrary
   content.
@@ -66,3 +67,9 @@ In a separate environment, with synthetic values only:
   was not bounded as documented; wrong statements in README, specification and design notes.
 - Tests added: 12. Two existing tests changed (`image_checks`, `other_roots`) and one expectation in the lexer tests.
 - Open: see `../../../reports/reviewer-58.md`.
+
+## Maintenance after the review
+
+- agent-74, 2026-12-23. Rules for kernel arguments corrected after the review of `embedded-sec-device-tree-audit`. New
+  codes `UEA-079` and `UEA-080`. **Not compiled or run**, and not reviewed independently. See
+  `../../../reports/agent-74.md`.

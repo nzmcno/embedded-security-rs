@@ -79,6 +79,10 @@ can differ in other versions.
 | Commands may be abbreviated | DULG, UBootCommandLineInterface |
 | Legacy images cannot be signed and verified | docs.u-boot.org, "source command", "bootm command" |
 | Kernel parameters | docs.kernel.org, `admin-guide/kernel-parameters` |
+| `selinux=` and `enforcing=` take 0 or 1, defaults 1 and 0; `ro` and `rw` have no value; the command line is limited to between 256 and 4096 characters, depending on the architecture | the same, v7.0. That Linux ignores `ro` with a value: review of `embedded-sec-device-tree-audit` |
+| Without `console=` Linux takes the first device that can be a console, unless it is built with `CONFIG_NULL_TTY_DEFAULT_CONSOLE` | docs.kernel.org, `admin-guide/serial-console`, v7.0 |
+| `ignore_corruption` lets reads of damaged blocks succeed; `check_at_most_once` checks a data block only at its first read | docs.kernel.org, `admin-guide/device-mapper/verity`, v7.0 |
+| 0x0B, 0x0C and 0xA0 separate arguments like a space | general knowledge, and review of `embedded-sec-device-tree-audit` |
 | `emergency`, `rescue`, `single`, `systemd.unit`, `systemd.debug_shell`, `systemd.break` | kernel-command-line(7) of systemd |
 | `rd.break`; `break` | dracut.cmdline(7); initramfs-tools(7) |
 | `systemd.verity`, `rd.systemd.verity` | systemd-veritysetup-generator(8) |
@@ -138,7 +142,7 @@ Conditions are never evaluated: all branches count. In a comment, unknown words 
 Unknown is stated as `Unresolved` with a reason: variable in command position, unknown or ambiguous
 command, run target built from a variable, missing or rewritten run target, value from a variable, word
 over 64 bytes, load interface from a variable, name in `setenv` from a variable, kernel argument from an
-unknown variable.
+unknown variable, value of a kernel argument without a documented meaning.
 
 `run bootcmd_${target}` follows every variable whose name begins with `bootcmd_`.
 
@@ -149,7 +153,8 @@ variable counts as a list of arguments if its name begins with `bootargs`, or if
 (any case) and its value does not begin with a known command. The second rule leaves out variables such as
 `mmcargs=setenv bootargs ...`, which are judged when a script runs them.
 A word that is only a reference is followed up to 4 levels, in stored
-variables and in values set by scripts. `name=${x}` takes the stored value of `x`. Any other mix of text and
+variables and in values set by scripts. `name=${x}` takes the stored value of `x` up to the first blank that no quotes
+protect; the rest is judged as further arguments. Any other mix of text and
 references is not computed and counts as an unknown value. Hyphen and underscore are equal in names.
 After `--` only words for init are checked.
 
@@ -262,18 +267,27 @@ case the finding has a reach and names the variable that holds the script.
 | UEA-063 | InitShell | High | | `init=` or `rdinit=` names a shell |
 | UEA-064 | InitReplaced | Low; value not known: Medium | | `init=` or `rdinit=` names something else |
 | UEA-065 | MaintenanceShell | High | | Rescue parameters of systemd, dracut, initramfs-tools; `systemd.unit` with rescue, emergency or debug |
-| UEA-066 | RootWritable | Medium | | `rw` without a later `ro`, no integrity hint, root not on the network |
+| UEA-066 | RootWritable | Medium | | `rw` without a later `ro` (`ro` with a value does not count), no integrity hint, root not on the network |
 | UEA-067 | RootIntegrityNotSeen | Low | | `root=` without `rw`, no integrity hint, root not on the network |
 | UEA-068 | RootOnNetwork | High | | `nfsroot`, `cifsroot`, `root=` with nfs or cifs |
-| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up: High | | Table in `kernel.rs` |
+| UEA-069 | ProtectionOff | Medium; SELinux, AppArmor, IMA, EVM, module signatures, systemd's verity set-up, `ignore_corruption` of dm-verity: High | | Table in `kernel.rs`; weak options of dm-verity, see below |
 | UEA-070 | KernelDebugger | High | | `kgdboc`, `kgdbwait`, `sysrq_always_enabled` |
 | UEA-071 | KernelConsole | production: Medium; development: Info; not stated: Low | | `console` (not empty, `null` or `ttynull`), `earlycon`, `earlyprintk`, `netconsole` |
 | UEA-072 | KernelVerbose | Info | | `debug`, `ignore_loglevel`, `initcall_debug`, `loglevel` from 7 |
 | UEA-073 | KernelParameterNotJudged | Info | U | `lsm`, `security`, `bootconfig`, `sysctl.*`, other `systemd.unit` |
-| UEA-074 | KernelArgumentsNotSeen | Low | U | No list of arguments stored or set by a followed script |
+| UEA-074 | KernelArgumentsNotSeen | Low | U | No list of arguments stored or set by a followed script, or only empty ones |
+| UEA-079 | KernelConsoleDefault | production: Medium; development: Info; not stated: Low | | `bootargs` has arguments but no `console=`, and every part of it is known. An empty value or `null` counts as named |
+| UEA-080 | KernelArgumentsLong | Low | | List of about 1024 bytes or more, with the lists that it refers to |
 
 An integrity hint is `roothash=` with a value, or `dm-mod.create=` or `dm=` with a verity target. For
-`roothash=${x}` the value of `x` counts; if it is not known, the argument is unresolved and no hint.
+`roothash=${x}` and `dm=${x}` the value of `x` counts; if it is not known, the argument is unresolved and no hint.
+
+The weak options of dm-verity are `ignore_corruption` (High) and `check_at_most_once` (Medium), in any case and with
+hyphens or underscores. They are looked for in `dm-mod.create=`, `dm=`, `systemd.verity_root_options=` and
+`systemd.verity_usr_options=`, and in words without `=`. The integrity hint stays, because the check is there.
+
+`selinux=` and `enforcing=` with the number 0 give UEA-069. Another number is harmless. Anything else (`no`, `on`, no
+value behind `=`) is unresolved, because only 0 and 1 are documented.
 
 ### Gaps in the audit
 

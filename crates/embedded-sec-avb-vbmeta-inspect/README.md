@@ -81,8 +81,8 @@ start of the vbmeta structure.
 | Severity | Codes |
 |---|---|
 | High | `ALGORITHM-NONE`, `ALGORITHM-UNKNOWN`, `HASH-LENGTH`, `HASH-MISMATCH`, `SIGNATURE-LENGTH`, `SIGNATURE-BLANK`, `KEY-MISSING`, `KEY-SIZE`, `KEY-MALFORMED`, `KEY-UNEXPECTED`, `TEST-KEY`, `BLOCK-ALIGNMENT`, `RELEASE-STRING`, `TOO-LARGE`, `FLAG-HASHTREE-DISABLED`, `FLAG-VERIFICATION-DISABLED`, `FLAGS-IN-CHAINED`, `ROLLBACK-BELOW-MINIMUM`, `ROLLBACK-LOCATION-RANGE`, `ROLLBACK-LOCATION-SHARED`, `NOTHING-COVERED`, `PARTITION-NOT-COVERED`, `PARTITION-WRONG-KIND`, `NAME-INVALID`, `DESCRIPTORS-DAMAGED`, `DESCRIPTOR-MALFORMED`, `DESCRIPTORS-LIMIT`, `HASH-ALGORITHM`, `HASHTREE-ALGORITHM`, `HASHTREE-GEOMETRY`, `DIGEST-LENGTH`, `DIGEST-BLANK`, `COVERS-NOTHING`, `CHAIN-NOT-TOP-LEVEL`, `CMDLINE-VERITY-WEAK`, `CMDLINE-SELINUX-OFF`, `CMDLINE-SHELL`, `CMDLINE-ENCODING` |
-| Medium | `ALGORITHM-MLDSA`, `VERSION-NEWER`, `VERSION-UNDERSTATED`, `FLAGS-UNKNOWN`, `ROLLBACK-ZERO`, `ROLLBACK-VERY-HIGH`, `PARTITION-TWICE`, `NAME-SLOT-SUFFIX`, `DESCRIPTOR-UNKNOWN`, `PROPERTY-MALFORMED`, `HASHTREE-SHA1`, `HASHTREE-CHECK-ONCE`, `PERSISTENT-DIGEST`, `PERSISTENT-WITH-AB`, `FOOTER-GEOMETRY`, `CMDLINE-CHECK-ONCE`, `CMDLINE-VALUE-UNCLEAR`, `CMDLINE-STATE-CLAIM`, `CMDLINE-NUL` |
-| Low | `FLAGS-IGNORED`, `ROLLBACK-LOCATION-IGNORED`, `RESERVED-NONZERO`, `UNUSED-BYTES`, `TRAILING-BYTES`, `PROPERTY-TERMINATOR`, `SALT-MISSING`, `HASHTREE-VERSION`, `HASHTREE-NOT-STORED`, `CMDLINE-VERITY-FIXED`, `CMDLINE-INACTIVE` |
+| Medium | `ALGORITHM-MLDSA`, `VERSION-NEWER`, `VERSION-UNDERSTATED`, `FLAGS-UNKNOWN`, `ROLLBACK-ZERO`, `ROLLBACK-VERY-HIGH`, `PARTITION-TWICE`, `NAME-SLOT-SUFFIX`, `DESCRIPTOR-UNKNOWN`, `PROPERTY-MALFORMED`, `HASHTREE-SHA1`, `HASHTREE-CHECK-ONCE`, `PERSISTENT-DIGEST`, `PERSISTENT-WITH-AB`, `FOOTER-GEOMETRY`, `CMDLINE-CHECK-ONCE`, `CMDLINE-VALUE-UNCLEAR`, `CMDLINE-STATE-CLAIM`, `CMDLINE-NUL`, `CMDLINE-QUOTE-OPEN` |
+| Low | `FLAGS-IGNORED`, `ROLLBACK-LOCATION-IGNORED`, `RESERVED-NONZERO`, `UNUSED-BYTES`, `TRAILING-BYTES`, `PROPERTY-TERMINATOR`, `SALT-MISSING`, `HASHTREE-VERSION`, `HASHTREE-NOT-STORED`, `CMDLINE-VERITY-FIXED`, `CMDLINE-INACTIVE`, `CMDLINE-INIT-REPLACED` |
 | Info | `SIGNATURE-NOT-VERIFIED`, `HASH-NOT-CHECKED`, `TEST-KEY-NOT-CHECKED`, `KEY-NOT-COMPARED`, `ROLLBACK-NOT-COMPARED`, `PARTITIONS-NOT-COMPARED`, `EMBEDDED-NOT-READ`, `CHAIN-NOT-FOLLOWED`, `DO-NOT-USE-AB`, `FOOTER-MISSING`, `CMDLINE-INIT`, `CMDLINE-OTHER` |
 
 Severities are this crate's own judgement. Conditions and sources:
@@ -140,8 +140,10 @@ Some of these changes cannot be taken back on a device. Try them on a device tha
   `enforcing=` says. Only `androidboot.selinux=permissive` changes that, and only in builds that allow it (user builds
   normally do not). The findings are High all the same, because the image does not show the build, and because
   other systems use `enforcing=` as it stands.
-- Quotes that are not closed are not reported. The kernel then takes later parameters, also those that the bootloader
-  adds, as part of one value. Backslashes in a device mapper table are not resolved.
+- Behind a quote that is not closed (`CMDLINE-QUOTE-OPEN`), the kernel takes later parameters, also those that the
+  bootloader adds, as part of one value. The words there are judged all the same, so findings about them may not
+  apply. Each descriptor is judged by itself; a quote in the next command line can close the one before it.
+  Backslashes in a device mapper table are not resolved.
 - Command lines: only the parameters named in the specification are judged. `CMDLINE-OTHER` counts the
   rest. The bootloader adds its own text, which is not in the image. A `dm=` table is searched only for the
   two options `ignore_corruption` and `check_at_most_once`. Parameters such as `dm_verity.require_signatures`,
@@ -165,7 +167,7 @@ hold credentials.
 ## Resource use (estimates, not measurements)
 
 - `VbmetaImage`: about 160 bytes on 32-bit and 260 bytes on 64-bit targets. It borrows the input and is `Copy`.
-- `Report`: 80 places, about 1 KB on 32-bit and 2 KB on 64-bit targets, returned by value.
+- `Report`: 82 places, about 1 KB on 32-bit and 2 KB on 64-bit targets, returned by value.
 - No heap, no recursion. Work is linear in the input, plus at most 256 x 256 comparisons of short names and 256
   per expected partition. With `sha2`, header, auxiliary block and keys are hashed once.
 - libavb loads at most 64 KiB, so that much input is enough for a vbmeta partition.

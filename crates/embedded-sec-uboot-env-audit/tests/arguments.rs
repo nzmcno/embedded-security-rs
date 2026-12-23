@@ -12,6 +12,7 @@ fn arguments_and_their_findings() {
     use FindingKind as K;
     use Severity::{High, Info, Low, Medium};
     let unknown = K::Unresolved(UnresolvedReason::KernelArgument);
+    let unclear = K::Unresolved(UnresolvedReason::ValueUnclear);
     let cases = [
         ("init=/bin/sh", K::InitShell("init"), High),
         ("\"init=/bin/sh\"", K::InitShell("init"), High),
@@ -28,10 +29,14 @@ fn arguments_and_their_findings() {
         ("mitigations=off", K::ProtectionOff("mitigations"), Medium),
         ("spectre-v2=off", K::ProtectionOff("spectre_v2"), Medium),
         ("selinux=0", K::ProtectionOff("selinux"), High),
+        ("selinux=no", unclear, Medium),
+        ("enforcing=on", unclear, Medium),
+        ("quiet\x0binit=/bin/sh", K::InitShell("init"), High),
         ("root=/dev/nfs", K::RootOnNetwork("root"), High),
         ("root=/dev/mmcblk0p2 rw", K::RootWritable, Medium),
         ("root=/dev/mmcblk0p2 ro", K::RootIntegrityNotSeen, Low),
         ("root=/dev/mmcblk0p2 rw ro", K::RootIntegrityNotSeen, Low),
+        ("root=/dev/mmcblk0p2 rw ro=1", K::RootWritable, Medium),
         ("console=ttyS0,115200", K::KernelConsole("console"), Low),
         ("kgdboc=ttyS0", K::KernelDebugger("kgdboc"), High),
         ("debug", K::KernelVerbose("debug"), Info),
@@ -53,9 +58,9 @@ fn arguments_and_their_findings() {
 #[test]
 fn hardened_arguments_have_no_finding() {
     for arguments in [
-        "root=/dev/dm-0 roothash=00ff ro quiet",
-        "root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2\"",
-        "mitigations=auto pti=on console=null l1tf=full",
+        "console=null root=/dev/dm-0 roothash=00ff ro quiet",
+        "console=null root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2\"",
+        "mitigations=auto pti=on console=null l1tf=full selinux=1 enforcing=1",
     ] {
         let text = format!("bootdelay=-2\nbootcmd=reset\nbootargs={arguments}\n");
         assert_eq!(
@@ -166,6 +171,140 @@ fn verity_can_be_switched_off() {
     let report = audit("bootargs=root=/dev/dm-0 roothash=00ff systemd.verity=0 ro\n");
     assert_eq!(severity(&report, kind), Some(Severity::High));
     assert!(!has(&audit("bootargs=systemd.verity=yes\n"), kind));
+}
+
+#[test]
+fn weak_verity_options_are_reported() {
+    let corrupt = FindingKind::ProtectionOff("ignore_corruption");
+    let once = FindingKind::ProtectionOff("check_at_most_once");
+    let table = "r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2 4096 4096 1 1 sha256 00 11";
+
+    // The table is longer than a word that is kept. The check is there, but weak.
+    let text = format!("bootargs=root=/dev/dm-0 dm-mod.create=\"{table} 1 ignore_corruption\"\n");
+    let report = audit(&text);
+    assert_eq!(severity(&report, corrupt), Some(Severity::High));
+    assert!(!has(&report, once));
+    assert!(!has(&report, FindingKind::RootIntegrityNotSeen));
+
+    let text = format!("bootargs=dm=\"{table} 1 Check_At_Most_Once\"\n");
+    assert_eq!(severity(&audit(&text), once), Some(Severity::Medium));
+    let text = format!("bootargs=dm=\"{table}\"\n");
+    let report = audit(&text);
+    assert!(!has(&report, corrupt) && !has(&report, once));
+
+    // systemd writes hyphens.
+    let report = audit("bootargs=systemd.verity_root_options=ignore-corruption roothash=00ff\n");
+    assert!(has(&report, corrupt));
+    // Another parameter with the same text.
+    assert!(!has(&audit("bootargs=note=ignore_corruption\n"), corrupt));
+
+    // In a `setenv` the words of the table stand apart.
+    let text = format!(
+        "bootcmd=setenv bootargs dm-mod.create=\\\"{table} 1 ignore_corruption\\\"\n"
+    );
+    let report = audit(&text);
+    let found = find(&report, corrupt).unwrap();
+    assert_eq!((found.severity, found.reach), (Severity::High, Some(Reach::Direct)));
+}
+
+#[test]
+fn verity_tables_from_variables() {
+    let corrupt = FindingKind::ProtectionOff("ignore_corruption");
+    let missing = FindingKind::RootIntegrityNotSeen;
+    let unknown = FindingKind::Unresolved(UnresolvedReason::KernelArgument);
+    let table = "0 8 verity 1 /dev/sda1 /dev/sda2 1";
+
+    // With quotes around the reference, or in the stored value.
+    for (reference, quote) in [("\"${t}\"", ""), ("${t}", "\"")] {
+        let arguments = format!("bootargs=root=/dev/dm-0 dm={reference}\n");
+        let text = format!("{arguments}t={quote}{table} ignore_corruption{quote}\n");
+        let report = audit(&text);
+        assert!(has(&report, corrupt), "{text}");
+        assert!(!has(&report, missing) && !has(&report, unknown), "{text}");
+
+        let report = audit(&arguments);
+        assert!(has(&report, unknown) && has(&report, missing), "{arguments}");
+    }
+
+    // The options are not known.
+    let text = format!("bootargs=dm=\"{table} ${{options}}\"\n");
+    assert!(has(&audit(&text), unknown));
+}
+
+#[test]
+fn a_blank_in_a_stored_value_ends_the_argument() {
+    let shell = FindingKind::InitShell("init");
+    assert!(has(&audit("bootargs=root=${r}\nr=/dev/sda1 init=/bin/sh\n"), shell));
+    assert!(has(&audit("bootargs=init=${i}\ni=/bin/sh quiet\n"), shell));
+    assert!(has(&audit("bootargs=init=${i}\ni=\"/bin/sh\"\n"), shell));
+    // Quotes hold it together.
+    assert!(!has(&audit("bootargs=root=\"${r}\"\nr=/dev/sda1 init=/bin/sh\n"), shell));
+}
+
+#[test]
+fn arguments_without_a_console() {
+    let kind = FindingKind::KernelConsoleDefault;
+    let with = |text: &str, stage| {
+        severity(&audit_text(text.as_bytes(), &Context::new().with_stage(stage)), kind)
+    };
+    let text = "bootargs=quiet\n";
+    assert_eq!(with(text, DeviceStage::Unknown), Some(Severity::Low));
+    assert_eq!(with(text, DeviceStage::Production), Some(Severity::Medium));
+    assert_eq!(with(text, DeviceStage::Development), Some(Severity::Info));
+
+    let named = |text: &str| !has(&audit(text), kind);
+    // Without a value, `console` names nothing.
+    assert!(!named("bootargs=quiet console\n"));
+    for value in ["ttyS0", "null", ""] {
+        assert!(named(&format!("bootargs=quiet console={value}\n")), "{value}");
+    }
+    assert!(named("bootargs=quiet ${extra}\nextra=console=ttyS0\n"));
+    assert!(!named("bootargs=quiet ${extra}\nextra=ro\n"));
+    // A part of the list, and a list with a part that is not known.
+    assert!(named("extraargs=quiet\n"));
+    assert!(named("bootargs=quiet ${extra}\n"));
+
+    // The first list has no console. The second one adds to a list that was judged before.
+    let report = audit("bootcmd=setenv bootargs quiet; setenv bootargs ${bootargs} ro\n");
+    let found: Vec<_> = kinds(&report).into_iter().filter(|found| *found == kind).collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(find(&report, kind).unwrap().reach, Some(Reach::Direct));
+    assert!(named("bootcmd=setenv bootargs console=ttyS0; setenv bootargs ${bootargs} ro\n"));
+}
+
+#[test]
+fn empty_arguments_count_as_not_seen() {
+    let kind = FindingKind::KernelArgumentsNotSeen;
+    for text in ["bootargs=\n", "bootargs=  \n", "bootargs=${x}\nx=\n"] {
+        let report = audit(text);
+        assert!(has(&report, kind), "{text}");
+        assert!(!has(&report, FindingKind::KernelConsoleDefault), "{text}");
+    }
+    // Not known is something else than empty.
+    assert!(!has(&audit("bootargs=${x}\n"), kind));
+    assert!(!has(&audit("bootargs=quiet\n"), kind));
+}
+
+#[test]
+fn long_arguments_may_be_cut() {
+    let kind = FindingKind::KernelArgumentsLong;
+    let list = |len: usize| format!("bootargs=console=null {}\n", "x".repeat(len - 13));
+    assert!(!has(&audit(&list(1023)), kind));
+    assert_eq!(severity(&audit(&list(1024)), kind), Some(Severity::Low));
+
+    // The list that is followed counts too.
+    let half = "x".repeat(600);
+    let text = format!("bootargs={half} ${{more}}\nmore={half}\n");
+    assert!(has(&audit(&text), kind));
+}
+
+#[test]
+fn many_equal_names_and_a_long_table_stay_bounded() {
+    // Every stored `x` is judged once, whatever the length of the text around the reference.
+    let mut text = format!("bootargs=dm={}${{x}}\n", "\"".repeat(2_000));
+    text.push_str(&"x=0 8 verity 1 ignore_corruption\n".repeat(500));
+    let report = audit(&text);
+    assert!(has(&report, FindingKind::ProtectionOff("ignore_corruption")));
 }
 
 #[test]

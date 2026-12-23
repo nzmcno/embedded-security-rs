@@ -48,6 +48,14 @@ Searching flash dumps, writing environments, a full shell, evaluating conditions
 8. **Findings hold only names from tables, numbers, and variable names.** The payload type is `&'static str`, so
    the compiler prevents a value from entering a finding. Only `bootdelay` is a number from the input.
 9. **Base64 tails.** In text, the last line of a Base64 value looks like `name=`. Such names are withheld.
+10. **A weak dm-verity is still an integrity check.** `ignore_corruption` and `check_at_most_once` give `UEA-069`
+    next to the check that they weaken. `UEA-066` and `UEA-067` say that no check is visible, which would be wrong.
+11. **`selinux=` and `enforcing=` take a number.** The kernel documents 0 and 1 only. A word such as `no` or `on` is not
+    judged as off or on; it is unresolved. The kernel may keep its default, which is permissive for `enforcing`.
+12. **A list without `console=` gives `UEA-079`,** because Linux then chooses a console by itself. Only for `bootargs`,
+    since other variables hold parts of the list, and only if every part of the list is known.
+13. **`init=/init` counts as a replaced init (Low).** `embedded-sec-avb-vbmeta-inspect` has Info there, because Android
+    documents it as the normal value.
 
 ## Left out on purpose
 

@@ -34,7 +34,10 @@ Other projects:
 
 - libubootenv README.md and docs/fw_env_config.md (LGPL-2.1), documentation only
 - snapd package documentation: https://pkg.go.dev/github.com/snapcore/snapd/bootloader/ubootenv
-- Linux kernel documentation (GPL-2.0): admin-guide/kernel-parameters, device-mapper/dm-init
+- Linux kernel documentation (GPL-2.0): admin-guide/kernel-parameters, device-mapper/dm-init; read again by agent-74
+  in v7.0 with admin-guide/serial-console and device-mapper/verity. No C source of Linux was opened. agent-74 also
+  compared the splitter in `src/shell.rs` with what is known of `next_arg` in the kernel: it does not follow its
+  steps, so it was not rewritten
 - Manual pages: systemd kernel-command-line(7), systemd-veritysetup-generator(8), dracut.cmdline(7), Debian initramfs-tools(7)
 - CRC-32/ISO-HDLC: published parameters and check value
 

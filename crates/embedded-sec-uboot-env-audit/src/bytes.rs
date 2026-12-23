@@ -66,6 +66,25 @@ pub(crate) fn parse_integer(value: &[u8]) -> Option<i32> {
     Some(if negative { -number } else { number })
 }
 
+/// Whether a numeric kernel parameter is 0: decimal, `0x` for hexadecimal, or a leading 0 for
+/// octal. `None` if the text is no such number, or needs more than 32 bits.
+pub(crate) fn is_zero_number(value: &[u8]) -> Option<bool> {
+    let (radix, digits) = match value {
+        [b'0', b'x' | b'X', hex @ ..] => (16, hex),
+        [b'0', octal @ ..] if !octal.is_empty() => (8, octal),
+        _ => (10, value),
+    };
+    if digits.is_empty() {
+        return None;
+    }
+    let mut number = 0u32;
+    for &byte in digits {
+        let digit = char::from(byte).to_digit(radix)?;
+        number = number.checked_mul(radix)?.checked_add(digit)?;
+    }
+    Some(number == 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,6 +120,19 @@ mod tests {
         assert_eq!(parse_integer(b"999999999"), Some(999_999_999));
         for bad in [&b""[..], b"-", b"+1", b" 1", b"1 ", b"3s", b"0x3", b"1234567890"] {
             assert_eq!(parse_integer(bad), None);
+        }
+    }
+
+    #[test]
+    fn kernel_numbers() {
+        for zero in [&b"0"[..], b"00", b"0x0", b"0X00"] {
+            assert_eq!(is_zero_number(zero), Some(true));
+        }
+        for other in [&b"1"[..], b"10", b"010", b"0x10", b"4294967295"] {
+            assert_eq!(is_zero_number(other), Some(false));
+        }
+        for bad in [&b""[..], b"no", b"-1", b"08", b"0x", b"0x1g", b"4294967296"] {
+            assert_eq!(is_zero_number(bad), None);
         }
     }
 

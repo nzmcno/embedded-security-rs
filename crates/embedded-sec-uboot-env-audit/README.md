@@ -100,7 +100,7 @@ The full table with conditions is in `../../specifications/uboot-env-audit.md`. 
 | UEA-033 to 041 | Image checks, unsigned formats, menus |
 | UEA-042 to 056 | Boot from network, USB, serial line; device modes; scripts; changed or missing boot commands |
 | UEA-057 to 061 | Consoles, network settings, stored secrets |
-| UEA-062 to 074 | Kernel arguments |
+| UEA-062 to 074, 079, 080 | Kernel arguments |
 | UEA-075 to 078 | Parts that were not judged, cycles, limits, values with backslashes |
 
 Findings from boot commands say how the command is reached: `direct`, `fallback` (a boot command comes before
@@ -157,6 +157,14 @@ Kernel arguments:
 - A value put together from text and a variable (`root=/dev/${x}`) is unresolved, not computed.
 - An integrity check that is set up in another variable, in the initramfs or in the kernel is not seen, so
   `UEA-066` and `UEA-067` can be wrong.
+- Quotes inside a `setenv` are dropped. A device mapper table for dm-verity then falls apart into words: it is not
+  seen as an integrity check, and a `1` in it is reported as a rescue mode (`UEA-065`). Weak options in it are still
+  found. A stored list keeps its quotes and does not have this problem.
+- `UEA-079` looks at each `bootargs` by itself. If a later `setenv` adds `console=`, the first list is still reported.
+  It does not know `stdout-path` in the device tree.
+- `UEA-080` begins at 1024 bytes, counted before U-Boot replaces the references. The kernel documentation says that
+  the limit is between 256 and 4096 characters, depending on the architecture. Check the value for yours.
+- A quote that is never closed gives no finding. The text behind it is judged as one argument, as the kernel does.
 
 Settings:
 

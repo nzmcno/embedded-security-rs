@@ -3,7 +3,7 @@
 //! Source: `admin-guide/kernel-parameters` of the kernel documentation, except where a comment
 //! names another one. The severities are this crate's own.
 
-use crate::bytes::{contains_ignore_case, is_no, split_once};
+use crate::bytes::{contains_ignore_case, is_no, is_zero_number};
 use crate::finding::Severity;
 
 /// What a matching parameter means.
@@ -34,6 +34,9 @@ enum When {
     NotOff,
     /// The value means "off" for a boolean parameter.
     Off,
+    /// The value is the number 0. Any other number is harmless. Words such as "no" have no
+    /// documented meaning here: the kernel may keep its default.
+    Zero,
     /// The value begins with one of these.
     Starts(&'static [&'static str]),
     /// The value is none of these.
@@ -124,8 +127,9 @@ const RULES: &[Rule] = &[
     rule("iomem", When::Starts(&["relaxed"]), WEAKER),
     rule("audit", When::Off, WEAKER),
     // Access control and integrity.
-    rule("selinux", When::Off, NO_ACCESS_CONTROL),
-    rule("enforcing", When::Off, NO_ACCESS_CONTROL),
+    // Documented values of the next two: 0 and 1. The default of `enforcing` is 0, permissive.
+    rule("selinux", When::Zero, NO_ACCESS_CONTROL),
+    rule("enforcing", When::Zero, NO_ACCESS_CONTROL),
     rule("apparmor", When::Off, NO_ACCESS_CONTROL),
     rule("module.sig_enforce", When::Off, NO_ACCESS_CONTROL),
     rule("ima_appraise", When::Starts(&["off", "log", "fix"]), NO_ACCESS_CONTROL),
@@ -174,6 +178,8 @@ pub(crate) enum Verdict {
     Match(&'static str, Effect),
     /// In the table, but the value is not known.
     ValueUnknown,
+    /// In the table, but the value has no documented meaning.
+    ValueUnclear,
 }
 
 /// Judge a parameter by the table. Hyphen and underscore are equal in names.
@@ -194,9 +200,15 @@ pub(crate) fn judge(name: &[u8], value: ArgValue<'_>) -> Verdict {
         (When::NotOff | When::Except(_), ArgValue::Unknown) => true,
         (When::NotOff, ArgValue::Missing) => true,
         (When::NotOff, ArgValue::Known(value)) => !is_no(value),
-        (When::Off | When::Starts(_), ArgValue::Unknown) => return Verdict::ValueUnknown,
+        (When::Off | When::Zero | When::Starts(_), ArgValue::Unknown) => {
+            return Verdict::ValueUnknown;
+        }
         (_, ArgValue::Missing) => false,
         (When::Off, ArgValue::Known(value)) => is_no(value),
+        (When::Zero, ArgValue::Known(value)) => match is_zero_number(value) {
+            Some(zero) => zero,
+            None => return Verdict::ValueUnclear,
+        },
         (When::Starts(list), ArgValue::Known(value)) => list
             .iter()
             .any(|start| value.starts_with(start.as_bytes())),
@@ -225,15 +237,40 @@ fn judge_unit(name: &'static str, value: ArgValue<'_>) -> Verdict {
     }
 }
 
-/// `true` if the parameter sets up a verified root file system: a root hash, or a device mapper
-/// table with a verity target.
-pub(crate) fn is_integrity_hint(name: &[u8], raw: &[u8]) -> bool {
-    let Some((_, value)) = split_once(raw, b'=') else {
-        return false;
-    };
-    (same_name(name, "roothash") && !value.is_empty())
-        || ((same_name(name, "dm_mod.create") || same_name(name, "dm"))
-            && contains_ignore_case(value, b" verity "))
+/// Parameters with a device mapper table: the one of the kernel, and an older form.
+const TABLES: [&str; 2] = ["dm-mod.create", "dm"];
+
+/// Parameters with options for dm-verity, from systemd-veritysetup-generator(8).
+const OPTIONS: [&str; 2] = ["systemd.verity_root_options", "systemd.verity_usr_options"];
+
+/// `true` if the value can hold options of dm-verity.
+pub(crate) fn has_verity_options(name: &[u8]) -> bool {
+    TABLES.iter().chain(&OPTIONS).any(|known| same_name(name, known))
+}
+
+/// `true` if the parameter is a device mapper table with a verity target. `value` can have quotes.
+pub(crate) fn is_verity_table(name: &[u8], value: &[u8]) -> bool {
+    TABLES.iter().any(|known| same_name(name, known)) && contains_ignore_case(value, b" verity ")
+}
+
+/// Options with which dm-verity gives out damaged data, or checks a block only the first time it
+/// is read. Source: `admin-guide/device-mapper/verity` of the kernel documentation. systemd writes
+/// them with hyphens.
+const WEAK_OPTIONS: [(&str, Severity); 2] = [
+    ("ignore_corruption", Severity::High),
+    ("check_at_most_once", Severity::Medium),
+];
+
+/// The weak options of dm-verity in a text, in any case.
+pub(crate) fn weak_verity(text: &[u8]) -> impl Iterator<Item = (&'static str, Severity)> + '_ {
+    WEAK_OPTIONS.into_iter().filter(move |(option, _)| {
+        text.windows(option.len()).any(|window| {
+            window
+                .iter()
+                .zip(option.as_bytes())
+                .all(|(&a, &b)| plain(a.to_ascii_lowercase()) == plain(b))
+        })
+    })
 }
 
 /// Words that init understands after `--`.
@@ -260,8 +297,16 @@ pub(crate) fn same_name(name: &[u8], known: &str) -> bool {
     name.len() == known.len() && same_start(name, known)
 }
 
+/// The byte with a hyphen turned into an underscore.
+const fn plain(byte: u8) -> u8 {
+    if byte == b'-' {
+        b'_'
+    } else {
+        byte
+    }
+}
+
 fn same_start(name: &[u8], known: &str) -> bool {
-    let plain = |byte: u8| if byte == b'-' { b'_' } else { byte };
     name.len() >= known.len()
         && name
             .iter()
@@ -272,6 +317,7 @@ fn same_start(name: &[u8], known: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::vec::Vec;
 
     fn known(name: &str, value: &'static str) -> Verdict {
         judge(name.as_bytes(), ArgValue::Known(value.as_bytes()))
@@ -313,7 +359,7 @@ mod tests {
     fn off_has_many_spellings() {
         for value in ["0", "off", "OFF", "n", "No", "false"] {
             assert_eq!(known("kpti", value), Verdict::Match("kpti", WEAKER));
-            assert_eq!(known("selinux", value), Verdict::Match("selinux", NO_ACCESS_CONTROL));
+            assert_eq!(known("apparmor", value), Verdict::Match("apparmor", NO_ACCESS_CONTROL));
         }
         for value in ["1", "on", "auto", ""] {
             assert_eq!(known("kpti", value), Verdict::Nothing);
@@ -328,6 +374,21 @@ mod tests {
             bare("systemd.debug-shell"),
             Verdict::Match("systemd.debug_shell", Effect::MaintenanceShell)
         );
+    }
+
+    #[test]
+    fn selinux_takes_a_number() {
+        for name in ["selinux", "enforcing"] {
+            for value in ["0", "00", "0x0"] {
+                assert!(matches!(known(name, value), Verdict::Match(_, NO_ACCESS_CONTROL)));
+            }
+            assert_eq!(known(name, "1"), Verdict::Nothing);
+            for value in ["no", "off", "on", "false", "08", ""] {
+                assert_eq!(known(name, value), Verdict::ValueUnclear);
+            }
+            assert_eq!(judge(name.as_bytes(), ArgValue::Unknown), Verdict::ValueUnknown);
+            assert_eq!(bare(name), Verdict::Nothing);
+        }
     }
 
     #[test]
@@ -367,14 +428,33 @@ mod tests {
     }
 
     #[test]
-    fn integrity_hints() {
-        let table: &[u8] = b"dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2\"";
-        assert!(is_integrity_hint(b"dm-mod.create", table));
-        assert!(is_integrity_hint(b"roothash", b"roothash=00ff"));
-        assert!(!is_integrity_hint(b"roothash", b"roothash="));
-        let plain: &[u8] = b"dm-mod.create=\"r,,,rw,0 8 linear /dev/sda1 0\"";
-        assert!(!is_integrity_hint(b"dm-mod.create", plain));
-        assert!(!is_integrity_hint(b"note", b"note=verity"));
+    fn verity_tables() {
+        let table: &[u8] = b"\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2\"";
+        assert!(is_verity_table(b"dm-mod.create", table));
+        assert!(is_verity_table(b"dm", table));
+        assert!(!is_verity_table(b"note", table));
+        assert!(!is_verity_table(b"systemd.verity_root_options", table));
+        let linear: &[u8] = b"\"r,,,rw,0 8 linear /dev/sda1 0\"";
+        assert!(!is_verity_table(b"dm-mod.create", linear));
+        assert!(has_verity_options(b"dm_mod.create"));
+        assert!(has_verity_options(b"systemd.verity-root-options"));
+        assert!(!has_verity_options(b"roothash"));
+    }
+
+    #[test]
+    fn weak_verity_options() {
+        fn names(text: &[u8]) -> Vec<&'static str> {
+            weak_verity(text).map(|(name, _)| name).collect()
+        }
+        assert_eq!(names(b"0 8 verity 1 a b 1 ignore_corruption\""), ["ignore_corruption"]);
+        assert_eq!(names(b"x,Check-At-Most-Once"), ["check_at_most_once"]);
+        assert_eq!(
+            names(b"check_at_most_once ignore-corruption"),
+            ["ignore_corruption", "check_at_most_once"]
+        );
+        for text in [&b""[..], b"ignore_corruptio", b"restart_on_corruption", b"panic_on_error"] {
+            assert_eq!(weak_verity(text).count(), 0);
+        }
     }
 
     #[test]

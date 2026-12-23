@@ -472,3 +472,11 @@ gone. The coordinator read the whole change and traced the new tests. The review
 contradiction: the coordinator's assignment said that the author had read dnsmasq's example
 configuration. That was an error of the coordinator; the author did not open it, as the author's
 report says. The reviewer compared facts with that file and found no copied wording.
+
+Maintenance by agent-74 (uboot-env-audit, avb-vbmeta-inspect): the errors that review 67 found in
+device-tree-audit were looked for in the two packages that judge the same kernel arguments. In
+uboot-env-audit a dm-verity check that ignores damaged blocks counted as good, and `ro=1` hid `rw`;
+both are corrected. New codes: UEA-079, UEA-080, AVB-CMDLINE-QUOTE-OPEN, AVB-CMDLINE-INIT-REPLACED.
+The coordinator read the whole change and traced the new tests; an independent review of it is still
+missing. Nothing was compiled or run. Still open: device-tree-audit and kernel-config-audit read
+`selinux=no` as off, and kernel-config-audit accepts `ro=1` and misses the weak dm-verity options.

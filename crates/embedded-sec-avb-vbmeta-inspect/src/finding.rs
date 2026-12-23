@@ -173,6 +173,8 @@ findings! {
         "image states a boot state that only the bootloader can know";
     CmdlineNul, "AVB-CMDLINE-NUL", Medium,
         "NUL in the command line, libavb loses the rest";
+    CmdlineQuoteOpen, "AVB-CMDLINE-QUOTE-OPEN", Medium,
+        "quote on the command line is not closed, so the kernel takes what follows as one value";
 
     FlagsIgnored, "AVB-FLAGS-IGNORED", Low,
         "flags are not 0 in an embedded structure, where nobody reads them";
@@ -196,6 +198,8 @@ findings! {
         "command line sets the verity mode, which the bootloader should do";
     CmdlineInactive, "AVB-CMDLINE-INACTIVE", Low,
         "weak parameter in a command line that is not used with the present flags";
+    CmdlineInitReplaced, "AVB-CMDLINE-INIT-REPLACED", Low,
+        "command line starts another first process than /init";
 
     SignatureNotVerified, "AVB-SIGNATURE-NOT-VERIFIED", Info,
         "a signature is there; this crate does not verify it";
@@ -218,7 +222,7 @@ findings! {
     FooterMissing, "AVB-FOOTER-MISSING", Info,
         "partition without footer, structure read at offset 0";
     CmdlineInit, "AVB-CMDLINE-INIT", Info,
-        "command line names the first process";
+        "command line names /init as the first process, as Android does";
     CmdlineOther, "AVB-CMDLINE-OTHER", Info,
         "words on the command line that were not judged";
 }
@@ -373,7 +377,7 @@ mod tests {
         }
         let severities: Vec<_> = Finding::ALL.iter().map(|finding| finding.severity()).collect();
         assert!(severities.windows(2).all(|pair| pair[0] >= pair[1]));
-        assert_eq!(Finding::ALL.len(), 80);
+        assert_eq!(Finding::ALL.len(), 82);
     }
 
     #[test]

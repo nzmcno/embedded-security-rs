@@ -67,6 +67,7 @@ not give, for example on command lines, shared rollback locations and understate
 | [Kernel parameters](https://www.kernel.org/doc/Documentation/admin-guide/kernel-parameters.txt) | read 2026-12-23 (review): `enforcing`, `selinux`, `init`, `rdinit` | command line rules |
 | AOSP `system/core`, main: `init/selinux.cpp`, `fs_mgr/libfs_avb/avb_util.cpp` (Apache-2.0) | read 2026-12-23 (review) | what Android does with `androidboot.selinux` and `androidboot.veritymode` |
 | Android documentation: [boot flow](https://source.android.com/docs/security/features/verifiedboot/boot-flow), [SELinux](https://source.android.com/docs/security/features/selinux/validate) | read 2026-12-23 (review) | the same parameters |
+| Android documentation: [system-as-root](https://source.android.com/docs/core/architecture/partitions/system-as-root); AOSP `system/core`, main: [`shell_and_utilities/README.md`](https://android.googlesource.com/platform/system/core/+/refs/heads/main/shell_and_utilities/README.md) | read 2026-12-23 | `init=/init`; which programs are a shell |
 
 The opened C and Python files carry the MIT licence text; `avb_rsa.c` also has a BSD style part.
 README.md and the `.pem` files have no licence header; the LICENSE file of the repository names
@@ -155,7 +156,7 @@ Differences from libavb, on purpose:
 
 ## Findings
 
-There are 80 codes. **High**: verification is absent or can be bypassed, libavb rejects the image,
+There are 82 codes. **High**: verification is absent or can be bypassed, libavb rejects the image,
 or the report is incomplete. **Medium**: weaker than it looks, or it depends on the device.
 **Low**: a deviation. **Info**: something the reader must know. Severities are this crate's own
 judgement. Source names: S = `avb_slot_verify.c`, V = `avb_vbmeta_image.c`, T = `avbtool.py`,
@@ -217,6 +218,7 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 | `CMDLINE-VALUE-UNCLEAR` | Medium | a judged parameter with an unknown value; for `enforcing` and `selinux` a value that is no number or above 32 bits | A, N, P |
 | `CMDLINE-STATE-CLAIM` | Medium | presets `androidboot.verifiedbootstate`, `androidboot.flash.locked` or `androidboot.vbmeta.*` | R, P |
 | `CMDLINE-NUL` | Medium | NUL in the text; libavb loses the rest | S |
+| `CMDLINE-QUOTE-OPEN` | Medium | odd number of double quotes in a text between NULs; the place is the one of the last quote | N, P |
 | `FLAGS-IGNORED` | Low | flags in an embedded structure | S |
 | `ROLLBACK-LOCATION-IGNORED` | Low | location other than 0 in a chained structure | S |
 | `RESERVED-NONZERO` | Low | reserved or padding bytes in header, footer or descriptor | headers |
@@ -228,6 +230,7 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 | `HASHTREE-NOT-STORED` | Low | tree size 0 and more than one data block; a single block needs no tree | T |
 | `CMDLINE-VERITY-FIXED` | Low | `androidboot.veritymode` with a strict value; the bootloader should set it | S |
 | `CMDLINE-INACTIVE` | Low | a High or Medium command line finding in a descriptor that does not apply with the flags of this top level | S |
+| `CMDLINE-INIT-REPLACED` | Low | `init=` or `rdinit=` with a program that is neither a shell nor `/init` | N, P |
 | `SIGNATURE-NOT-VERIFIED` | Info | always, if there is a signature | P |
 | `HASH-NOT-CHECKED` | Info | without `sha2` | P |
 | `TEST-KEY-NOT-CHECKED` | Info | without `sha2`, or a key type without a digest in the table | P |
@@ -236,7 +239,7 @@ A = `init/selinux.cpp`, F = `avb_util.cpp` of `fs_mgr/libfs_avb`, P = policy of 
 | `CHAIN-NOT-FOLLOWED` | Info | chain descriptor; judge that partition separately | P |
 | `DO-NOT-USE-AB` | Info | flag of a descriptor | headers |
 | `FOOTER-MISSING` | Info | `parse_partition` found no footer and read offset 0 | S |
-| `CMDLINE-INIT` | Info | `init=` or `rdinit=` with another program | P |
+| `CMDLINE-INIT` | Info | `init=/init` or `rdinit=/init` | Android documentation, P |
 | `CMDLINE-OTHER` | Info | words that were not judged, with their number | P |
 
 Notes on the command line, from the independent review:
@@ -250,6 +253,11 @@ Notes on the command line, from the independent review:
 - For `androidboot.veritymode`, AOSP knows `enforcing`, `eio`, `logging` and `panicking`. With any other value it
   does not set up the verity device. `disabled` comes from libavb. The Android page on the boot flow also names
   `restart`, which that code does not know, so it gives `CMDLINE-VALUE-UNCLEAR`.
+- Shells are `sh`, `ash`, `bash`, `busybox`, `dash`, `hush`, `ksh`, `mksh`, `sulogin`, `toybox` and `zsh`, by the last part of
+  the path. Android documents mksh as its shell and `toolbox` as a set of single tools, so `toolbox` is not one.
+- Android documents `init=/init` in the command line of devices with system-as-root, so it is Info.
+- The kernel documentation says that double quotes protect spaces in values. That a quote without an end reaches to
+  the end of the command line is general knowledge.
 - AVB's README.md lists `check_at_most_once` under version 1.2, avbtool requires 1.1 for it.
   `VERSION-UNDERSTATED` follows avbtool.
 

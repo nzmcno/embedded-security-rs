@@ -94,6 +94,9 @@ pub enum UnresolvedReason {
     WordTooLong,
     /// A kernel argument depends on a variable that is not in the environment.
     KernelArgument,
+    /// The value of a kernel argument has no documented meaning, such as `selinux=no`. The kernel
+    /// may keep its default.
+    ValueUnclear,
 }
 
 impl fmt::Display for UnresolvedReason {
@@ -110,6 +113,7 @@ impl fmt::Display for UnresolvedReason {
             Self::InterfaceFromVariable => "load interface comes from a variable",
             Self::WordTooLong => "word too long to compare",
             Self::KernelArgument => "kernel argument depends on an unknown variable",
+            Self::ValueUnclear => "value of a kernel argument has no documented meaning",
         })
     }
 }
@@ -326,7 +330,8 @@ pub enum FindingKind {
     RootIntegrityNotSeen,
     /// The root file system comes from the network.
     RootOnNetwork(&'static str),
-    /// A kernel protection is switched off.
+    /// A kernel protection is switched off or weakened. For dm-verity the name is the one of the
+    /// option.
     ProtectionOff(&'static str),
     /// Kernel debugger or SysRq is enabled.
     KernelDebugger(&'static str),
@@ -338,6 +343,12 @@ pub enum FindingKind {
     KernelParameterNotJudged(&'static str),
     /// No kernel arguments were seen. They come from the device tree, a script or the kernel.
     KernelArgumentsNotSeen,
+    /// `bootargs` names no console. Linux then uses the one that the device tree names, or the
+    /// first one that registers.
+    KernelConsoleDefault,
+    /// The arguments have about 1024 bytes or more. Kernels for some architectures cut them there,
+    /// and what is behind the cut has no effect.
+    KernelArgumentsLong,
 
     /// A part of the boot commands or kernel arguments could not be judged.
     Unresolved(UnresolvedReason),
@@ -430,6 +441,8 @@ impl FindingKind {
             Self::RunCycle => 76,
             Self::LimitReached(_) => 77,
             Self::ValueEscaped => 78,
+            Self::KernelConsoleDefault => 79,
+            Self::KernelArgumentsLong => 80,
         }
     }
 
@@ -614,12 +627,18 @@ impl fmt::Display for FindingKind {
             Self::RootOnNetwork(name) => {
                 write!(f, "{name}= takes the root file system from the network")
             }
-            Self::ProtectionOff(name) => write!(f, "{name} switches a kernel protection off"),
+            Self::ProtectionOff(name) => {
+                write!(f, "{name} switches a kernel protection off or weakens it")
+            }
             Self::KernelDebugger(name) => write!(f, "{name} enables kernel debugging"),
             Self::KernelConsole(name) => write!(f, "{name} enables a kernel console"),
             Self::KernelVerbose(name) => write!(f, "{name} prints more kernel messages"),
             Self::KernelParameterNotJudged(name) => write!(f, "{name} is set and not judged"),
             Self::KernelArgumentsNotSeen => f.write_str("no kernel arguments seen"),
+            Self::KernelConsoleDefault => {
+                f.write_str("no kernel console named, so Linux chooses one by itself")
+            }
+            Self::KernelArgumentsLong => f.write_str("kernel arguments may be cut by the kernel"),
             Self::Unresolved(reason) => write!(f, "not judged: {reason}"),
             Self::RunCycle => f.write_str("command chain runs itself again"),
             Self::LimitReached(limit) => write!(f, "limit reached: {limit}"),
@@ -817,6 +836,14 @@ mod tests {
     fn unknown_findings_are_marked() {
         assert!(FindingKind::Unresolved(UnresolvedReason::UnknownCommand).is_unknown());
         assert!(FindingKind::NoVariables.is_unknown());
+        assert!(FindingKind::Unresolved(UnresolvedReason::ValueUnclear).is_unknown());
         assert!(!FindingKind::ImageCheckOff.is_unknown());
+    }
+
+    #[test]
+    fn newest_numbers() {
+        assert_eq!(FindingKind::ValueEscaped.number(), 78);
+        assert_eq!(FindingKind::KernelConsoleDefault.number(), 79);
+        assert_eq!(FindingKind::KernelArgumentsLong.number(), 80);
     }
 }

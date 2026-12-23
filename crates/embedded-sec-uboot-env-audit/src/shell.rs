@@ -268,9 +268,17 @@ impl<'a> Lexer<'a> {
         byte == b'"' || !matches!(self.mode, Mode::Arguments)
     }
 
+    const fn is_blank(&self, byte: u8) -> bool {
+        if self.mode.has_separators() {
+            matches!(byte, b' ' | b'\t' | b'\r')
+        } else {
+            is_argument_blank(byte)
+        }
+    }
+
     const fn ends_word(&self, byte: u8) -> bool {
-        matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
-            || (self.mode.has_separators() && matches!(byte, b';' | b'&' | b'|'))
+        self.is_blank(byte)
+            || (self.mode.has_separators() && matches!(byte, b'\n' | b';' | b'&' | b'|'))
     }
 
     fn escape(&mut self, word: &mut Word<'a>) {
@@ -343,9 +351,8 @@ impl<'a> Iterator for Lexer<'a> {
         loop {
             let byte = self.peek()?;
             match byte {
-                b' ' | b'\t' | b'\r' => self.pos += 1,
-                b'\n' if !self.mode.has_separators() => self.pos += 1,
-                b'\n' => return self.separator(Separator::Newline, 1),
+                _ if self.is_blank(byte) => self.pos += 1,
+                b'\n' if self.mode.has_separators() => return self.separator(Separator::Newline, 1),
                 _ if !self.mode.has_separators() => return Some(Token::Word(self.word())),
                 b';' => return self.separator(Separator::Sequence, 1),
                 b'&' | b'|' => {
@@ -363,6 +370,12 @@ impl<'a> Iterator for Lexer<'a> {
             }
         }
     }
+}
+
+/// Characters that separate kernel arguments: white space of ASCII, and 0xA0, the no-break space of
+/// Latin-1, which the kernel counts as well.
+pub(crate) const fn is_argument_blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t'..=b'\r' | 0xA0)
 }
 
 /// Remove quotes at both ends, balanced or not.
@@ -535,5 +548,18 @@ mod tests {
             tokens(b"'rw init=/x' a\\ b", Mode::NestedArguments),
             ["rw", "init=/x", "a", "b"]
         );
+    }
+
+    #[test]
+    fn kernel_arguments_end_at_every_blank_of_the_kernel() {
+        for mode in [Mode::Arguments, Mode::NestedArguments] {
+            assert_eq!(
+                tokens(b"a\x0bb\x0c\xa0c\nd\re\t\xa0", mode),
+                ["a", "b", "c", "d", "e"]
+            );
+        }
+        assert_eq!(tokens(b"p=\"x\x0by\"", Mode::Arguments), ["p=x\x0by"]);
+        // Commands know fewer blanks.
+        assert_eq!(tokens(b"a\x0bb c", Mode::Commands), ["a\x0bb", "c"]);
     }
 }

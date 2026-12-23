@@ -34,7 +34,8 @@ fn fragments() -> impl Strategy<Value = Vec<u8>> {
         "run a${b}", "${a}", "$b", "$(a)", "${", "setenv a ", "setenv bootargs ", "setenv bootcmd ",
         "env ", "env set ", "if ", "then ", "fi", "for i in ", "do ", "done", "&&", "||", ";", "#",
         "'", "\"", "\\", " ", "\n", "\r\n", "=", "-- ", "root=", "init=", "rw ", "dhcp", "bootm ",
-        "0x1#c", "-----BEGIN ", "-----END ", "Environment size:", "\0",
+        "0x1#c", "-----BEGIN ", "-----END ", "Environment size:", "\0", "\x0b", "ro", "console=",
+        "dm=", " verity ", "ignore_corruption", "roothash=", "selinux=",
     ];
     vec(proptest::sample::select(pieces), 0..60).prop_map(|parts| parts.concat().into_bytes())
 }

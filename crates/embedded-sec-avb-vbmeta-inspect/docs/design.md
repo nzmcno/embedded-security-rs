@@ -23,9 +23,17 @@ one partition.
    so 256 leaves room for properties. Names above 31 bytes are not compared, they are already invalid.
 8. **The command line is judged by words, not by the rules of the kernel for quotes.** The options of a
    device mapper table are inside quotes, and they are what matters.
-   Quotes that are not closed are a documented limit.
+   A quote that is not closed is a finding of its own, `AVB-CMDLINE-QUOTE-OPEN`: what follows it is then part of one
+   value for the kernel.
 9. **Text that does not apply is reported as Low.** avbtool writes two command lines, one for each state of the
    hashtree flag. Only the one for the present state counts, and only for the top level the state is known.
+10. **The first process.** `init=/init` and `rdinit=/init` are Info, because Android documents `init=/init` for devices with
+    system-as-root. This differs on purpose from `embedded-sec-uboot-env-audit` and
+    `embedded-sec-device-tree-audit`, where every named program is Low. Any other program is Low here too.
+11. **Shells.** The list is the same as in those two packages, because AVB is also used outside Android. `toolbox` is
+    not in it: Android's documentation names mksh as the shell and lists only single tools in `toolbox`.
+12. **`selinux=no` is unclear (Medium), not off.** The kernel documents only 0 and 1 for `selinux=` and `enforcing=`. With
+    another text it may keep its default. `embedded-sec-uboot-env-audit` judges this the same way.
 
 ## Digests of the test keys
 

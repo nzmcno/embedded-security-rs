@@ -4,7 +4,8 @@
 
 - Initial experimental source. Not compiled, tests not run, hardware compatibility unverified.
 - `parse_vbmeta`, `parse_partition`, `parse_footer`: header, blocks, descriptors and footer of AVB 1.0 to 1.4.
-- `assess`: 80 findings with stable codes; the caller states the role of the structure and can state key, minimum rollback index and partitions.
+- `assess`: 82 findings with stable codes; the caller states the role of the structure and can state key, minimum rollback index and partitions.
 - `coverage` and `compare_digest` for one partition; `published_test_key` for the digest of a key.
 - Feature `sha2`: compares the stored hash and finds published test keys.
 - Independent review: `enforcing=08` and numbers that a kernel cannot read give `AVB-CMDLINE-VALUE-UNCLEAR`; dm-verity options are found in any case; no `AVB-HASHTREE-NOT-STORED` for a hashtree over a single data block. More advice and limits in the README.
+- Command lines, aligned with the other packages that judge kernel arguments: new `AVB-CMDLINE-QUOTE-OPEN` for a quote that is not closed; new `AVB-CMDLINE-INIT-REPLACED` (Low) for a first process other than `/init`, which was Info before; `hush` and `sulogin` count as shells, `toolbox` no longer does. Not compiled or run.

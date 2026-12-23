@@ -2,15 +2,19 @@
 
 use crate::finding::Finding;
 
-/// Programs that give a command line to whoever is at the console.
-const SHELLS: [&[u8]; 10] = [
-    b"sh", b"ash", b"bash", b"busybox", b"dash", b"ksh", b"mksh", b"toolbox", b"toybox", b"zsh",
+/// Programs that give a command line to whoever is at the console. AVB is used outside Android as
+/// well, so this is not only Android's `sh` (mksh). `toolbox` is not here: Android documents it as
+/// a set of single tools without a shell.
+const SHELLS: [&[u8]; 11] = [
+    b"sh", b"ash", b"bash", b"busybox", b"dash", b"hush", b"ksh", b"mksh", b"sulogin", b"toybox",
+    b"zsh",
 ];
 
 /// Judges every word and reports it with its offset in `text`.
 ///
 /// Text behind a NUL is judged too, although libavb loses it. Quotes do not protect blanks here:
-/// `dm="... ignore_corruption ..."` is one parameter for the kernel, and its options matter.
+/// `dm="... ignore_corruption ..."` is one parameter for the kernel, and its options matter. A
+/// quote that is not closed is reported with its own offset, once for each text between NULs.
 pub(crate) fn judge(text: &[u8], mut report: impl FnMut(Finding, usize)) {
     let mut offset: usize = 0;
     for word in text.split(|b| is_separator(*b)) {
@@ -19,6 +23,25 @@ pub(crate) fn judge(text: &[u8], mut report: impl FnMut(Finding, usize)) {
         }
         offset = offset.saturating_add(word.len()).saturating_add(1);
     }
+
+    let mut offset: usize = 0;
+    for part in text.split(|b| *b == 0) {
+        if let Some(quote) = open_quote(part) {
+            report(Finding::CmdlineQuoteOpen, offset.saturating_add(quote));
+        }
+        offset = offset.saturating_add(part.len()).saturating_add(1);
+    }
+}
+
+/// Position of a double quote that no other one closes.
+fn open_quote(text: &[u8]) -> Option<usize> {
+    let mut open = None;
+    for (position, byte) in text.iter().enumerate() {
+        if *byte == b'"' {
+            open = if open.is_none() { Some(position) } else { None };
+        }
+    }
+    open
 }
 
 /// What the kernel takes for a blank (0xA0 is one in its table), and NUL.
@@ -70,8 +93,11 @@ fn judge_word(word: &[u8], mut report: impl FnMut(Finding)) {
         },
         b"init" | b"rdinit" => report(if is_shell(value) {
             Finding::CmdlineShell
-        } else {
+        } else if value == b"/init" {
+            // Android documents `init=/init` for devices with system-as-root.
             Finding::CmdlineInit
+        } else {
+            Finding::CmdlineInitReplaced
         }),
         b"androidboot.verifiedbootstate" | b"androidboot.flash.locked" => {
             report(Finding::CmdlineStateClaim);
@@ -165,7 +191,25 @@ mod tests {
         assert_eq!(only(b"check_at_most_once"), Some(Finding::CmdlineCheckOnce));
         assert_eq!(only(b"restart_on_corruption"), Some(Finding::CmdlineOther));
         assert_eq!(only(b"Ignore_Corruption"), Some(Finding::CmdlineVerityWeak));
-        assert_eq!(only(b"CHECK_AT_MOST_ONCE\""), Some(Finding::CmdlineCheckOnce));
+        assert_eq!(only(b"\"CHECK_AT_MOST_ONCE\""), Some(Finding::CmdlineCheckOnce));
+    }
+
+    #[test]
+    fn quotes_that_are_not_closed() {
+        let open = Finding::CmdlineQuoteOpen;
+        assert_eq!(
+            found(b"dm=\"1 ignore_corruption"),
+            [(Finding::CmdlineOther, 0), (Finding::CmdlineVerityWeak, 6), (open, 3)]
+        );
+        // The third quote opens again. Its place is the one that counts.
+        assert_eq!(found(b"a=\"b\"\""), [(Finding::CmdlineOther, 0), (open, 5)]);
+        assert_eq!(only(b"a=\"b\""), Some(Finding::CmdlineOther));
+        assert_eq!(only(b"a=''b'"), Some(Finding::CmdlineOther));
+        // A quote behind a NUL closes nothing in front of it.
+        assert_eq!(
+            found(b"a=\"\0b\""),
+            [(Finding::CmdlineOther, 0), (Finding::CmdlineOther, 4), (open, 2), (open, 5)]
+        );
     }
 
     #[test]
@@ -216,8 +260,15 @@ mod tests {
         for (text, finding) in [
             ("init=/bin/sh", Finding::CmdlineShell),
             ("rdinit=busybox", Finding::CmdlineShell),
+            ("init=/sbin/sulogin", Finding::CmdlineShell),
+            ("init=/bin/hush", Finding::CmdlineShell),
             ("init=/init", Finding::CmdlineInit),
-            ("init=/bin/sh/", Finding::CmdlineInit),
+            ("init=\"/init\"", Finding::CmdlineInit),
+            ("rdinit=/init", Finding::CmdlineInit),
+            ("init=/sbin/init", Finding::CmdlineInitReplaced),
+            ("init=/system/bin/toolbox", Finding::CmdlineInitReplaced),
+            ("init=/bin/sh/", Finding::CmdlineInitReplaced),
+            ("init=", Finding::CmdlineInitReplaced),
             ("androidboot.verifiedbootstate=green", Finding::CmdlineStateClaim),
             ("androidboot.flash.locked=1", Finding::CmdlineStateClaim),
             ("androidboot.vbmeta.device_state=locked", Finding::CmdlineStateClaim),

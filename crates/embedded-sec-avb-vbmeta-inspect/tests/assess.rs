@@ -640,6 +640,11 @@ fn command_lines() {
     check(add(0, b"Ignore_Corruption"), &["AVB-CMDLINE-VERITY-WEAK"]);
     check(add(0, b"init=/bin/sh"), &["AVB-CMDLINE-SHELL"]);
     check(add(0, b"init=/init"), &["AVB-CMDLINE-INIT"]);
+    check(add(0, b"init=/sbin/vendor"), &["AVB-CMDLINE-INIT-REPLACED"]);
+    check(add(0, b"selinux=no"), &["AVB-CMDLINE-VALUE-UNCLEAR"]);
+    check(add(0, b"a=\"b"), &["AVB-CMDLINE-QUOTE-OPEN", "AVB-CMDLINE-OTHER"]);
+    // Not used with the flags of this header.
+    check(add(2, b"a=\"b"), &["AVB-CMDLINE-INACTIVE", "AVB-CMDLINE-OTHER"]);
     check(add(0, b"androidboot.flash.locked=1"), &["AVB-CMDLINE-STATE-CLAIM"]);
     check(add(0, b"quiet"), &["AVB-CMDLINE-OTHER"]);
     check(add(0, b"quiet\xFF"), &["AVB-CMDLINE-ENCODING", "AVB-CMDLINE-OTHER"]);
@@ -652,6 +657,14 @@ fn command_lines() {
             Finding::CmdlineSelinuxOff
         ),
         Place::Offset(FIRST + 24 + 6)
+    );
+    // The place is the one of the quote, not of its word.
+    assert_eq!(
+        place(
+            |s| s.descriptors.insert(0, cmdline(0, b"quiet a=\"b c")),
+            Finding::CmdlineQuoteOpen
+        ),
+        Place::Offset(FIRST + 24 + 8)
     );
 }
 

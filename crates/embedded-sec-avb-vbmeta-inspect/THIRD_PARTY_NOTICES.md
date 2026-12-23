@@ -44,6 +44,8 @@ Kamiński) and the notices of the others under the licence that is chosen.
 
 - Read in the independent review: AOSP `system/core` (`init/selinux.cpp`, `fs_mgr/libfs_avb/avb_util.cpp`, Apache-2.0),
   the kernel parameters documentation, and Android's pages on the boot flow and SELinux.
+- Read by agent-74 on 2026-12-23, documentation only: the kernel parameters and dm-verity pages of Linux v7.0 (GPL-2.0),
+  Android's page on system-as-root, and `shell_and_utilities/README.md` of AOSP `system/core` (main).
 
 ## Crates read only to assess the gap (no code used)
 

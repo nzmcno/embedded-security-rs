@@ -1,6 +1,6 @@
 //! Follows the boot commands through `run` and `setenv`, without running anything.
 
-use crate::args::is_argument_list;
+use crate::args::{is_argument_list, is_whole_list};
 use crate::audit::Auditor;
 use crate::bytes::split_once;
 use crate::command::{lookup, lookup_env, Class, Lookup};
@@ -588,7 +588,7 @@ impl<'a> Auditor<'a, '_> {
         let Some(target) = name.borrowed() else {
             self.unresolved(here, UnresolvedReason::NameFromVariable);
             if names::is_arguments(name.literal()) && !value.is_empty() {
-                self.arguments(value, Mode::NestedArguments, here.holder, reach);
+                self.arguments(value, Mode::NestedArguments, here.holder, reach, false);
             }
             return;
         };
@@ -598,7 +598,8 @@ impl<'a> Auditor<'a, '_> {
             return;
         }
         if names::is_arguments(target) {
-            self.arguments(value, Mode::NestedArguments, here.holder, reach);
+            let whole = is_whole_list(target);
+            self.arguments(value, Mode::NestedArguments, here.holder, reach, whole);
         }
         self.note_set(target, Some(value));
         if names::is_boot_command(target) {
