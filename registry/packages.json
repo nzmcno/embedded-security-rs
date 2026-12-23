@@ -2310,6 +2310,24 @@
       }
     },
     {
+      "name": "embedded-sec-swupdate-config-audit",
+      "capability": "swupdate-config-audit",
+      "path": "crates/embedded-sec-swupdate-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-swupdate-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "798852e02656d711504cc41c0d4799674b988cbc7e1e2f8e0dae55ac7074412e",
+      "files": 37,
+      "tests": "34 unit, 61 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 34,
+        "tests": 61
+      }
+    },
+    {
       "name": "embedded-sec-sysctl-config-audit",
       "capability": "sysctl-config-audit",
       "path": "crates/embedded-sec-sysctl-config-audit",

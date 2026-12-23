@@ -587,3 +587,11 @@ now rated too strongly for util-linux and BusyBox, which is written down in the 
 text into specifications, changelogs and validation documents with a script of its own instead of the edit
 tools; source and tests were changed with the edit tools. The registry keeps the review of the whole package
 and lists this one under `later_reviews`. Nothing was compiled or run.
+
+swupdate-config-audit (agent-79): the coordinator read the lexer, the reader, both audits, the values and
+the handlers, not the text type, the paths, the table of settings or most tests. No mismatch was found. An
+own script compared the codes: 84, unique, each expected in a test and each in the README. The main limit is
+named by the author: the list of settings of `swupdate.cfg` is incomplete, because the documentation refers
+to an example in the GPL source tree, which was not opened; a right setting can be reported as unknown.
+Only documentation and advisories were read, so the licence review is DONE, as a technical reading and not
+legal advice; the licence of the documentation itself was not looked up. Nothing was compiled or run.

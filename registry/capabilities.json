@@ -3725,17 +3725,39 @@
       "priority": "P2",
       "scope": "Audit of a SWUpdate swupdate.cfg and sw-description text from the owner's update setup: signature and encryption settings, hashes for each image, scripts, web server and update server access, hardware compatibility, version limits, fallback",
       "source": "wave-13 gap: no crate found that reads or judges these files; companion to rauc-config-audit",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/libconfig-rs",
+        "https://crates.io/crates/serde-libconfigasaurus",
+        "https://crates.io/crates/serde_libconfig",
+        "https://crates.io/crates/libconfig",
+        "https://crates.io/crates/librustconfig",
+        "https://crates.io/crates/memfaultd",
+        "https://crates.io/crates/hawkbit",
+        "https://sbabic.github.io/swupdate/"
+      ],
+      "gap": "The libconfig readers found need std and know no SWUpdate rules; none found that judges swupdate.cfg or sw-description for signatures, hashes, downgrades, connections and fallback",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-79",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-swupdate-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "798852e02656d711504cc41c0d4799674b988cbc7e1e2f8e0dae55ac7074412e"
     },
     {
       "id": "bluez-config-audit",
