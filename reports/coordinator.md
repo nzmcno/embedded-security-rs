@@ -749,3 +749,9 @@ error was found; one statement of the README about `find` does not match the tab
 Nothing was compiled or run. The author derived some texts in its scratch folder with sed, mandoc and shell redirection,
 against its instructions; in the repository only `mkdir -p` and `cp` of the licence files were used. reviewer-89 reviews the
 package, above all whether something that opens root can stay without a finding.
+
+agent-92 extended `audit_wpa_supplicant` in hostapd-config-audit (15 new codes, 71 in all): logins with 802.1X, networks without
+a name, priorities, library paths. The coordinator ran its text scans, compared the lists of setting names with the judged
+settings, read all changed source files and the diff of the tests, and traced part of the expected values. No error was found.
+Nothing was compiled or run. The results of `audit_hostapd` are meant to be unchanged; `tests/hostapd.rs` was not touched.
+reviewer-90 reviews the extension only.

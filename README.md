@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-114 packages authored with 8109 test functions; validation NOT_RUN for all.
+114 packages authored with 8136 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
-| wpa-supplicant-config-audit | P2 | EXTEND | SPECIFIED | embedded-sec-hostapd-config-audit already judges wpa_supplicant.conf; missing are options of phase1 and phase2 |
+| wpa-supplicant-config-audit | P2 | EXTEND | PUSHED_UNVERIFIED | audit_wpa_supplicant judged networks and the certificate check; options of phase1 and phase2, unusable ca_cert |
 <!-- END GENERATED PACKAGES -->
 
 ## Layout

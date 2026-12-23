@@ -4007,15 +4007,28 @@
         "https://crates.io/crates/wpactrl",
         "https://git.w1.fi/cgit/hostap/"
       ],
-      "gap": "embedded-sec-hostapd-config-audit already judges wpa_supplicant.conf; missing are options of phase1 and phase2, unusable ca_cert values, open networks without a name, priority of weak networks, a login name in the clear, library paths",
+      "gap": "audit_wpa_supplicant judged networks and the certificate check; options of phase1 and phase2, unusable ca_cert values, open networks without a name, priority of weak networks, a login name in the clear and library paths were missing and were added",
       "target": "PORTABLE_NO_STD",
       "license_review": "DONE",
       "owner": "agent-92",
-      "repo": null,
-      "dependencies": [],
-      "status": "SPECIFIED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-hostapd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "ad09fd235219ce1750b3022370b34dea83346073ed37950b247712336989350b"
     },
     {
       "id": "ipsec-config-audit",

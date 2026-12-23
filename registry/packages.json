@@ -1137,11 +1137,11 @@
       "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
       "commit": "a579eed7e764f5be813931c8ef434de2f2fcb897609d30f00c48d8977993daba",
-      "files": 29,
-      "tests": "23 unit, 39 integration (4 property), 1 fuzz target",
+      "files": 31,
+      "tests": "37 unit, 52 integration (6 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 23,
-        "tests": 39
+        "src": 37,
+        "tests": 52
       },
       "independent_review": {
         "reviewer": "reviewer-59",
