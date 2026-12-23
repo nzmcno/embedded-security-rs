@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-package-source-audit"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "no_std audit of the package sources of opkg, apt and apk: missing or switched off signature checks, weak options, keys, hooks. Repeats nothing from the input. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "apt", "audit"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Reserved by the repository skeleton; no API depends on them today.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
