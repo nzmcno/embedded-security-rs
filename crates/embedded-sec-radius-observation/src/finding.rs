@@ -175,6 +175,9 @@ pub enum Finding {
     },
     /// Response to an Access-Request without Message-Authenticator and without
     /// EAP. It can be the result of CVE-2024-3596, or make that attack possible.
+    ///
+    /// A Protocol-Error is always taken for such a response, although it can
+    /// answer another request.
     ResponseWithoutMessageAuthenticator {
         /// Packet type.
         code: Code,
@@ -194,7 +197,8 @@ pub enum Finding {
     /// attribute. This makes no difference to security.
     RequestMessageAuthenticatorNotFirst,
     /// EAP-Message without Message-Authenticator. Receivers should discard the
-    /// packet.
+    /// packet. Not given for Accounting-Request, where both are forbidden and
+    /// [`Misplaced`](Self::Misplaced) says so.
     EapWithoutMessageAuthenticator {
         /// Packet type.
         code: Code,
@@ -215,8 +219,9 @@ pub enum Finding {
     /// A Message-Authenticator in RADIUS/1.1, where it must not be sent.
     MessageAuthenticatorNotAllowed,
     /// Proxy-State without Message-Authenticator, in an Access-Request or a
-    /// response to one. The known attack needs Proxy-State. Proxies send it for
-    /// good reason, access points and switches never do.
+    /// response to one. The known attack adds Proxy-State to the request. A forged
+    /// response can do without it, so its absence there proves nothing. Proxies
+    /// send it for good reason, access points and switches never do.
     ProxyStateWithoutMessageAuthenticator {
         /// Packet type.
         code: Code,
@@ -249,8 +254,11 @@ pub enum Finding {
     MixedMethods,
     /// Access-Request without any method this crate knows.
     NoKnownMethod,
-    /// A key or tunnel password is present and nothing is known to protect it
-    /// but the obfuscation of RADIUS, if any.
+    /// A key or tunnel password is present and nothing is known to protect the
+    /// packet but the means of RADIUS, if any.
+    ///
+    /// PKM-Auth-Key is encrypted for the subscriber station (RFC 5904 section
+    /// 3.7). It cannot be read on the way, but it can be replaced.
     KeyExposed {
         /// The attribute.
         item: Item,
@@ -423,7 +431,9 @@ impl Finding {
             Self::ResponseWithoutMessageAuthenticator { .. }
             | Self::ResponseMessageAuthenticatorNotFirst { .. } => Basis::draft("section 4.5"),
             Self::RequestMessageAuthenticatorNotFirst => Basis::draft("section 4.2"),
-            Self::EapWithoutMessageAuthenticator { .. } => Basis::rfc("RFC 3579 section 3.2"),
+            Self::EapWithoutMessageAuthenticator { .. } => {
+                Basis::rfc("RFC 3579 sections 3.2 and 3.3")
+            }
             Self::MessageAuthenticatorRepeated { .. } => Basis::rfc("RFC 2869 section 5.19"),
             Self::MessageAuthenticatorLength { .. } => Basis::rfc("RFC 3579 section 3.2"),
             Self::MessageAuthenticatorNotAllowed => Basis::rfc("RFC 9765 section 5.2"),
@@ -447,10 +457,8 @@ impl Finding {
                 {
                     Basis::rfc("RFC 5997 section 3")
                 }
-                (Item::UserPassword, _) => {
-                    Basis::both("RFC 2865 section 5.44", "section 5.3.1")
-                }
-                (Item::ChapPassword, _) => Basis::rfc("RFC 2865 section 5.44"),
+                (Item::UserPassword, _) => Basis::both("RFC 2865 section 5.2", "section 5.3.1"),
+                (Item::ChapPassword, _) => Basis::rfc("RFC 2865 section 5.3"),
                 (Item::EapMessage, _) => Basis::rfc("RFC 3579 section 3.3"),
                 (Item::TunnelPassword, _) => Basis::both("RFC 2868 section 3.5", "section 5.3.2"),
                 (Item::MppeKey, _) => Basis::both("RFC 2548 section 2.4", "section 5.3.2"),
@@ -459,10 +467,14 @@ impl Finding {
             Self::IdentityVisible { .. } | Self::IdentifiersVisible(_) => {
                 Basis::draft("section 7.9")
             }
-            Self::Repeated { .. } => Basis::rfc("RFC 2865 section 5.44"),
-            Self::InvalidAttributes { .. } => {
-                Basis::rfc("RFC 2865 section 5 or RFC 6929 section 2")
-            }
+            // The table for the packet type: Access-*, accounting, CoA.
+            Self::Repeated { .. } => Basis::rfc(
+                "RFC 2865 section 5.44, RFC 2866 section 5.13 or RFC 5176 section 3.6",
+            ),
+            // Section 5.3 of RFC 2869 is Event-Timestamp.
+            Self::InvalidAttributes { .. } => Basis::rfc(
+                "RFC 2865 section 5, RFC 2869 section 5.3 or RFC 6929 section 2",
+            ),
             Self::TrailingBytes { .. }
             | Self::CodeNotAssessed { .. }
             | Self::WrongDirection { .. }
@@ -651,7 +663,12 @@ mod tests {
         );
         assert_eq!(
             basis(Item::UserPassword, Code::AccessAccept),
-            Some("RFC 2865 section 5.44")
+            Some("RFC 2865 section 5.2")
+        );
+        // The table in section 5.44 does not cover accounting, section 5.3 does.
+        assert_eq!(
+            basis(Item::ChapPassword, Code::AccountingRequest),
+            Some("RFC 2865 section 5.3")
         );
         assert_eq!(
             basis(Item::MppeKey, Code::StatusServer),

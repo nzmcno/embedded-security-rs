@@ -62,12 +62,12 @@ expires on 2027-01-04. Its requirements may change.
 | Message-Authenticator in Access-Request | RFC 3579 section 3.2: MAY, and MUST with EAP-Message. RFC 5080 section 2.2.2: clients SHOULD always send it | Section 4.2: clients MUST send it, SHOULD put it first |
 | In Access-Accept, Access-Reject, Access-Challenge | RFC 3579 section 3.2: MUST with EAP-Message, otherwise optional | Section 4.5: servers MUST send it as the first attribute, also in Protocol-Error. Section 4.7: also in answers to Status-Server |
 | Position at the receiver | RFC 2865 section 5: no dependency on the order of different types | Sections 4.3, 4.6 and 5.1: receivers MUST NOT discard a packet because of the position |
-| Receiver checks presence | RFC 5080 section 2.2.2: may be configurable | Sections 4.3 and 4.6: MUST be configurable, default SHOULD be off |
+| Receiver checks presence | RFC 5080 section 2.2.2: may be configurable | Section 4.1: MUST be configurable, default SHOULD be off. Sections 4.3 and 4.6: how it is used |
 | Proxy-State without Message-Authenticator | none | Section 4.4: MUST be discarded if the flag "limit Proxy-State" is set. A NAS never sends Proxy-State |
 | Status-Server | RFC 5997 section 3: MUST contain Message-Authenticator | Section 4.7: unchanged |
 | CoA and Disconnect | RFC 5176 section 3.4: Message-Authenticator MAY be used. Section 6.3: requests SHOULD contain Event-Timestamp if IPsec does not protect against replay | unchanged |
 | More than one Message-Authenticator | RFC 2869 section 5.19 and RFC 3579 section 3.3: at most one | none |
-| UDP and TCP without TLS | none | Section 3.1: MUST NOT be used outside secure networks, NOT RECOMMENDED inside |
+| UDP and TCP without TLS | UDP: none. TCP: RFC 6613 section 1 (experimental), MUST NOT be used without TLS, IPsec or another secure upper layer | Section 3.1: MUST NOT be used outside secure networks, NOT RECOMMENDED inside |
 | MS-CHAP | none | Section 3.3: MUST NOT be sent over UDP or TCP. One sentence there excepts IPsec, the next does not |
 | CHAP | none | Section 7.4: RECOMMENDED to prefer PAP |
 | Key attributes | RFC 2868 section 3.5, RFC 2548 sections 2.4.1 to 2.4.3: only in Access-Accept. RFC 5176 section 3.6 allows Tunnel-Password in CoA-Request | Section 5.3.2: only in Access-Accept and CoA-Request |
@@ -89,9 +89,11 @@ bytes the caller supplies.
   such exception for its Message-Authenticator rules;
 - treating a Message-Authenticator whose length is not 18 as absent, as hostapd rejects it;
 - reporting responses with Proxy-State and no Message-Authenticator. The forged Access-Accept of the Blast-RADIUS
-  paper (section 7.8) contains Proxy-State that the client did not send. A proxy sees it legitimately;
+  paper (section 7.8) contains Proxy-State that the client did not send, but could use another attribute instead. A
+  proxy sees it legitimately;
 - reporting CoA and Disconnect requests without Message-Authenticator, which RFC 5176 allows;
-- reporting User-Password, ARAP, Digest and key attributes on an unprotected transport.
+- reporting User-Password, ARAP, Digest and key attributes on an unprotected transport. PKM-Auth-Key is encrypted for
+  the subscriber station (RFC 5904 section 3.7), so there the risk is replacement (section 6), not reading.
 
 The position matters because of the attack described in section 7.1 of the paper. A receiver that does not insist on
 the attribute can be shown a response in which an attacker has hidden it inside another attribute, unless it comes
@@ -100,7 +102,7 @@ first. A receiver that requires and verifies the attribute is safe with any posi
 ## Public API (sketch)
 
 ```rust,ignore
-pub struct Packet<'a>;      // parse(payload) -> Result<Self, Error>; code(), identifier(), len(), trailing_len(), attributes()
+pub struct Packet<'a>;      // parse(payload) -> Result<Self, Error>; code(), identifier(), packet_len(), trailing_len(), attributes()
 pub enum Code { AccessRequest, .., ProtocolError, Other(u8) }
 pub struct Attribute;       // id(), value_len(), offset(): never the value
 pub struct AttributeId;     // Display "80" or "241.26"
@@ -122,7 +124,7 @@ pub struct Basis { rfc: Option<&'static str>, draft: Option<&'static str> }   //
 ```
 
 "Client" is the side that sends Access-Request (NAS or proxy), also for CoA, where the roles of requester and
-responder are swapped.
+responder are swapped. Protocol-Error answers any request (RFC 7930 section 4), so it has no direction of its own.
 
 ## Input/output formats
 
@@ -157,14 +159,14 @@ severities are separated by a slash, the second applies if the packet is not exp
 | RADIUS-TRAILING-BYTES | Info | bytes after the length field's end |
 | RADIUS-OVERSIZE | Low | length above 4096 |
 | RADIUS-CODE-NOT-ASSESSED | Low | code this crate has no rules for |
-| RADIUS-DIRECTION | Low | the code does not belong to the stated direction |
+| RADIUS-DIRECTION | Low | the code does not belong to the stated direction; never for Protocol-Error |
 | RADIUS-PORT | Info | the server port belongs to another RADIUS service |
 | RADIUS-PLAIN-TRANSPORT | Medium, Low, Info | plain; protection stated as none, unknown, tunnel |
 | RADIUS-REQUEST-NO-MA | High / Low | plain; Access-Request without MA and without EAP-Message |
 | RADIUS-RESPONSE-NO-MA | High / Low | plain; Access-Accept, -Reject, -Challenge or Protocol-Error without MA and without EAP-Message |
 | RADIUS-RESPONSE-MA-NOT-FIRST | Medium / Low | plain; such a response has it, but not as the first attribute |
 | RADIUS-REQUEST-MA-NOT-FIRST | Info | plain; Access-Request has it, but not first |
-| RADIUS-EAP-NO-MA | High / Low | EAP-Message without MA in any packet type but Status-Server, on any transport but RADIUS/1.1; replaces the NO-MA findings for requests, responses and CoA |
+| RADIUS-EAP-NO-MA | High / Low | EAP-Message without MA in any packet type but Status-Server and Accounting-Request, on any transport but RADIUS/1.1; replaces the NO-MA findings for requests, responses and CoA |
 | RADIUS-MA-REPEATED | Medium | more than one |
 | RADIUS-MA-LENGTH | Medium | one with a length other than 18 |
 | RADIUS-MA-NOT-ALLOWED | Info | present in RADIUS/1.1 |
@@ -191,8 +193,10 @@ section 3.3); EAP-Message and User-Name in Status-Server (RFC 5997 section 3). I
 
 MS-CHAP counts as present with any Microsoft attribute of type 1 to 6, 10, 11, 25, 26 or 27, in any packet type.
 
-Not reported on purpose: accounting without Message-Authenticator (the authenticator of the request depends on the
-secret, no RFC read here asks for the attribute, and the authors of the attack call accounting less practical); a
+Not reported on purpose: Accounting-Request, Accounting-Response, CoA-ACK, CoA-NAK, Disconnect-ACK and Disconnect-NAK
+without Message-Authenticator (the authenticator of the requests depends on the secret, no RFC read here asks for the
+attribute, section 4 of the draft leaves these packets unchanged, and section 3.5 of the paper calls an attack on the
+requests theoretical and harder); a
 Message-Authenticator in Accounting-Request, which the table in RFC 3579 section 3.3 does not allow; missing NAS
 attributes; order of EAP-Message fragments; User-Password inside TLS; the MUST of RFC 5090 section 8.2 for Digest
 attributes over TLS.
@@ -219,12 +223,16 @@ The realm itself is not judged; it can contain a name. If User-Name occurs twice
   every plain transport.
 - **Limit of the redaction:** it relies on the framing. If a length byte is damaged and the packet still parses, bytes
   of a value can be taken for a type or a vendor number and appear as such: one byte in `AttributeId` (two for an
-  extended type), four in a vendor number. A malformed packet reports offsets and the header length only.
+  extended type), four in a vendor number, and this for each attribute that is split wrongly. The same happens with
+  senders that use types 241 to 246 or 26 in a form of their own, and with extended vendor fragments out of order.
+  Lengths of values are visible, in RADIUS/1.1 also the length of a password. A malformed packet reports offsets and
+  the header length only.
 
 ## Resource limits
 
 Estimates by hand, for a 32-bit target: `Packet` 16 bytes, `Summary` below 100, `Finding` about 16 to 24. The largest
-packet has 65535 bytes and at most 32757 attributes. At most 34 findings per packet by hand count; documented as 40.
+packet has 65535 bytes and at most 32757 attributes. At most 31 findings per packet by hand count (Status-Server, `tests/context.rs`);
+documented as 40.
 
 ## Error model
 

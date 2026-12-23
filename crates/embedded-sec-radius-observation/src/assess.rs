@@ -115,8 +115,9 @@ fn message_authenticator(
 
     if code == Code::StatusServer {
         sink(Finding::StatusServerWithoutMessageAuthenticator);
-    } else if summary.methods.eap {
-        // Also over TLS: RFC 3579 makes no exception.
+    } else if summary.methods.eap && code != Code::AccountingRequest {
+        // Also over TLS: RFC 3579 makes no exception. Section 3.3 forbids both
+        // attributes in Accounting-Request, so there EAP is misplaced instead.
         sink(Finding::EapWithoutMessageAuthenticator { code, exposure });
     } else if exposure.is_plain() {
         if code == Code::AccessRequest {

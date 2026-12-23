@@ -155,3 +155,13 @@ fn a_damaged_length_can_show_one_byte_as_a_type() {
     let output = all_output(&payload);
     assert!(output.contains("1 attributes of unassigned types, first 200"));
 }
+
+/// Another documented limit: a sender that uses type 241 without the extended
+/// type of RFC 6929 has the first byte of its value shown as one.
+#[test]
+fn a_private_use_of_an_extended_type_shows_its_first_byte() {
+    let payload = Wire::new(ACCESS_ACCEPT).ma().attr(241, b"pass").bytes();
+    let output = all_output(&payload);
+    // `p` is 112.
+    assert!(output.contains("1 attributes of unassigned types, first 241.112"));
+}

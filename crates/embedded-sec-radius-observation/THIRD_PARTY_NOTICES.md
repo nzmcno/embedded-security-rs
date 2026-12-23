@@ -9,7 +9,8 @@ No runtime dependencies. No code was copied from any dependency, crate or tool.
 
 Publications consulted for facts, not copied:
 
-- RFC 2548, 2865, 2866, 2868, 2869, 3579, 5080, 5090, 5176, 5904, 5997, 6614, 6929, 7360, 7542, 7930, 8044, 9765.
+- RFC 2548, 2865, 2866, 2868, 2869, 3579, 5080, 5090, 5176, 5904, 5997, 6613, 6614, 6929, 7360, 7542, 7930, 8044,
+  9765.
 - Internet-Drafts: draft-ietf-radext-deprecating-radius-10, draft-ietf-radext-radiusdtls-bis-18.
 - IANA, "RADIUS Types", last updated 2026-10-09.
 - "RADIUS/UDP Considered Harmful" (Blast-RADIUS), https://www.blastradius.fail; NVD entry of CVE-2024-3596;

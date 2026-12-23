@@ -40,8 +40,37 @@ the stack use of `assess`, and its time for a typical packet and for one of 4096
   Status-Server; CoA; all transports.
 - `tests/attributes.rs`: methods, Microsoft types, keys, misplaced and repeated attributes, examples of RFC 6929,
   fragments, unknown types and vendors.
-- `tests/privacy.rs`: identity forms; no value in any output; the documented limit with a damaged length.
-- `tests/context.rs`: direction, ports, all 256 packet types.
+- `tests/privacy.rs`: identity forms; no value in any output; the documented limits with a damaged length and with a
+  private use of type 241.
+- `tests/context.rs`: direction, ports, all 256 packet types, a packet with the largest number of findings.
 - `tests/properties.rs`: no panics; framing round trip; no plain response without the attribute passes in silence;
   password bytes have no influence; cut packets.
 - `fuzz/fuzz_targets/assess_packet.rs`: framing and assessment in all contexts.
+
+## Static review (independent)
+
+- Reviewer: reviewer-48. Date: 2026-12-23. Reading only; nothing was compiled or executed. Validation remains
+  **NOT_RUN**.
+- Checked: every file of the crate and the specification. Every cited section was opened in the RFCs and in
+  draft-ietf-radext-deprecating-radius-10, which the IETF datatracker lists as the current revision. Attribute types
+  and packet codes were compared with the IANA registry of 2026-10-09, Microsoft types with RFC 2548, receiver
+  behaviour with hostapd `radius.c`, the attack with sections 3.5, 7.1 and 7.8 of the Blast-RADIUS paper. The example
+  packets were compared with the RFC texts byte by byte.
+- Definite compile errors found: none. No panic path found.
+- Fixed (behaviour):
+  - Protocol-Error from the client gave `RADIUS-DIRECTION`, although RFC 7930 section 4 allows it as an answer to
+    CoA-Request and Disconnect-Request.
+  - Wrong or incomplete bases: misplaced User-Password and CHAP-Password (the cited table does not cover accounting
+    and CoA), repeated attributes, Event-Timestamp of a wrong length, EAP in packets other than Access-*.
+- Fixed (documentation): packet types without Message-Authenticator that are not reported; Protocol-Error; three more
+  limits of the redaction; PKM-Auth-Key is encrypted for the station; the attack does not need Proxy-State in the
+  response; RFC 6613 on TCP without TLS; the largest number of findings is 31, not 34; limits for RADIUS/1.1,
+  misplaced attributes and identifiers.
+- Tests added: direction of Protocol-Error, a packet with 31 findings, private use of type 241, one more basis.
+- Open: see `../../../reports/reviewer-48.md`.
+
+## Change after the review (coordinator, 2026-12-23)
+
+Open point 1 of the review: an Accounting-Request with EAP-Message no longer gives `RADIUS-EAP-NO-MA`, because RFC 3579
+section 3.3 forbids Message-Authenticator there. It still gives `RADIUS-MISPLACED`. One test added. This change is not
+independently reviewed, compiled or run.

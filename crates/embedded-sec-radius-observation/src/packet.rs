@@ -92,10 +92,13 @@ impl Code {
         }
     }
 
-    /// Direction this packet type travels in. `None` for codes without rules.
+    /// Direction this packet type travels in. `None` for codes without rules and
+    /// for Protocol-Error, which travels in both.
     ///
     /// The client is the side that sends Access-Request. CoA-Request and
     /// Disconnect-Request go the other way, from the server to the client.
+    /// Protocol-Error answers any request (RFC 7930 section 4), so the client
+    /// sends it too, as an answer to those two.
     #[must_use]
     pub const fn direction(self) -> Option<Direction> {
         match self {
@@ -111,9 +114,8 @@ impl Code {
             | Self::AccessChallenge
             | Self::AccountingResponse
             | Self::DisconnectRequest
-            | Self::CoaRequest
-            | Self::ProtocolError => Some(Direction::ServerToClient),
-            Self::Other(_) => None,
+            | Self::CoaRequest => Some(Direction::ServerToClient),
+            Self::ProtocolError | Self::Other(_) => None,
         }
     }
 
@@ -470,7 +472,8 @@ mod tests {
         for value in 0..=u8::MAX {
             let code = Code::from_u8(value);
             let known = !matches!(code, Code::Other(_));
-            assert_eq!(code.direction().is_some(), known);
+            let one_way = known && code != Code::ProtocolError;
+            assert_eq!(code.direction().is_some(), one_way);
             assert_eq!(code.is_request().is_some(), known);
             assert_eq!(code.belongs_to(Service::Accounting).is_some(), known);
         }

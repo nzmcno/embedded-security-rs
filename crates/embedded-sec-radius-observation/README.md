@@ -62,6 +62,15 @@ All severities are this crate's own.
 - **No Message-Authenticator can also mean "removed on the way".** A packet does not tell a weak sender from an attacker.
 - **`RADIUS-VENDOR-NOT-ASSESSED` can hide anything**, for example a pre-shared key in a vendor attribute. Only the
   attributes of Microsoft (311) in the classic format are known.
+- **Accounting-Request, Accounting-Response, CoA-ACK, CoA-NAK, Disconnect-ACK and Disconnect-NAK without
+  Message-Authenticator are not reported,** unless they carry EAP-Message. No document read here asks for the attribute
+  in them, and the draft leaves these packets unchanged. RFC 3579 section 3.3 forbids both attributes in
+  Accounting-Request, so EAP-Message there gives `RADIUS-MISPLACED` only.
+  The authors of Blast-RADIUS describe a similar attack on the authenticator of Accounting-Request, CoA-Request and
+  Disconnect-Request, but call it theoretical and harder. So silence means "not required", not "safe". On a plain
+  transport `RADIUS-PLAIN-TRANSPORT` is always reported.
+- **A Protocol-Error is always judged as an answer to an Access-Request.** It can also answer accounting and CoA
+  (RFC 7930 section 4). Then `RADIUS-RESPONSE-NO-MA` is too strict.
 - **`RADIUS-IDENTITY-VISIBLE` with `Identity::Unknown`** says that the name has none of the anonymous forms. It can
   still be a pseudonym.
 
@@ -70,9 +79,19 @@ All severities are this crate's own.
 No name, address, password, key or authenticator can be read through this crate, printed or not. It returns presence,
 counts, lengths, offsets, and numbers of types, vendors and ports.
 
-The limit: this relies on the framing. If a length byte is damaged and the packet can still be split, a byte of a value
-can be taken for an attribute type and shown as its number (two bytes for an extended type), and four bytes for a
-vendor number. `tests/privacy.rs` shows such a case. Treat findings about damaged captures as sensitive.
+The limits:
+
+- **Damaged framing.** If a length byte is damaged and the packet can still be split, a byte of a value can be taken for
+  an attribute type and shown as its number (two bytes for an extended type), and four bytes for a vendor number. This
+  can happen several times in one packet: `Packet::attributes` lists every such number, a finding only the first. The
+  same goes for input that is not a RADIUS packet.
+- **Senders that do not follow the RFCs.** Types 241 to 246 without the extended type of RFC 6929 have the first byte of
+  their value shown, and type 26 without a vendor number the first four. The same four bytes of a fragment are shown if
+  the fragments of an extended vendor attribute are out of order.
+- **Lengths.** `Attribute::value_len` gives the length of a name. In RADIUS/1.1 it also gives the length of a password,
+  because passwords are not padded there.
+
+`tests/privacy.rs` shows two such cases. Treat findings about damaged captures as sensitive.
 
 ## Differences from real receivers
 
@@ -91,6 +110,14 @@ vendor number. `tests/privacy.rs` shows such a case. Treat findings about damage
 - The caller must cut one packet out of a TCP or TLS stream, and must know if a session is RADIUS/1.1. RADIUS/1.1
   packets that are declared as anything else are judged by the wrong rules.
 - A wrong `Transport` or `Protection` hides findings.
+- For RADIUS/1.1 the only rule of its own is that Message-Authenticator is not allowed. A CHAP-Password without
+  CHAP-Challenge, Original-Packet-Code (RFC 9765 sections 5.1.2 and 5.5) and the changed header are not checked.
+- Digest attributes without Message-Authenticator over TLS or DTLS are not reported, although RFC 5090 section 8.2
+  requires it and makes no exception.
+- `RADIUS-MISPLACED` covers passwords, keys, EAP-Message and User-Name in the cases listed in the specification, not the
+  full attribute tables of the RFCs.
+- `RADIUS-IDENTIFIERS` knows the types listed at `Identifiers`. Others can identify somebody too, for example Class (25),
+  Acct-Session-Id (44), Tunnel-Client-Auth-ID (90) or the addresses of Proxy Mobile IPv6 (147 to 162).
 - RFC errata were not checked. No comparison with real traffic was made.
 
 ## Features and resources

@@ -166,6 +166,17 @@ fn eap_needs_one_on_every_transport() {
     }
 }
 
+/// RFC 3579 section 3.3 forbids both attributes in Accounting-Request, so asking
+/// for the second one would be wrong.
+#[test]
+fn eap_in_accounting_is_misplaced_and_nothing_else() {
+    let payload = Wire::new(ACCOUNTING_REQUEST)
+        .attr(79, &[2, 1, 0, 5, 1])
+        .bytes();
+    assert_eq!(codes(&payload, &udp()), [PLAIN, "RADIUS-MISPLACED"]);
+    assert_eq!(codes(&payload, &tls()), ["RADIUS-MISPLACED"]);
+}
+
 #[test]
 fn status_server_needs_one_on_every_transport() {
     let status = Wire::new(STATUS_SERVER).bytes();

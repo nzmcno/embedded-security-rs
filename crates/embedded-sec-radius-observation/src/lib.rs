@@ -39,9 +39,10 @@
 //!
 //! No value of an attribute can be read through this crate: no names, addresses,
 //! passwords or keys. [`Summary`] and [`Finding`] hold presence, counts, lengths
-//! and numbers of types and vendors. This relies on the framing of the packet: if
-//! a length byte is damaged and the packet can still be split, bytes of a value
-//! can be taken for a type or vendor number.
+//! and numbers of types and vendors. This relies on a sender that follows the
+//! RFCs and on intact framing: if a length byte is damaged and the packet can
+//! still be split, bytes of a value can be taken for type or vendor numbers. The
+//! README lists the other cases.
 //!
 //! **Experimental source.** Code and tests authored but not compiled or
 //! executed. ESP32 compatibility is a design target, not a verified claim.
