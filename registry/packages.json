@@ -1986,6 +1986,24 @@
       }
     },
     {
+      "name": "embedded-sec-snmpd-config-audit",
+      "capability": "snmpd-config-audit",
+      "path": "crates/embedded-sec-snmpd-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-snmpd-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "422e05f25bee75fad5e8047dca373463634c1d68fbb7b799f83a6bc3f11b09ac",
+      "files": 31,
+      "tests": "24 unit, 40 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 24,
+        "tests": 40
+      }
+    },
+    {
       "name": "embedded-sec-ssdp-observation",
       "capability": "ssdp-observation",
       "path": "crates/embedded-sec-ssdp-observation",

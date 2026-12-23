@@ -3367,17 +3367,37 @@
       "priority": "P2",
       "scope": "Audit of a net-snmp snmpd.conf text from the owner's device: v1 and v2c communities and where they may come from, write access, SNMPv3 users without authentication or privacy, views, extend and pass commands; communities and passphrases are never returned",
       "source": "wave-9 gap: crates found are protocol codecs and agents; snmp-metadata covers packets only",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/snmpify",
+        "https://crates.io/crates/snmp-min",
+        "https://crates.io/crates/snmp_rust_agent",
+        "https://crates.io/crates/async-snmp",
+        "https://github.com/net-snmp/net-snmp/tree/v5.9.5.2",
+        "https://github.com/bx1mdhz/snmp-config-security-auditor"
+      ],
+      "gap": "No crate found that reads snmpd.conf; the closest tool is a Python program",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-67",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-snmpd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "422e05f25bee75fad5e8047dca373463634c1d68fbb7b799f83a6bc3f11b09ac"
     },
     {
       "id": "rauc-config-audit",
