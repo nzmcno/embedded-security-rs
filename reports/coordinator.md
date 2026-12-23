@@ -112,6 +112,8 @@ Static reading only; nothing was compiled or run.
 | auth-throttle | reviewer-41 | 0 in the code; 3 wrong guarantees or advice |
 | mud-policy | reviewer-42 | 3, all ways to avoid a finding, and 1 in the documented JSON mapping |
 | thread-dataset-audit | reviewer-43 | 2: one severity, and published keys that were not recognised |
+| ssh-policy | reviewer-44 | 2 ratings, 1 citation |
+| coredump-inspect | reviewer-45 | 5, among them an erased partition reported although data followed it |
 
 reviewer-39 compared config-audit, dependency-manifest and http-policy with the
 programs that read the same input and fixed 16 differences.
@@ -145,3 +147,18 @@ Wave 5 (claimed 2026-12-23): mcuboot-inspect, radius-observation,
 stp-observation, account-file-audit, eap-policy, wireguard-config-audit.
 crates.io has parsers for MCUboot, RADIUS, EAP and WireGuard files; no findings
 layer was found in a keyword search. Each author repeats that research first.
+
+## "No" that meant "unknown" (2026-12-23)
+
+reviewer-44 noted that `is_terrapin_exposed` in ssh-policy answered `false` when
+it could not know. The coordinator changed it to `Option<bool>` and then looked
+at every public function returning `bool` in all packages. The other functions
+are backed by a separate finding or state for the unknown case, with one gap:
+tls-policy and crl-inspect said nothing about signatures with RSASSA-PSS, whose
+hash may be SHA-1, and crl-inspect nothing about unknown algorithms. Both now
+give an Info finding. These three changes were not independently reviewed when
+pushed.
+
+Test counts in the registry were typed by hand and had become outdated. They are
+now counted by `tools/update_registry.py`, which also writes the README tables.
+The coordinator ran it; it reads and writes repository files only.

@@ -16,12 +16,16 @@
       "validation": "NOT_RUN",
       "commit": "4e153c4aa0b080dba6bc789e4eb78dcfaff798d7e39eb01df61992a373c2adaa",
       "files": 24,
-      "tests": "all semver.org \u00a711 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
+      "tests": "all semver.org §11 orderings, SemVer-evaluable OSV schema examples, bound/unsorted/same-version events, malformed versions, Indeterminate cases, withdrawn, budget/buffer limits; proptests (total order consistent with Eq/Hash, reference models, no panics); 1 fuzz target",
       "independent_review": {
         "reviewer": "reviewer-30",
         "definite_errors_fixed": "0 compile; 6 definite defects (4 false negatives in matching, 1 work-budget gap, 1 test model sharing the bug)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-30.md"
+      },
+      "test_functions": {
+        "src": 38,
+        "tests": 39
       }
     },
     {
@@ -42,6 +46,10 @@
         "definite_errors_fixed": "0 code (2 README size estimates)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-03.md"
+      },
+      "test_functions": {
+        "src": 11,
+        "tests": 22
       }
     },
     {
@@ -62,6 +70,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-09.md"
+      },
+      "test_functions": {
+        "src": 9,
+        "tests": 15
       }
     },
     {
@@ -82,6 +94,10 @@
         "definite_errors_fixed": "0 (2 notice fixes)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-12.md"
+      },
+      "test_functions": {
+        "src": 44,
+        "tests": 9
       }
     },
     {
@@ -102,6 +118,10 @@
         "definite_errors_fixed": "0 (2 notice fixes)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-12.md"
+      },
+      "test_functions": {
+        "src": 39,
+        "tests": 7
       }
     },
     {
@@ -122,6 +142,10 @@
         "definite_errors_fixed": "0 compile, 0 library logic; 3 wrong guarantees or guidance (outdated uptime readings, write order after a recovery, bucket for unknown user names)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-41.md"
+      },
+      "test_functions": {
+        "src": 17,
+        "tests": 61
       }
     },
     {
@@ -142,6 +166,10 @@
         "definite_errors_fixed": "0 (1 lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-13.md"
+      },
+      "test_functions": {
+        "src": 39,
+        "tests": 6
       }
     },
     {
@@ -162,6 +190,10 @@
         "definite_errors_fixed": "1 (ad-analysis test fixture)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-02.md"
+      },
+      "test_functions": {
+        "src": 52,
+        "tests": 14
       }
     },
     {
@@ -182,6 +214,10 @@
         "definite_errors_fixed": "1 (ad-analysis test fixture)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-02.md"
+      },
+      "test_functions": {
+        "src": 15,
+        "tests": 5
       }
     },
     {
@@ -202,6 +238,10 @@
         "definite_errors_fixed": "1 (ad-analysis test fixture)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-02.md"
+      },
+      "test_functions": {
+        "src": 18,
+        "tests": 6
       }
     },
     {
@@ -222,6 +262,10 @@
         "definite_errors_fixed": "0 (1 clippy)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-23.md"
+      },
+      "test_functions": {
+        "src": 41,
+        "tests": 40
       }
     },
     {
@@ -242,6 +286,10 @@
         "definite_errors_fixed": "0 (2 doc)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-26.md"
+      },
+      "test_functions": {
+        "src": 36,
+        "tests": 64
       }
     },
     {
@@ -262,6 +310,10 @@
         "definite_errors_fixed": "0 compile; 3 behaviour (imitated resets could hide an unprotected boot; a failure message was not recognised)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-36.md"
+      },
+      "test_functions": {
+        "src": 36,
+        "tests": 50
       }
     },
     {
@@ -282,6 +334,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-08.md"
+      },
+      "test_functions": {
+        "src": 38,
+        "tests": 14
       }
     },
     {
@@ -302,6 +358,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-07.md"
+      },
+      "test_functions": {
+        "src": 55,
+        "tests": 12
       }
     },
     {
@@ -322,6 +382,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-07.md"
+      },
+      "test_functions": {
+        "src": 29,
+        "tests": 54
       }
     },
     {
@@ -342,6 +406,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-17.md"
+      },
+      "test_functions": {
+        "src": 31,
+        "tests": 27
       }
     },
     {
@@ -362,6 +430,10 @@
         "definite_errors_fixed": "1 (test comment)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-14.md"
+      },
+      "test_functions": {
+        "src": 35,
+        "tests": 26
       }
     },
     {
@@ -391,7 +463,11 @@
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
         }
-      ]
+      ],
+      "test_functions": {
+        "src": 34,
+        "tests": 8
+      }
     },
     {
       "name": "embedded-sec-coredump-inspect",
@@ -411,6 +487,10 @@
         "definite_errors_fixed": "0 compile; 5 behaviour (RISC-V placeholder range, false TASK_MEMORY_MISSING, false INTEGRITY_FAILED for v4.0 UART, note name padding, NoDump despite data behind the partition)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-45.md"
+      },
+      "test_functions": {
+        "src": 46,
+        "tests": 65
       }
     },
     {
@@ -431,6 +511,10 @@
         "definite_errors_fixed": "0 compile; 4 behaviour (a revoked certificate could be reported as not listed when one side lost the sign octet)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-37.md"
+      },
+      "test_functions": {
+        "src": 51,
+        "tests": 82
       }
     },
     {
@@ -460,7 +544,11 @@
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
         }
-      ]
+      ],
+      "test_functions": {
+        "src": 24,
+        "tests": 10
+      }
     },
     {
       "name": "embedded-sec-dhcp-observation",
@@ -480,6 +568,10 @@
         "definite_errors_fixed": "0 (1 hardening, 1 lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-05.md"
+      },
+      "test_functions": {
+        "src": 30,
+        "tests": 20
       }
     },
     {
@@ -500,6 +592,10 @@
         "definite_errors_fixed": "0 (1 hardening, 1 lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-05.md"
+      },
+      "test_functions": {
+        "src": 48,
+        "tests": 23
       }
     },
     {
@@ -520,6 +616,10 @@
         "definite_errors_fixed": "1 (release-mode rule)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-25.md"
+      },
+      "test_functions": {
+        "src": 42,
+        "tests": 40
       }
     },
     {
@@ -540,6 +640,10 @@
         "definite_errors_fixed": "0 compile; 5 definite (hidden sections, symbols and entry points were not reported)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-35.md"
+      },
+      "test_functions": {
+        "src": 34,
+        "tests": 48
       }
     },
     {
@@ -560,6 +664,10 @@
         "definite_errors_fixed": "2 (docs)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-10.md"
+      },
+      "test_functions": {
+        "src": 48,
+        "tests": 8
       }
     },
     {
@@ -580,6 +688,10 @@
         "definite_errors_fixed": "0 (1 lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-13.md"
+      },
+      "test_functions": {
+        "src": 31,
+        "tests": 7
       }
     },
     {
@@ -600,6 +712,10 @@
         "definite_errors_fixed": "2 (docs)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-10.md"
+      },
+      "test_functions": {
+        "src": 20,
+        "tests": 10
       }
     },
     {
@@ -620,6 +736,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-09.md"
+      },
+      "test_functions": {
+        "src": 19,
+        "tests": 31
       }
     },
     {
@@ -640,6 +760,10 @@
         "definite_errors_fixed": "0 compile; 1 definite logic (a lone carriage return in a comment could hide a deny rule)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-33.md"
+      },
+      "test_functions": {
+        "src": 37,
+        "tests": 48
       }
     },
     {
@@ -660,6 +784,10 @@
         "definite_errors_fixed": "0 (doc/fixture labels)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-20.md"
+      },
+      "test_functions": {
+        "src": 17,
+        "tests": 33
       }
     },
     {
@@ -689,7 +817,11 @@
           "compile_confidence_estimate": "high",
           "report": "reports/reviewer-39.md"
         }
-      ]
+      ],
+      "test_functions": {
+        "src": 38,
+        "tests": 27
+      }
     },
     {
       "name": "embedded-sec-i2c-inventory",
@@ -709,6 +841,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-06.md"
+      },
+      "test_functions": {
+        "src": 19,
+        "tests": 16
       }
     },
     {
@@ -729,6 +865,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-16.md"
+      },
+      "test_functions": {
+        "src": 51,
+        "tests": 23
       }
     },
     {
@@ -749,6 +889,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-22.md"
+      },
+      "test_functions": {
+        "src": 77,
+        "tests": 16
       }
     },
     {
@@ -769,6 +913,10 @@
         "definite_errors_fixed": "1 (dead-code lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-18.md"
+      },
+      "test_functions": {
+        "src": 26,
+        "tests": 15
       }
     },
     {
@@ -789,6 +937,10 @@
         "definite_errors_fixed": "0 compile, 0 logic; 1 redaction test gap, 3 documentation corrections",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-32.md"
+      },
+      "test_functions": {
+        "src": 36,
+        "tests": 46
       }
     },
     {
@@ -809,6 +961,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-21.md"
+      },
+      "test_functions": {
+        "src": 42,
+        "tests": 33
       }
     },
     {
@@ -829,6 +985,10 @@
         "definite_errors_fixed": "1 (FieldIssue core::error::Error impl)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-08.md"
+      },
+      "test_functions": {
+        "src": 65,
+        "tests": 35
       }
     },
     {
@@ -849,6 +1009,10 @@
         "definite_errors_fixed": "1 (test comment)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-14.md"
+      },
+      "test_functions": {
+        "src": 48,
+        "tests": 47
       }
     },
     {
@@ -869,6 +1033,10 @@
         "definite_errors_fixed": "0 compile; 3 behaviour errors (URL authorities, MUD-029 and MUD-027 avoidable), 1 in the documented JSON mapping",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-42.md"
+      },
+      "test_functions": {
+        "src": 30,
+        "tests": 42
       }
     },
     {
@@ -889,6 +1057,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-11.md"
+      },
+      "test_functions": {
+        "src": 61,
+        "tests": 28
       }
     },
     {
@@ -909,6 +1081,10 @@
         "definite_errors_fixed": "3 (E0716 temporary, RA SLLA not learned, Violation Error impl)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-29.md"
+      },
+      "test_functions": {
+        "src": 28,
+        "tests": 77
       }
     },
     {
@@ -929,6 +1105,10 @@
         "definite_errors_fixed": "0 code (2 README size estimates)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-03.md"
+      },
+      "test_functions": {
+        "src": 10,
+        "tests": 13
       }
     },
     {
@@ -949,6 +1129,10 @@
         "definite_errors_fixed": "0 code (2 README size estimates)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-03.md"
+      },
+      "test_functions": {
+        "src": 15,
+        "tests": 21
       }
     },
     {
@@ -969,6 +1153,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-21.md"
+      },
+      "test_functions": {
+        "src": 22,
+        "tests": 16
       }
     },
     {
@@ -982,13 +1170,17 @@
       "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
       "commit": "e4c8d2d8cdd187b42ec1f29a9f928881e793304ef14c6a28903919347a932438",
-      "files": 35,
+      "files": 32,
       "tests": "41 unit + 82 integration (incl. proptest) + fuzz",
       "independent_review": {
         "reviewer": "reviewer-27",
         "definite_errors_fixed": "0 (1 doc, 1 test added)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-27.md"
+      },
+      "test_functions": {
+        "src": 41,
+        "tests": 82
       }
     },
     {
@@ -1009,6 +1201,10 @@
         "definite_errors_fixed": "0 compile, 0 logic; 5 documentation corrections, 1 test added",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-31.md"
+      },
+      "test_functions": {
+        "src": 55,
+        "tests": 50
       }
     },
     {
@@ -1029,6 +1225,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-09.md"
+      },
+      "test_functions": {
+        "src": 14,
+        "tests": 31
       }
     },
     {
@@ -1049,6 +1249,10 @@
         "definite_errors_fixed": "2 (proptest fixture, MSRV command)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-01.md"
+      },
+      "test_functions": {
+        "src": 48,
+        "tests": 43
       }
     },
     {
@@ -1069,6 +1273,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-19.md"
+      },
+      "test_functions": {
+        "src": 16,
+        "tests": 30
       }
     },
     {
@@ -1082,13 +1290,17 @@
       "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
       "commit": "cde23f84b3993ba147a9a522f850291d563b3e9e37cad8b2fdcca8a3f76a5b85",
-      "files": 23,
+      "files": 24,
       "tests": "RFC 8949 App. A vectors, RFC 8259 escapes, misuse errors, sink exhaustion, proptest",
       "independent_review": {
         "reviewer": "reviewer-15",
         "definite_errors_fixed": "1 (MSRV note)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-15.md"
+      },
+      "test_functions": {
+        "src": 31,
+        "tests": 26
       }
     },
     {
@@ -1109,6 +1321,10 @@
         "definite_errors_fixed": "1 (MSRV note)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-15.md"
+      },
+      "test_functions": {
+        "src": 28,
+        "tests": 10
       }
     },
     {
@@ -1129,6 +1345,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-11.md"
+      },
+      "test_functions": {
+        "src": 26,
+        "tests": 20
       }
     },
     {
@@ -1150,7 +1370,11 @@
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-40.md"
       },
-      "license_review": "DONE"
+      "license_review": "DONE",
+      "test_functions": {
+        "src": 33,
+        "tests": 31
+      }
     },
     {
       "name": "embedded-sec-sbom-export",
@@ -1170,6 +1394,10 @@
         "definite_errors_fixed": "0 compile; 1 definite behaviour (<text> inside SPDX multi-line text made the official Java reader refuse the document)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-34.md"
+      },
+      "test_functions": {
+        "src": 25,
+        "tests": 28
       }
     },
     {
@@ -1190,6 +1418,10 @@
         "definite_errors_fixed": "0 (2 notice fixes)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-12.md"
+      },
+      "test_functions": {
+        "src": 29,
+        "tests": 16
       }
     },
     {
@@ -1210,6 +1442,10 @@
         "definite_errors_fixed": "1 (MSRV note)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-15.md"
+      },
+      "test_functions": {
+        "src": 15,
+        "tests": 11
       }
     },
     {
@@ -1230,6 +1466,10 @@
         "definite_errors_fixed": "0 (1 provenance note)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-24.md"
+      },
+      "test_functions": {
+        "src": 29,
+        "tests": 37
       }
     },
     {
@@ -1250,6 +1490,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-16.md"
+      },
+      "test_functions": {
+        "src": 34,
+        "tests": 12
       }
     },
     {
@@ -1263,13 +1507,17 @@
       "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
       "commit": "fc19852a8eb10a6d01f98ab5803e7ed5c18b560c1b06e5487cdf8a5e9ba3ead1",
-      "files": 23,
+      "files": 24,
       "tests": "36 unit, 5 integration, 4 proptest",
       "independent_review": {
         "reviewer": "reviewer-06",
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-06.md"
+      },
+      "test_functions": {
+        "src": 36,
+        "tests": 17
       }
     },
     {
@@ -1290,6 +1538,10 @@
         "definite_errors_fixed": "2 (docs)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-10.md"
+      },
+      "test_functions": {
+        "src": 35,
+        "tests": 10
       }
     },
     {
@@ -1310,6 +1562,10 @@
         "definite_errors_fixed": "0 (1 lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-13.md"
+      },
+      "test_functions": {
+        "src": 18,
+        "tests": 7
       }
     },
     {
@@ -1330,6 +1586,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-19.md"
+      },
+      "test_functions": {
+        "src": 48,
+        "tests": 44
       }
     },
     {
@@ -1350,6 +1610,10 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-21.md"
+      },
+      "test_functions": {
+        "src": 28,
+        "tests": 20
       }
     },
     {
@@ -1370,6 +1634,10 @@
         "definite_errors_fixed": "0 compile; 2 ratings (gss names with @, v00 certificate names), 1 wrong citation",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-44.md"
+      },
+      "test_functions": {
+        "src": 18,
+        "tests": 67
       }
     },
     {
@@ -1390,6 +1658,10 @@
         "definite_errors_fixed": "0 compile; 2 behaviour (pending dataset without active timestamp rated too low; published key and PSKcs missing); redaction limit understated in the docs",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-43.md"
+      },
+      "test_functions": {
+        "src": 37,
+        "tests": 55
       }
     },
     {
@@ -1410,6 +1682,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-17.md"
+      },
+      "test_functions": {
+        "src": 24,
+        "tests": 32
       }
     },
     {
@@ -1430,6 +1706,10 @@
         "definite_errors_fixed": "0 (doc/fixture labels)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-20.md"
+      },
+      "test_functions": {
+        "src": 45,
+        "tests": 55
       }
     },
     {
@@ -1450,6 +1730,10 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-01.md"
+      },
+      "test_functions": {
+        "src": 49,
+        "tests": 12
       }
     },
     {
@@ -1470,6 +1754,10 @@
         "definite_errors_fixed": "0 code (lint/doc-link fixes)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-04.md"
+      },
+      "test_functions": {
+        "src": 35,
+        "tests": 10
       }
     },
     {
@@ -1490,6 +1778,10 @@
         "definite_errors_fixed": "1 (notices: subtle BSD-3-Clause, generic-array MIT)",
         "compile_confidence_estimate": "medium-high",
         "report": "reports/reviewer-01.md"
+      },
+      "test_functions": {
+        "src": 31,
+        "tests": 15
       }
     },
     {
@@ -1510,6 +1802,10 @@
         "definite_errors_fixed": "1 (over-long SSID allowlist match)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-28.md"
+      },
+      "test_functions": {
+        "src": 49,
+        "tests": 68
       }
     },
     {
@@ -1530,6 +1826,10 @@
         "definite_errors_fixed": "0 code (lint/doc-link fixes)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-04.md"
+      },
+      "test_functions": {
+        "src": 30,
+        "tests": 34
       }
     },
     {
@@ -1550,6 +1850,10 @@
         "definite_errors_fixed": "1 (dead-code lint)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-18.md"
+      },
+      "test_functions": {
+        "src": 43,
+        "tests": 29
       }
     }
   ]

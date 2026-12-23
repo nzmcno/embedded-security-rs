@@ -15,10 +15,10 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-76 packages authored; validation NOT_RUN for all.
+76 packages authored with 4843 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | [`embedded-sec-arp-observation`](crates/embedded-sec-arp-observation/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-03 |
 | [`embedded-sec-artifact-digest`](crates/embedded-sec-artifact-digest/) | P0 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-09 |
 | [`embedded-sec-audit-findings`](crates/embedded-sec-audit-findings/) | P0 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-12 |
@@ -76,7 +76,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-ble-pairing-audit`](crates/embedded-sec-ble-pairing-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-23 |
 | [`embedded-sec-ble-tracker-detect`](crates/embedded-sec-ble-tracker-detect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-26 |
 | [`embedded-sec-boot-log-posture`](crates/embedded-sec-boot-log-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-36 |
-| [`embedded-sec-coredump-inspect`](crates/embedded-sec-coredump-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-coredump-inspect`](crates/embedded-sec-coredump-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-45 |
 | [`embedded-sec-crl-inspect`](crates/embedded-sec-crl-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-37 |
 | [`embedded-sec-efuse-posture`](crates/embedded-sec-efuse-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-25 |
 | [`embedded-sec-elf-hardening`](crates/embedded-sec-elf-hardening/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-35 |
@@ -92,14 +92,14 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-sbom-export`](crates/embedded-sec-sbom-export/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-34 |
 | [`embedded-sec-secure-boot-block`](crates/embedded-sec-secure-boot-block/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-15 |
 | [`embedded-sec-secure-boot-verify`](crates/embedded-sec-secure-boot-verify/) | P2 | WRAP | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-24 |
-| [`embedded-sec-ssh-policy`](crates/embedded-sec-ssh-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-ssh-policy`](crates/embedded-sec-ssh-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-44 |
 | [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |
 
 ### Capabilities without a package (yet)
 
 | Capability | Priority | Decision | Status | Note |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
 | account-file-audit | P2 | RESEARCH | CLAIMED |  |
 | eap-policy | P2 | RESEARCH | CLAIMED |  |
@@ -120,6 +120,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | `standards/` | Architecture, API, embedded, security, testing, licensing, delivery standards |
 | `specifications/` | Per-capability specifications written before code |
 | `registry/` | Capability queue, packages, reused dependencies (JSON) |
+| `tools/` | `update_registry.py`: refreshes the package tables above and the counts in the registry |
 | `research/` | Evidence notes (Rust crates, tool families, hardware) |
 | `templates/` | Crate, specification, task and research templates |
 | `tasks/`, `reports/` | Per-task records and per-agent reports |

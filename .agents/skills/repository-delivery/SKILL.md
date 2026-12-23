@@ -14,7 +14,7 @@ description: Commit and push authored packages to the authorized repository with
 3. Inspect staged content (`git diff --cached --stat`, scan for secrets, private URLs, real identifiers, binaries).
 4. Commit with a message naming the package(s) and stating "not compiled, tests not run".
 5. Push to `main` without `--force`. If rejected (protection/policy), record BLOCKED with the reason and continue other work.
-6. Record the resulting commit SHA and tree URL in `registry/packages.json`; set status PUSHED_UNVERIFIED, validation NOT_RUN.
+6. Record the resulting commit SHA and tree URL in `registry/packages.json`; set status PUSHED_UNVERIFIED, validation NOT_RUN. Then run `python3 -I tools/update_registry.py`; it only counts files and tests and rewrites the README tables.
 
 ## Outputs
 - Commit SHA, URL, registry update.
