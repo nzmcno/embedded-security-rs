@@ -64,3 +64,33 @@ tool-family map: nvs-inspect, efuse-posture, secure-boot-verify
 ndp-observation, ble-tracker-detect.
 Wave 3 (claimed 2026-12-20): otadata-inspect, advisory-match, elf-hardening,
 crl-inspect, matter-onboarding-audit, flow-acl, boot-log-posture, sbom-export.
+
+Wave 4 (claimed 2026-12-23): rng-health, ssh-policy, mud-policy,
+thread-dataset-audit, coredump-inspect, auth-throttle. A crates.io keyword
+search found no equivalent; each author repeats that research before writing
+code. A SUIT manifest package was dropped because `suit_validator` exists.
+
+## Wave 3 review results (2026-12-23)
+
+Static reading only; nothing was compiled or run.
+
+| Crate | Reviewer | Definite errors fixed |
+|---|---|---|
+| advisory-match | reviewer-30 | 6, of which 4 reported a vulnerable package as not affected |
+| otadata-inspect | reviewer-31 | 0 (documentation only) |
+| matter-onboarding-audit | reviewer-32 | 0 (one redaction test gap) |
+| flow-acl | reviewer-33 | 1: a comment could hide a deny rule |
+| sbom-export | reviewer-34 | 1: output that the SPDX Java reader refuses |
+
+The coordinator had read the risk-critical code of all five before pushing and
+missed these errors, so that reading does not replace the independent review.
+
+Changes the coordinator made after a review, which no one has reviewed:
+advisory-match (`EcosystemSuffix`), flow-acl (`MisleadingCharacter`) and
+matter-onboarding-audit (`UnsupportedQrVersion`).
+
+Script use against the brief: agents 31, 33, 34 and 37 used small Python or
+Perl helpers to edit text or read crates.io JSON; reviewer-34 wrote two
+documents with a shell heredoc. No project code was executed. The coordinator
+ran a script that compared the source citations of boot-log-posture with the
+ESP-IDF v6.1.1 files; every cited line contains the quoted message.
