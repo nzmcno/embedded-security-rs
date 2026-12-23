@@ -1,0 +1,21 @@
+[package]
+name = "embedded-sec-fit-image-inspect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "no_std, zero-allocation inspection of U-Boot FIT images: what is signed, what is not, and which keys U-Boot requires. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "u-boot", "firmware"]
+categories = ["no-std", "embedded", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+# No Cargo features: the crate never allocates and needs nothing from std.
+[features]
+default = []
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
