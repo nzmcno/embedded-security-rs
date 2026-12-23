@@ -20,6 +20,7 @@ record is complete:
 | `depscan.py` | Python (`python3 -I`) | line-based read of every `crates/*/Cargo.toml` and `crates/*/fuzz/Cargo.toml` to regenerate `used_by` / `optional_or_dev` in `registry/dependencies.json` | reads TOML as text only |
 | `curl` to the crates.io API | sh | version/license/rust_version metadata for `libfuzzer-sys` and `serde_json` (generic User-Agent, no personal data) | none |
 | `borrowscan.py`, `apiscan.py`, `matchscan.py` | Python (`python3 -I`) | text scans for errors reviewers can miss: lets that keep a value borrowed from a dropped temporary (E0716), undeclared features, missing target files, names imported by tests but not exported, external literals of / incomplete matches on `#[non_exhaustive]` types | reads `.rs`/`.toml` files as text only |
+| `depscan.py` (rebuilt 2026-12-23) | Python (`python3 -I`) | regenerate `used_by` in `registry/dependencies.json` from git-tracked `Cargo.toml` files | reads text; the earlier version had written every crate name with a doubled `embedded-sec-` prefix, now corrected |
 | `plant.sh` | bash | copies one crate to the scratch directory, plants known errors and confirms the scanners report them | copy only, outside the repository |
 | inline `python3 -I -c` arithmetic | Python | recomputed hand-derived integers for test comments (entropy MCV bound, FNV/SHA reference values by reviewer-12) | none |
 | inline `python3` edits | Python | exact string replacements in source/docs (same effect as an editor) | edits text only |

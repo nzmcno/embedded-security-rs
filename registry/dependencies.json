@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-20",
+  "updated": "2026-12-23",
   "notice": "Reused upstream crates and their review state. 'verified_api' means the used API was read in source/docs at the pinned version; it does not mean it was compiled. 'used_by' and 'optional_or_dev' are regenerated from the Cargo.toml files (runtime, optional, dev, fuzz-only).",
   "dependencies": [
     {
@@ -9,7 +9,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-zigbee-metadata"
+        "embedded-sec-zigbee-metadata"
       ]
     },
     {
@@ -18,7 +18,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-serial-records"
+        "embedded-sec-serial-records"
       ]
     },
     {
@@ -27,7 +27,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-can-observation"
+        "embedded-sec-can-observation"
       ]
     },
     {
@@ -36,7 +36,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-i2c-inventory"
+        "embedded-sec-i2c-inventory"
       ]
     },
     {
@@ -45,7 +45,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev",
       "used_by": [
-        "embedded-sec-embedded-sec-i2c-inventory"
+        "embedded-sec-i2c-inventory"
       ]
     },
     {
@@ -54,7 +54,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-capture-records"
+        "embedded-sec-capture-records"
       ]
     },
     {
@@ -63,7 +63,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-network-flow-summary"
+        "embedded-sec-network-flow-summary"
       ]
     },
     {
@@ -72,8 +72,8 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-capture-redaction",
-        "embedded-sec-embedded-sec-wifi-inventory"
+        "embedded-sec-capture-redaction",
+        "embedded-sec-wifi-inventory"
       ]
     },
     {
@@ -82,7 +82,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-http-policy"
+        "embedded-sec-http-policy"
       ]
     },
     {
@@ -91,7 +91,7 @@
       "license": "0BSD",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-zigbee-metadata"
+        "embedded-sec-zigbee-metadata"
       ]
     },
     {
@@ -100,52 +100,52 @@
       "license": "(MIT OR Apache-2.0) AND NCSA",
       "optional_or_dev": "fuzz-only",
       "used_by": [
-        "embedded-sec-embedded-sec-arp-observation",
-        "embedded-sec-embedded-sec-audit-records",
-        "embedded-sec-embedded-sec-binary-regions",
-        "embedded-sec-embedded-sec-ble-ad-analysis",
-        "embedded-sec-embedded-sec-ble-pairing-audit",
-        "embedded-sec-embedded-sec-ble-tracker-detect",
-        "embedded-sec-embedded-sec-capture-records",
-        "embedded-sec-embedded-sec-capture-redaction",
-        "embedded-sec-embedded-sec-certificate-summary",
-        "embedded-sec-embedded-sec-coap-policy",
-        "embedded-sec-embedded-sec-config-audit",
-        "embedded-sec-embedded-sec-dependency-manifest",
-        "embedded-sec-embedded-sec-dhcp-observation",
-        "embedded-sec-embedded-sec-dns-observation",
-        "embedded-sec-embedded-sec-efuse-posture",
-        "embedded-sec-embedded-sec-evidence-manifest",
-        "embedded-sec-embedded-sec-file-signatures",
-        "embedded-sec-embedded-sec-firmware-metadata",
-        "embedded-sec-embedded-sec-hid-descriptor-inspect",
-        "embedded-sec-embedded-sec-http-policy",
-        "embedded-sec-embedded-sec-ir-timing-analysis",
-        "embedded-sec-embedded-sec-log-normalize",
-        "embedded-sec-embedded-sec-lora-metadata",
-        "embedded-sec-embedded-sec-mdns-inventory",
-        "embedded-sec-embedded-sec-modbus-observation",
-        "embedded-sec-embedded-sec-mqtt-policy",
-        "embedded-sec-embedded-sec-ndef-inspect",
-        "embedded-sec-embedded-sec-ndp-observation",
-        "embedded-sec-embedded-sec-ntp-observation",
-        "embedded-sec-embedded-sec-nvs-inspect",
-        "embedded-sec-embedded-sec-partition-inspect",
-        "embedded-sec-embedded-sec-pcapng-stream",
-        "embedded-sec-embedded-sec-protocol-identify",
-        "embedded-sec-embedded-sec-rfid-format-inspect",
-        "embedded-sec-embedded-sec-scope-policy",
-        "embedded-sec-embedded-sec-secure-boot-block",
-        "embedded-sec-embedded-sec-secure-boot-verify",
-        "embedded-sec-embedded-sec-serial-records",
-        "embedded-sec-embedded-sec-signature-match",
-        "embedded-sec-embedded-sec-snmp-metadata",
-        "embedded-sec-embedded-sec-ssdp-observation",
-        "embedded-sec-embedded-sec-usb-descriptor-audit",
-        "embedded-sec-embedded-sec-wifi-ie-analysis",
-        "embedded-sec-embedded-sec-wifi-mgmt-anomaly",
-        "embedded-sec-embedded-sec-wifi-security-profile",
-        "embedded-sec-embedded-sec-zigbee-metadata"
+        "embedded-sec-arp-observation",
+        "embedded-sec-audit-records",
+        "embedded-sec-binary-regions",
+        "embedded-sec-ble-ad-analysis",
+        "embedded-sec-ble-pairing-audit",
+        "embedded-sec-ble-tracker-detect",
+        "embedded-sec-capture-records",
+        "embedded-sec-capture-redaction",
+        "embedded-sec-certificate-summary",
+        "embedded-sec-coap-policy",
+        "embedded-sec-config-audit",
+        "embedded-sec-dependency-manifest",
+        "embedded-sec-dhcp-observation",
+        "embedded-sec-dns-observation",
+        "embedded-sec-efuse-posture",
+        "embedded-sec-evidence-manifest",
+        "embedded-sec-file-signatures",
+        "embedded-sec-firmware-metadata",
+        "embedded-sec-hid-descriptor-inspect",
+        "embedded-sec-http-policy",
+        "embedded-sec-ir-timing-analysis",
+        "embedded-sec-log-normalize",
+        "embedded-sec-lora-metadata",
+        "embedded-sec-mdns-inventory",
+        "embedded-sec-modbus-observation",
+        "embedded-sec-mqtt-policy",
+        "embedded-sec-ndef-inspect",
+        "embedded-sec-ndp-observation",
+        "embedded-sec-ntp-observation",
+        "embedded-sec-nvs-inspect",
+        "embedded-sec-partition-inspect",
+        "embedded-sec-pcapng-stream",
+        "embedded-sec-protocol-identify",
+        "embedded-sec-rfid-format-inspect",
+        "embedded-sec-scope-policy",
+        "embedded-sec-secure-boot-block",
+        "embedded-sec-secure-boot-verify",
+        "embedded-sec-serial-records",
+        "embedded-sec-signature-match",
+        "embedded-sec-snmp-metadata",
+        "embedded-sec-ssdp-observation",
+        "embedded-sec-usb-descriptor-audit",
+        "embedded-sec-wifi-ie-analysis",
+        "embedded-sec-wifi-mgmt-anomaly",
+        "embedded-sec-wifi-security-profile",
+        "embedded-sec-zigbee-metadata"
       ],
       "license_source": "crates.io metadata, 0.4.9-0.4.13 declare (MIT OR Apache-2.0) AND NCSA (checked 2026-12-20); license files not yet read at the resolved version"
     },
@@ -155,7 +155,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev+optional",
       "used_by": [
-        "embedded-sec-embedded-sec-partition-inspect"
+        "embedded-sec-partition-inspect"
       ]
     },
     {
@@ -164,7 +164,7 @@
       "license": "Apache-2.0 OR MIT",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-secure-boot-verify"
+        "embedded-sec-secure-boot-verify"
       ]
     },
     {
@@ -173,68 +173,68 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev",
       "used_by": [
-        "embedded-sec-embedded-sec-arp-observation",
-        "embedded-sec-embedded-sec-artifact-digest",
-        "embedded-sec-embedded-sec-audit-findings",
-        "embedded-sec-embedded-sec-audit-records",
-        "embedded-sec-embedded-sec-binary-regions",
-        "embedded-sec-embedded-sec-ble-ad-analysis",
-        "embedded-sec-embedded-sec-ble-gatt-audit",
-        "embedded-sec-embedded-sec-ble-inventory",
-        "embedded-sec-embedded-sec-ble-pairing-audit",
-        "embedded-sec-embedded-sec-ble-tracker-detect",
-        "embedded-sec-embedded-sec-can-observation",
-        "embedded-sec-embedded-sec-capture-records",
-        "embedded-sec-embedded-sec-capture-redaction",
-        "embedded-sec-embedded-sec-certificate-summary",
-        "embedded-sec-embedded-sec-coap-policy",
-        "embedded-sec-embedded-sec-config-audit",
-        "embedded-sec-embedded-sec-dependency-manifest",
-        "embedded-sec-embedded-sec-dhcp-observation",
-        "embedded-sec-embedded-sec-dns-observation",
-        "embedded-sec-embedded-sec-efuse-posture",
-        "embedded-sec-embedded-sec-entropy-estimate",
-        "embedded-sec-embedded-sec-evidence-manifest",
-        "embedded-sec-embedded-sec-file-signatures",
-        "embedded-sec-embedded-sec-firmware-metadata",
-        "embedded-sec-embedded-sec-hid-descriptor-inspect",
-        "embedded-sec-embedded-sec-http-policy",
-        "embedded-sec-embedded-sec-i2c-inventory",
-        "embedded-sec-embedded-sec-ir-timing-analysis",
-        "embedded-sec-embedded-sec-log-normalize",
-        "embedded-sec-embedded-sec-lora-metadata",
-        "embedded-sec-embedded-sec-mdns-inventory",
-        "embedded-sec-embedded-sec-modbus-observation",
-        "embedded-sec-embedded-sec-mqtt-policy",
-        "embedded-sec-embedded-sec-ndef-inspect",
-        "embedded-sec-embedded-sec-ndp-observation",
-        "embedded-sec-embedded-sec-network-baseline",
-        "embedded-sec-embedded-sec-network-flow-summary",
-        "embedded-sec-embedded-sec-ntp-observation",
-        "embedded-sec-embedded-sec-nvs-inspect",
-        "embedded-sec-embedded-sec-partition-inspect",
-        "embedded-sec-embedded-sec-pcapng-stream",
-        "embedded-sec-embedded-sec-protocol-identify",
-        "embedded-sec-embedded-sec-report-export",
-        "embedded-sec-embedded-sec-resource-budget",
-        "embedded-sec-embedded-sec-rfid-format-inspect",
-        "embedded-sec-embedded-sec-scope-policy",
-        "embedded-sec-embedded-sec-secure-boot-block",
-        "embedded-sec-embedded-sec-secure-boot-verify",
-        "embedded-sec-embedded-sec-serial-records",
-        "embedded-sec-embedded-sec-service-inventory",
-        "embedded-sec-embedded-sec-signal-statistics",
-        "embedded-sec-embedded-sec-signature-match",
-        "embedded-sec-embedded-sec-snmp-metadata",
-        "embedded-sec-embedded-sec-ssdp-observation",
-        "embedded-sec-embedded-sec-tls-policy",
-        "embedded-sec-embedded-sec-usb-descriptor-audit",
-        "embedded-sec-embedded-sec-wifi-channel-metrics",
-        "embedded-sec-embedded-sec-wifi-ie-analysis",
-        "embedded-sec-embedded-sec-wifi-inventory",
-        "embedded-sec-embedded-sec-wifi-mgmt-anomaly",
-        "embedded-sec-embedded-sec-wifi-security-profile",
-        "embedded-sec-embedded-sec-zigbee-metadata"
+        "embedded-sec-arp-observation",
+        "embedded-sec-artifact-digest",
+        "embedded-sec-audit-findings",
+        "embedded-sec-audit-records",
+        "embedded-sec-binary-regions",
+        "embedded-sec-ble-ad-analysis",
+        "embedded-sec-ble-gatt-audit",
+        "embedded-sec-ble-inventory",
+        "embedded-sec-ble-pairing-audit",
+        "embedded-sec-ble-tracker-detect",
+        "embedded-sec-can-observation",
+        "embedded-sec-capture-records",
+        "embedded-sec-capture-redaction",
+        "embedded-sec-certificate-summary",
+        "embedded-sec-coap-policy",
+        "embedded-sec-config-audit",
+        "embedded-sec-dependency-manifest",
+        "embedded-sec-dhcp-observation",
+        "embedded-sec-dns-observation",
+        "embedded-sec-efuse-posture",
+        "embedded-sec-entropy-estimate",
+        "embedded-sec-evidence-manifest",
+        "embedded-sec-file-signatures",
+        "embedded-sec-firmware-metadata",
+        "embedded-sec-hid-descriptor-inspect",
+        "embedded-sec-http-policy",
+        "embedded-sec-i2c-inventory",
+        "embedded-sec-ir-timing-analysis",
+        "embedded-sec-log-normalize",
+        "embedded-sec-lora-metadata",
+        "embedded-sec-mdns-inventory",
+        "embedded-sec-modbus-observation",
+        "embedded-sec-mqtt-policy",
+        "embedded-sec-ndef-inspect",
+        "embedded-sec-ndp-observation",
+        "embedded-sec-network-baseline",
+        "embedded-sec-network-flow-summary",
+        "embedded-sec-ntp-observation",
+        "embedded-sec-nvs-inspect",
+        "embedded-sec-partition-inspect",
+        "embedded-sec-pcapng-stream",
+        "embedded-sec-protocol-identify",
+        "embedded-sec-report-export",
+        "embedded-sec-resource-budget",
+        "embedded-sec-rfid-format-inspect",
+        "embedded-sec-scope-policy",
+        "embedded-sec-secure-boot-block",
+        "embedded-sec-secure-boot-verify",
+        "embedded-sec-serial-records",
+        "embedded-sec-service-inventory",
+        "embedded-sec-signal-statistics",
+        "embedded-sec-signature-match",
+        "embedded-sec-snmp-metadata",
+        "embedded-sec-ssdp-observation",
+        "embedded-sec-tls-policy",
+        "embedded-sec-usb-descriptor-audit",
+        "embedded-sec-wifi-channel-metrics",
+        "embedded-sec-wifi-ie-analysis",
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-wifi-mgmt-anomaly",
+        "embedded-sec-wifi-security-profile",
+        "embedded-sec-zigbee-metadata"
       ]
     },
     {
@@ -243,7 +243,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-secure-boot-verify"
+        "embedded-sec-secure-boot-verify"
       ]
     },
     {
@@ -252,9 +252,9 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-audit-findings",
-        "embedded-sec-embedded-sec-audit-records",
-        "embedded-sec-embedded-sec-scope-policy"
+        "embedded-sec-audit-findings",
+        "embedded-sec-audit-records",
+        "embedded-sec-scope-policy"
       ]
     },
     {
@@ -263,7 +263,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-service-inventory"
+        "embedded-sec-service-inventory"
       ]
     },
     {
@@ -272,9 +272,9 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev",
       "used_by": [
-        "embedded-sec-embedded-sec-audit-findings",
-        "embedded-sec-embedded-sec-audit-records",
-        "embedded-sec-embedded-sec-report-export"
+        "embedded-sec-audit-findings",
+        "embedded-sec-audit-records",
+        "embedded-sec-report-export"
       ],
       "license_source": "crates.io metadata, 1.0.157 (2026-12-20); rust_version 1.71"
     },
@@ -284,7 +284,7 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-artifact-digest"
+        "embedded-sec-artifact-digest"
       ]
     },
     {
@@ -293,12 +293,12 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "optional+runtime",
       "used_by": [
-        "embedded-sec-embedded-sec-audit-records",
-        "embedded-sec-embedded-sec-capture-redaction",
-        "embedded-sec-embedded-sec-evidence-manifest",
-        "embedded-sec-embedded-sec-secure-boot-block",
-        "embedded-sec-embedded-sec-secure-boot-verify",
-        "embedded-sec-embedded-sec-wifi-inventory"
+        "embedded-sec-audit-records",
+        "embedded-sec-capture-redaction",
+        "embedded-sec-evidence-manifest",
+        "embedded-sec-secure-boot-block",
+        "embedded-sec-secure-boot-verify",
+        "embedded-sec-wifi-inventory"
       ]
     },
     {
@@ -307,9 +307,9 @@
       "license": "MIT OR Apache-2.0",
       "optional_or_dev": "dev+optional+runtime",
       "used_by": [
-        "embedded-sec-embedded-sec-artifact-digest",
-        "embedded-sec-embedded-sec-certificate-summary",
-        "embedded-sec-embedded-sec-firmware-metadata"
+        "embedded-sec-artifact-digest",
+        "embedded-sec-certificate-summary",
+        "embedded-sec-firmware-metadata"
       ]
     },
     {
@@ -318,10 +318,10 @@
       "license": "BSD-3-Clause",
       "optional_or_dev": "runtime",
       "used_by": [
-        "embedded-sec-embedded-sec-artifact-digest",
-        "embedded-sec-embedded-sec-config-audit",
-        "embedded-sec-embedded-sec-secure-boot-verify",
-        "embedded-sec-embedded-sec-snmp-metadata"
+        "embedded-sec-artifact-digest",
+        "embedded-sec-config-audit",
+        "embedded-sec-secure-boot-verify",
+        "embedded-sec-snmp-metadata"
       ]
     },
     {
@@ -330,7 +330,7 @@
       "license": "BSD-3-Clause",
       "optional_or_dev": "runtime",
       "used_by": [
-        "embedded-sec-embedded-sec-evidence-manifest"
+        "embedded-sec-evidence-manifest"
       ]
     },
     {
@@ -339,9 +339,9 @@
       "license": "Apache-2.0 OR MIT",
       "optional_or_dev": "optional",
       "used_by": [
-        "embedded-sec-embedded-sec-capture-redaction",
-        "embedded-sec-embedded-sec-secure-boot-verify",
-        "embedded-sec-embedded-sec-wifi-inventory"
+        "embedded-sec-capture-redaction",
+        "embedded-sec-secure-boot-verify",
+        "embedded-sec-wifi-inventory"
       ]
     }
   ]
