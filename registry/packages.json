@@ -2205,6 +2205,24 @@
       }
     },
     {
+      "name": "embedded-sec-sysctl-config-audit",
+      "capability": "sysctl-config-audit",
+      "path": "crates/embedded-sec-sysctl-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sysctl-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "3e9794c3713ccc45823c5ad9c95fb8c3adccbaa0e4c6e43ce3093a0688c59ca7",
+      "files": 28,
+      "tests": "37 unit, 33 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 37,
+        "tests": 33
+      }
+    },
+    {
       "name": "embedded-sec-systemd-unit-audit",
       "capability": "systemd-unit-audit",
       "path": "crates/embedded-sec-systemd-unit-audit",

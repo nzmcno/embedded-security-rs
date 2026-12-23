@@ -3538,17 +3538,36 @@
       "priority": "P2",
       "scope": "Audit of sysctl.conf and sysctl.d text from the owner's firmware image: which assignment counts across files, network settings of a gateway (forwarding, reverse path filter, redirects, source routing, router advertisements), exposure of kernel information, core dumps, limits on ptrace, BPF and module loading; missing settings are unknown, not assumed",
       "source": "wave-10 gap: hardhat-core (GPL-3.0-only, host) checks a dump against general recommendations, toride-harden changes a running system; none found that judges the files of an image without std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/hardhat-core",
+        "https://crates.io/crates/toride-harden",
+        "https://crates.io/crates/systeroid-core",
+        "https://docs.kernel.org/networking/ip-sysctl.html",
+        "https://man7.org/linux/man-pages/man5/sysctl.d.5.html"
+      ],
+      "gap": "No crate found judges the text of sysctl files with tool order, all/default/interface rules and device role",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-71",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-sysctl-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "3e9794c3713ccc45823c5ad9c95fb8c3adccbaa0e4c6e43ce3093a0688c59ca7"
     },
     {
       "id": "openvpn-config-audit",

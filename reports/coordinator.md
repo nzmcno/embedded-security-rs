@@ -435,3 +435,10 @@ SNMPD-INTERNAL-WRITE, SNMPD-OVERRIDE, SNMPD-QUIT. The coordinator read the whole
 the new access tests. The reviewer ran one read-only Perl line over the downloaded net-snmp source
 to list its keywords; no project code was run. The registry had an outdated number of tests for
 rauc-config-audit after review 69; it is corrected here.
+
+sysctl-config-audit (agent-71) was pushed as 3e9794c3713c. The coordinator read all source and test
+files, traced the expected results by hand and found no error. Nothing was compiled or run. The
+author wrote and ran a small Python helper that turns downloaded HTML into text, and inline Python
+for crates.io data, in a scratch folder; no project code was run. Open question on severities:
+`sysrq=1` is High here and in uboot-env-audit, at most Medium in kernel-config-audit, where it is
+only the default at boot. It is decided after the maintenance of uboot-env-audit (agent-74).
