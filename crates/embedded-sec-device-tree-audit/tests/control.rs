@@ -94,9 +94,11 @@ fn keys_for_images_only() {
 fn a_value_that_u_boot_ignores() {
     let tree = with_keys(&[key("key-a").text("required", "configuration")]);
     assert_eq!(control_codes(&tree), ["DTA-012", "DTA-014"]);
+    assert_eq!(enforcement(&tree), Enforcement::Nothing);
     // Without a NUL, the end of the text is not known.
     let tree = with_keys(&[key("key-a").prop("required", b"conf")]);
     assert_eq!(control_codes(&tree), ["DTA-008", "DTA-012", "DTA-014"]);
+    assert_eq!(enforcement(&tree), Enforcement::Unknown);
     // `strcmp` stops at the first NUL.
     let tree = with_keys(&[key("key-a").prop("required", b"conf\0image\0")]);
     assert_eq!(control_codes(&tree), ["DTA-008", "DTA-020"]);
@@ -257,6 +259,16 @@ fn settings_that_are_missing_or_damaged() {
     let report = audit(&dtb, CONTROL, &Context::new()).unwrap();
     assert_eq!(report.boot_delay(), Some(5));
     assert!(report.finding(FindingKind::PropertyMalformed).is_some());
+}
+
+#[test]
+fn a_config_node_that_not_every_build_finds() {
+    let mut tree = good_control();
+    tree.at("config").name = "config@0".into();
+    assert_eq!(control_codes(&tree), ["DTA-020", "DTA-026", "DTA-030"]);
+    let dtb = tree.dtb();
+    let report = audit(&dtb, CONTROL, &Context::new()).unwrap();
+    assert_eq!(report.boot_delay(), None);
 }
 
 #[test]

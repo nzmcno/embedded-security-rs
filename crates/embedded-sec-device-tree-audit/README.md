@@ -11,7 +11,8 @@ two questions that a working boot does not answer:
   debug nodes are enabled, is a random seed stored, does reserved memory overlap?
 
 **A required key does not make a boot chain secure.** The blob does not show whether the U-Boot build checks
-signatures, or whether somebody can replace the control tree itself (`DTA-020`). This crate verifies no signature.
+signatures, or whether somebody can replace the control tree itself (`DTA-020`). This crate verifies no signature. It
+does not judge overlays or the memory reservation block, and an overlay can change every answer.
 
 | Property | Value |
 |---|---|
@@ -45,6 +46,38 @@ if report.highest_severity() >= Some(Severity::High)
 ```
 
 `examples/audit_tree.rs` does the same for files on a host and finds the trees inside an image.
+
+## What `Enforcement::Configurations` does not say
+
+It says that a key is required for configurations. That protects a device only if all of this holds as well, and the
+blob shows none of it:
+
+- U-Boot is built with `CONFIG_FIT_SIGNATURE` (SPL: `CONFIG_SPL_FIT_SIGNATURE`), and nobody can replace the control tree.
+- The device starts only configurations of FIT images. `bootm <address>:<image>` takes an image by its name and skips the
+  signature of the configuration. Legacy images and other boot commands are not covered either.
+- The environment does not have `verify=no`. An environment that somebody can write, or an open console, is enough.
+- The U-Boot version checks what it boots. v2025.10 takes the list of signed nodes from the image itself, v2026.10 builds
+  it from the configuration. See the README of `embedded-sec-fit-image-inspect`.
+
+A mandatory pre-load signature (`DTA-021`) has conditions too: `bootm` checks it only with
+`CONFIG_CMD_BOOTM_PRE_LOAD`, and the variable `pre_load_sig_info_path` can name another node, or one that does not exist.
+U-Boot then accepts images without the header.
+
+## Before you change a tree
+
+Following a finding can stop a device from booting. Try each change on a development unit, with a tested way to write the
+flash directly. First make sure that signed images boot, and close the console last.
+
+- `required = "conf"`, `mandatory = "yes"`: every image that is not signed with this key is refused, old and rescue
+  images included.
+- `bootdelay = <(-2)>`: the prompt is then no way to recover. It is also not closed: in the versions read, U-Boot falls back
+  to the prompt if the boot command fails (unless `CONFIG_BOOTSTD_PROG` is set), and Ctrl-C can stop commands unless
+  autoboot is keyed.
+- `load-environment = <0>`: stored settings are gone, such as a changed `bootcmd` or the counters and slots of an update
+  system.
+- `bootsecure = <1>`: the command must be one command without arguments. If it fails, the device hangs.
+- `status = "disabled"`, `console=null`, `/reserved-memory`: a driver, a log or the memory of the secure firmware can depend
+  on them.
 
 ## The purpose is an input
 
@@ -108,7 +141,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-028 | `bootsecure`: one command without shell and key check | Info |
 | DTA-029 | `bootsecure` with a command from the environment | Medium |
 | DTA-030 | U-Boot loads its stored environment | Info |
-| DTA-031 | `kaslr-seed` or `rng-seed` stored | Medium; all zeros Info |
+| DTA-031 | `kaslr-seed` or `rng-seed` stored | Medium; `kaslr-seed` of zeros Info |
 | DTA-032 | No kernel arguments in this tree | Low |
 | DTA-033 | Kernel arguments of 1024 bytes or more | Low |
 | DTA-034 | Kernel argument looks like a secret | High |
@@ -118,7 +151,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-038 | Root file system writable, no integrity check visible | Medium |
 | DTA-039 | No integrity check of the root file system visible | Low |
 | DTA-040 | Root file system from the network | High |
-| DTA-041 | Kernel protection switched off | Medium; access control and integrity High |
+| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High |
 | DTA-042 | Kernel debugger or SysRq | High |
 | DTA-043 | Kernel console | Stage |
 | DTA-044 | Kernel prints more than usual | Info |
@@ -130,6 +163,7 @@ is not stated, Info in development. There is one finding for each kind and subje
 | DTA-050 | Reserved memory regions overlap | Medium |
 | DTA-051 | Reserved memory that Linux may not reserve | Medium |
 | DTA-052 | Interface to secure firmware (OP-TEE, PSCI, SCMI, Qualcomm SCM, Stratix 10) | Info |
+| DTA-053 | Kernel arguments, but no console named: Linux takes the first one that registers | Stage |
 
 Kernel arguments, the boot command and seeds are never printed. `Property::value` returns raw bytes, so take care there.
 
@@ -139,28 +173,39 @@ Kernel arguments, the boot command and seeds are never printed. `Property::value
   address: `signature@0` in front of `signature` hides the keys. Both cases give a finding (`DTA-006`, `DTA-007`).
 - Versions 16 and 17. Reading stops at the first defect of the structure block.
 - A device without `status` is enabled. Nodes below a disabled node count as disabled.
-- `Enforcement` is `Unknown` for a damaged tree, and if the keys are ambiguous.
+- `Enforcement` is `Unknown` for a damaged tree, and if the keys are ambiguous. A `required` without NUL is ambiguous:
+  U-Boot reads on into the bytes behind it, which are often zeros.
+- `/config` with a unit address (`config@0`) is judged, but `DTA-026` and `DTA-030` say that U-Boot may not find it: with
+  `CONFIG_OF_LIVE` it looks for the exact name.
+- `bootargs` without NUL loses its last byte, as in Linux.
 
 ## What depends on the version
 
 - `CONFIG_FIT_REQUIRE_CONFIG_SIGS` (seen in U-Boot v2027.01-rc5, off by default) makes U-Boot insist on a signature even
   without a required key. `DTA-011` and `DTA-012` do not know about it.
+- `required-mode` exists since U-Boot v2021.01. v2020.10 asks for all required keys.
 - `DTA-051` follows Linux v7.3, which reserves only the first entry of `reg`. Older kernels may reserve all.
 - A `status` without NUL: the Linux version read ignores the device. Here it counts as enabled, with `DTA-008`.
 
 ## Limitations
 
-- **Left out:** the memory reservation block, `memory` nodes, overlays, `/config/silent-console`, the capsule key of
-  UEFI in `/signature`, `/aliases`, Android's own kernel parameters, checks against bindings.
+- **Left out:** the memory reservation block, `memory` nodes, overlays, `/config/silent-console`, the other settings of
+  `/config`, `/bootstd` and `/options` of U-Boot, the capsule key of UEFI in `/signature`, `/aliases`, Android's own kernel
+  parameters, checks against bindings.
+- An overlay file (`.dtbo`) can be read, but the arguments and consoles that it sets are not judged. Audit the merged tree.
+- With `CONFIG_ENV_IMPORT_FDT`, U-Boot sets environment variables from a node of the control tree that the variable
+  `env_fdt_path` names. This crate does not look for such a node.
 - The content of `bootcmd` is not judged. The environment audit judges commands.
-- Key numbers, their length and the ECDSA curve are not checked. Two key nodes with the same name give no finding.
+- Key numbers, their length and the ECDSA curve are not checked, nor whether the build knows the algorithm.
+  Two key nodes with the same name give no finding.
 - U-Boot uses keys whatever their `status` says, so `status` in key nodes is not looked at.
 - `CONFIG_CMDLINE` of the kernel can replace or extend `bootargs`. The tree does not show it.
 - Kernel parameters come from a table. A parameter that is not in it gives no finding.
 - Debug nodes are found by known names in `compatible`. A vendor's own debug hardware, and the debug module of RISC-V,
   are not known. Fuses and debug authentication decide about access from outside, not the tree.
 - `DTA-048` finds ports by the words `serial` and `uart`. `stdout-path` is not followed to its node.
-- Reserved memory: addresses and sizes of one or two cells. Overlaps are found for the first entry of each region.
+- Reserved memory: a missing `no-map` is not reported. Addresses and sizes of one or two cells. Overlaps are found
+  for the first entry of each region.
 - `find_trees` does not find trees in compressed or encrypted data.
 
 ## Resource use (estimates, not measurements)

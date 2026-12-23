@@ -657,10 +657,16 @@
       "validation": "NOT_RUN",
       "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f",
       "files": 32,
-      "tests": "45 unit, 49 integration (5 property), 1 fuzz target",
+      "tests": "47 unit, 53 integration (5 property), 1 fuzz target",
       "test_functions": {
         "src": 47,
         "tests": 53
+      },
+      "independent_review": {
+        "reviewer": "reviewer-67",
+        "definite_errors_fixed": "8 logic errors (work budget ignored value lengths; dm-verity that accepts changed data passed as integrity check; arguments without a named console were silent; config@0 trusted; others); argument splitter rewritten for provenance",
+        "compile_confidence_estimate": "medium to high",
+        "report": "reports/reviewer-67.md"
       }
     },
     {

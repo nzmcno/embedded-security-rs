@@ -116,6 +116,24 @@ fn many_regions_use_up_the_budget() {
 }
 
 #[test]
+fn long_values_in_regions_use_up_the_budget() {
+    // Each comparison reads the whole `status`, so its length has to count.
+    let mut memory = N::new("reserved-memory")
+        .cells("#address-cells", &[1])
+        .cells("#size-cells", &[1])
+        .prop("ranges", &[]);
+    for index in 0..200 {
+        memory = memory.child(N::new("r").cells("reg", &[index, 1]));
+    }
+    memory = memory.child(N::new("long").prop("status", &[b'x'; 400_000]));
+    let tree = N::new("")
+        .cells("#address-cells", &[1])
+        .cells("#size-cells", &[1])
+        .child(memory);
+    assert!(codes(&tree, Purpose::LinuxTree).contains(&"DTA-009"));
+}
+
+#[test]
 fn a_flood_of_findings_keeps_the_severe_ones() {
     // More kernel parameters than the list has places, all of medium severity.
     let weak = [

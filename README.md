@@ -81,7 +81,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-boot-log-posture`](crates/embedded-sec-boot-log-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-36 |
 | [`embedded-sec-coredump-inspect`](crates/embedded-sec-coredump-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-45 |
 | [`embedded-sec-crl-inspect`](crates/embedded-sec-crl-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-37 |
-| [`embedded-sec-device-tree-audit`](crates/embedded-sec-device-tree-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-device-tree-audit`](crates/embedded-sec-device-tree-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-67 |
 | [`embedded-sec-eap-policy`](crates/embedded-sec-eap-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-51 |
 | [`embedded-sec-efuse-posture`](crates/embedded-sec-efuse-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-25 |
 | [`embedded-sec-elf-hardening`](crates/embedded-sec-elf-hardening/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-35 |

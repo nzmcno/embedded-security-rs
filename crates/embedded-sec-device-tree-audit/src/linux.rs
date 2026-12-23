@@ -3,8 +3,8 @@
 use crate::audit::{Auditor, Paid};
 use crate::finding::{FindingKind, Place, Severity};
 use crate::kernel::{
-    is_integrity_hint, is_secret, is_shell_path, judge, judge_init_word, same_name, Argument,
-    Arguments, Effect,
+    is_integrity_hint, is_secret, is_shell_path, judge, judge_init_word, same_name, weak_verity,
+    Argument, Arguments, Effect,
 };
 use crate::text::{contains_ignore_case, Text};
 use crate::tree::{Node, Step};
@@ -46,26 +46,36 @@ impl<'a> Auditor<'a> {
             else {
                 continue;
             };
-            // Zeros are a placeholder for the loader.
-            let severity = if seed.iter().all(|byte| *byte == 0) {
+            // A `kaslr-seed` of zeros is a placeholder for the loader, and Linux does not use it. It mixes in
+            // every `rng-seed` and by default counts it as random.
+            let placeholder = name == "kaslr-seed" && seed.iter().all(|byte| *byte == 0);
+            let severity = if placeholder {
                 Severity::Info
             } else {
                 Severity::Medium
             };
             self.report(FindingKind::SeedStored, severity, Some(name), place.with(name));
         }
-        if !self.boot_arguments(&chosen, place)? {
-            self.console_from_tree(&chosen, place);
+        let console = self.boot_arguments(&chosen, place)?;
+        if console != Some(true) {
+            let from_tree = self.console_from_tree(&chosen, place);
+            if console == Some(false) && !from_tree {
+                let severity = self.by_stage();
+                self.report(FindingKind::ConsoleByDefault, severity, None, place);
+            }
         }
         Ok(())
     }
 
-    /// Judges `bootargs`. Returns whether there is a `console=` parameter.
-    fn boot_arguments(&mut self, chosen: &Node<'a>, place: Place<'a>) -> Paid<bool> {
+    /// Judges `bootargs`. Returns whether there is a `console=` parameter, or `None` without arguments.
+    fn boot_arguments(&mut self, chosen: &Node<'a>, place: Place<'a>) -> Paid<Option<bool>> {
         let list: &'a [u8] = match self.text(chosen, place, "bootargs") {
             Text::Missing => &[],
             // Linux copies such a value as well, without its last byte.
-            Text::Unterminated => chosen.property("bootargs").unwrap_or(&[]),
+            Text::Unterminated => match chosen.property("bootargs").and_then(<[u8]>::split_last) {
+                Some((_, list)) => list,
+                None => &[],
+            },
             Text::Value(list) => list.as_bytes(),
         };
         let place = place.with("bootargs");
@@ -73,7 +83,7 @@ impl<'a> Auditor<'a> {
         self.pay_units(u64::try_from(list.len()).unwrap_or(u64::MAX), place)?;
         if Arguments::new(list).next().is_none() {
             self.add(FindingKind::KernelArgumentsNotSeen, place);
-            return Ok(false);
+            return Ok(None);
         }
         if list.len() >= SHORT_COMMAND_LINE {
             self.add(FindingKind::KernelArgumentsLong, place);
@@ -89,7 +99,7 @@ impl<'a> Auditor<'a> {
                 self.add(FindingKind::RootIntegrityNotSeen, place);
             }
         }
-        Ok(seen.console)
+        Ok(Some(seen.console))
     }
 
     fn argument(&mut self, argument: &Argument<'a>, seen: &mut Seen, place: Place<'a>) {
@@ -118,7 +128,7 @@ impl<'a> Auditor<'a> {
         }
         if same_name(name, "rw") {
             seen.writable = true;
-        } else if same_name(name, "ro") {
+        } else if same_name(name, "ro") && value.is_none() {
             seen.writable = false;
         } else if same_name(name, "root") {
             seen.root = true;
@@ -129,6 +139,9 @@ impl<'a> Auditor<'a> {
         seen.integrity |= is_integrity_hint(name, text);
         if is_secret(name) && !text.is_empty() {
             self.add(FindingKind::SecretInKernelArguments, place);
+        }
+        if let Some((known, severity)) = weak_verity(name, text) {
+            self.report(FindingKind::ProtectionOff, severity, Some(known), place);
         }
         let Some((known, effect)) = judge(name, value) else {
             return;
@@ -148,20 +161,22 @@ impl<'a> Auditor<'a> {
         self.report(kind, severity, Some(known), place);
     }
 
-    /// `stdout-path`, or its old name if there is no `stdout-path`.
-    fn console_from_tree(&mut self, chosen: &Node<'a>, place: Place<'a>) {
+    /// `stdout-path`, or its old name if there is no `stdout-path`. Returns whether one of them names a
+    /// console.
+    fn console_from_tree(&mut self, chosen: &Node<'a>, place: Place<'a>) -> bool {
         for name in ["stdout-path", "linux,stdout-path"] {
             match self.text(chosen, place, name) {
                 Text::Missing => continue,
-                Text::Value(path) if path.as_bytes().is_empty() => {}
+                Text::Value(path) if path.as_bytes().is_empty() => return false,
                 Text::Value(_) | Text::Unterminated => {
                     let severity = self.by_stage();
                     let place = place.with(name);
                     self.report(FindingKind::ConsoleFromTree, severity, Some(name), place);
+                    return true;
                 }
             }
-            return;
         }
+        false
     }
 
     /// Walks through all nodes that are not disabled and not below a disabled one.

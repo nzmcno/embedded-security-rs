@@ -33,7 +33,10 @@ impl Auditor<'_> {
         for node in signature.children() {
             let here = place.node(&node);
             total = total.saturating_add(1);
-            match Required::from_text(self.text(&node, here, "required")) {
+            let required = self.text(&node, here, "required");
+            // The bytes behind the value are often zeros. U-Boot then reads the text all the same.
+            self.ambiguous |= required == Text::Unterminated;
+            match Required::from_text(required) {
                 Required::Configuration => configurations = configurations.saturating_add(1),
                 Required::Image => images = images.saturating_add(1),
                 Required::No => {
@@ -111,7 +114,7 @@ impl Auditor<'_> {
         Ok(())
     }
 
-    /// Judges `/config` and returns its `bootdelay`.
+    /// Judges `/config` and returns its `bootdelay`, if U-Boot is sure to use it.
     pub(crate) fn config(&mut self) -> Paid<Option<i32>> {
         let (root, root_place) = self.root();
         let Some((config, place)) = self.find_node(&root, root_place, "config")? else {
@@ -120,6 +123,12 @@ impl Auditor<'_> {
             return Ok(None);
         };
         self.pay(SETTING_LOOKUPS, place)?;
+        // With a live tree (`CONFIG_OF_LIVE`), U-Boot finds only a node with exactly this name.
+        let certain = config.name().as_bytes() == b"config";
+        if !certain {
+            self.add(FindingKind::BootDelayElsewhere, place);
+            self.add(FindingKind::EnvironmentLoaded, place);
+        }
 
         // U-Boot reads these numbers as signed.
         let delay = self
@@ -167,7 +176,7 @@ impl Auditor<'_> {
         if self.number(&config, place, "load-environment") != Some(0) {
             self.add(FindingKind::EnvironmentLoaded, place.with("load-environment"));
         }
-        Ok(delay)
+        Ok(delay.filter(|_| certain))
     }
 
     fn unless_development(&self, severity: Severity) -> Severity {

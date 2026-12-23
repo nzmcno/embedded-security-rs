@@ -17,8 +17,10 @@ pub enum Enforcement {
     Nothing,
     /// Images must be signed, configurations need not be.
     ImagesOnly,
-    /// The configuration must be signed. This holds only for a build that checks signatures, and only as
-    /// long as nobody replaces the control tree.
+    /// The configuration must be signed. This holds only under conditions that the blob cannot show: the
+    /// build checks signatures, nobody replaces the control tree, the environment does not have `verify=no`,
+    /// and the device starts nothing but configurations of FIT images. `bootm <address>:<image>` takes an
+    /// image by its name and skips the signature of the configuration.
     Configurations,
 }
 
@@ -60,8 +62,9 @@ impl<'a> Report<'a> {
         self.findings.iter().map(|finding| finding.severity).max()
     }
 
-    /// Whether every check for the stated purpose ran on the whole tree and every finding is listed. `false`
-    /// if the tree is damaged, the budget ran out, or the list was full.
+    /// Whether every check of this crate for the stated purpose ran on the whole tree and every finding is
+    /// listed. `false` if the tree is damaged, the budget ran out, or the list was full. It does not cover
+    /// what the crate never looks at, such as overlays and the memory reservation block.
     #[must_use]
     pub fn is_complete(&self) -> bool {
         self.dropped() == 0
@@ -108,7 +111,8 @@ impl<'a> Report<'a> {
 /// Judges the device tree blob at the start of `dtb` for the stated purpose. Bytes after the tree are
 /// ignored.
 ///
-/// No signature is verified. The absence of findings does not mean that a device boots securely.
+/// No signature is verified. The absence of findings does not mean that a device boots securely. The memory
+/// reservation block is not judged, and an overlay that is applied later can change every answer.
 ///
 /// # Errors
 ///

@@ -36,7 +36,7 @@ and reserved memory with external programs. Nothing was found for the control tr
 - Every token moves the offset forward, so each walk ends.
 - The unit of payment is the weight of the whole tree: its tokens plus a sixteenth of the bytes of its structure block. Each
   part of the audit pays for its walks in advance, rounded up. Two things are paid for separately: the bytes of
-  `bootargs`, and the comparison of all pairs of reserved regions.
+  `bootargs`, and the comparison of all pairs of reserved regions, which counts the length of the values too.
 - A part that cannot pay is left out and gives `DTA-009`. The other parts still run.
 
 ## Report size (estimates, 64-bit / 32-bit)
@@ -58,8 +58,12 @@ The layout was estimated by hand; the compiler may choose another one.
 - **Findings per kind and subject.** `nokaslr` and `selinux=0` are two findings. A full list keeps the severe ones and
   `is_complete` becomes `false`.
 - **No `NoKeys` for a damaged tree.** The key can be behind the defect. `DTA-002` is High already.
-- **Zero seeds are Info.** U-Boot replaces a `kaslr-seed` of zeros, so it is a common placeholder. It keeps another
-  value, and then every device starts with the same one.
+- **A `kaslr-seed` of zeros is Info.** U-Boot replaces it, so it is a common placeholder, and Linux does not use it. U-Boot
+  keeps another value, and then every device starts with the same one. Linux takes an `rng-seed` of zeros like any
+  other, so that is Medium.
+- **No console named gives `DTA-053`,** because Linux then uses the first console that registers. Only with kernel
+  arguments: without them (`DTA-032`) the loader decides.
+- **`config@0` gives `DTA-026` and `DTA-030`,** because U-Boot with a live tree does not find it.
 - **An unterminated `status` counts as enabled,** and an undefined value as disabled with a finding. Kernels
   differ on the first; for the second, the kernel read does not use the device.
 - **`console=null` hides `stdout-path`,** because Linux takes the console from the tree only without a `console=`

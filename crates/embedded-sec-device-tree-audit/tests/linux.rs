@@ -15,6 +15,11 @@ fn linux_codes(tree: &N) -> Vec<&'static str> {
 
 /// The good tree with other kernel arguments. `console=null` keeps the console out of the way.
 fn with_arguments(arguments: &str) -> N {
+    with_only(&format!("console=null {arguments}"))
+}
+
+/// The good tree with exactly these kernel arguments.
+fn with_only(arguments: &str) -> N {
     let mut tree = good_linux();
     tree.at("chosen").set_text("bootargs", arguments);
     tree
@@ -60,6 +65,19 @@ fn root_file_system() {
     assert_eq!(argument_codes("root=/dev/nfs rw"), ["DTA-040"]);
     let verity = "root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/a /dev/b\"";
     assert_eq!(argument_codes(verity), Vec::<&str>::new());
+    // Linux ignores `ro` with a value.
+    assert_eq!(argument_codes("root=/dev/mmcblk0p2 rw ro=1"), ["DTA-038"]);
+}
+
+#[test]
+fn dm_verity_that_accepts_changed_data() {
+    let dtb = with_arguments(
+        "root=/dev/dm-0 dm-mod.create=\"r,,,ro,0 8 verity 1 /dev/a /dev/b 1 ignore_corruption\" \
+         systemd.verity_root_options=check-at-most-once",
+    )
+    .dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(found(&report), [("DTA-041", Severity::Medium), ("DTA-041", Severity::High)]);
 }
 
 #[test]
@@ -111,7 +129,7 @@ fn consoles_depend_on_the_stage() {
 
 #[test]
 fn stdout_path_counts_without_a_console_parameter() {
-    let mut tree = with_arguments("quiet");
+    let mut tree = with_only("quiet");
     tree.at("chosen").set_text("stdout-path", "serial0:115200n8");
     assert_eq!(linux_codes(&tree), ["DTA-046"]);
     // `earlycon` alone does not replace it.
@@ -120,12 +138,27 @@ fn stdout_path_counts_without_a_console_parameter() {
     tree.at("chosen").set_text("bootargs", "console=null");
     assert_eq!(linux_codes(&tree), Vec::<&str>::new());
 
-    let mut tree = with_arguments("quiet");
+    let mut tree = with_only("quiet");
     tree.at("chosen").set_text("linux,stdout-path", "/soc/serial@1");
     assert_eq!(linux_codes(&tree), ["DTA-046"]);
     // An empty `stdout-path` comes first and names nothing.
     tree.at("chosen").set_text("stdout-path", "");
-    assert_eq!(linux_codes(&tree), Vec::<&str>::new());
+    assert_eq!(linux_codes(&tree), ["DTA-053"]);
+}
+
+#[test]
+fn a_console_that_nobody_names() {
+    let tree = with_only("quiet");
+    assert_eq!(linux_codes(&tree), ["DTA-053"]);
+    let dtb = tree.dtb();
+    let context = Context::new().with_stage(DeviceStage::Production);
+    let report = audit(&dtb, LINUX, &context).unwrap();
+    assert_eq!(
+        detail(&report, FindingKind::ConsoleByDefault),
+        (Severity::Medium, 1, None, "/chosen".into())
+    );
+    // An empty value means "no console".
+    assert_eq!(linux_codes(&with_only("quiet console=")), Vec::<&str>::new());
 }
 
 #[test]
@@ -133,22 +166,24 @@ fn missing_and_unusual_arguments() {
     let mut tree = good_linux();
     tree.at("chosen").remove("bootargs");
     assert_eq!(linux_codes(&tree), ["DTA-032"]);
-    assert_eq!(argument_codes("  "), ["DTA-032"]);
+    assert_eq!(linux_codes(&with_only("  ")), ["DTA-032"]);
     tree.children.retain(|child| child.name != "chosen");
     assert_eq!(linux_codes(&tree), ["DTA-032"]);
 
     // Linux ends at the first NUL.
     let mut tree = good_linux();
-    tree.at("chosen").set("bootargs", b"quiet\0init=/bin/sh\0");
+    tree.at("chosen").set("bootargs", b"console=null\0init=/bin/sh\0");
     assert_eq!(linux_codes(&tree), ["DTA-008"]);
-    tree.at("chosen").set("bootargs", b"quiet init=/bin/sh");
+    // Without a NUL, it loses the last byte.
+    tree.at("chosen").set("bootargs", b"console=null init=/bin/shX");
     assert_eq!(linux_codes(&tree), ["DTA-008", "DTA-035"]);
     // Zeros at the end are a common reserve for the loader.
-    tree.at("chosen").set("bootargs", b"quiet\0\0\0\0\0");
+    tree.at("chosen").set("bootargs", b"console=null\0\0\0\0\0");
     assert_eq!(linux_codes(&tree), Vec::<&str>::new());
 
-    assert_eq!(argument_codes(&"x".repeat(1023)), Vec::<&str>::new());
-    assert_eq!(argument_codes(&"x".repeat(1024)), ["DTA-033"]);
+    // `console=null` and a space are 13 bytes.
+    assert_eq!(argument_codes(&"x".repeat(1010)), Vec::<&str>::new());
+    assert_eq!(argument_codes(&"x".repeat(1011)), ["DTA-033"]);
 }
 
 #[test]
@@ -165,8 +200,14 @@ fn seeds_are_reported_without_their_bytes() {
     let shown = format!("{:?}", chosen.properties().collect::<Vec<_>>());
     assert!(shown.contains("rng-seed") && !shown.contains("165"));
 
-    tree.at("chosen").set("rng-seed", &[]);
+    // Linux uses an `rng-seed` of zeros like any other.
+    tree.at("chosen").set("rng-seed", &[0; 32]);
     tree.at("chosen").remove("kaslr-seed");
+    let dtb = tree.dtb();
+    let report = audit(&dtb, LINUX, &Context::new()).unwrap();
+    assert_eq!(found(&report), [("DTA-031", Severity::Medium)]);
+
+    tree.at("chosen").set("rng-seed", &[]);
     assert_eq!(linux_codes(&tree), Vec::<&str>::new());
 }
 

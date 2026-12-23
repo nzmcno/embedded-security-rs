@@ -545,8 +545,8 @@ impl<'a> Node<'a> {
         (self.blocks.structure, self.start)
     }
 
-    /// Work for walking this node with everything in it once.
-    pub(crate) fn tokens(&self) -> u64 {
+    /// Work for walking this node with everything in it once and reading every value.
+    pub(crate) fn weight(&self) -> u64 {
         let mut total = 1u64;
         let mut depth = 0u32;
         let mut offset = self.body;
@@ -563,7 +563,10 @@ impl<'a> Node<'a> {
                     }
                     depth -= 1;
                 }
-                Token::Property { .. } | Token::Nop => {}
+                Token::Property { value, .. } => {
+                    total = total.saturating_add(units(value.len()));
+                }
+                Token::Nop => {}
                 Token::End => break,
             }
             offset = next;
@@ -945,15 +948,24 @@ mod tests {
     }
 
     #[test]
-    fn tokens_count_only_the_node_itself() {
+    fn weight_covers_only_the_node_itself() {
         // / { x { a; }; y {}; };
         let bytes = tree(&[1, 0, 1, X, 3, 0, 0, 2, 1, Y, 2, 2, 9]);
         let tree = Tree::parse(&bytes).unwrap();
         // 1 + property + end
-        assert_eq!(tree.root().child("x").unwrap().tokens(), 3);
+        assert_eq!(tree.root().child("x").unwrap().weight(), 3);
         // 1 + (begin, property, end) + (begin, end) + end
-        assert_eq!(tree.root().tokens(), 7);
+        assert_eq!(tree.root().weight(), 7);
         // the end token as well, and 52 bytes
         assert_eq!(tree.weight(), 8 + 3);
+    }
+
+    #[test]
+    fn weight_counts_long_values() {
+        // / { a = 32 bytes; };
+        let bytes = tree(&[1, 0, 3, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 9]);
+        let root = Tree::parse(&bytes).unwrap().root();
+        // 1 + property + 32 / 16 + end
+        assert_eq!(root.weight(), 5);
     }
 }

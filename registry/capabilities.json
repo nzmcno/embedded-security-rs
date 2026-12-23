@@ -3322,7 +3322,7 @@
       ],
       "gap": "Sound parsers need Rust 1.88 and refuse unusual trees; none was found that judges U-Boot control trees, or kernel arguments, seeds and debug nodes in a blob, in no_std",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-65",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-device-tree-audit",
       "dependencies": [

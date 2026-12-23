@@ -29,8 +29,14 @@ nodes, properties, parameters and configuration options are interface facts.
 | Linux, https://git.kernel.org : `drivers/of/fdt.c`, `drivers/of/base.c`, `drivers/of/of_reserved_mem.c`, `lib/cmdline.c`, `lib/ctype.c`, `kernel/params.c`, `kernel/printk/printk.c`, `init/main.c`, `drivers/char/random.c`, `arch/arm64/kernel/pi/kaslr_early.c`; v7.3 or the master branch of the day | GPL-2.0 | Behaviour of the consumer |
 | Linux bindings: `arm,coresight-cpu-debug`, `arm,dcc`, `arm,embedded-trace-extension`, `arm,trace-buffer-extension`, `arm,scmi`, `psci`, `linaro,optee-tz`, `qcom,scm`, `serial` | GPL-2.0-only or dual with BSD-2-Clause, depending on the file | Names in `compatible` |
 
-Because the author read GPL sources, an independent reviewer should compare `src/control.rs`, `src/linux.rs`,
-`src/memory.rs` and the splitting of arguments in `src/kernel.rs` with them. That has not happened yet.
+Also read by reviewer-67, for facts: U-Boot `boot/image-fit.c`, `boot/bootm.c`, `boot/image-sig.c`,
+`drivers/core/of_access.c` (GPL-2.0+); Linux `drivers/md/dm-verity-target.c`, `drivers/md/dm-init.c`, `init/do_mounts.c`,
+all at v7.3 (GPL-2.0); the manual page systemd-veritysetup-generator(8) (LGPL-2.1-or-later).
+
+Because the author read GPL sources, reviewer-67 compared `src/control.rs`, `src/key.rs`, `src/linux.rs`, `src/memory.rs`
+and `src/kernel.rs` with them on 2026-12-23. No wording, comment or table was taken over. The splitting of
+arguments went through the text in the same steps as Linux, so it was written anew from the rules. See
+`reports/reviewer-67.md` in the repository.
 
 Source code of other crates was read only to decide about reuse; nothing was taken: `dtoolkit` 0.6.0, `device_tree_blob`
 0.2.0, `hfdt-rs` 0.1.0, `moa_fdt` 0.8.0, `kawal` 0.3.0 (Apache-2.0), and in a few places `lfdt` 0.1.0 (MPL-2.0) and `bitvex`

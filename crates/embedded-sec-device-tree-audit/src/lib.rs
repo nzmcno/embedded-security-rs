@@ -14,6 +14,9 @@
 //! **A required key does not make a boot chain secure.** The blob cannot show whether the U-Boot build checks
 //! signatures, or whether somebody can replace the control tree itself. This crate verifies no signature.
 //!
+//! **Not judged:** overlays, the memory reservation block, and the content of the boot command. An overlay
+//! that is applied later can change the kernel arguments and enable devices.
+//!
 //! Kernel arguments, boot commands and seeds are never printed. Node names are escaped.
 //!
 //! The input is treated as hostile: every offset is checked, every walk is paid for from a budget, nothing is

@@ -45,3 +45,28 @@ measure stack use, which is the main risk (two copies of about 3.4 KiB).
 - `fuzz/fuzz_targets/audit_tree.rs`.
 
 Every finding code occurs in the integration tests.
+
+## Static review (independent)
+
+Reviewer: reviewer-67. Date: 2026-12-23. Method: reading and tracing by hand. Nothing was compiled or run.
+
+Checked: every file of the crate and the specification; expected values of the tests; U-Boot v2020.10 to v2027.01-rc5 (not
+every tag) and Linux v7.3 for the facts used; provenance against the GPL files named in the notices; the table of kernel
+parameters against `embedded-sec-uboot-env-audit` and `embedded-sec-avb-vbmeta-inspect`; the work budget; the advice.
+
+No compile error was found. Fixed:
+
+1. `memory.rs`, `tree.rs`: the budget for comparing regions did not count the length of values. A long `status` was read
+   again for every pair.
+2. `linux.rs`: an `rng-seed` of zeros was Info. Linux uses it like any other, so it is Medium.
+3. `linux.rs`: `bootargs` without NUL kept its last byte, which Linux drops. `init=/bin/shX` was missed.
+4. `kernel.rs`, `linux.rs`: dm-verity with `ignore_corruption` or `check_at_most_once` passed as a good integrity check.
+5. `linux.rs`: `rw ro=1` counted as read-only.
+6. `linux.rs`: kernel arguments without any named console gave no finding. New: `DTA-053`.
+7. `control.rs`: `required` without NUL gave `Enforcement::Nothing`, although U-Boot can read it. Now `Unknown`.
+8. `control.rs`: `config@0` was trusted, although U-Boot with a live tree does not find it.
+9. `kernel.rs`: the splitting of arguments followed the steps of the Linux function closely. Written anew from the rules.
+10. Documentation: conditions of `Enforcement::Configurations` and `DTA-021`, what is not judged, and a warning that a
+    change can stop a device from booting.
+
+Tests were added or changed for items 1 to 9. Open: see `reports/reviewer-67.md` in the repository.

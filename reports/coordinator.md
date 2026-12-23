@@ -388,3 +388,12 @@ crates.io. For OpenVPN these found protocol codecs, bindings and managers, but n
 the configuration to judge it. For fstab they found parsers and editors (`fstab` 0.4.0 and
 `mount-fstab` 0.1.1, both MIT; `linuxutils-mount` 0.2.0, MIT; `reforge-systemd-fstab` 0.1.0,
 LGPL-2.1-or-later), judged here by their descriptions only. The authors look closer.
+
+Review 67 (device-tree-audit) found no compile error by reading and fixed 8 logic errors. The
+most serious: dm-verity set to accept changed data passed as a good integrity check, and the work
+budget did not count the length of values. New code DTA-053 for arguments that name no console.
+The reviewer compared the code with the U-Boot, Linux and libfdt files that the author had read,
+found nothing copied, and rewrote the splitter of kernel arguments because it followed the steps
+of the Linux function closely. The licence review is set to DONE on this basis; it is a technical
+reading, not legal advice. The coordinator read the whole change. Open: uboot-env-audit has the
+same gaps for dm-verity and `ro=1`; a separate task corrects them.

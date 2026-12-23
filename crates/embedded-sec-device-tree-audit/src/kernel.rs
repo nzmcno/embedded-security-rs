@@ -203,6 +203,29 @@ pub(crate) fn is_integrity_hint(name: &[u8], value: &[u8]) -> bool {
             && contains_ignore_case(value, b" verity "))
 }
 
+/// Parameters that hold options of dm-verity: a device mapper table, or a list for
+/// systemd-veritysetup-generator(8).
+const VERITY_OPTIONS: [&str; 4] =
+    ["dm-mod.create", "dm", "systemd.verity_root_options", "systemd.verity_usr_options"];
+
+/// An option that weakens dm-verity: it goes on with changed data, or it checks each block only once. The
+/// kernel ignores the case. The severities are those of `embedded-sec-avb-vbmeta-inspect`.
+pub(crate) fn weak_verity(name: &[u8], value: &[u8]) -> Option<(&'static str, Severity)> {
+    let known = VERITY_OPTIONS.into_iter().find(|known| same_name(name, known))?;
+    let has = |spellings: [&str; 2]| {
+        spellings
+            .iter()
+            .any(|option| contains_ignore_case(value, option.as_bytes()))
+    };
+    if has(["ignore_corruption", "ignore-corruption"]) {
+        Some((known, Severity::High))
+    } else if has(["check_at_most_once", "check-at-most-once"]) {
+        Some((known, Severity::Medium))
+    } else {
+        None
+    }
+}
+
 /// Words that init understands after `--`.
 pub(crate) fn judge_init_word(word: &[u8]) -> Option<&'static str> {
     RULES
@@ -276,8 +299,8 @@ pub(crate) struct Argument<'a> {
     pub(crate) value: Option<&'a [u8]>,
 }
 
-/// Splits kernel arguments as Linux does: at white space outside quotes, and at the first `=` that is not
-/// the first character.
+/// Splits a list of kernel arguments the way Linux reads it. White space inside quotes belongs to the
+/// argument, and an `=` at its start belongs to the name.
 pub(crate) struct Arguments<'a> {
     rest: &'a [u8],
 }
@@ -293,43 +316,42 @@ const fn is_space(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t'..=b'\r' | 0xa0)
 }
 
+/// Length of the argument at the start of `text`, quotes included.
+fn argument_len(text: &[u8]) -> usize {
+    let mut quoted = false;
+    text.iter()
+        .position(|byte| {
+            quoted ^= *byte == b'"';
+            !quoted && is_space(*byte)
+        })
+        .unwrap_or(text.len())
+}
+
+fn without_last_quote(text: &[u8]) -> &[u8] {
+    text.strip_suffix(b"\"").unwrap_or(text)
+}
+
 impl<'a> Iterator for Arguments<'a> {
     type Item = Argument<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
         let start = self.rest.iter().position(|byte| !is_space(*byte))?;
         let text = self.rest.get(start..)?;
-        let (text, whole_quoted) = match text.strip_prefix(b"\"") {
-            Some(inner) => (inner, true),
-            None => (text, false),
-        };
-        let mut in_quotes = whole_quoted;
-        let mut equals = None;
-        let mut end = text.len();
-        for (at, byte) in text.iter().enumerate() {
-            match *byte {
-                b'"' => in_quotes = !in_quotes,
-                b'=' if at > 0 && equals.is_none() => equals = Some(at),
-                other if is_space(other) && !in_quotes => {
-                    end = at;
-                    break;
-                }
-                _ => {}
-            }
-        }
-        let (word, rest) = text.split_at_checked(end)?;
+        // At least one byte, because the first one is no white space.
+        let (raw, rest) = text.split_at_checked(argument_len(text))?;
         self.rest = rest;
-        // One quote at the end goes with one at the start of the word or of the value.
-        let unquote = |part: &'a [u8]| part.strip_suffix(b"\"").unwrap_or(part);
-        let Some(at) = equals else {
-            let name = if whole_quoted { unquote(word) } else { word };
-            return Some(Argument { name, value: None });
+
+        // A quote in front of the argument or of its value goes together with one quote at the end.
+        let inner = raw.strip_prefix(b"\"").map(without_last_quote);
+        let word = inner.unwrap_or(raw);
+        let Some(before) = word.iter().skip(1).position(|byte| *byte == b'=') else {
+            return Some(Argument { name: word, value: None });
         };
-        let name = word.get(..at)?;
-        let value = word.get(at.saturating_add(1)..)?;
+        let (name, tail) = word.split_at_checked(before.saturating_add(1))?;
+        let value = tail.get(1..)?;
         let value = match value.strip_prefix(b"\"") {
-            Some(inner) => unquote(inner),
-            None if whole_quoted => unquote(value),
+            Some(value) if inner.is_some() => value,
+            Some(value) => without_last_quote(value),
             None => value,
         };
         Some(Argument { name, value: Some(value) })
@@ -380,6 +402,8 @@ mod tests {
         assert_eq!(split(b"a=\"b c"), [(&b"a"[..], Some(&b"b c"[..]))]);
         assert_eq!(split(b"\""), [(&b""[..], None)]);
         assert_eq!(split(b"a=\""), [(&b"a"[..], Some(&b""[..]))]);
+        assert_eq!(split(b"a=\"b\"c"), [(&b"a"[..], Some(&b"b\"c"[..]))]);
+        assert_eq!(split(b"\"a=\"b\""), [(&b"a"[..], Some(&b"b"[..]))]);
     }
 
     #[test]
@@ -465,6 +489,18 @@ mod tests {
         assert!(!is_integrity_hint(b"roothash", b""));
         assert!(!is_integrity_hint(b"dm-mod.create", b"r,,,rw,0 8 linear /dev/sda1 0"));
         assert!(!is_integrity_hint(b"note", b"a verity b"));
+    }
+
+    #[test]
+    fn weak_options_of_dm_verity() {
+        let table = b"r,,,ro,0 8 verity 1 /dev/a /dev/b 4096 4096 1 1 sha256 00 00 1 Ignore_Corruption";
+        assert_eq!(weak_verity(b"dm_mod.create", table), Some(("dm-mod.create", Severity::High)));
+        assert_eq!(
+            weak_verity(b"systemd.verity_root_options", b"check-at-most-once"),
+            Some(("systemd.verity_root_options", Severity::Medium))
+        );
+        assert_eq!(weak_verity(b"dm-mod.create", b"r,,,ro,0 8 verity 1 /dev/a /dev/b"), None);
+        assert_eq!(weak_verity(b"note", b"ignore_corruption"), None);
     }
 
     #[test]

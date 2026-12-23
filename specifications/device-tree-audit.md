@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (self-review) |
+| Status | STATIC_REVIEWED (self-review, reviewer-67) |
 | Validation | NOT_RUN |
 | Owner | agent-65 |
 
@@ -90,11 +90,18 @@ main branch of `dtc` under BSD-2-Clause. U-Boot and Linux are GPL: facts only.
 | `/config/bootsecure` not 0: one command, no shell, no key check, no return | `common/cli.c`, `common/main.c` |
 | `/config/load-environment` 0: compiled-in environment only; default 1 | `common/board_r.c` |
 | A number is the first four bytes; a shorter value counts as missing | `drivers/core/ofnode.c` |
+| With a live tree (`CONFIG_OF_LIVE`), `/config` is found only by its exact name | `drivers/core/of_access.c` |
+| An image taken by name (`bootm <address>:<image>`) skips the signature of the configuration; so does `verify=no` | `boot/image-fit.c`, `boot/bootm.c` |
+| The variable `pre_load_sig_info_path` replaces the path `/image/pre-load/sig`; without a node there is no check | `boot/image-pre-load.c` |
+| `required-mode` is not in v2020.10, but in v2021.01 | `common/image-fit-sig.c` at these tags |
 | U-Boot replaces `/chosen/bootargs` if its variable `bootargs` is set | `boot/fdt_support.c` |
 | U-Boot keeps a `kaslr-seed` that is not zero | same |
 | arm64 takes `kaslr-seed` as the offset source and clears it; `rng-seed` goes to the random number generator | Linux `arch/arm64/kernel/pi/kaslr_early.c`, `drivers/of/fdt.c`; `chosen.yaml` of dt-schema |
+| `rng-seed` of any content is mixed in, and counted as random unless `random.trust_bootloader` is off | Linux `drivers/of/fdt.c`, `drivers/char/random.c` |
+| Without `console=` and a console from the tree, the first console that registers is used | Linux `kernel/printk/printk.c` |
+| `ignore_corruption` and `check_at_most_once` weaken dm-verity, in any case of letters | Linux `drivers/md/dm-verity-target.c`; systemd-veritysetup-generator(8) |
 | Kernel arguments: quotes, white space (0xA0 too), first `=` that is not the first character, `--` | Linux `lib/cmdline.c`, `init/main.c`, `lib/ctype.c` |
-| `bootargs` ends at the first NUL | Linux `drivers/of/fdt.c` |
+| `bootargs` ends at the first NUL; without one it loses its last byte | Linux `drivers/of/fdt.c` |
 | `stdout-path`, then `linux,stdout-path`, selects the console if there is no `console=` | Linux `drivers/of/base.c`, `kernel/printk/printk.c` |
 | Enabled: no `status`, `okay` or `ok`. Everything else is off | Linux `drivers/of/base.c`; values: Devicetree Specification 2.3.4 |
 | `/reserved-memory` is ignored if its cell counts differ from the root node or `ranges` is missing; only the first entry of `reg` is used | Linux `drivers/of/of_reserved_mem.c` |
@@ -171,7 +178,7 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-028 | `bootsecure` is set | Info | |
 | DTA-029 | `bootsecure` without `bootcmd`: the command comes from the environment | Medium | |
 | DTA-030 | U-Boot loads its stored environment | Info | yes |
-| DTA-031 | Seed stored in the tree | Medium; all zeros Info | |
+| DTA-031 | Seed stored in the tree | Medium; `kaslr-seed` of zeros Info | |
 | DTA-032 | No kernel arguments in this tree | Low | yes |
 | DTA-033 | Kernel arguments of 1024 bytes or more | Low | |
 | DTA-034 | Kernel argument looks like a secret | High | |
@@ -181,7 +188,7 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-038 | Root file system writable, no integrity check visible | Medium | |
 | DTA-039 | No integrity check of the root file system visible | Low | |
 | DTA-040 | Root file system on the network | High | |
-| DTA-041 | Kernel protection switched off | Medium; access control and integrity High | |
+| DTA-041 | Kernel protection switched off, or dm-verity weakened | Medium; access control and integrity High | |
 | DTA-042 | Kernel debugger or SysRq | High | |
 | DTA-043 | Kernel console | Stage | |
 | DTA-044 | Kernel prints more than usual | Info | |
@@ -193,6 +200,7 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-050 | Reserved memory regions overlap | Medium | |
 | DTA-051 | Reserved memory that Linux may not reserve | Medium | yes |
 | DTA-052 | Interface to secure firmware | Info | |
+| DTA-053 | Kernel arguments, but no console named: Linux takes the first one that registers | Stage | |
 
 The level "MD5, SHA-1 and RSA below 2048 bits are weak" follows `fit-image-inspect` (RFC 6151, NIST SP 800-131A Rev. 2; not
 opened again for this task).
@@ -238,7 +246,7 @@ findings stay). Not covered: a control tree that is replaced later. Its protecti
 1. Control tree with one key, `sha256,rsa2048`, `required = "conf"`, `bootdelay = <(-2)>`, `load-environment = <0>`: only
    DTA-020.
 2. The same without `/signature`: DTA-011. The same blob audited as `LinuxTree`: no DTA-011.
-3. Linux tree with `bootargs = "root=/dev/mmcblk0p2 init=/bin/sh"`: DTA-035 and DTA-039.
+3. Linux tree with `bootargs = "root=/dev/mmcblk0p2 init=/bin/sh"`: DTA-035, DTA-039 and, without `stdout-path`, DTA-053.
 
 ## Acceptance cases
 

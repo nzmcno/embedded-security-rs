@@ -5,8 +5,8 @@
 - Decision: CREATE (sound `no_std` parsers need Rust 1.88 and refuse the trees that have to be reported; no crate found that judges a U-Boot control tree; see specifications/device-tree-audit.md)
 - Package path: crates/embedded-sec-device-tree-audit/
 - Files authored: Cargo.toml; src/{lib,audit,context,control,error,finding,kernel,key,linux,locate,memory,text,tree}.rs; tests/{control,linux,robustness}.rs, tests/common/mod.rs; examples/audit_tree.rs; fuzz/Cargo.toml, fuzz/fuzz_targets/audit_tree.rs; README.md, AGENTS.md, SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, LICENSE-MIT, LICENSE-APACHE (verbatim root copies), THIRD_PARTY_NOTICES.md, docs/{design,validation}.md, .gitignore; specifications/device-tree-audit.md; reports/agent-65.md
-- Tests authored: 45 unit tests, 49 integration tests (5 of them property tests), 1 fuzz target; listed in the package's docs/validation.md
-- Static review findings: see reports/agent-65.md
+- Tests authored: 47 unit tests, 53 integration tests (5 of them property tests), 1 fuzz target; listed in the package's docs/validation.md
+- Static review findings: see reports/agent-65.md; independent review: reports/reviewer-67.md
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)
-- Next action: independent review, with a comparison of control.rs, linux.rs, memory.rs and kernel.rs with the GPL sources that were read; then the commands in docs/validation.md
+- Next action: the validation commands in docs/validation.md

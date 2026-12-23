@@ -109,7 +109,8 @@ finding_kinds! {
     NoRequiredKey, "DTA-012", High, "no key is required";
     /// `DTA-013`: keys are required for images only. Signed images can be combined at will.
     OnlyImageKeysRequired, "DTA-013", High, "keys are required for images, not for configurations";
-    /// `DTA-014`: `required` is neither `conf` nor `image`. U-Boot ignores the requirement.
+    /// `DTA-014`: `required` is neither `conf` nor `image`. U-Boot ignores the requirement. A text without
+    /// NUL counts here as well, although U-Boot may read it; `Enforcement` is then `Unknown`.
     RequiredUnrecognised, "DTA-014", High, "value of required that U-Boot ignores";
     /// `DTA-015`: a key without `required` next to others that have it.
     KeyNotRequired, "DTA-015", Info, "key that is not required";
@@ -126,7 +127,9 @@ finding_kinds! {
     /// whether somebody can replace this tree.
     EnforcementNotProven, "DTA-020", Info,
         "key required; whether the build checks it and this tree is protected is not visible";
-    /// `DTA-021`: `/image/pre-load/sig` asks for a signature header in front of every image.
+    /// `DTA-021`: `/image/pre-load/sig` asks for a signature header in front of every image that `bootm`
+    /// starts. That holds only for a build with `CONFIG_CMD_BOOTM_PRE_LOAD`, and the variable
+    /// `pre_load_sig_info_path` of the environment can name another node.
     PreloadMandatory, "DTA-021", Info, "pre-load signature is mandatory";
     /// `DTA-022`: `/image/pre-load/sig` exists without `mandatory = "yes"`, so images without the header
     /// are accepted.
@@ -140,7 +143,8 @@ finding_kinds! {
     AutobootDisabled, "DTA-024", High, "boot stops at the U-Boot prompt";
     /// `DTA-025`: `/config/bootdelay` is a negative number other than -1 and -2.
     BootDelayUnclear, "DTA-025", Medium, "bootdelay has no documented meaning";
-    /// `DTA-026`: `/config` has no usable `bootdelay`. The environment or the build decides.
+    /// `DTA-026`: `/config` has no usable `bootdelay`, or its node has a unit address, which not every build
+    /// finds. The environment or the build decides.
     BootDelayElsewhere, "DTA-026", Info, "bootdelay is decided by the environment or the build";
     /// `DTA-027`: `/config/bootcmd` replaces the boot command of the environment. Its content was not
     /// judged and is not shown.
@@ -152,11 +156,12 @@ finding_kinds! {
     /// command.
     SecureCommandFromEnvironment, "DTA-029", Medium, "bootsecure with a command from the environment";
     /// `DTA-030`: `/config/load-environment` is not 0, so U-Boot loads its stored environment. That can
-    /// change the boot command and, with `verify=no`, skip signature checks.
+    /// change the boot command and, with `verify=no`, skip signature checks. Also if the node `/config` has a
+    /// unit address, which not every build finds.
     EnvironmentLoaded, "DTA-030", Info, "U-Boot loads its stored environment, audit it as well";
 
     /// `DTA-031`: a seed is stored in `/chosen`. In a firmware image it is the same for every boot and every
-    /// device that nobody gives a new one. Info if it is all zeros, a placeholder for the loader.
+    /// device that nobody gives a new one. Info for a `kaslr-seed` of zeros, a placeholder for the loader.
     SeedStored, "DTA-031", Medium, "random seed stored in the tree";
     /// `DTA-032`: `/chosen/bootargs` is missing or empty. The loader or the kernel configuration decides.
     KernelArgumentsNotSeen, "DTA-032", Low, "no kernel arguments in this tree";
@@ -177,7 +182,8 @@ finding_kinds! {
     RootIntegrityNotSeen, "DTA-039", Low, "no integrity check of the root file system visible";
     /// `DTA-040`: the root file system comes from the network.
     RootOnNetwork, "DTA-040", High, "root file system comes from the network";
-    /// `DTA-041`: a kernel protection is switched off. High for access control and integrity checks.
+    /// `DTA-041`: a kernel protection is switched off or weakened. High for access control and integrity
+    /// checks, Medium if dm-verity checks each block only once.
     ProtectionOff, "DTA-041", Medium, "kernel protection switched off";
     /// `DTA-042`: kernel debugger or SysRq is enabled.
     KernelDebugger, "DTA-042", High, "kernel debugger or SysRq enabled";
@@ -206,6 +212,9 @@ finding_kinds! {
     ReservedMemoryUnusable, "DTA-051", Medium, "reserved memory that Linux may not reserve";
     /// `DTA-052`: the tree describes an interface to firmware such as OP-TEE. A fact, not a weakness.
     SecureFirmware, "DTA-052", Info, "interface to secure firmware";
+    /// `DTA-053`: there are kernel arguments, but neither `console=` nor `stdout-path` names a console. Linux
+    /// then uses the first one that registers, often a serial port. Medium in production, Info in development.
+    ConsoleByDefault, "DTA-053", Low, "no console named, Linux takes the first one";
 }
 
 impl FindingKind {
@@ -423,7 +432,7 @@ mod tests {
 
     #[test]
     fn codes_follow_the_order_of_the_kinds() {
-        assert_eq!(FindingKind::ALL.len(), 52);
+        assert_eq!(FindingKind::ALL.len(), 53);
         for (index, kind) in FindingKind::ALL.iter().enumerate() {
             assert_eq!(kind.code(), format!("DTA-{:03}", index + 1));
             assert!(!kind.description().is_empty());

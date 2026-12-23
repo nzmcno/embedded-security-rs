@@ -113,7 +113,7 @@ impl Auditor<'_> {
         }
 
         // For each region, all nodes after it.
-        self.pay_units(regions.saturating_mul(parent.tokens()), place)?;
+        self.pay_units(regions.saturating_mul(parent.weight()), place)?;
         let mut rest = parent.children();
         while let Some(node) = rest.next() {
             let Some(region) = region_of(&node, cells) else {
