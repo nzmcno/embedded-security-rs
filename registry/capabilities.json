@@ -2999,17 +2999,36 @@
       "priority": "P2",
       "scope": "Audit of hostapd.conf and wpa_supplicant.conf text of the owner's gateway: open networks, WEP and TKIP, WPS, missing management frame protection, short or published passphrases, control interface access; passphrases and keys are never returned",
       "source": "wave-7 gap: crates found control or replace hostapd, none audits its configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/shuli-ap",
+        "https://crates.io/crates/wifi-ctrl",
+        "https://crates.io/crates/lanfold",
+        "https://crates.io/crates/wifi-station",
+        "https://git.w1.fi/cgit/hostap/"
+      ],
+      "gap": "No crate found that reports weak settings in the text of hostapd.conf or wpa_supplicant.conf",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-57",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-hostapd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "a579eed7e764f5be813931c8ef434de2f2fcb897609d30f00c48d8977993daba"
     },
     {
       "id": "sshd-config-audit",
@@ -3071,17 +3090,37 @@
       "priority": "P2",
       "scope": "Assessment of supplied OPC UA endpoint descriptions: message security mode, security policy, user token types and their protection, deprecated policies, mismatch between endpoints",
       "source": "wave-7 gap: crates found implement client and server stacks, none found that only judges endpoint descriptions in no_std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://reference.opcfoundation.org/Core/Part4/v105/docs/7.14",
+        "https://reference.opcfoundation.org/Core/Part6/v105/docs/7.4.1",
+        "https://profiles.opcfoundation.org/",
+        "https://crates.io/crates/async-opcua",
+        "https://crates.io/crates/opcua-kit",
+        "https://crates.io/crates/zerodds-opcua-server"
+      ],
+      "gap": "No crate found that turns the endpoint descriptions of an OPC UA server into findings",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-61",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-opcua-endpoint-policy",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "14fc425cc1eadcda7ced71f62a698cee9d6a4684acc0167f1e6e835323d2506f"
     },
     {
       "id": "init-service-audit",
@@ -3089,17 +3128,36 @@
       "priority": "P2",
       "scope": "Audit of BusyBox inittab and inetd.conf text from the owner's firmware image: shells on a console without login, network services in clear text, unknown actions; companion to account-file-audit",
       "source": "wave-7 gap: the one crate found lists autostart entries on a running host and needs std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/unbidden",
+        "https://crates.io/crates/sootmark-persistence",
+        "https://crates.io/crates/yinetd",
+        "https://www.busybox.net/downloads/BusyBox.html",
+        "https://man.netbsd.org/inetd.8"
+      ],
+      "gap": "unbidden 0.3.4 reads both files but needs std and a directory tree and returns command text without judging it; no no_std audit of supplied text found",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-62",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-init-service-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "9e705fbd37a9c3000253c3506d3c5a939ea5c3032575a508de55aaa33fd2c9d0"
     },
     {
       "id": "avb-vbmeta-inspect",

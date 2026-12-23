@@ -934,6 +934,24 @@
       }
     },
     {
+      "name": "embedded-sec-hostapd-config-audit",
+      "capability": "hostapd-config-audit",
+      "path": "crates/embedded-sec-hostapd-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-hostapd-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "a579eed7e764f5be813931c8ef434de2f2fcb897609d30f00c48d8977993daba",
+      "files": 29,
+      "tests": "22 unit, 39 integration (4 property), 1 fuzz target",
+      "test_functions": {
+        "src": 22,
+        "tests": 39
+      }
+    },
+    {
       "name": "embedded-sec-http-policy",
       "capability": "http-policy",
       "path": "crates/embedded-sec-http-policy",
@@ -995,6 +1013,24 @@
       "test_functions": {
         "src": 19,
         "tests": 16
+      }
+    },
+    {
+      "name": "embedded-sec-init-service-audit",
+      "capability": "init-service-audit",
+      "path": "crates/embedded-sec-init-service-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-init-service-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "9e705fbd37a9c3000253c3506d3c5a939ea5c3032575a508de55aaa33fd2c9d0",
+      "files": 27,
+      "tests": "23 unit, 30 integration (3 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 23,
+        "tests": 30
       }
     },
     {
@@ -1355,6 +1391,24 @@
       "test_functions": {
         "src": 41,
         "tests": 82
+      }
+    },
+    {
+      "name": "embedded-sec-opcua-endpoint-policy",
+      "capability": "opcua-endpoint-policy",
+      "path": "crates/embedded-sec-opcua-endpoint-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-opcua-endpoint-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "14fc425cc1eadcda7ced71f62a698cee9d6a4684acc0167f1e6e835323d2506f",
+      "files": 31,
+      "tests": "36 unit, 36 integration (3 property), 1 fuzz target",
+      "test_functions": {
+        "src": 36,
+        "tests": 36
       }
     },
     {
