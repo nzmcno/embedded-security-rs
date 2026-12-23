@@ -2337,17 +2337,33 @@
       "priority": "P2",
       "scope": "Manufacturer Usage Description (RFC 8520) model: validation findings and evaluation of observed flows against a device's declared communication",
       "source": "wave-4 gap: flow-acl evaluates local rules, not manufacturer-declared behaviour",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://www.rfc-editor.org/rfc/rfc8520",
+        "https://www.rfc-editor.org/rfc/rfc8519",
+        "https://www.rfc-editor.org/errata/rfc8520",
+        "https://crates.io/crates/yang2",
+        "https://crates.io/crates/firewall-objects",
+        "https://github.com/osmud/osmud",
+        "https://github.com/usnistgov/nist-mud",
+        "https://github.com/CiscoDevNet/MUD-Manager"
+      ],
+      "gap": "No Rust crate found that models RFC 8520 MUD files, reports problems in them, or evaluates observed flows while naming unresolved abstractions.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-41",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mud-policy",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e7d59e3b40cc8396b62966380c294293442729fe8722476f4438f2f9ca73f7a8"
     },
     {
       "id": "thread-dataset-audit",

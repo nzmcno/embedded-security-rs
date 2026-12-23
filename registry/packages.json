@@ -799,6 +799,20 @@
       }
     },
     {
+      "name": "embedded-sec-mud-policy",
+      "capability": "mud-policy",
+      "path": "crates/embedded-sec-mud-policy",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-mud-policy",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e7d59e3b40cc8396b62966380c294293442729fe8722476f4438f2f9ca73f7a8",
+      "files": 26,
+      "tests": "29 unit, 42 integration (25 evaluation, 12 analysis, 5 proptest properties, two against a reference model), 3 doc tests; no fuzz target (the crate parses no byte format)"
+    },
+    {
       "name": "embedded-sec-ndef-inspect",
       "capability": "ndef-inspect",
       "path": "crates/embedded-sec-ndef-inspect",
