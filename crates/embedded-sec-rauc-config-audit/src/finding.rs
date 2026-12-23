@@ -66,7 +66,8 @@ pub enum FindingKind {
     KeyLocalized,
     /// The stated version does not know the key and refuses the file.
     KeyTooNew(Key),
-    /// The key appears twice with different values. The last one counts.
+    /// The key appears twice, perhaps with the same value. RAUC refuses the file. In
+    /// a slot, versions before 1.5 take the last value. Here the last one is judged.
     KeyRepeated(Key),
     /// The value is empty and counts like a missing key.
     KeyEmpty(Key),
@@ -86,7 +87,7 @@ pub enum FindingKind {
     KeyringDirectory,
     /// Every certificate below the trusted ones can sign bundles.
     SignersNotLimited,
-    /// `check-purpose` asks for certificates that are not meant for signing.
+    /// `check-purpose` accepts certificates that are not meant for signing, or any.
     PurposeUnsuitable,
     /// Neither OpenSSL nor RAUC knows the purpose, so every bundle is rejected.
     PurposeUnknown,
@@ -150,8 +151,8 @@ pub enum FindingKind {
     /// Only one slot has a boot name. After a failed update there is no other one
     /// to start.
     OneBootSlot,
-    /// A slot with a boot name is alone in its class. It is overwritten in place, and
-    /// fallback means a slot of another class.
+    /// No other slot of this class has a boot name, so fallback means a slot of
+    /// another class. The class may still have slots that are never started.
     OneSlotInClass,
     /// A slot without a boot name is alone in its class. An image for it overwrites
     /// the only copy.
@@ -289,7 +290,7 @@ impl FindingKind {
             Self::KeyRepeated(key) => (
                 "RAUC-KEY-REPEATED",
                 Some(key),
-                "replaces another value of the same key",
+                "appears again, RAUC refuses the file or takes the last value",
             ),
             Self::KeyEmpty(key) => (
                 "RAUC-KEY-EMPTY",
@@ -359,7 +360,7 @@ impl FindingKind {
             Self::RevocationListNeeded => (
                 "RAUC-REVOCATION-LIST-NEEDED",
                 None,
-                "every bundle is rejected when a revocation list is missing or expired",
+                "every bundle is rejected when a valid revocation list is missing",
             ),
             Self::SigningTimeUsed => (
                 "RAUC-SIGNING-TIME",
@@ -466,7 +467,7 @@ impl FindingKind {
             Self::OneSlotInClass => (
                 "RAUC-ONE-SLOT-IN-CLASS",
                 None,
-                "only slot of its class, fallback is a slot of another class",
+                "no other slot of its class can be started, fallback is another class",
             ),
             Self::WrittenInPlace => (
                 "RAUC-WRITTEN-IN-PLACE",
@@ -651,8 +652,8 @@ const fn non_zero(line: u32) -> Option<u32> {
 }
 
 impl fmt::Display for Finding {
-    /// For example `[medium] RAUC-KEY-REPEATED: line 7: [keyring] path: replaces
-    /// another value of the same key (see line 3)`.
+    /// For example `[high] RAUC-KEY-REPEATED: line 7: [keyring] path: appears again,
+    /// RAUC refuses the file or takes the last value (see line 3)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[{}] {}: ", self.severity, self.kind.code())?;
         if let Some(line) = self.line {
@@ -750,11 +751,11 @@ mod tests {
         let repeated = FindingKind::KeyRepeated(Key::KeyringPath);
         assert_eq!(repeated.key(), Some(Key::KeyringPath));
         assert_eq!(
-            Finding::new(Severity::Medium, repeated, 7)
+            Finding::new(Severity::High, repeated, 7)
                 .related_to(3)
                 .to_string(),
-            "[medium] RAUC-KEY-REPEATED: line 7: [keyring] path: \
-             replaces another value of the same key (see line 3)"
+            "[high] RAUC-KEY-REPEATED: line 7: [keyring] path: \
+             appears again, RAUC refuses the file or takes the last value (see line 3)"
         );
         assert_eq!(
             Finding::new(Severity::Info, FindingKind::SlotHooks, 4)

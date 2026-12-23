@@ -75,10 +75,10 @@ RFC 7512 for PKCS#11 URIs.
 |---|---|---|
 | Line | split at line feed, one carriage return before it removed; ends at a NUL byte; leading white space skipped | the same |
 | Comment | first character `#`; `;` is none, and there are no comments behind a value | the same |
-| Group | `[name]`, then only spaces and tabs | the same |
+| Group | `[name]`, then only spaces and tabs; stray UTF-8 continuation bytes there are skipped | the same |
 | Any other line, or a key before the first group | the whole file is refused | finding, line skipped |
 | Group repeated | contents are merged | the same, and a finding |
-| Key repeated | the last value counts | the same, and a finding if the values differ |
+| Key repeated | GLib gives the last value, but RAUC refuses the file, since one of the two keys is left over. Up to 1.4 not in slots without a parent | finding, the last value is judged |
 | Names | exact letter case | the same |
 | Key with a language, `key[de]` | dropped, or refused as unknown if it is the current language | finding, not evaluated |
 | Text | UTF-8; escapes `\s \n \t \r \\`; white space at the end belongs to the value | the same |

@@ -3438,7 +3438,7 @@
       ],
       "gap": "The crates found talk to the RAUC service; none found that reads system.conf or a manifest and judges signers, formats, downgrades and fallback with version-dependent defaults",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-68",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rauc-config-audit",
       "dependencies": [
@@ -3503,17 +3503,34 @@
       "priority": "P2",
       "scope": "Audit of dnsmasq.conf text from the owner's gateway or firmware image: DNS answered or DHCP offered on outside interfaces, protection against DNS rebinding, DNSSEC settings without effect, TFTP, scripts run on leases, logging; unknown options and included files are reported, not assumed harmless",
       "source": "wave-10 gap: dnsmasq-conf is a parser at version 0.0.0, adnix writes configurations; none found that judges them",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/dnsmasq-conf",
+        "https://crates.io/crates/adnix",
+        "https://crates.io/crates/smartdns"
+      ],
+      "gap": "No crate found judges dnsmasq.conf; one parses it by its description, one writes it.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-70",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dnsmasq-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "941d46af099e964f71a8c124c8feb7645df03f9daa27b2f0052a44e83fd6c88f"
     },
     {
       "id": "sysctl-config-audit",

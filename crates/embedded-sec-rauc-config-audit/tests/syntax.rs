@@ -64,7 +64,7 @@ fn groups() {
     // The later group counts.
     assert_eq!(
         found_after("[system]\nbundle-formats=plain"),
-        "low GROUP-REPEATED 22, medium KEY-REPEATED 23, medium PLAIN-ALLOWED 23"
+        "low GROUP-REPEATED 22, high KEY-REPEATED 23, medium PLAIN-ALLOWED 23"
     );
 }
 
@@ -94,14 +94,38 @@ fn keys() {
         found_at(&[(7, "mountprefix[de]=/x")]),
         "medium KEY-LOCALIZED 7"
     );
+    // Without a group, RAUC refuses it like any other key.
+    assert!(found_for(&format!("path[de]=x\n{QUIET}"), None).starts_with("high SYNTAX 1, "));
+}
 
-    assert_eq!(found_at(&[(7, "min-bundle-version=2.0")]), "");
+#[test]
+fn repeated_keys() {
+    // RAUC refuses the file for an equal value as well.
+    let equal = "min-bundle-version=2.0";
+    assert_eq!(found_at(&[(7, equal)]), "high KEY-REPEATED 7");
+    assert!(found_for(&at(&[(7, equal)]), None).starts_with("high KEY-REPEATED 7, "));
+
+    // Before 1.5 it took the last value in a slot.
+    for (line, old, new) in [
+        ("bootname=A", "", "high KEY-REPEATED 17"),
+        ("bootname=C", "medium KEY-REPEATED 17", "high KEY-REPEATED 17"),
+    ] {
+        let text = at(&[(17, line)]);
+        let repeated = |minor| {
+            let all = found_for(&text, version(minor, 0));
+            let found = all.split(", ").find(|text| text.contains("KEY-REPEATED"));
+            found.unwrap_or_default().to_string()
+        };
+        assert_eq!(repeated(4), old, "{line}");
+        assert_eq!(repeated(5), new, "{line}");
+    }
+
     let text = at(&[(7, "min-bundle-version=0")]);
     let findings: Findings<8> = audit_config(text.as_bytes(), version(15, 2));
     let repeated = findings.iter().next().unwrap();
     assert_eq!(repeated.kind, FindingKind::KeyRepeated(Key::MinBundleVersion));
     assert_eq!((repeated.line, repeated.related), (Some(7), Some(6)));
-    // The last value counts.
+    // The last value is judged.
     assert!(findings.contains(FindingKind::OlderBundles));
 }
 

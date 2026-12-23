@@ -718,6 +718,24 @@
       }
     },
     {
+      "name": "embedded-sec-dnsmasq-config-audit",
+      "capability": "dnsmasq-config-audit",
+      "path": "crates/embedded-sec-dnsmasq-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dnsmasq-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "941d46af099e964f71a8c124c8feb7645df03f9daa27b2f0052a44e83fd6c88f",
+      "files": 35,
+      "tests": "22 unit, 38 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 22,
+        "tests": 38
+      }
+    },
+    {
       "name": "embedded-sec-eap-policy",
       "capability": "eap-policy",
       "path": "crates/embedded-sec-eap-policy",
@@ -1703,6 +1721,12 @@
       "test_functions": {
         "src": 22,
         "tests": 55
+      },
+      "independent_review": {
+        "reviewer": "reviewer-69",
+        "definite_errors_fixed": "5 logic errors (repeated keys rated too mildly although RAUC refuses the file, check-purpose=any rated milder than sslclient, silent when an update can land in a slot that never starts, key with a language before the first group, group line with stray bytes)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-69.md"
       }
     },
     {
@@ -2042,7 +2066,7 @@
       "tests": "24 unit, 40 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 29,
-        "tests": 40
+        "tests": 44
       }
     },
     {

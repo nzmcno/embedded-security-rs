@@ -26,7 +26,8 @@
 - **A line is searched for secrets before it is parsed,** so comments and unknown keys are covered.
 - **Slots are compared by class, not by name.** Fallback needs two slots that can be started. The rest of the tree is compared with the slot at the top of each branch.
 - **24 groups with a name.** Enough for two systems with several child slots each. More would cost about 300 bytes of stack each (estimate). A file with more gets a finding of severity High, since a silent limit would hide slots.
-- **`check-purpose=smimesign` does not count as a limit.** OpenSSL also accepts certificates without any extended key usage for it. It is close to what happens without the key.
+- **`check-purpose=smimesign` does not count as a limit.** OpenSSL also accepts certificates without any extended key usage for it. It is close to what happens without the key. `any` checks nothing, so it is reported like a purpose for TLS.
+- **A repeated key is High, also with equal values.** RAUC refuses the file: it removes each key it knows and accepts no rest, and GLib removes only one of two equal keys.
 
 ## Severities compared
 

@@ -70,7 +70,7 @@ assert!(findings.contains(FindingKind::PlainAllowed));
 `examples/audit_config.rs` prints the findings of this text. Three of the eight, worked out by hand:
 
 ```text
-[medium] RAUC-KEY-REPEATED: line 10: [keyring] check-crl: replaces another value of the same key (see line 9)
+[high] RAUC-KEY-REPEATED: line 10: [keyring] check-crl: appears again, RAUC refuses the file or takes the last value (see line 9)
 [high] RAUC-PLAIN-ALLOWED: line 4: plain bundles are accepted, use verity or crypt
 [medium] RAUC-ONE-BOOT-SLOT: line 12: only this slot can be started, no way back after a failed update
 ```
@@ -95,14 +95,14 @@ The severities are this crate's own. High: signature checks can be bypassed, RAU
 | `RAUC-UTF16` | High | UTF-16 byte order mark; nothing was evaluated |
 | `RAUC-BYTE-ORDER-MARK` | High | UTF-8 byte order mark; RAUC refuses the file |
 | `RAUC-MISLEADING-CHAR` | Medium | control character, line separator or text direction character, also in comments |
-| `RAUC-SYNTAX` | High | not a group, key or comment, or a key before the first group; RAUC refuses the file. `;` does not start a comment |
+| `RAUC-SYNTAX` | High | not a group, key or comment, or a key before the first group, also `key[de]`; RAUC refuses the file. `;` does not start a comment |
 | `RAUC-PIN-IN-TEXT` | Medium | `pin-value=` of a PKCS#11 URI, also in comments |
 | `RAUC-PASSWORD-IN-URL` | Medium | URL with a user name and a password, also in comments |
 | `RAUC-GROUP-UNKNOWN`, `RAUC-KEY-UNKNOWN` | High; Medium without a version or above 1.15.2 | RAUC refuses the file. Not evaluated |
 | `RAUC-GROUP-NAME` | High | such as `[slot.rootfs]` without a number. Not evaluated |
 | `RAUC-GROUP-TOO-NEW`, `RAUC-KEY-TOO-NEW` | High | the stated version does not know it yet and refuses the file |
 | `RAUC-GROUP-REPEATED` | Low | RAUC joins the contents |
-| `RAUC-KEY-REPEATED` | Medium | the values differ; the last one counts |
+| `RAUC-KEY-REPEATED` | High | RAUC refuses the file, also if the values are equal. The other findings judge the last value |
 | `RAUC-KEY-LOCALIZED` | Medium | `key[de]`; RAUC ignores it or refuses the file |
 | `RAUC-KEY-EMPTY` | Low | counts like a missing key |
 | `RAUC-KEY-MISSING` | High | RAUC refuses the file, for example without `compatible` |
@@ -111,7 +111,7 @@ The severities are this crate's own. High: signature checks can be bypassed, RAU
 | `RAUC-TOO-MANY-GROUPS` | High, once | more than 24 groups of the kinds `slot.*`, `artifacts.*`, `log.*` and `image.*` |
 | `RAUC-VERSION-UNCHECKED` | Low | the stated version is not between 1.0.0 and 1.15.2 |
 
-Up to 1.4, unknown and too new keys of a slot are Medium, since RAUC did not notice them.
+Up to 1.4, RAUC did not notice unknown, too new and repeated keys of a slot without a parent; the last value counted. For these versions they are Medium in every slot, and a repeated key is reported only if the values differ. With a parent, those versions refuse the file as well.
 
 ### Signers and versions
 
@@ -119,16 +119,16 @@ Up to 1.4, unknown and too new keys of a slot are Medium, since RAUC did not not
 |---|---|---|
 | `RAUC-KEYRING-MISSING` | High | neither `path` nor `directory`; bundles cannot be verified unless `--keyring` is given |
 | `RAUC-KEYRING-DIRECTORY` | Info | every certificate in the directory is trusted |
-| `RAUC-SIGNERS-NOT-LIMITED` | Low | no `allowed-signer-cns`, and `check-purpose` is missing, `any` or `smimesign`. Fine if the certificate authority exists only for updates |
-| `RAUC-PURPOSE-UNSUITABLE` | Medium | `check-purpose` for TLS, encryption and similar |
+| `RAUC-SIGNERS-NOT-LIMITED` | Low | no `allowed-signer-cns`, and `check-purpose` is missing or `smimesign`. Fine if the certificate authority exists only for updates |
+| `RAUC-PURPOSE-UNSUITABLE` | Medium | `check-purpose` for TLS, encryption and similar, or `any`, which checks less than a missing key |
 | `RAUC-PURPOSE-UNKNOWN` | High | every bundle is rejected |
 | `RAUC-SIGNER-LIST-EMPTY` | High | `allowed-signer-cns` has no names; every bundle is rejected |
 | `RAUC-SIGNER-ENTRY` | Medium, count | a name is empty, has a space at an edge or a `*`. RAUC compares exactly |
 | `RAUC-NO-REVOCATION-CHECK` | Medium | `check-crl` is off, which is the default |
 | `RAUC-REVOCATION-LIST-NEEDED` | Info | `check-crl` is on. Without current lists, no update works |
-| `RAUC-SIGNING-TIME` | Medium | `use-bundle-signing-time`: the signer states the time for which certificates are checked |
-| `RAUC-PARTIAL-CHAIN` | Low | `allow-partial-chain` |
-| `RAUC-OLDER-BUNDLES` | Medium | no `min-bundle-version`, or `0` |
+| `RAUC-SIGNING-TIME` | Medium | `use-bundle-signing-time`: the signer states the time for which certificates are checked. With `check-crl`, this holds for the lists too: an expired list can pass, and one that is newer than the signature is rejected |
+| `RAUC-PARTIAL-CHAIN` | Low | `allow-partial-chain`. With `check-crl`, keep the root certificate in the keyring if it signs a list |
+| `RAUC-OLDER-BUNDLES` | Medium | no `min-bundle-version`, or `0`. Whether another value is high enough is not judged |
 
 ### Formats, keys, streaming
 
@@ -157,7 +157,7 @@ Up to 1.4, unknown and too new keys of a slot are Medium, since RAUC did not not
 | `RAUC-NO-SLOTS` | Low | |
 | `RAUC-NO-BOOTNAME` | Medium | no slot has a boot name; not for `noop` |
 | `RAUC-ONE-BOOT-SLOT` | Medium | only one has; not for `noop` |
-| `RAUC-ONE-SLOT-IN-CLASS` | Info | one class for the system and one for repairs, for example. Such a slot has no second copy |
+| `RAUC-ONE-SLOT-IN-CLASS` | Info; Medium if the class has other slots without a boot name | no other slot of the class can be started. Info: one class for the system and one for repairs, for example. Medium: RAUC can write an update to the slot that is never started |
 | `RAUC-WRITTEN-IN-PLACE` | Medium | a slot without boot name and parent is alone in its class, and is neither `readonly` nor of a type that keeps a second copy (`boot-*`) |
 | `RAUC-CHILD-MISSING` | Medium | `appfs` belongs to `rootfs.0`, but nothing like it to `rootfs.1` |
 | `RAUC-CHILD-AMBIGUOUS` | Medium | two slots of one class with the same parent |
@@ -227,6 +227,9 @@ About 8 KB of stack on a 32-bit target, up to 14 KB if the compiler copies the t
 - `jffs2` as slot type is in the documentation, but not in the type list of the 1.15.2 source. It is reported as invalid.
 - `install-check` hooks and handlers can weaken more than their finding says.
 - Names under `[meta.*]` and `[rollout]`, image types, and `sha256` and `size` of an image.
+- Several slots of one class without a parent, if none of them has a boot name (`data.0` and `data.1`), or if at least two have one and others do not. RAUC may write to any that is not in use.
+- Slots after the 24th group. With `RAUC-TOO-MANY-GROUPS`, findings about missing parents, boot names and copies may be wrong.
+- The group `[keyring]` of a manifest, which RAUC accepted up to 1.5. It is reported as unknown.
 - Whether the bundle fits a device: `compatible`, slot classes, `min-rauc-version` against the stated version.
 - A line `Encoding=` in the first group of a manifest. GLib refuses other values than UTF-8.
 - A password in a URL that contains an unescaped `/`.

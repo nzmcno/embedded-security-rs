@@ -102,7 +102,7 @@ fn is_limiting_purpose(
     report: &mut Report<'_>,
 ) -> bool {
     // OpenSSL lets certificates without an extended key usage pass as `smimesign`.
-    if purpose.is_one_of(&["any", "smimesign"]) {
+    if purpose.is("smimesign") {
         return false;
     }
     let is_signing =
@@ -111,6 +111,8 @@ fn is_limiting_purpose(
         return true;
     }
     let is_known = purpose.is_one_of(&[
+        // Checks nothing, not even what OpenSSL checks without the key.
+        "any",
         "sslclient",
         "sslserver",
         "nssslserver",

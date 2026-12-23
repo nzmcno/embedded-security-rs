@@ -110,7 +110,7 @@ device=/dev/mmcblk0p1
 ";
     assert_eq!(
         found_for(text, version(14, 0)),
-        "medium KEY-REPEATED 10, low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 10, \
+        "high KEY-REPEATED 10, low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 10, \
          high PLAIN-ALLOWED 4, info STREAMING 0, low STATUS-PER-SLOT 0, \
          medium ONE-BOOT-SLOT 12, medium WRITTEN-IN-PLACE 17"
     );

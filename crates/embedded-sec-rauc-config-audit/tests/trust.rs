@@ -19,8 +19,9 @@ fn purposes() {
     for (value, expected) in [
         ("codesign", ""),
         ("codesign-rauc", ""),
-        ("any", "low SIGNERS-NOT-LIMITED 11"),
         ("smimesign", "low SIGNERS-NOT-LIMITED 11"),
+        // The weakest of all.
+        ("any", "medium PURPOSE-UNSUITABLE 11"),
         ("sslclient", "medium PURPOSE-UNSUITABLE 11"),
         ("timestampsign", "medium PURPOSE-UNSUITABLE 11"),
         ("codeSign", "high PURPOSE-UNKNOWN 11"),

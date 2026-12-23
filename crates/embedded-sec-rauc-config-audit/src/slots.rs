@@ -233,9 +233,20 @@ fn bootnames(slots: &Slots<'_>, needs_bootname: bool, report: &mut Report<'_>) {
         return;
     }
     for slot in slots.iter().flatten() {
-        if is_bootable(slot) && !slot.is_readonly && is_alone(slots, slot) {
-            report(Finding::new(Severity::Info, FindingKind::OneSlotInClass, slot.line));
+        if !is_bootable(slot) || slot.is_readonly {
+            continue;
         }
+        let same_class = slots.iter().flatten().filter(|other| other.class == slot.class);
+        if same_class.filter(|other| is_bootable(other)).count() > 1 {
+            continue;
+        }
+        let severity = if is_alone(slots, slot) {
+            Severity::Info
+        } else {
+            // RAUC may write an update to a slot that is never started.
+            Severity::Medium
+        };
+        report(Finding::new(severity, FindingKind::OneSlotInClass, slot.line));
     }
 }
 

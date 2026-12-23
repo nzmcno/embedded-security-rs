@@ -104,6 +104,12 @@ fn boot_names() {
         found_at(&[(18, "[slot.rescue.0]"), (22, "readonly=true")]),
         "info ONE-SLOT-IN-CLASS 13"
     );
+    // The second slot of the class is written, but never started.
+    let rescue = "[slot.rescue.0]\ndevice=/dev/mmcblk0p4\nbootname=R";
+    assert_eq!(
+        found_at(&[(21, ""), (22, rescue)]),
+        "medium ONE-SLOT-IN-CLASS 13, info ONE-SLOT-IN-CLASS 22"
+    );
 }
 
 #[test]

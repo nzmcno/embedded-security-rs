@@ -106,10 +106,12 @@ fn parse_group(inner: &[u8]) -> Line<'_> {
         && !name
             .iter()
             .any(|byte| *byte == b'[' || byte.is_ascii_control());
+    // GLib steps from character to character, so stray continuation bytes of UTF-8
+    // go unnoticed here.
     let is_end = after
         .iter()
         .skip(1)
-        .all(|byte| matches!(byte, b' ' | b'\t'));
+        .all(|byte| matches!(byte, b' ' | b'\t' | 0x80..=0xBF));
     if is_name && is_end {
         Line::Group(name)
     } else {
@@ -449,6 +451,9 @@ mod tests {
         ] {
             assert_eq!(describe(line), expected, "{line:?}");
         }
+        // Bytes that are no characters by themselves.
+        assert!(matches!(parse_line(b"[a]\x80 \xBF"), Line::Group(b"a")));
+        assert!(matches!(parse_line(b"[a]\xC3\xA4"), Line::Bad));
     }
 
     #[test]

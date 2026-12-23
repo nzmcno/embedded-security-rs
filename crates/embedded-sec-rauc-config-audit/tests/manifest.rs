@@ -72,6 +72,7 @@ fn update() {
         found_at(&[(3, "version=v2")]),
         "low BUNDLE-VERSION-INVALID 3"
     );
+    assert_eq!(found_at(&[(4, "version=2.1.0")]), "high KEY-REPEATED 4");
     assert_eq!(found_at(&[(4, "min-rauc-version=1.14")]), "");
     for line in ["min-rauc-version=1.13", "min-rauc-version=new"] {
         assert_eq!(found_at(&[(4, line)]), "high VALUE-INVALID 4", "{line}");

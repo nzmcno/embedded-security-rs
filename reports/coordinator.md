@@ -413,3 +413,16 @@ error; one comparison was written with an explicit slice as a precaution. Nothin
 run. The author read Kconfig files and C sources of Linux (GPL-2.0) for facts, so the licence review
 stays PENDING until review 71 has compared the code with them. The author ran one inline Python line
 to count a word; no project code was run.
+
+Review 69 (rauc-config-audit) found no compile error by reading and fixed 5 logic errors. The most
+serious: a repeated key was called harmless although RAUC refuses the whole file, and nothing was
+said when an update can land in a slot that is never started. The reviewer compared the code with
+the RAUC and GLib files that the author had read (LGPL-2.1) and found nothing copied; the licence
+review is set to DONE on this basis. It is a technical reading, not legal advice. The coordinator
+read the whole change. Open points are in the report and in the README of the package.
+
+dnsmasq-config-audit (agent-70) was pushed as 941d46af099e. The coordinator read all source files
+except the message table and all tests, traced most expected results by hand and found no error;
+one function signature was shortened. A text search with inline Python confirmed that no message
+contains a fragment that the redaction test forbids. Nothing was compiled or run. The author edited
+own files with inline Perl and Python replacements; no project code was run.

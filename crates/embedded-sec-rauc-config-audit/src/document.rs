@@ -264,6 +264,9 @@ impl<'a> Reader<'a> {
         match text::parse_line(line) {
             Line::Blank => {}
             Line::Bad => found(Severity::High, FindingKind::SyntaxError),
+            Line::Localized if matches!(self.current, Current::Nowhere) => {
+                found(Severity::High, FindingKind::SyntaxError);
+            }
             Line::Localized => found(Severity::Medium, FindingKind::KeyLocalized),
             Line::Group(name) => self.current = self.enter(name, number, report),
             Line::Pair(name, value) => {
@@ -349,7 +352,8 @@ impl<'a> Reader<'a> {
                 _ => return,
             },
         };
-        // Before 1.5, RAUC did not notice unknown keys of a slot.
+        // Before 1.5, RAUC did not notice what is left over in a slot without a
+        // parent.
         let is_unnoticed = section == Section::Slot && is_older(self.version, 5);
         let Some(key) = Key::find(section, name) else {
             let severity = if is_unnoticed { Severity::Medium } else { unknown };
@@ -364,9 +368,12 @@ impl<'a> Reader<'a> {
             found(severity, FindingKind::KeyTooNew(key));
         }
         if let Some(place) = settings.get_mut(key.index()) {
-            if let Some(first) = place.filter(|first| first.value != setting.value) {
-                let kind = FindingKind::KeyRepeated(key);
-                let finding = Finding::new(Severity::Medium, kind, setting.line);
+            // RAUC takes each key out of the group and refuses the file if one is
+            // left. GLib takes out only one of two equal keys.
+            if let Some(first) = place.filter(|first| !is_unnoticed || first.value != setting.value)
+            {
+                let severity = if is_unnoticed { Severity::Medium } else { Severity::High };
+                let finding = Finding::new(severity, FindingKind::KeyRepeated(key), setting.line);
                 report(finding.related_to(first.line));
             }
             *place = Some(setting);
