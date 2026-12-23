@@ -3405,17 +3405,39 @@
       "priority": "P2",
       "scope": "Audit of a RAUC system.conf and bundle manifest text from the owner's update setup: signature checks, keyring and revocation, bundle formats, slots without a fallback, hooks and handlers, version limits",
       "source": "wave-9 gap: crates found call RAUC or manage devices, none audits its configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/rauc",
+        "https://crates.io/crates/caterpillar",
+        "https://crates.io/crates/edgehog-device-runtime",
+        "https://crates.io/crates/reforge-keyfile-list",
+        "https://crates.io/crates/rclip-desktop-entry",
+        "https://github.com/rauc/rauc",
+        "https://github.com/rauc/rauc/security/advisories/GHSA-6hj7-q844-m2hx",
+        "https://github.com/rauc/rauc/security/advisories/GHSA-cgf3-h62j-w9vv"
+      ],
+      "gap": "The crates found talk to the RAUC service; none found that reads system.conf or a manifest and judges signers, formats, downgrades and fallback with version-dependent defaults",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-68",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rauc-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "252efcb946a06a9a94c960a9bc1a718272794aa55dfb9326846e205ae7de6fe0"
     },
     {
       "id": "systemd-unit-audit",

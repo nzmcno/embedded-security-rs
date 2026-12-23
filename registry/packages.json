@@ -659,7 +659,7 @@
       "files": 32,
       "tests": "45 unit, 49 integration (5 property), 1 fuzz target",
       "test_functions": {
-        "src": 45,
+        "src": 47,
         "tests": 49
       }
     },
@@ -1661,6 +1661,24 @@
         "definite_errors_fixed": "0 compile errors; 2 behaviours (Protocol-Error direction, wrong bases) and documentation",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-48.md"
+      }
+    },
+    {
+      "name": "embedded-sec-rauc-config-audit",
+      "capability": "rauc-config-audit",
+      "path": "crates/embedded-sec-rauc-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-rauc-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "252efcb946a06a9a94c960a9bc1a718272794aa55dfb9326846e205ae7de6fe0",
+      "files": 34,
+      "tests": "22 unit, 54 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 22,
+        "tests": 54
       }
     },
     {
