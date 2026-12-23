@@ -11,9 +11,17 @@ use embedded_sec_swupdate_config_audit::{
 pub const CMS: Setup =
     Setup::new(Signatures::Cms).with_version(SwupdateVersion::NEWEST_COMPARED);
 
+/// Line 2 of [`CONFIG`] without the bracket: only one group can use the sockets.
+pub const SOCKETS: &str = "ctrl-socket-mode = \"0660\"; ctrl-socket-group = \"swupdate\"; \
+    progress-socket-mode = \"0660\"; progress-socket-group = \"swupdate\";";
+
+/// Findings of images with signatures if no line sets the rights of the sockets.
+pub const OPEN: &str = "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 0, \
+    low PROGRESS-SOCKET-OPEN(progress-socket-mode) 0";
+
 /// With [`CMS`] there is one finding, the revocation list that is needed.
 pub const CONFIG: &str = r#"globals :
-{
+{ ctrl-socket-mode = "0660"; ctrl-socket-group = "swupdate"; progress-socket-mode = "0660"; progress-socket-group = "swupdate";
     public-key-file = "/etc/swupdate/ca.pem";
     forced-signer-name = "update-signer";
     crl-path = "/data/crl.pem";

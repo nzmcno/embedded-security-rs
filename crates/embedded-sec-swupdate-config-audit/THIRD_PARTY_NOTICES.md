@@ -9,9 +9,13 @@ No runtime dependencies.
 
 ## Read, not copied
 
-**The source code of SWUpdate (GPL-2.0) and libconfig (LGPL-2.1) was not opened.** The documentation of SWUpdate refers to `examples/configuration/swupdate.cfg` in its source tree. That file was not opened either, so the names known here may be incomplete.
+**No author or reviewer of this package opened the source code of SWUpdate (GPL-2.0-only) or libconfig (LGPL-2.1).**
 
-Read on 2026-12-23:
+Another person, agent-86, read the source of SWUpdate in the releases 2022.12 to 2026.12.1 and wrote down names, forms, places, first versions and effects of settings in own words, in `reports/agent-86.md` of the repository. No code, comment or example value was handed over. That person did not work on this package. agent-89 changed this package after that report and opened neither the source nor the files that agent-86 had saved.
+
+agent-89 also read `examples/configuration/swupdate.cfg` from the tag 2026.12.1 of https://github.com/sbabic/swupdate. Its header says CC0-1.0. Nothing was copied from it; names of libraries for `digest-provider` come from it.
+
+Read on 2026-12-23 by agent-79, and in part again by reviewer-80 and agent-89:
 
 | Text | Remark |
 |---|---|
@@ -24,4 +28,4 @@ Read on 2026-12-23:
 | docs.updatefactory.io, developer.technexion.com | names of settings of `suricatta` |
 | RFC 8259, RFC 7512 | JSON, PKCS#11 URI |
 
-The license of the documentation itself was not looked up. No text or example was copied. Names of settings, handlers, variables and values are quoted as facts. The example texts in this package were written for it.
+The documentation of SWUpdate is GPL-2.0-only, as the headers of two of its source files say (`doc/source/swupdate.rst` and `suricatta.rst`, release 2026.12.1, according to `reports/agent-86.md`). The headers of its other files were not checked. Only facts were taken from it. No text or example was copied. Names of settings, handlers, variables and values are quoted as facts. The example texts in this package were written for it.

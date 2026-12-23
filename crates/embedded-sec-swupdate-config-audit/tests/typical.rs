@@ -2,18 +2,20 @@
 
 mod common;
 
-use common::{config_after, in_config, in_description, CMS, CONFIG, DESCRIPTION};
+use common::{config_after, in_config, in_description, CMS, CONFIG, DESCRIPTION, OPEN};
 use embedded_sec_swupdate_config_audit::{audit_description, Findings, Setup, Signatures};
 
 const KEY_ONLY: &str = "globals = { public-key-file = \"/etc/swupdate/ca.pem\"; };";
 
 #[test]
 fn only_a_key() {
-    let rest = "low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 0, medium OLDER-IMAGES 0";
-    assert_eq!(in_config(KEY_ONLY, CMS), rest);
+    let first = "low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 0";
+    let last = "medium OLDER-IMAGES 0";
+    assert_eq!(in_config(KEY_ONLY, CMS), format!("{first}, {OPEN}, {last}"));
+    let open = OPEN.replace("medium", "high");
     assert_eq!(
         in_config(KEY_ONLY, Setup::new(Signatures::Unknown)),
-        format!("high SIGNATURES-NOT-STATED 0, {rest}")
+        format!("high SIGNATURES-NOT-STATED 0, {first}, {open}, {last}")
     );
 }
 
@@ -27,8 +29,9 @@ fn careful() {
 fn careful_with_a_server() {
     assert_eq!(
         config_after(
-            "suricatta = { userid = 1000; tenant = \"default\"; id = \"25\";\n\
-             url = \"https://updates.example.com\";\ntargettoken = \"synthetic\"; };"
+            "suricatta = { userid = 1000; groupid = 1000; tenant = \"default\"; id = \"25\";\n\
+             url = \"https://updates.example.com\";\n\
+             targettoken = \"synthetic\"; usetokentodwl = false; };"
         ),
         "low SECRET-IN-TEXT(targettoken) 12"
     );
@@ -36,9 +39,20 @@ fn careful_with_a_server() {
 
 #[test]
 fn careful_with_a_web_server() {
+    let rest = "medium WEB-NO-AUTH 10, low WEB-NO-TLS 10, low WEB-NO-TIMEOUT 10";
+    assert_eq!(
+        config_after(
+            "webserver = {\ndocument_root = \"/var/www/swupdate\";\nlistening_ports = \"8080\"; };"
+        ),
+        format!("{rest}, medium RUNS-AS-ROOT 10")
+    );
+    // The names of the options do nothing in the file.
     assert_eq!(
         config_after("webserver = {\ndocument-root = \"/var/www/swupdate\";\nport = 8080; };"),
-        "medium WEB-NO-AUTH 10, low WEB-NO-TLS 10, low WEB-NO-TIMEOUT 10, medium RUNS-AS-ROOT 10"
+        format!(
+            "medium SETTING-NO-EFFECT(document-root) 11, medium SETTING-NO-EFFECT(port) 12, \
+             {rest}, medium WEB-NO-ROOT(document_root) 10, medium RUNS-AS-ROOT 10"
+        )
     );
 }
 
@@ -60,8 +74,11 @@ suricatta :
 "#;
     assert_eq!(
         in_config(config, CMS),
-        "medium NAME-UNKNOWN 5, medium NO-REVOCATION-CHECK 0, medium PLAIN-HTTP(url) 10, \
-         low SECRET-IN-TEXT(targettoken) 11, medium OLDER-IMAGES 0"
+        format!(
+            "medium NAME-UNKNOWN 5, medium NO-REVOCATION-CHECK 0, {OPEN}, \
+             low SECRET-IN-TEXT(targettoken) 11, medium PLAIN-HTTP(url) 10, \
+             info TOKEN-WITH-DOWNLOAD(usetokentodwl) 11, medium OLDER-IMAGES 0, low ROOT-GROUP 7"
+        )
     );
     let description = r#"software = {
     version = "2.1.0";

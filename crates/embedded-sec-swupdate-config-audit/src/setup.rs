@@ -50,20 +50,38 @@ impl Signatures {
     }
 }
 
+/// Which part of the program reads the section `suricatta`. An option or the build
+/// can decide this, so the text does not show it for certain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum UpdateServer {
+    /// Not known, or another one. A dangerous value counts for whichever reads it.
+    Unknown,
+    /// The client for hawkBit that is part of the program.
+    Hawkbit,
+    /// A module written in Lua: Mender, wfx or an own one.
+    Lua,
+}
+
 /// What the caller knows about the program on the device.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Setup {
     signatures: Signatures,
     version: Option<SwupdateVersion>,
+    server: UpdateServer,
+    has_web_tls: bool,
 }
 
 impl Setup {
-    /// A setup without a version. Each finding then assumes the worst one.
+    /// A setup without a version. Each finding then assumes the worst one. The
+    /// update server is not known, and the web server has no TLS.
     #[must_use]
     pub const fn new(signatures: Signatures) -> Self {
         Self {
             signatures,
             version: None,
+            server: UpdateServer::Unknown,
+            has_web_tls: false,
         }
     }
 
@@ -74,8 +92,39 @@ impl Setup {
         self
     }
 
+    /// The same with the part that reads the section `suricatta`.
+    #[must_use]
+    pub const fn with_server(mut self, server: UpdateServer) -> Self {
+        self.server = server;
+        self
+    }
+
+    /// The same for a web server that is started with the option for TLS (`-s` in
+    /// the options of `-w`). State it only if you have seen this option in the
+    /// command that starts SWUpdate: certificates in `swupdate.cfg` do not turn TLS
+    /// on.
+    #[must_use]
+    pub const fn with_web_tls(mut self) -> Self {
+        self.has_web_tls = true;
+        self
+    }
+
     pub(crate) const fn signatures(self) -> Signatures {
         self.signatures
+    }
+
+    pub(crate) const fn server(self) -> UpdateServer {
+        self.server
+    }
+
+    pub(crate) const fn has_web_tls(self) -> bool {
+        self.has_web_tls
+    }
+
+    /// `true` if the version is known and belongs to this release.
+    pub(crate) fn is_release(self, year: u16, month: u8) -> bool {
+        self.version
+            .is_some_and(|version| version.year == year && version.month == month)
     }
 
     /// `true` if the version is known and older. For names that came later.
@@ -136,6 +185,21 @@ mod tests {
         let open = Setup::new(Signatures::Cms);
         assert!(!open.is_older(version(2026, 5, 2)));
         assert!(open.may_be_older(version(2026, 5, 2)));
+        assert!(stated.is_release(2026, 5));
+        assert!(!stated.is_release(2026, 12) && !stated.is_release(2025, 5));
+        assert!(!open.is_release(2026, 5));
+    }
+
+    /// Whatever is not stated counts as the worst case.
+    #[test]
+    fn defaults_and_statements() {
+        let setup = Setup::new(Signatures::Cms);
+        assert_eq!(setup.server(), UpdateServer::Unknown);
+        assert!(!setup.has_web_tls());
+        let stated = setup.with_server(UpdateServer::Lua).with_web_tls();
+        assert_eq!(stated.server(), UpdateServer::Lua);
+        assert!(stated.has_web_tls());
+        assert_eq!(stated.signatures(), Signatures::Cms);
     }
 
     #[test]

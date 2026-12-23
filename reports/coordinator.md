@@ -710,3 +710,10 @@ reviewer-84 finished the narrow review of the changes in lighttpd-config-audit (
 behaviours fixed, three of them dangers that gave no finding (above all a WebDAV share and programs on different hosts that
 serve one directory), and five wrong expected results in tests. The coordinator read the whole change and compared it with the
 functions it uses. Nobody has reviewed these corrections themselves. Nothing was compiled or run.
+
+agent-89 corrected swupdate-config-audit from the facts in reports/agent-86.md: a user in `globals` no longer counts as a
+protection, certificates no longer hide that the web server has no TLS, `strictssl = false` and the open control socket are
+reported, and 46 more names are known. 106 codes now. The coordinator read the changes to `config.rs`, `values.rs`,
+`setting.rs`, `setup.rs`, `description.rs`, the texts of the findings and five test files, not the changes to
+`tests/services.rs` and `tests/format.rs`, and corrected one wording: the report was written by another agent, not by a
+person. Nothing was compiled or run. reviewer-87 reviews the changes.

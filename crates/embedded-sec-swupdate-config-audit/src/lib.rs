@@ -57,7 +57,7 @@ mod values;
 
 pub use finding::{Finding, FindingKind, Findings, Severity};
 pub use setting::Setting;
-pub use setup::{Setup, Signatures, SwupdateVersion};
+pub use setup::{Setup, Signatures, SwupdateVersion, UpdateServer};
 
 /// Audits the text of `swupdate.cfg`.
 ///

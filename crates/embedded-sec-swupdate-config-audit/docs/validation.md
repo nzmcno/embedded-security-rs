@@ -22,29 +22,35 @@ On a test machine, never on a device in use. `swupdate -c -i <image>` checks an 
 1. For each description in `tests/` with `SYNTAX`, `NAME-REPEATED` or `BYTE-ORDER-MARK`, SWUpdate must refuse the image. For the quiet text it must not.
 2. Remove one `sha256` in each list (`images`, `files`, `scripts`) of a signed image. SWUpdate must refuse it each time. Find out what it does with `partitions` and with a list of an unknown name.
 3. Repeat step 2 for a `sha256` in upper case and for one with 63 digits.
-4. Take the names of settings from the example configuration of the version in use, and compare them with `src/setting.rs`. A person who does not work on this package's code should do this, since the file is GPL. Only names may be handed over.
-5. Set each name that the specification lists as "not found in the documentation", and see whether it has an effect.
+4. Compare the names in the example configuration of the version in use with `src/setting.rs`. Its header has to say CC0-1.0; the source itself stays closed for whoever works on this package.
+5. Set `userid` and `groupid` in `globals`, in `delta`, in `download` and in quotes, and look at the users of the processes with `ps`. Do the same with `user` and a name that the device does not have.
 6. Use a name with a dot, a comment in JSON, a last comma in JSON, and an array with mixed types.
-7. Start the web server with only `global-auth-file`, and with only `auth-domain`.
-8. Give `no-downgrading` the values of the unit test in `src/values.rs`, and install an image with a lower version.
-9. Measure type sizes and stack use on `xtensa-esp32s3-none-elf` and update the README estimates.
+7. Start the web server with only `global-auth-file`, with only `auth-domain`, and with a file that does not exist, in 2026.05.2 and 2026.12.1. Set both certificates without the option for TLS, and see whether it speaks plain HTTP.
+8. Look at the rights of both sockets: without a mode, with `"0660"`, with `660` as a number, with `"0669"`, and with a group that does not exist. Then try `swupdate-client` and an update from the server with a process that has a user of its own.
+9. Set `strictssl` and `nocheckcert` for hawkBit and for a server written in Lua, against a server with a wrong certificate.
+10. Name two different keys in `ca-path` and `public-key-file`, and install an image for each.
+11. Give `no-downgrading` the values of the unit test in `src/values.rs`, and install an image with a lower version.
+12. Measure type sizes and stack use on `xtensa-esp32s3-none-elf` and update the README estimates.
 
 ## Authored tests
 
+Counted by `#[test]`, not run: 39 unit tests, 80 integration tests, 4 property tests, 1 doc test, 1 fuzz target.
+
 - `src/text.rs`: strings, escapes, comments, comparisons, variables, encodings, misleading characters and their neighbours, secrets.
 - `src/lexer.rs`, `src/reader.rs`: tokens, events, syntax errors, repeated names, names and nesting at and above the limits, includes, numbers.
-- `src/setting.rs`, `src/setup.rs`, `src/values.rs`: places and names, versions, comparison of releases, counts.
+- `src/setting.rs`, `src/setup.rs`, `src/values.rs`: places and names, names that do nothing in their place, forms and first versions by place, versions, comparison of releases, numbers in texts, counts.
 - `src/path.rs`, `src/address.rs`, `src/part.rs`, `src/config.rs`: places, schemes and hosts, handlers, patterns, ciphers.
 - `src/finding.rs`: messages, full list.
 - `tests/format.rs`: encodings, both formats, names, sections, links, includes, variables, limits, forms of values, versions.
-- `tests/signatures.rs`: keys for each kind of signature, settings without effect, GnuPG, signers, revocation, older images, update types, decryption keys, places.
-- `tests/services.rs`: addresses, tokens, ciphers, web server, users, programs, logs, boot loader.
+- `tests/signatures.rs`: keys for each kind of signature, `ca-path` alone and with `public-key-file`, providers, settings without effect, GnuPG, signers, revocation, older images, update types, decryption keys, places.
+- `tests/services.rs`: addresses, certificates that are not checked, stated servers, tokens, headers, ciphers, groups that overlap, names without effect, long texts, web server with its password and TLS, programs, restarts, logs, boot loader.
+- `tests/rights.rs`: users by number and by name, users in the wrong place, groups for programs, modes and groups of the sockets, limit of connections.
 - `tests/parts.rs`: hashes, handlers, files, scripts, hooks, encryption, versions of parts.
 - `tests/fallback.rs`: hardware, version, copies, targets, switching, boot loader variables, markers.
 - `tests/typical.rs`: the typical texts of the README and the texts of the example.
 - `tests/redaction.rs`: output for intact, truncated and damaged texts and for values under other names, searched for every run of eight characters of the values.
 - `tests/properties.rs`: no panic on arbitrary bytes and pieces, lines in range, consistent counts, output independent of names, a missing hash is never overlooked.
-- `fuzz/fuzz_targets/audit_text.rs`: line numbers in range and consistent counts, for three setups and both kinds of texts.
+- `fuzz/fuzz_targets/audit_text.rs`: line numbers in range and consistent counts, for four setups and both kinds of texts.
 
 Every finding code occurs in the expected results. All of them were worked out by hand.
 
@@ -52,7 +58,23 @@ Every finding code occurs in the expected results. All of them were worked out b
 
 Self-review by the author, agent-79, 2026-12-23: see `reports/agent-79.md` in the repository.
 
+## Changes after the independent review
+
+agent-89, 2026-12-23, see `reports/agent-89.md` in the repository. **Written after the review by reviewer-80 and not reviewed independently.** It concerns nearly all of `src/config.rs` and `src/setting.rs`, most of `src/values.rs`, `src/finding.rs` and `src/setup.rs`, a few lines of `src/description.rs`, and the tests for `swupdate.cfg`. The facts come from `reports/agent-86.md`; nobody has checked them on a running SWUpdate. The author traced the expected results by hand and compared the codes, the table in the README and the tests with a text search.
+
+A reviewer should look first at: what counts as a protection without a stated version, the advice about sockets and users in the README, and the matching of programs with their groups.
+
+Open:
+
+- Which values `server` in `suricatta` accepts, and which modules exist, is known only in part. The crate does not evaluate it.
+- Whether `max_download_speed` for wfx is a number or a text. Both are accepted.
+- Limits for the length of texts in `globals` are "commonly" 255 according to the report. Single settings may differ.
+- Names of providers other than those in the example configuration. An unknown one does not decide which key is needed.
+- Releases before 2022.12, and the point releases that the report did not open.
+
 ## Static review (independent)
+
+This review concerns the state before the changes above.
 
 reviewer-80, 2026-12-23. Reading only; nothing was compiled or run. Details with file and line: `reports/reviewer-80.md` in the repository.
 
@@ -71,10 +93,8 @@ reviewer-80, 2026-12-23. Reading only; nothing was compiled or run. Details with
 9. Smaller ones: `/var/run/lock`, numbers above 255 in a loopback address, `;` between ciphers, the name `digest-provider`.
 10. README: the repaired versions need `trustlist.txt` for GnuPG with CMS; `forced-signer-name` should not be set on older versions; more limitations.
 
-**Open:**
+**Open** (two more points, about missing names and the user for `delta`, were closed by agent-89):
 
-- The list of names is still incomplete (step 4 above), for example the names in the file for `--hash-provider` and for the access token of ThingsBoard.
-- `delta` has a `userid`, but its process is not judged by `SWU-RUNS-AS-ROOT`, since the documentation does not say where the user is set.
 - Boot loader variables in one board hide `SWU-NO-SWITCH` for another board.
 - `SWU-ONE-COPY` appears for a UBI volume with `replaces` and for links that always lead to the other copy.
 - An `@include` where a value belongs gives `SWU-SYNTAX`, not `SWU-INCLUDE`.

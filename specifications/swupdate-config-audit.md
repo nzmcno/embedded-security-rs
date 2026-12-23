@@ -5,9 +5,9 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED |
+| Status | STATIC_REVIEWED by reviewer-80; the changes of agent-89 came later and are not reviewed |
 | Validation | NOT_RUN |
-| Owner | agent-79 |
+| Owner | agent-79, then agent-89 |
 
 ## Problem
 
@@ -20,7 +20,8 @@ setup wants to know what the texts allow, before devices or images are shipped.
 
 Input: the bytes of one of the two texts, from the caller's own setup, and what
 the text does not show: whether the program was built to require signatures, of
-which kind, and its version. Output: typed findings with stable codes, severities
+which kind, its version, what reads the group `suricatta`, and whether the web
+server is started with TLS. Output: typed findings with stable codes, severities
 and line numbers.
 
 ## Non-goals
@@ -58,8 +59,12 @@ allocator and return a tree that would hold tokens and keys.
 
 ## Sources
 
-SWUpdate is GPL-2.0, libconfig is LGPL-2.1. **Their source code was not opened.**
-Read on 2026-12-23:
+SWUpdate is GPL-2.0-only, libconfig is LGPL-2.1. **Whoever wrote or reviewed this
+package did not open their source code.** Another agent, agent-86, read the source
+of SWUpdate and wrote down facts in `reports/agent-86.md`: names, forms, places,
+first versions and effects, in own words. The documentation is GPL-2.0-only, too,
+according to the headers of two of its files that the report names. Only facts were
+taken from both. Read on 2026-12-23:
 
 - SWUpdate documentation, version **2026.12.1**, <https://sbabic.github.io/swupdate/>:
   overview, sw-description, signed images, symmetric and asymmetric encryption,
@@ -77,22 +82,42 @@ Read on 2026-12-23:
   docs.updatefactory.io (config files) and developer.technexion.com (SWUpdate
   customization).
 - RFC 8259 (JSON), RFC 7512 (PKCS#11 URI).
+- `reports/agent-86.md`, from the releases 2022.12, 2023.05, 2023.12, 2024.05,
+  2024.12, 2025.05, 2025.12, 2026.05, 2026.05.2, 2026.12 and 2026.12.1.
+- `examples/configuration/swupdate.cfg` of the tag 2026.12.1. Its header says
+  CC0-1.0. Nothing was copied.
 
-**The list of names in `swupdate.cfg` is incomplete.** The documentation refers to
-an example file in the source tree for them. That file was not opened, because it
-is part of the GPL source. The names come from the sources above, from the options
-of the command line that have the same name, and from the task for this package.
-So a name that this crate does not know gives a finding that says exactly this. The
-following were not found in the documentation as names in the file:
+## Facts about `swupdate.cfg`
 
-| Name | Taken from |
+All from `reports/agent-86.md`, unless another source is named. `src/setting.rs` has
+the table of names with forms, places and first versions.
+
+| Topic | Fact |
 |---|---|
-| `public-key-file`, `ca-path`, `aes-key-file`, `forced-signer-name`, `verbose`, `syslog`, `userid`, `groupid` in `globals` | the task (`forced-signer-name` also from an advisory) |
-| `crl-path`, `allowed-origin` | option of the same name |
-| `digest-provider` | an advisory, and option of the same name |
-| `document-root`, `port`, `global-auth-file`, `auth-domain`, `timeout` | the task, and options of the same name |
-| names that start with `ssl` in `webserver` | options; reported as not checked |
-| `authentication`, `timeout` in `download` | options of the downloader |
+| Wrong type | the value is ignored with a warning, the default stays. A number is no switch. `selinux-context` that is not text stops the start |
+| Too long | texts are cut with a warning: 127 characters for connections and web server, 255 for some names, commonly 255 in `globals` |
+| `globals` | must be there |
+| Key for signatures | `public-key-file` and `ca-path` fill one place, `ca-path` wins. With GnuPG: `gpg-home-dir` and `gpgme-protocol`. `digest-provider` (2025.12) decides which of the two |
+| Key for decryption | `aes-key-file` or `decryption-key-file` (2025.12), which wins. `decryption-key` is an option only |
+| `cert-purpose` | an unknown value stops the start |
+| Users | `userid` and `groupid` are read in `suricatta`, `download`, `webserver` and in groups named after an entry of `processes`; since 2026.12 `user` and `group`, too, if the number is missing or 0. An unknown name is ignored without a message. `globals` and `delta` are not read. The process for `delta` takes the user of `download` |
+| Sockets | open to all local users before 2026.12, and later by default. Settings for mode (text, octal) and group for each. An invalid text stops the start. With systemd, its unit decides |
+| `progress-max-clients` | since 2026.12; missing or 0 means no limit. SWUpdate's own connections count (example configuration) |
+| Certificate of the server | `nocheckcert` for hawkBit, ThingsBoard, `gservice`, `download`, `delta`; `strictssl` for servers written in Lua. Neither is read in the place of the other |
+| Groups `hawkbit`, `wfx` (2025.05) | read after `suricatta`, their values win. Since 2024.12, `hawkbit` without `nocheckcert` turns the check on again |
+| Lua modules | get all values of the group, so own names are possible |
+| Token when images are loaded | sent by default, `usetokentodwl = false` prevents it |
+| `confirm` (Mender), `pstate` (wfx) | fix the result of the last update |
+| `usessl` | does not turn TLS on or off |
+| TLS of the web server | only an option turns it on. `ssl_certificate` and `ssl_certificate_key` name files |
+| Password of the web server | half of the settings, or a file that cannot be opened: everybody gets in before 2026.12, nobody since |
+| Two web servers since 2026.12 | the one with libwebsockets reads only `document_root`, `listening_ports`, `run-postupdate`, both certificates and `timeout`. It has no login and no check of the origin |
+| `loglevel` | addresses from 4 on, headers from 5 on. `verbose = true` sets the highest level |
+| `retrywait` | text with a number; `download` took a number in 2023.05 and 2023.12 |
+| `update-types` | the second entry with the same name is ignored |
+
+Not answered by these sources: names of own modules, releases before 2022.12, the
+form of `max_download_speed` for wfx, all values of `server`.
 
 ## Format
 
@@ -116,12 +141,27 @@ following were not found in the documentation as names in the file:
 pub fn audit_config<const N: usize>(text: &[u8], setup: Setup) -> Findings<N>;
 pub fn audit_description<const N: usize>(text: &[u8], setup: Setup) -> Findings<N>;
 
-Setup::new(Signatures::Cms).with_version(SwupdateVersion::new(2026, 12, 1))
+Setup::new(Signatures::Cms)
+    .with_version(SwupdateVersion::new(2026, 12, 1))
+    .with_server(UpdateServer::Hawkbit) // default: Unknown
+    .with_web_tls()                     // default: no TLS
 enum Signatures { Unknown, NotRequired, Required, Rsa, Cms, Gpg }
+enum UpdateServer { Unknown, Hawkbit, Lua }
 struct Finding { severity, kind, line, related, count }
 ```
 
 There is no public parsed configuration.
+
+## Rules about protections
+
+- A setting counts as a protection only where SWUpdate reads it, with the right
+  type, and if the stated version knows it. Without a version, settings since
+  2025.12 or 2026.12 that protect do not count.
+- What the file cannot show is stated by the caller. Without a statement, the unsafe
+  case holds.
+- A known name in a place where it is not read has a finding of its own. An unknown
+  name is Medium in every group, also where a Lua module may read it, because it can
+  be a protection with a wrong letter.
 
 ## Rules about hashes
 
@@ -158,6 +198,7 @@ The README has the table with severities and conditions. It is the reference.
 | Nesting | 16 levels below the top | High, deeper parts are not evaluated |
 | Names compared for repetition | 128 in all groups that are open at one time | Medium |
 | Copies compared for equal targets | the first 4 different ones in each collection | README |
+| Programs of `processes`, and groups with an unknown name | the first 16 of each are compared | the rest counts as root, and as unknown |
 
 Work is linear in the length of the text, with constant factors for these limits.
 
@@ -172,8 +213,10 @@ nothing. Dev: `proptest = "1"`. Fuzz: `libfuzzer-sys = "0.4"`.
 
 ## Licensing rationale
 
-Own code, written from documentation. Names of settings and values are facts. No
-example or text of the documentation was copied. MIT OR Apache-2.0.
+Own code, written from documentation and from a report that holds facts only. Names
+of settings and values are facts. No example or text of the documentation
+(GPL-2.0-only) or of the example configuration (CC0-1.0) was copied. MIT OR
+Apache-2.0.
 
 ## Threat model
 

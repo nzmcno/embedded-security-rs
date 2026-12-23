@@ -5,7 +5,7 @@ mod common;
 use common::{CMS, DESCRIPTION};
 use embedded_sec_swupdate_config_audit::{
     audit_config, audit_description, FindingKind, Findings, Setup, Severity, Signatures,
-    SwupdateVersion,
+    SwupdateVersion, UpdateServer,
 };
 use proptest::prelude::*;
 
@@ -45,8 +45,17 @@ fn any_setup() -> impl Strategy<Value = Setup> {
         Signatures::Gpg,
     ]);
     let version = prop::option::of((2018..2028u16, 1..13u8, 0..3u8));
-    (signatures, version).prop_map(|(signatures, version)| {
-        let setup = Setup::new(signatures);
+    let server = prop::sample::select(vec![
+        UpdateServer::Unknown,
+        UpdateServer::Hawkbit,
+        UpdateServer::Lua,
+    ]);
+    let choices = (signatures, version, server, any::<bool>());
+    choices.prop_map(|(signatures, version, server, has_web_tls)| {
+        let mut setup = Setup::new(signatures).with_server(server);
+        if has_web_tls {
+            setup = setup.with_web_tls();
+        }
         match version {
             Some((year, month, patch)) => {
                 setup.with_version(SwupdateVersion::new(year, month, patch))
@@ -64,12 +73,15 @@ fn piece() -> impl Strategy<Value = String> {
         "hardware-compatibility", "properties", "version", "public-key-file", "crl-path",
         "forced-signer-name", "no-downgrading", "url", "nocheckcert", "ciphers", "userid",
         "postupdatecmd", "loglevel", "filename", "type", "sha256", "device", "ref", "encrypted",
-        "ivt", "install-if-higher", "name", "value", "other",
+        "ivt", "install-if-higher", "name", "value", "other", "delta", "hawkbit", "wfx",
+        "thingsboard", "custom-http-headers", "ca-path", "groupid", "user", "group", "strictssl",
+        "ctrl-socket-mode", "ctrl-socket-group", "progress-max-clients", "targettoken",
+        "document_root", "retrywait",
     ]);
     let value = prop::sample::select(vec![
         "{", "(", "[", "true", "false", "0", "-1", "0x10", "1.0", "@@A@@", "\"\"", "\"0\"",
         "\"1.2\"", "\"raw\"", "\"ubiswap\"", "\"lua\"", "\"/tmp/x\"", "\"http://x\"", "\"#./x\"",
-        "\"#RE:.*\"", "\"ustate\"", "\"RC4\"", "\"a\" \"b\"", "\"\\x41\"", "\"\\q\"",
+        "\"#RE:.*\"", "\"0660\"", "\"ustate\"", "\"RC4\"", "\"a\" \"b\"", "\"\\x41\"", "\"\\q\"",
     ]);
     let sign = prop::sample::select(vec![
         "{", "}", "(", ")", "[", "]", ";", ",", "\n", "# x\n", "/* x */", "@include \"x\"\n",

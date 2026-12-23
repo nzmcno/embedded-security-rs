@@ -21,8 +21,13 @@ suricatta = {
   gatewaytoken = "hidden-token-2";
   ciphers = "RC4:hidden-cipher";
   sslkey = "pkcs11:token=hidden-slot?pin-value=73914628";
+  auth = "hidden-login:hidden-word";
+  auth_token = "Hidden-Line: hidden-token-3";
 };
 invented-area = { };
+custom-http-headers = ( { name = "hidden-title"; value = "hidden-content"; } );
+processes = ( { name = "hidden-program"; exec = "/tmp/hidden-binary"; } );
+hidden-program = { user = "hidden-account"; };
 "#;
 
 const DESCRIPTION: &str = r##"/* comment-about-customer */
@@ -69,6 +74,13 @@ fn forbidden() -> Vec<String> {
         "hidden-slot",
         "73914628",
         "invented-area",
+        "hidden-login:hidden-word",
+        "hidden-line: hidden-token-3",
+        "hidden-title",
+        "hidden-content",
+        "hidden-program",
+        "/tmp/hidden-binary",
+        "hidden-account",
         "hidden-board",
         "hidden-regex",
         "hidden_lua",

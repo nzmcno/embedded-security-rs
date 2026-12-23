@@ -80,8 +80,18 @@ pub enum FindingKind {
     SettingEmpty(Setting),
     /// The stated version does not know the setting.
     SettingTooNew(Setting),
+    /// SWUpdate does not read the name in this place.
+    SettingWithoutEffect(Setting),
+    /// Another setting of the group wins over this one.
+    SettingOverridden(Setting),
+    /// `hawkbit` or `wfx` repeats settings of `suricatta`.
+    GroupsOverlap,
+    /// The text is longer than what SWUpdate keeps of it.
+    ValueTooLong(Setting),
     /// Release notes were not compared for the stated version.
     VersionUnchecked,
+    /// No group `globals`.
+    GlobalsMissing,
 
     /// The caller did not say whether images have to be signed.
     SignaturesNotStated,
@@ -112,29 +122,60 @@ pub enum FindingKind {
     UpdateTypeOptional,
     /// A key for encrypted images.
     DecryptionKey(Setting),
+    /// Every local user can hand over images and commands.
+    ControlSocketOpen,
+    /// Every local user can follow updates and use up connections.
+    ProgressSocketOpen,
+    /// Processes with a user of their own may not get to the socket.
+    SocketNotReachable(Setting),
+    /// Updates fail when all places at the progress socket are taken.
+    ProgressClientsLimited,
+    /// The choice of the parts does not change with the copy that is running.
+    SelectionFixed,
+    /// The new software may not start by itself.
+    RestartOff(Setting),
 
     /// The connection is not encrypted.
     PlainHttp(Setting),
-    /// Certificates of the server are not checked.
-    CertificateNotChecked,
+    /// Certificates of the server are not checked. The setting is `nocheckcert`, or
+    /// `strictssl` for servers written in Lua.
+    CertificateNotChecked(Setting),
+    /// The result of the last update is not looked at.
+    ResultFixed(Setting),
+    /// Images are not installed.
+    DryRun,
     /// The web server lets everybody upload.
     WebNoAuthentication,
     /// One of the two settings for passwords is missing.
     WebAuthenticationIncomplete,
-    /// The web server has no TLS.
+    /// One of the two web servers knows neither passwords nor origins.
+    WebServerUnknown,
+    /// The caller did not state that the web server is started with TLS.
     WebNoTls,
-    /// A name that starts with `ssl`, which the documentation does not list.
-    WebTlsUnchecked,
+    /// TLS was stated, but the text does not name certificate and key.
+    WebTlsIncomplete,
     /// Other web pages may upload from the browser of a user.
     WebAnyOrigin,
     /// A client that stops sending blocks other updates.
     WebNoTimeout,
+    /// No directory with the pages.
+    WebNoRoot,
+    /// The web server shows the content of directories.
+    WebListing,
     /// A process with network access has all rights.
     RunsAsRoot,
+    /// A process has a user of its own, but still the group of SWUpdate.
+    RootGroup,
+    /// A user or group that is given by its name.
+    UserByName(Setting),
     /// The token is valid for all devices of a tenant.
     SharedToken,
     /// A secret of the device stands in the text.
     SecretInText(Setting),
+    /// Headers for each request, whose values can be secrets.
+    HttpHeaders,
+    /// The token goes to every server that has images.
+    TokenWithDownload,
     /// Only one of `sslcert` and `sslkey`.
     ClientCertificateIncomplete,
     /// The cipher list names weak ciphers.
@@ -145,14 +186,16 @@ pub enum FindingKind {
     Command(Setting),
     /// Programs that SWUpdate starts.
     Processes,
+    /// Such a program keeps the rights of SWUpdate.
+    ProcessesAsRoot,
     /// Every user of the device may be able to replace the file.
     PathTemporary(Setting),
     /// Outside of the directories of the installed system.
     PathUnusual(Setting),
     /// The path contains `..`.
     PathUnclear(Setting),
-    /// The most detailed log can contain tokens.
-    TraceLog,
+    /// A detailed log can contain addresses and tokens.
+    TraceLog(Setting),
     /// SWUpdate does not tell the boot loader about updates.
     BootloaderNone,
 
@@ -315,10 +358,35 @@ impl FindingKind {
                 Some(*setting),
                 "the stated version does not know it, judged like a missing setting",
             ),
+            Self::SettingWithoutEffect(setting) => (
+                "SWU-SETTING-NO-EFFECT",
+                Some(*setting),
+                without_effect(*setting),
+            ),
+            Self::SettingOverridden(setting) => (
+                "SWU-SETTING-OVERRIDDEN",
+                Some(*setting),
+                "another setting of this group wins, this value is not used",
+            ),
+            Self::GroupsOverlap => (
+                "SWU-GROUPS-OVERLAP",
+                None,
+                "names that suricatta has as well; it is read first, and the values here win",
+            ),
+            Self::ValueTooLong(setting) => (
+                "SWU-VALUE-TOO-LONG",
+                Some(*setting),
+                "SWUpdate may keep only the start of this text",
+            ),
             Self::VersionUnchecked => (
                 "SWU-VERSION-UNCHECKED",
                 None,
                 "the stated version was not compared, findings may be wrong",
+            ),
+            Self::GlobalsMissing => (
+                "SWU-GLOBALS-MISSING",
+                None,
+                "no group globals, SWUpdate stops with an error",
             ),
             Self::SignaturesNotStated => (
                 "SWU-SIGNATURES-NOT-STATED",
@@ -363,7 +431,7 @@ impl FindingKind {
             Self::NoRevocationCheck => (
                 "SWU-NO-REVOCATION-CHECK",
                 None,
-                "no crl-path, a stolen signing key stays valid",
+                "no crl-path, or a version before 2026.12; a stolen signing key stays valid",
             ),
             Self::RevocationPartial => (
                 "SWU-REVOCATION-PARTIAL",
@@ -390,15 +458,55 @@ impl FindingKind {
                 Some(*setting),
                 "who can read this key can read encrypted images; it does not prove their origin",
             ),
+            Self::ControlSocketOpen => (
+                "SWU-CONTROL-SOCKET-OPEN",
+                Some(Setting::CtrlSocketMode),
+                "every local user can hand over images and commands; before 2026.12 always",
+            ),
+            Self::ProgressSocketOpen => (
+                "SWU-PROGRESS-SOCKET-OPEN",
+                Some(Setting::ProgressSocketMode),
+                "every local user can follow updates and use up connections; before 2026.12 always",
+            ),
+            Self::SocketNotReachable(setting) => (
+                "SWU-SOCKET-GROUP",
+                Some(*setting),
+                "processes with their own user may not get in, updates can stop; use one group",
+            ),
+            Self::ProgressClientsLimited => (
+                "SWU-PROGRESS-LIMIT",
+                Some(Setting::ProgressMaxClients),
+                "updates fail when all places are taken, SWUpdate itself needs some",
+            ),
+            Self::SelectionFixed => (
+                "SWU-SELECTION-FIXED",
+                Some(Setting::Select),
+                "always the same parts, running software may be written over",
+            ),
+            Self::RestartOff(setting) => (
+                "SWU-RESTART-OFF",
+                Some(*setting),
+                "the old software may go on running after an update",
+            ),
             Self::PlainHttp(setting) => (
                 "SWU-PLAIN-HTTP",
                 Some(*setting),
                 "not https, others in the network can read and change the traffic",
             ),
-            Self::CertificateNotChecked => (
+            Self::CertificateNotChecked(setting) => (
                 "SWU-CERT-NOT-CHECKED",
-                Some(Setting::Nocheckcert),
+                Some(*setting),
                 "any server is accepted, others in the network can read and change the traffic",
+            ),
+            Self::ResultFixed(setting) => (
+                "SWU-RESULT-FIXED",
+                Some(*setting),
+                "every update gets this result, whether the new software works or not",
+            ),
+            Self::DryRun => (
+                "SWU-DRY-RUN",
+                Some(Setting::DryRun),
+                "images are not really installed, the device gets no updates",
             ),
             Self::WebNoAuthentication => (
                 "SWU-WEB-NO-AUTH",
@@ -408,17 +516,22 @@ impl FindingKind {
             Self::WebAuthenticationIncomplete => (
                 "SWU-WEB-AUTH-INCOMPLETE",
                 None,
-                "only one of global-auth-file and auth-domain",
+                "one of two settings is missing; before 2026.12 all get in, since then nobody",
+            ),
+            Self::WebServerUnknown => (
+                "SWU-WEB-SERVER-KIND",
+                None,
+                "a build with libwebsockets ignores passwords and origins, check which one it is",
             ),
             Self::WebNoTls => (
                 "SWU-WEB-NO-TLS",
                 None,
-                "no setting for TLS, passwords and images can be read in the network",
+                "only an option turns TLS on, not this file; else others can read passwords",
             ),
-            Self::WebTlsUnchecked => (
-                "SWU-WEB-TLS-UNCHECKED",
+            Self::WebTlsIncomplete => (
+                "SWU-WEB-TLS-FILES",
                 None,
-                "a setting for TLS whose name is not documented, not evaluated",
+                "TLS needs ssl_certificate and ssl_certificate_key, or options for both",
             ),
             Self::WebAnyOrigin => (
                 "SWU-WEB-ANY-ORIGIN",
@@ -430,10 +543,30 @@ impl FindingKind {
                 None,
                 "a client that stops sending blocks other updates",
             ),
+            Self::WebNoRoot => (
+                "SWU-WEB-NO-ROOT",
+                Some(Setting::DocumentRoot),
+                "missing, the web server may show the directory where SWUpdate was started",
+            ),
+            Self::WebListing => (
+                "SWU-WEB-LISTING",
+                Some(Setting::EnableDirectoryListing),
+                "the names of all files below document_root can be read",
+            ),
             Self::RunsAsRoot => (
                 "SWU-RUNS-AS-ROOT",
                 None,
-                "no userid, a process with network access keeps all rights",
+                "no user, a process with network access keeps the rights of SWUpdate",
+            ),
+            Self::RootGroup => (
+                "SWU-ROOT-GROUP",
+                None,
+                "a user but no groupid, the process keeps the group of SWUpdate",
+            ),
+            Self::UserByName(setting) => (
+                "SWU-USER-BY-NAME",
+                Some(*setting),
+                "if the system does not know this name, it is ignored without a message",
             ),
             Self::SharedToken => (
                 "SWU-SHARED-TOKEN",
@@ -444,6 +577,16 @@ impl FindingKind {
                 "SWU-SECRET-IN-TEXT",
                 Some(*setting),
                 "a secret stands in the text, keep the file private",
+            ),
+            Self::HttpHeaders => (
+                "SWU-HTTP-HEADERS",
+                Some(Setting::CustomHttpHeaders),
+                "sent with each request; if a value is a secret, keep the file private",
+            ),
+            Self::TokenWithDownload => (
+                "SWU-TOKEN-WITH-DOWNLOAD",
+                Some(Setting::Usetokentodwl),
+                "not false, another server that has the images also gets the token",
             ),
             Self::ClientCertificateIncomplete => (
                 "SWU-CLIENT-CERTIFICATE",
@@ -470,6 +613,11 @@ impl FindingKind {
                 Some(Setting::Processes),
                 "SWUpdate starts these programs, not evaluated",
             ),
+            Self::ProcessesAsRoot => (
+                "SWU-PROCESS-AS-ROOT",
+                Some(Setting::Processes),
+                "no group with its name sets a user, the program keeps the rights of SWUpdate",
+            ),
             Self::PathTemporary(setting) => (
                 "SWU-PATH-TEMPORARY",
                 Some(*setting),
@@ -485,10 +633,10 @@ impl FindingKind {
                 Some(*setting),
                 "the path contains .., not evaluated",
             ),
-            Self::TraceLog => (
+            Self::TraceLog(setting) => (
                 "SWU-TRACE-LOG",
-                Some(Setting::Loglevel),
-                "this level can write tokens into the log",
+                Some(*setting),
+                "the log can contain addresses and tokens",
             ),
             Self::BootloaderNone => (
                 "SWU-BOOTLOADER-NONE",
@@ -649,6 +797,22 @@ impl FindingKind {
     #[must_use]
     pub const fn setting(&self) -> Option<Setting> {
         self.parts().1
+    }
+}
+
+/// What to do about a name that is not read in its place.
+const fn without_effect(setting: Setting) -> &'static str {
+    match setting {
+        Setting::DecryptionKey => "only an option is called so, the file needs decryption-key-file",
+        Setting::DocumentRootOption => "only an option has this name, the file needs document_root",
+        Setting::Port => "only an option has this name, the file needs listening_ports",
+        Setting::Userid | Setting::Groupid | Setting::User | Setting::Group => {
+            "not read here; suricatta, download and webserver have their own, delta uses download"
+        }
+        Setting::Loglevel => "read only in globals",
+        Setting::Nocheckcert => "not read here, servers written in Lua look at strictssl",
+        Setting::Strictssl => "not read here, only servers written in Lua look at it",
+        _ => "SWUpdate does not read this name here",
     }
 }
 
@@ -820,6 +984,12 @@ mod tests {
             Finding::new(Severity::High, missing, 0).to_string(),
             "[high] SWU-SETTING-MISSING: public-key-file: \
              missing, signatures cannot be checked unless an option provides it"
+        );
+        // Says which name is the right one.
+        let wrong_name = FindingKind::SettingWithoutEffect(Setting::DocumentRootOption);
+        assert_eq!(
+            wrong_name.to_string(),
+            "document-root: only an option has this name, the file needs document_root"
         );
         assert_eq!(
             Finding::new(Severity::Low, FindingKind::TypeMissing, 4)

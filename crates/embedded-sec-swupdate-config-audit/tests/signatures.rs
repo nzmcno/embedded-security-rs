@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{at, config_after, config_at, in_config, setup, CMS, CONFIG};
+use common::{at, config_after, config_at, in_config, setup, CMS, CONFIG, OPEN, SOCKETS};
 use embedded_sec_swupdate_config_audit::{Setup, Signatures};
 
 const NEWEST: (u16, u8, u8) = (2026, 12, 1);
@@ -19,6 +19,11 @@ fn the_caller_states_whether_signatures_are_required() {
     assert_eq!(
         in_config(CONFIG, setup(Signatures::NotRequired, NEWEST)),
         "high SIGNATURES-NOT-REQUIRED 0, medium KEY-UNUSED(public-key-file) 3"
+    );
+    let text = at(CONFIG, &[(3, "ca-path = \"/etc/ca.pem\";")]);
+    assert_eq!(
+        in_config(&text, setup(Signatures::NotRequired, NEWEST)),
+        "high SIGNATURES-NOT-REQUIRED 0, medium KEY-UNUSED(ca-path) 3"
     );
 }
 
@@ -42,23 +47,80 @@ fn settings_for_certificates_only() {
 
 #[test]
 fn missing_keys() {
-    let empty = "globals = { no-downgrading = \"1\"; };";
+    let empty = format!("globals = {{ no-downgrading = \"1\"; {SOCKETS} }};");
     let certificates = "low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 0";
     assert_eq!(
-        in_config(empty, setup(Signatures::Rsa, NEWEST)),
+        in_config(&empty, setup(Signatures::Rsa, NEWEST)),
         "high SETTING-MISSING(public-key-file) 0"
     );
     assert_eq!(
-        in_config(empty, setup(Signatures::Required, NEWEST)),
+        in_config(&empty, setup(Signatures::Required, NEWEST)),
         format!("high SETTING-MISSING(public-key-file) 0, {certificates}")
     );
     assert_eq!(
-        in_config(empty, setup(Signatures::Gpg, NEWEST)),
+        in_config(&empty, setup(Signatures::Gpg, NEWEST)),
         "high SETTING-MISSING(gpg-home-dir) 0, high SETTING-MISSING(gpgme-protocol) 0"
     );
     assert_eq!(
-        in_config(empty, setup(Signatures::NotRequired, NEWEST)),
+        in_config(&empty, setup(Signatures::NotRequired, NEWEST)),
         "high SIGNATURES-NOT-REQUIRED 0"
+    );
+}
+
+/// Both settings fill the same place, and `ca-path` wins.
+#[test]
+fn either_of_two_names_for_the_key() {
+    let ca = "ca-path = \"/etc/ca.pem\";";
+    assert_eq!(config_at(&[(3, ca)]), "");
+    let text = format!("globals = {{ no-downgrading = \"1\"; {ca} {SOCKETS} }};");
+    assert_eq!(in_config(&text, setup(Signatures::Rsa, NEWEST)), "");
+    assert_eq!(
+        config_at(&[(8, ca)]),
+        "medium SETTING-OVERRIDDEN(public-key-file) 3"
+    );
+    assert_eq!(
+        config_at(&[(3, "")]),
+        "high SETTING-MISSING(public-key-file) 0"
+    );
+    // Neither an empty one nor a number is a key.
+    assert_eq!(
+        config_at(&[(3, "ca-path = \"\";")]),
+        "low SETTING-EMPTY(ca-path) 3, high SETTING-MISSING(public-key-file) 0"
+    );
+    assert_eq!(
+        config_at(&[(3, "ca-path = 1;")]),
+        "high VALUE-INVALID(ca-path) 3, high SETTING-MISSING(public-key-file) 0"
+    );
+}
+
+/// The library that the text names decides which settings are needed.
+#[test]
+fn providers() {
+    let required = setup(Signatures::Required, NEWEST);
+    let gpg = "gpg-home-dir = \"/etc/gpg\"; gpgme-protocol = \"openpgp\";";
+    let text = |provider: &str, rest: &str| {
+        let line = format!("digest-provider = \"{provider}\"; {rest}");
+        at(CONFIG, &[(4, ""), (5, ""), (6, ""), (8, &line)])
+    };
+    let missing = "high SETTING-MISSING(gpg-home-dir) 0, high SETTING-MISSING(gpgme-protocol) 0";
+    assert_eq!(in_config(&text("GPG", ""), required), missing);
+    assert_eq!(in_config(&text("GPG", gpg), required), "");
+    assert_eq!(in_config(&text("opensslRSA", ""), required), "");
+    // GnuPG settings do not choose GnuPG.
+    let certificates = "low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 0";
+    assert_eq!(in_config(&text("opensslCMS", gpg), required), certificates);
+    let line = format!("digest-provider = \"opensslCMS\"; {gpg}");
+    let no_key = at(CONFIG, &[(3, &line)]);
+    assert!(in_config(&no_key, required).contains("high SETTING-MISSING(public-key-file) 0"));
+    // What the caller states counts more, and half of the settings is not enough.
+    assert_eq!(
+        in_config(&text("GPG", ""), setup(Signatures::Rsa, NEWEST)),
+        ""
+    );
+    let half = at(CONFIG, &[(3, "gpg-home-dir = \"/etc/gpg\";"), (4, ""), (5, ""), (6, "")]);
+    assert_eq!(
+        in_config(&half, required),
+        "high SETTING-MISSING(gpgme-protocol) 0"
     );
 }
 
@@ -70,23 +132,33 @@ fn gpg() {
              gpgme-protocol = \"{protocol}\";\n}};"
         )
     };
-    let any = "high ANY-CERTIFICATE(gpgme-protocol) 4";
+    let any = "high ANY-CERTIFICATE(gpgme-protocol) 4, ";
     for (signatures, version, protocol, expected) in [
         (Signatures::Gpg, NEWEST, "openpgp", ""),
         (Signatures::Gpg, NEWEST, "cms", ""),
         (Signatures::Gpg, (2026, 5, 2), "cms", ""),
         (Signatures::Gpg, (2026, 5, 1), "cms", any),
         (Signatures::Gpg, (2023, 12, 0), "cms", any),
-        (Signatures::Gpg, (2023, 5, 0), "cms", ""),
+        (
+            Signatures::Gpg,
+            (2023, 5, 0),
+            "cms",
+            "medium SETTING-TOO-NEW(gpg-home-dir) 3, medium SETTING-TOO-NEW(gpgme-protocol) 4, \
+             high SETTING-MISSING(gpg-home-dir) 0, high SETTING-MISSING(gpgme-protocol) 0, ",
+        ),
         (Signatures::Gpg, (2026, 5, 1), "openpgp", ""),
         (Signatures::Required, (2026, 5, 1), "cms", any),
-        (Signatures::Gpg, NEWEST, "CMS", "medium VALUE-UNKNOWN(gpgme-protocol) 4"),
+        (Signatures::Gpg, NEWEST, "CMS", "medium VALUE-UNKNOWN(gpgme-protocol) 4, "),
     ] {
         let found = in_config(&text(protocol), setup(signatures, version));
+        let expected = format!("{expected}{OPEN}");
         assert_eq!(found, expected, "{signatures:?} {version:?} {protocol}");
     }
     // Without a version, the worst one counts.
-    assert_eq!(in_config(&text("cms"), Setup::new(Signatures::Gpg)), any);
+    assert_eq!(
+        in_config(&text("cms"), Setup::new(Signatures::Gpg)),
+        format!("{any}{OPEN}")
+    );
 }
 
 #[test]
@@ -97,21 +169,31 @@ fn signers() {
         "low SIGNERS-NOT-LIMITED 0"
     );
     assert_eq!(config_at(&[(4, "cert-purpose = \"codeSigning\";")]), "");
+    // SWUpdate does not start.
     assert_eq!(
         config_at(&[(4, "cert-purpose = \"serverAuth\";")]),
-        "medium VALUE-UNKNOWN(cert-purpose) 4"
+        "high VALUE-UNKNOWN(cert-purpose) 4"
     );
     // High, since a crafted image without a valid signature is enough for a crash.
-    let bypass = "high SIGNER-NAME-BYPASS(forced-signer-name) 4, info REVOCATION-LIST-NEEDED 5";
-    assert_eq!(in_config(CONFIG, Setup::new(Signatures::Cms)), bypass);
-    let text = at(CONFIG, &[(5, ""), (6, "")]);
+    // Without a version, nothing that came with 2026.12 counts as a protection.
+    assert_eq!(
+        in_config(CONFIG, Setup::new(Signatures::Cms)),
+        format!(
+            "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 5, \
+             info REVOCATION-LIST-NEEDED 5, {}",
+            OPEN.replace(" 0", " 2")
+        )
+    );
+    let text = at(CONFIG, &[(2, "{"), (5, ""), (6, "")]);
     assert_eq!(
         in_config(&text, setup(Signatures::Cms, (2026, 5, 1))),
-        "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0"
+        format!(
+            "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0, {OPEN}"
+        )
     );
     assert_eq!(
         in_config(&text, setup(Signatures::Cms, (2026, 5, 2))),
-        "medium NO-REVOCATION-CHECK 0"
+        format!("medium NO-REVOCATION-CHECK 0, {OPEN}")
     );
 }
 
@@ -152,9 +234,16 @@ fn update_types() {
         config_at(&[(7, ""), (10, limited)]),
         "medium OLDER-IMAGES 0, low UPDATE-TYPE-OPTIONAL 10"
     );
+    let required = [(7, "update-type-required = true;"), (10, limited)];
+    assert_eq!(config_at(&required), "");
+    // Without a version, SWUpdate may not know it.
+    let found = in_config(&at(CONFIG, &required), Setup::new(Signatures::Rsa));
+    assert!(found.ends_with("medium OLDER-IMAGES 0, low UPDATE-TYPE-OPTIONAL 10"));
+    // SWUpdate ignores a number.
     assert_eq!(
-        config_at(&[(7, "update-type-required = true;"), (10, limited)]),
-        ""
+        config_at(&[(7, "update-type-required = 1;"), (10, limited)]),
+        "medium VALUE-INVALID(update-type-required) 7, medium OLDER-IMAGES 0, \
+         low UPDATE-TYPE-OPTIONAL 10"
     );
     assert_eq!(
         config_at(&[(7, "update-type-required = true;"), (10, types)]),
@@ -169,9 +258,14 @@ fn update_types() {
 #[test]
 fn keys_for_encrypted_images() {
     assert_eq!(
-        config_at(&[(8, "aes-key-file = \"/data/key\"; decryption-key = \"/tmp/key.pem\";")]),
-        "info DECRYPTION-KEY(aes-key-file) 8, info DECRYPTION-KEY(decryption-key) 8, \
-         high PATH-TEMPORARY(decryption-key) 8"
+        config_at(&[(8, "aes-key-file = \"/data/key\"; decryption-key-file = \"/tmp/key.pem\";")]),
+        "info DECRYPTION-KEY(aes-key-file) 8, info DECRYPTION-KEY(decryption-key-file) 8, \
+         low SETTING-OVERRIDDEN(aes-key-file) 8, high PATH-TEMPORARY(decryption-key-file) 8"
+    );
+    // Only an option has this name.
+    assert_eq!(
+        config_at(&[(8, "decryption-key = \"/etc/key.pem\";")]),
+        "medium SETTING-NO-EFFECT(decryption-key) 8"
     );
     // Encryption does not replace a signature.
     let text = at(CONFIG, &[(3, "aes-key-file = \"/etc/key\";")]);
@@ -194,8 +288,10 @@ fn places_of_keys() {
         config_at(&[(5, "crl-path = \"/var/tmp/crl.pem\";")]),
         "high PATH-TEMPORARY(crl-path) 5"
     );
-    assert_eq!(
-        config_at(&[(8, "fwenv-config-location = \"/run/lock/fw\";")]),
-        "medium PATH-TEMPORARY(fwenv-config-location) 8"
-    );
+    for name in ["fwenv-config-location", "gen-swversions"] {
+        assert_eq!(
+            config_at(&[(8, &format!("{name} = \"/run/lock/fw\";"))]),
+            format!("medium PATH-TEMPORARY({name}) 8")
+        );
+    }
 }

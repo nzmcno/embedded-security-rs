@@ -9,7 +9,7 @@ use crate::reader::{Event, Kind, Reader, Shape, Value, MAX_DEPTH};
 use crate::setting::{self, Section, Setting};
 use crate::setup::{Setup, Signatures};
 use crate::text::{self, Text};
-use crate::values::{check, invalid, is_zero_release, Held, Settings, Tally};
+use crate::values::{check, invalid, is_zero_release, without_effect, Held, Settings, Tally};
 
 /// Modes of one collection whose targets are compared.
 const MAX_MODES: usize = 4;
@@ -398,8 +398,16 @@ impl<'a> Description<'a> {
         match (node, name) {
             (Node::Instructions, Some(name)) => self.instruction(name, value, line, report),
             (Node::Part(list), Some(name)) => match setting::find(name, Section::Part) {
+                // Only variables of the boot loader have one.
+                Some(entry)
+                    if entry.setting == Setting::Namespace
+                        && !matches!(list, List::Variables | List::Unknown) =>
+                {
+                    report(without_effect(entry.setting, line));
+                }
                 Some(entry) => {
-                    self.settings.add(entry, value, line, self.setup, report);
+                    let held = check(entry, Section::Part, value, line, self.setup, report);
+                    self.settings.replace(entry.setting, held, line);
                 }
                 None if list == List::Unknown => {}
                 None => name_unknown(line, report),
@@ -453,7 +461,8 @@ impl<'a> Description<'a> {
             name_unknown(line, report);
             return;
         };
-        let Some(held) = check(entry, value, line, self.setup, report) else {
+        let section = Section::Software;
+        let Some(held) = check(entry, section, value, line, self.setup, report) else {
             return;
         };
         match (entry.setting, held) {

@@ -4,7 +4,7 @@ mod common;
 
 use common::{
     at, config_after, config_at, description_at, in_config, in_description, setup, CMS, CONFIG,
-    DESCRIPTION,
+    DESCRIPTION, OPEN,
 };
 use embedded_sec_swupdate_config_audit::Signatures;
 
@@ -30,8 +30,11 @@ fn empty_texts() {
     assert_eq!(in_description("", CMS), "high SOFTWARE-MISSING 0");
     assert_eq!(
         in_config("", CMS),
-        "high SETTING-MISSING(public-key-file) 0, low SIGNERS-NOT-LIMITED 0, \
-         medium NO-REVOCATION-CHECK 0, medium OLDER-IMAGES 0"
+        format!(
+            "high GLOBALS-MISSING 0, high SETTING-MISSING(public-key-file) 0, \
+             low SIGNERS-NOT-LIMITED 0, medium NO-REVOCATION-CHECK 0, {OPEN}, \
+             medium OLDER-IMAGES 0"
+        )
     );
 }
 
@@ -243,25 +246,62 @@ fn limits_of_this_crate() {
 #[test]
 fn forms_of_values() {
     for (line, text, expected) in [
-        (3, "public-key-file = 1;", "high VALUE-INVALID(public-key-file) 3"),
+        // SWUpdate ignores a value of the wrong type, so the protection is missing.
+        (
+            3,
+            "public-key-file = 1;",
+            "high VALUE-INVALID(public-key-file) 3, high SETTING-MISSING(public-key-file) 0",
+        ),
         (
             6,
             "crl-check-all = \"true\";",
             "medium VALUE-INVALID(crl-check-all) 6, low REVOCATION-PARTIAL 5",
         ),
         // No quotes.
-        (7, "no-downgrading = 2.0;", "medium VALUE-INVALID(no-downgrading) 7"),
+        (
+            7,
+            "no-downgrading = 2.0;",
+            "medium VALUE-INVALID(no-downgrading) 7, medium OLDER-IMAGES 0",
+        ),
+        (4, "forced-signer-name = 1;", "medium VALUE-INVALID(forced-signer-name) 4, \
+            low SIGNERS-NOT-LIMITED 0"),
+        (5, "crl-path = [ \"/data/crl.pem\" ];", "medium VALUE-INVALID(crl-path) 5, \
+            medium NO-REVOCATION-CHECK 0"),
+        (
+            2,
+            "{ ctrl-socket-mode = 432; progress-socket-mode = \"0660\";",
+            "medium VALUE-INVALID(ctrl-socket-mode) 2, \
+             medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 0",
+        ),
+        // The text is there, but cannot be understood.
         (7, "no-downgrading = \"v2\";", "medium VALUE-INVALID(no-downgrading) 7"),
         (
             7,
             "no-downgrading = \"\";",
             "low SETTING-EMPTY(no-downgrading) 7, medium OLDER-IMAGES 0",
         ),
-        (8, "userid = \"1000\";", "medium VALUE-INVALID(userid) 8"),
         (8, "bootloader = \"u-boot\";", "medium VALUE-UNKNOWN(bootloader) 8"),
+        (8, "reboot = false;", "medium VALUE-INVALID(reboot) 8"),
+        (8, "reboot = \"off\";", "medium VALUE-UNKNOWN(reboot) 8"),
+        (8, "select = \"stable\";", "medium VALUE-INVALID(select) 8"),
     ] {
         assert_eq!(config_at(&[(line, text)]), expected, "{text}");
     }
+    // The last value counts, also if it is a wrong one.
+    assert_eq!(
+        config_at(&[(8, "no-downgrading = 3;")]),
+        "high NAME-REPEATED 8, medium VALUE-INVALID(no-downgrading) 8, medium OLDER-IMAGES 0"
+    );
+    // A waiting time as text, and as a number that is ignored.
+    let suricatta = |line: &str| {
+        config_after(&format!("suricatta = {{ userid = 1; groupid = 1; {line} }};"))
+    };
+    assert_eq!(suricatta("retrywait = \"60\"; polldelay = \"60\";"), "");
+    assert_eq!(suricatta("polldelay = 60; connection-timeout = 60;"), "");
+    assert_eq!(suricatta("retrywait = 60;"), "low VALUE-INVALID(retrywait) 10");
+    assert_eq!(suricatta("retrywait = \"1 h\";"), "low VALUE-INVALID(retrywait) 10");
+    // The certificate is still checked.
+    assert_eq!(suricatta("nocheckcert = 1;"), "medium VALUE-INVALID(nocheckcert) 10");
     assert_eq!(
         description_at(&[(4, "hardware-compatibility = [ 1.0 ];")]),
         "medium VALUE-INVALID(hardware-compatibility) 4"
@@ -274,12 +314,18 @@ fn forms_of_values() {
 
 #[test]
 fn versions() {
-    // `crl-path` and `crl-check-all` came with 2026.12.
+    // The settings for sockets and revocation lists came with 2026.12.
     let older = setup(Signatures::Cms, (2026, 5, 2));
     assert_eq!(
         in_config(CONFIG, older),
-        "medium SETTING-TOO-NEW(crl-path) 5, medium SETTING-TOO-NEW(crl-check-all) 6, \
-         medium NO-REVOCATION-CHECK 0"
+        format!(
+            "medium SETTING-TOO-NEW(ctrl-socket-mode) 2, \
+             medium SETTING-TOO-NEW(ctrl-socket-group) 2, \
+             medium SETTING-TOO-NEW(progress-socket-mode) 2, \
+             medium SETTING-TOO-NEW(progress-socket-group) 2, \
+             medium SETTING-TOO-NEW(crl-path) 5, medium SETTING-TOO-NEW(crl-check-all) 6, \
+             medium NO-REVOCATION-CHECK 0, {OPEN}"
+        )
     );
     assert_eq!(
         in_description(DESCRIPTION, setup(Signatures::Cms, (2026, 12, 2))),
@@ -290,10 +336,45 @@ fn versions() {
         "low VERSION-UNCHECKED 0"
     );
     assert_eq!(in_description(DESCRIPTION, setup(Signatures::Cms, (2019, 11, 0))), "");
-    let text = at(CONFIG, &[(5, ""), (6, ""), (10, "update-types = ( );")]);
+    let text = at(CONFIG, &[(2, "{"), (5, ""), (6, ""), (10, "update-types = ( );")]);
     assert_eq!(
         in_config(&text, setup(Signatures::Cms, (2025, 5, 0))),
-        "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0, \
-         medium SETTING-TOO-NEW(update-types) 10"
+        format!(
+            "high SIGNER-NAME-BYPASS(forced-signer-name) 4, medium NO-REVOCATION-CHECK 0, \
+             {OPEN}, medium SETTING-TOO-NEW(update-types) 10"
+        )
+    );
+}
+
+/// Some names came later in one group than in another one.
+#[test]
+fn versions_of_groups_and_names() {
+    let found = |version, lines: &str| {
+        let text = at(CONFIG, &[(2, "{"), (4, ""), (5, ""), (6, ""), (10, lines)]);
+        let found = in_config(&text, setup(Signatures::Rsa, version));
+        found.strip_prefix(OPEN).unwrap().trim_start_matches(", ").to_string()
+    };
+    let user = "userid = 1; groupid = 1;";
+    for (version, lines, expected) in [
+        ((2024, 5, 0), "nocheckcert = true;", "medium CERT-NOT-CHECKED(nocheckcert) 10"),
+        ((2023, 12, 0), "nocheckcert = true;", "medium SETTING-TOO-NEW(nocheckcert) 10"),
+        // The one release that reads a number.
+        ((2023, 12, 0), "retrywait = 5;", ""),
+        ((2023, 12, 0), "retrywait = \"5\";", "low VALUE-INVALID(retrywait) 10"),
+        ((2022, 12, 0), "retrywait = 5;", "medium SETTING-TOO-NEW(retrywait) 10"),
+        ((2024, 5, 0), "retrywait = 5;", "low VALUE-INVALID(retrywait) 10"),
+    ] {
+        let found = found(version, &format!("download = {{ {user} {lines} }};"));
+        assert_eq!(found, expected, "{version:?} {lines}");
+    }
+    assert_eq!(
+        found((2024, 5, 0), &format!("suricatta = {{ {user} nocheckcert = true; }};")),
+        "medium SETTING-TOO-NEW(nocheckcert) 10"
+    );
+    // Whether SWUpdate reads the group or not, the secret stands there.
+    assert_eq!(
+        found((2026, 5, 2), "thingsboard = { targettoken = \"synthetic\"; };"),
+        "medium SETTING-TOO-NEW(thingsboard) 10, low SECRET-IN-TEXT(targettoken) 10, \
+         medium RUNS-AS-ROOT 10"
     );
 }

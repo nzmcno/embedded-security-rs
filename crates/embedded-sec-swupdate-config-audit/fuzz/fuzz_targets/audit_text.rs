@@ -4,6 +4,7 @@
 
 use embedded_sec_swupdate_config_audit::{
     audit_config, audit_description, FindingKind, Findings, Setup, Signatures, SwupdateVersion,
+    UpdateServer,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -27,6 +28,10 @@ fuzz_target!(|text: &[u8]| {
         Setup::new(Signatures::Unknown),
         Setup::new(Signatures::Gpg).with_version(SwupdateVersion::OLDEST_COMPARED),
         Setup::new(Signatures::Cms).with_version(SwupdateVersion::NEWEST_COMPARED),
+        Setup::new(Signatures::Required)
+            .with_version(SwupdateVersion::NEWEST_COMPARED)
+            .with_server(UpdateServer::Lua)
+            .with_web_tls(),
     ];
     for setup in setups {
         check(text, &audit_config(text, setup), &audit_config(text, setup));

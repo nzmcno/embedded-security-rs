@@ -28,12 +28,21 @@ A mistake can leave devices in the field that accept no further update.
 |---|---|
 | require signatures (a new build) | from then on, unsigned images are refused, also those for repairs. Have the key on the device and a signed image at hand |
 | `sha256` for each file | nothing for devices; a tool should insert the hashes when it builds the image |
-| `crl-path` | needs 2026.12. Updates stop if a list is missing or expired, or if the clock of the device is wrong. Plan how new lists reach devices that are rarely online |
-| `cert-purpose = "codeSigning"` | your signing certificate needs this extended key usage. Check it first |
+| from `public-key-file` to `ca-path`, or back | both fill the same place, and `ca-path` wins. Keep only one, and make sure that its file holds the key or authority of your next images |
+| `crl-path` | needs 2026.12; older versions ignore it. Updates stop if a list is missing or expired, or if the clock of the device is wrong. Plan how new lists reach devices that are rarely online |
+| `cert-purpose = "codeSigning"` | your signing certificate needs this extended key usage. Check it first. With an unknown value, SWUpdate does not start |
 | `forced-signer-name` | the next certificate needs the same name. Set it only with 2026.05.2 or newer: in older versions an image without a valid signature can then crash SWUpdate, or perhaps do more |
 | `no-downgrading` | each image needs a version that can be compared. You can no longer go back to an older one by an update |
-| `userid`, `groupid` for a process | it may no longer be able to read its keys and tokens. Check who owns the files |
+| `userid`, `groupid` for a process | set both. The process may no longer be able to read its keys, tokens and the file with passwords, or to write into its folders. Check who owns them. Moving them from `globals`, where they do nothing, to `suricatta`, `download` or `webserver` has this effect for the first time |
+| `user`, `group` for a process | need 2026.12. The names must exist in the **new** system. An unknown one is ignored without a message, and the process stays root: look at the running process. Numbers do not have this problem |
+| `ctrl-socket-mode`, `progress-socket-mode` | need 2026.12. `"0660"` with `ctrl-socket-group` and `progress-socket-group` locks out everybody who is not in the group: your own programs, `swupdate-client`, and the processes of `suricatta` and `webserver` if they have a user of their own. Give these the same group with `groupid`. If the group does not exist in the new system, or the mode is a text that is not octal, SWUpdate does not start, and no update works any more. If systemd opens the sockets, these settings do nothing; set `SocketMode=` and `SocketGroup=` in its unit |
+| `progress-max-clients` | SWUpdate itself needs places: for the web server, for some update servers, and one for each update with `swupdate-client`. Leave room, and close the socket to other users first, or they take all places |
+| `global-auth-file` and `auth-domain` | set both, and test the login. Since 2026.12, half of them, or a file that cannot be opened, locks out everybody. Before, it lets everybody in |
+| `document-root`, `port` to `document_root`, `listening_ports` | the web server moves to the port of the file, and shows other pages than before. Check the firewall and your upload tools |
+| TLS for the web server | start it with the option `-s` and name certificate and key. This needs a build with TLS. Upload tools that use `http://` stop working |
+| `nocheckcert` off, `strictssl` on | the same as the next line |
 | `https` and `cafile` | needs a correct clock, and the new authority on the device before the server changes |
+| no `confirm` and `pstate` | something else then has to tell whether the new system works, usually a test of your own that sets the variables of the boot loader. Try it with an update that fails, too |
 | a second copy of the system | changes the layout of the storage. Usually only possible for new devices |
 
 ## Features
@@ -75,7 +84,9 @@ assert!(findings.contains(FindingKind::HashMissing));
 ## API
 
 - `audit_config::<N>(text, setup)` and `audit_description::<N>(text, setup)` return up to `N` findings.
-- `Setup::new(signatures)` says how the program was built. `with_version` adds its version, which `swupdate` prints when it starts. For an image, state the setup of the weakest device that has to install it. Without a version, each finding assumes the worst one.
+- `Setup::new(signatures)` says how the program was built. `with_version` adds its version, which `swupdate` prints when it starts. For an image, state the setup of the weakest device that has to install it. Without a version, each finding assumes the worst one, and nothing that came with a certain version counts as a protection.
+- `with_web_tls` says that the web server is started with the option for TLS (`-s` in the options of `-w`). **Certificates in `swupdate.cfg` do not turn TLS on**, so without this statement `SWU-WEB-NO-TLS` always appears. State it only if you have seen the option in the command that starts SWUpdate.
+- `with_server` says what reads the group `suricatta`: `Hawkbit` for the client that is part of the program, `Lua` for Mender, wfx and own modules. The two read different names. Without it, a dangerous value counts whichever server reads it, and names that only the other one reads have no finding.
 - `Finding`: `severity`, `kind`, `line`, `related` (another line, for example the first of two equal names), `count`. `FindingKind::code` is the stable code, `FindingKind::setting` the setting for the kinds that name one.
 - `Findings::highest_severity` includes dropped findings. **`contains` looks at stored findings only**, so check `dropped` as well.
 
@@ -83,7 +94,7 @@ Paths, addresses, names, tokens, keys, passwords and comments do not appear in f
 
 ## Findings
 
-The severities are this crate's own. High: anybody may be able to install software, SWUpdate refuses the text or the image, or a part was not evaluated. Medium: clearly weaker than necessary, not effective as written, or unknown. Low: unusual or a little weaker, check that it is intended. Info: worth knowing.
+The severities are this crate's own. High: anybody may be able to install software, SWUpdate does not start, refuses the text or the image or installs nothing, or a part was not evaluated. Medium: clearly weaker than necessary, not effective as written, or unknown. Low: unusual or a little weaker, check that it is intended. Info: worth knowing.
 
 "Signed" below means that the caller stated `Required`, `Rsa`, `Cms` or `Gpg`.
 
@@ -108,46 +119,88 @@ The severities are this crate's own. High: anybody may be able to install softwa
 | `SWU-PLACEHOLDER` | Medium, count | `@@NAME@@` or `$swupdate_...`; audit the text after the build |
 | `SWU-TOO-DEEP` | High, once | more than 16 levels; the parts below are not evaluated |
 | `SWU-TOO-MANY-NAMES` | Medium, once | more than 128 names in open groups; repeated ones may go unnoticed |
-| `SWU-VALUE-INVALID` | High for `public-key-file`, `gpg-home-dir`, `gpgme-protocol`; Low for the version of `software`; else Medium | wrong type or form, not judged any further |
-| `SWU-VALUE-UNKNOWN` | Medium | such as another `bootloader`, `cert-purpose` or URL scheme |
+| `SWU-VALUE-INVALID` | High for `public-key-file`, `ca-path`, `gpg-home-dir`, `gpgme-protocol`, `selinux-context` and a socket mode that is not octal; Low for the version of `software`, `retrywait` and `connection-timeout`; else Medium | wrong type or form. In `swupdate.cfg`, SWUpdate ignores a value of the wrong type and keeps its default, so it is judged like a missing setting: a `userid` in quotes also gives `SWU-RUNS-AS-ROOT`, a socket mode without quotes also gives `SWU-CONTROL-SOCKET-OPEN` |
+| `SWU-VALUE-UNKNOWN` | Medium; High for `cert-purpose`, with which SWUpdate does not start | such as another `bootloader`, `reboot`, `confirm`, `package` or URL scheme |
 | `SWU-SETTING-EMPTY` | Low | judged like a missing setting |
-| `SWU-SETTING-TOO-NEW` | Medium | the stated version does not know it; judged like a missing setting |
+| `SWU-SETTING-TOO-NEW` | Medium | the stated version does not know it; judged like a missing setting. A group that is too new is judged all the same, since it can hold secrets; the lists in `update-types` are not |
+| `SWU-SETTING-NO-EFFECT` | Medium; Low where nothing gets weaker, such as `loglevel`, `api`, `url`, `namespace` and waiting times | a known name in a place where SWUpdate does not read it. See the next table |
+
+Names that do nothing, and what SWUpdate reads instead:
+
+| Name | Where it does nothing | Instead |
+|---|---|---|
+| `userid`, `groupid`, `user`, `group` | `globals`, `delta`, `hawkbit`, `wfx`, `gservice`, `thingsboard` | the same names in `suricatta`, `download` and `webserver`. The process for `delta` takes those of `download` |
+| `enable`, `server` | `hawkbit`, `wfx` | the same names in `suricatta` |
+| `selinux-context` | everywhere but in `suricatta`, `download` and `webserver` | the same name there |
+| `decryption-key` | `globals` | `decryption-key-file` |
+| `document-root`, `port` | `webserver` | `document_root`, `listening_ports` |
+| `api` | `webserver` | nothing |
+| `loglevel` | everywhere but in `globals` | `loglevel` in `globals` |
+| `retries` | `delta`, `gservice`, `thingsboard`, `hawkbit` | `retry` |
+| `url` | `delta` | the address in `sw-description` |
+| `nocheckcert`, `api_key`, `api_key_header`, `connection-timeout`, `interface`, `max-download-speed`, `retry`, `retrywait` | `wfx`, and `suricatta` for servers written in Lua | `strictssl`, `connection_timeout`, `iface`, `max_download_speed`, `retries`, `retry_sleep` |
+| `strictssl` | `hawkbit`, `gservice`, `thingsboard`, `download`, `delta` | `nocheckcert` |
+| `namespace` | all lists of `sw-description` but `bootenv` and `uboot` | nothing |
 
 ### `swupdate.cfg`: signers and versions
 
 | Code | Severity | When |
 |---|---|---|
-| `SWU-SETTING-MISSING` | High | no key for the stated kind of signature: `public-key-file`, or `gpg-home-dir` and `gpgme-protocol` |
+| `SWU-GLOBALS-MISSING` | High | no group `globals`; SWUpdate stops with an error |
+| `SWU-SETTING-MISSING` | High | no key for the stated kind of signature: neither `public-key-file` nor `ca-path`, or not both of `gpg-home-dir` and `gpgme-protocol`. For `Required` and `Unknown`, `digest-provider` or the GnuPG settings decide which of the two is needed |
+| `SWU-SETTING-OVERRIDDEN` | Medium for `public-key-file`; else Low | another setting wins: `ca-path` over `public-key-file`, `decryption-key-file` over `aes-key-file`, a number other than 0 in `userid` or `groupid` over `user` or `group` |
+| `SWU-VALUE-TOO-LONG` | Medium | more than 255 bytes in `globals`, 127 in the other groups, 255 for some names in `download` and `thingsboard`. SWUpdate cuts the text, with a warning in the log. A few settings may have another limit |
 | `SWU-KEY-UNUSED` | Medium | a key is named, but signatures are not required |
 | `SWU-ANY-CERTIFICATE` | High | `gpgme-protocol = "cms"` with 2023.12 to 2026.05.1, or without a version (GHSA-p837-xh6v-hmff) |
 | `SWU-SETTING-UNUSED` | Medium | `cert-purpose`, `forced-signer-name`, `crl-path` or `crl-check-all` with `Rsa` or `Gpg`. They are for CMS only |
 | `SWU-SIGNER-NAME-BYPASS` | High | `forced-signer-name` before 2026.05.2, or without a version. Another signer of the authority can get past the name (GHSA-9r86-v62q-p96r), and an image without a valid signature can crash SWUpdate or perhaps do more (GHSA-68fx-rv4m-vh4r). Update SWUpdate. Removing the setting avoids both errors, but then every signer of the authority is accepted |
 | `SWU-SIGNERS-NOT-LIMITED` | Low | certificates, no `forced-signer-name`, and `cert-purpose` is missing or `emailProtection`. Fine if the authority exists only for updates |
-| `SWU-NO-REVOCATION-CHECK` | Medium | certificates, no `crl-path` |
+| `SWU-NO-REVOCATION-CHECK` | Medium | certificates, and no `crl-path` or no stated version: versions before 2026.12 do not read it |
 | `SWU-REVOCATION-PARTIAL` | Low | `crl-path` without `crl-check-all` |
 | `SWU-REVOCATION-LIST-NEEDED` | Info | `crl-path` is set. Without current lists, no update works |
 | `SWU-OLDER-IMAGES` | Medium | no `no-downgrading`, or `0`, or an entry of `update-types` that sets it to `0`. Whether another value is high enough is not judged |
-| `SWU-UPDATE-TYPE-OPTIONAL` | Low | `update-types` without `update-type-required` |
-| `SWU-DECRYPTION-KEY` | Info | `aes-key-file` or `decryption-key`. **Encryption does not prove where an image comes from** |
+| `SWU-UPDATE-TYPE-OPTIONAL` | Low | `update-types` without `update-type-required`, or without a stated version: versions before 2025.12 do not read it |
+| `SWU-DECRYPTION-KEY` | Info | `aes-key-file` or `decryption-key-file`. **Encryption does not prove where an image comes from** |
+| `SWU-SELECTION-FIXED` | Low | `select`. If the choice names the copy that is running, an update writes over it. Usually an option chooses at each start |
 
 ### `swupdate.cfg`: servers and web server
 
 | Code | Severity | When |
 |---|---|---|
 | `SWU-PLAIN-HTTP` | High; Medium if signed | `http://` or no scheme, except to the device itself. A signature protects the image, but not tokens, messages and the choice of an old image |
-| `SWU-CERT-NOT-CHECKED` | High; Medium if signed | `nocheckcert = true` |
-| `SWU-SHARED-TOKEN` | Medium | `gatewaytoken` |
-| `SWU-SECRET-IN-TEXT` | Low | `targettoken`, `tenant_token`, `api_key`, `authentication`, `sslkeypassword` |
+| `SWU-CERT-NOT-CHECKED` | High; Medium if signed | `nocheckcert = true`, or `strictssl = false` for servers written in Lua |
+| `SWU-SHARED-TOKEN` | Medium | `gatewaytoken` in `suricatta`, `hawkbit` or `delta` |
+| `SWU-SECRET-IN-TEXT` | Low | `targettoken`, `tenant_token`, `api_key`, `authentication`, `sslkeypassword`, `auth`, `auth_token` in each group that knows the name, also if SWUpdate ignores the value. ThingsBoard puts the token into addresses, so it is in logs, too |
+| `SWU-HTTP-HEADERS` | Low, count | entries of `custom-http-headers` with a value. This crate cannot tell which value is a secret |
+| `SWU-TOKEN-WITH-DOWNLOAD` | Info | a token for hawkBit, and `usetokentodwl` is not `false`. Matters if the images are on another server |
+| `SWU-GROUPS-OVERLAP` | Low, count | names that stand in `suricatta` and in `hawkbit` or `wfx`. The second group is read later, and its values win. Each group is judged by itself |
+| `SWU-RESULT-FIXED` | Medium | `confirm = "ok"` or `"failed"` (Mender), `pstate` (wfx): the server hears this result after every update. With `ok`, a new system counts as working without a test |
+| `SWU-DRY-RUN` | High | `dry_run = true`: nothing is installed |
 | `SWU-CLIENT-CERTIFICATE` | Low | only one of `sslcert` and `sslkey` |
 | `SWU-CIPHERS-WEAK` | Medium | `ciphers` names NULL, export, RC4, DES, MD5, anonymous or LOW ciphers, or `SECLEVEL=0` |
 | `SWU-CIPHERS-SET` | Info | another list |
 | `SWU-WEB-NO-AUTH` | High; Medium if signed | `webserver` without `global-auth-file` and `auth-domain` |
-| `SWU-WEB-AUTH-INCOMPLETE` | High; Medium if signed | only one of them |
-| `SWU-WEB-NO-TLS` | Medium; Low if signed | no setting whose name starts with `ssl` |
-| `SWU-WEB-TLS-UNCHECKED` | Medium; Low if signed; count | such a setting. The documentation names only options for it |
+| `SWU-WEB-AUTH-INCOMPLETE` | before 2026.12 and without a stated version: High, Medium if signed. Since 2026.12: Medium | only one of them. Older versions then let everybody in, newer ones nobody |
+| `SWU-WEB-SERVER-KIND` | Low | one of `global-auth-file`, `auth-domain`, `allowed-origin` with 2026.12 or newer, or without a stated version. A build with libwebsockets ignores them, see "Limitations" |
+| `SWU-WEB-NO-TLS` | Medium; Low if signed | the caller did not state TLS with `with_web_tls`. `ssl_certificate` and `ssl_certificate_key` change nothing about that |
+| `SWU-WEB-TLS-FILES` | Low | TLS was stated, but one of these two is missing. Options can name them as well |
 | `SWU-WEB-ANY-ORIGIN` | Medium | `allowed-origin = "*"`, or a version before 2026.12, or no version |
 | `SWU-WEB-NO-TIMEOUT` | Low | `timeout` missing or 0 |
-| `SWU-RUNS-AS-ROOT` | Medium, count | `suricatta`, `download` or `webserver` without `userid`, or with 0, and none in `globals` |
+| `SWU-WEB-NO-ROOT` | Medium | no `document_root`. The web server can then show the directory in which SWUpdate was started |
+| `SWU-WEB-LISTING` | Low | `enable_directory_listing = true` |
+
+### `swupdate.cfg`: users and sockets
+
+| Code | Severity | When |
+|---|---|---|
+| `SWU-RUNS-AS-ROOT` | Medium, count | `suricatta`, `download` or `webserver` without a user of its own, or with 0. `delta` counts by the user of `download`. `hawkbit`, `wfx`, `gservice` and `thingsboard` count if there is no group `suricatta`. A `user` counts only with a stated version of 2026.12 or newer, and `root` or a number in quotes does not count |
+| `SWU-ROOT-GROUP` | Low, count | a user, but no group |
+| `SWU-USER-BY-NAME` | Low | `user` or `group`. If the system does not know the name, SWUpdate ignores it without a message, and the process stays root |
+| `SWU-PROCESS-AS-ROOT` | Low, count | an entry of `processes` without a group of the same name that sets a user |
+| `SWU-CONTROL-SOCKET-OPEN` | High; Medium if signed | any local user can hand over images and commands: a version before 2026.12 or no stated version, no `ctrl-socket-mode`, or one that lets others write. A group alone changes nothing |
+| `SWU-PROGRESS-SOCKET-OPEN` | Low | the same for `progress-socket-mode`. This socket gives out information, but others can use up its connections |
+| `SWU-SOCKET-GROUP` | Medium | a closed socket, and a process with a user of its own that cannot get in: the mode does not let a group in, or the group of the socket is not set and the process has another one. Whether two groups are the same is not checked |
+| `SWU-PROGRESS-LIMIT` | Low if the progress socket is open; else Info | `progress-max-clients` is above 0 |
 
 ### `swupdate.cfg`: programs, paths, boot loader
 
@@ -155,10 +208,11 @@ The severities are this crate's own. High: anybody may be able to install softwa
 |---|---|---|
 | `SWU-COMMAND` | Info | `preupdatecmd`, `postupdatecmd`, `identity_script`, `inventory_script` |
 | `SWU-PROCESSES` | Info | `processes` |
-| `SWU-PATH-TEMPORARY` | High for keys, certificates and programs, else Medium | in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and their other names. For programs, any path in the command counts |
+| `SWU-PATH-TEMPORARY` | High for keys, certificates, passwords and programs; `cached_file` High, Medium if signed; else Medium | in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and their other names. For programs, any path in the command counts |
 | `SWU-PATH-UNUSUAL` | Low | trusted certificates or programs outside of `/usr`, `/etc`, `/opt`, `/bin`, `/sbin`, `/lib*` |
 | `SWU-PATH-UNCLEAR` | Low | path with `..` |
-| `SWU-TRACE-LOG` | Low | `loglevel` 5 or higher |
+| `SWU-TRACE-LOG` | Low | `loglevel` 4 or higher, `verbose = true` (which replaces `loglevel`), `debug = true` for servers written in Lua. Addresses are logged from 4 on, headers from 5 on |
+| `SWU-RESTART-OFF` | Low | `reboot = "disabled"`, or `run-postupdate = false` in `webserver`. Fine if something else restarts the device |
 | `SWU-BOOTLOADER-NONE` | Medium | `bootloader = "none"` |
 
 ### `sw-description`: files and handlers
@@ -203,28 +257,42 @@ Typical texts, for `Signatures::Cms` and 2026.12.1 unless stated:
 
 | Text | Findings |
 |---|---|
-| Configuration with only `public-key-file` | 2 Medium, 1 Low |
-| The same, not known whether signatures are required | 1 High, 2 Medium, 1 Low |
-| With `forced-signer-name`, `crl-path`, `crl-check-all`, `no-downgrading` | 1 Info |
-| The same with a `suricatta` section: own user, `https`, a token for the device | 1 Low, 1 Info |
-| The same with a `webserver` section that sets only directory and port | 2 Medium, 2 Low, 1 Info |
+| Configuration with only `public-key-file` | 3 Medium, 2 Low |
+| The same, not known whether signatures are required | 2 High, 2 Medium, 2 Low |
+| With `forced-signer-name`, `crl-path`, `crl-check-all`, `no-downgrading`, and both sockets with mode `"0660"` and a group | 1 Info |
+| The same with a `suricatta` section: own user and group, `https`, a token for the device, `usetokentodwl = false` | 1 Low, 1 Info |
+| The same with a `webserver` section that sets only `document_root` and `listening_ports` | 2 Medium, 2 Low, 1 Info |
+| The same with `document-root` and `port` | 5 Medium, 2 Low, 1 Info |
 | Description with two modes, hashes, hardware and boot loader variables | none |
 | Description with one image and no hash | 1 High, 1 Medium |
 
 ## Resource use (estimates, not measurements)
 
-About 8 KB of stack for a description and 6 KB for a configuration on a 32-bit target, up to 15 KB if the compiler copies the tables, plus 24 bytes per finding. No heap, no recursion. The text is read once from front to back, and each line is searched once before. Work is linear in its length, with a fixed limit of 128 comparisons per name. That is too much for a small task stack on an ESP32; choose a larger one.
+About 9 KB of stack for a description and 8 KB for a configuration on a 32-bit target, up to 18 KB if the compiler copies the tables, plus 24 bytes per finding. No heap, no recursion. The text is read once from front to back, and each line is searched once before. Work is linear in its length, with a fixed limit of 128 comparisons per name, and at the end 16 programs of `processes` with 16 groups. That is too much for a small task stack on an ESP32; choose a larger one.
 
 ## Limitations
 
-**The list of names in `swupdate.cfg` is not complete.** SWUpdate's documentation refers to an example file in the source tree. This crate was written without opening the source, which is GPL. Some names come from command line options of the same name; the specification lists them. So `SWU-NAME-UNKNOWN` can appear for a correct name. Compare it with the example file of your version.
+**The list of names in `swupdate.cfg` comes from a report**, not from tests: another person read the source of the releases 2022.12 to 2026.12.1 and wrote down names, forms and effects (`reports/agent-86.md` in the repository). Point releases in between, older releases and changed versions of SWUpdate were not read. Everything in the tables above about what SWUpdate does with a setting rests on this report and on the documentation. This part of the crate was written after its independent review and has not been reviewed again.
+
+**Unknown names in `suricatta` and `wfx` are Medium for every server.** An own module written in Lua gets all values of the group and can have settings of its own, so `SWU-NAME-UNKNOWN` can appear for a correct name. The text does not show the difference between such a name and a protection with a wrong letter, such as `strictsl`, so the finding stays. Compare the name with your module.
+
+**Before 2026.12 there is one web server, since then there are two**, and the file does not show which one was built in. The one with libwebsockets has no login and does not check the origin: `global-auth-file`, `auth-domain`, `allowed-origin` and `enable_directory_listing` do nothing there. If you use it, judge the web server as open to everybody who can reach it, whatever the findings say.
+
+**What the crate cannot know about the server for updates:**
+
+- Whether `suricatta` is read by hawkBit or by a module written in Lua, unless you state it. The setting `server` is not evaluated, because an option can replace it.
+- With `hawkbit` next to `suricatta`: since 2024.12, the check of the certificate is on if `nocheckcert` is not in `hawkbit`, even if `suricatta` turns it off. `SWU-CERT-NOT-CHECKED` for `suricatta` appears all the same.
+- `usessl` turns TLS neither on nor off. Only the address decides.
+- A `package` that SWUpdate does not know: the rest of `thingsboard` is then not read, but it is judged here.
 
 **It judges the text, not the device.** Not visible to it:
 
 - options of the command line, and files in `conf.d` that build them. They can replace the file, for example `-k` for the key and `-N` for the lowest version. They can also start the web server or a client for which the file has no section;
 - how the signing keys are kept, and what certificates and revocation lists contain;
 - errors of the program, other than the three above. For example, versions before 2026.05.2 could run a `postfailure` script that was not verified. Use 2026.12.1 or newer, and follow the advisories of the project;
-- who can write to the files that are named, and who can reach the sockets of SWUpdate. The directory for temporary files comes from the environment (`TMPDIR`). It must belong to SWUpdate alone. In `/tmp`, which is used if nothing better is there, another local user may change files after the signature was checked;
+- who opens the sockets. If systemd does, its unit decides about their rights, and what this crate says about modes and groups is not true for them;
+- which users and groups the device has, and whether the file with the passwords of the web server can be opened. Before 2026.12, everybody gets in if it cannot;
+- who can write to the files that are named. The directory for temporary files comes from the environment (`TMPDIR`). It must belong to SWUpdate alone. In `/tmp`, which is used if nothing better is there, another local user may change files after the signature was checked;
 - the content of scripts, hooks, handlers and programs. Each can undo what was judged;
 - the boot loader, its attempt counter and a watchdog. `recovery_status` and other variables are not judged.
 
@@ -232,14 +300,17 @@ About 8 KB of stack for a description and 6 KB for a configuration on a 32-bit t
 
 **Not judged:**
 
-- `max-version`, `no-reinstalling`, `reboot`, `identify`, `output`, sizes and offsets: only their form, or nothing.
-- Names inside of `properties`, `identify`, `versions`, `processes` and `logcolors`.
+- `max-version`, `no-reinstalling`, `reboot` in `sw-description`, `identify`, `output`, `sw-description-max-size`, sizes and offsets: only their form, or nothing.
+- Names inside of `properties`, `identify`, `versions`, `processes`, `logevent` and `logcolors`. More than 16 programs in `processes`, or 16 groups with an unknown name, are not compared; the rest counts as root and as unknown.
+- Whether the address in `listening_ports` limits who can reach the web server. Findings are not weaker for an address of the device itself.
+- Two entries of `update-types` with the same name. SWUpdate ignores the second one.
+- Whether the libraries in `digest-provider`, `hash-provider` and `decrypt-provider` are part of the program. With an unknown name in the last two, SWUpdate does not start. Whether `digest-provider` fits a stated `Rsa`, `Cms` or `Gpg` is not judged either; your statement counts.
+- A missing token for ThingsBoard, or other settings without which a server does not work.
 - Whether two parts share an `ivt`, and whether `size` or `offset` overlap.
 - Two modes that share only some of their targets, and more than four different modes in one collection.
 - Two names for one device, such as a link in `/dev/disk`.
 - Whether one set of images is safe for another reason: a link that always leads to the copy that is not running, or a UBI volume that replaces another one at the end. `SWU-ONE-COPY` appears all the same.
 - Which mode a switch belongs to: boot loader variables in one board or in `software` count for all, so `SWU-NO-SWITCH` can be missing for another board.
-- The user of the process that downloads for `delta`.
 - Addresses and names inside of `properties`, such as the `url` of a `delta` part.
 - `rdiff` handlers: `sha256` covers the difference, not the result.
 - Revocation with GnuPG.

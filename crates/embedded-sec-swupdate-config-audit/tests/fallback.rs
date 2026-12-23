@@ -8,6 +8,8 @@ use embedded_sec_swupdate_config_audit::{audit_description, FindingKind, Finding
 const IMAGE: &str = "filename = \"a\"; type = \"raw\"; \
     sha256 = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\";";
 
+const HASH: &str = "sha256 = \"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\";";
+
 /// A list with one image for a device.
 fn image(device: &str) -> String {
     format!("images = ( {{ {IMAGE} device = \"{device}\"; }} );")
@@ -158,6 +160,20 @@ fn variables_that_end_the_test() {
         description_at(&[(14, "bootenv = ( { name = \"a\"; vaule = \"1\"; } );")]),
         "medium NAME-UNKNOWN 14"
     );
+}
+
+/// Only variables of the boot loader are kept in a namespace of their own.
+#[test]
+fn namespaces() {
+    for list in ["bootenv", "uboot"] {
+        let text = format!("{list} = ( {{ name = \"a\"; namespace = \"fwu\"; }} );");
+        assert_eq!(description_at(&[(14, &text)]), "", "{list}");
+    }
+    assert_eq!(
+        description_at(&[(12, &format!("{HASH} namespace = \"fwu\";"))]),
+        "low SETTING-NO-EFFECT(namespace) 12"
+    );
+    assert_eq!(description_at(&[(5, "namespace-for-vars = \"fwu\";")]), "");
 }
 
 #[test]
