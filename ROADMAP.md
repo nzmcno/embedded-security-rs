@@ -28,7 +28,8 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6o | Wave 15 gap (agent 81): time-sync-config-audit | IN PROGRESS |
 | 6p | Wave 16 gaps (agents 82–83): dbus-policy-audit, udev-rules-audit | IN PROGRESS |
 | 6q | More kernel arguments in uboot-env-audit, device-tree-audit and kernel-config-audit (agent 84) | IN PROGRESS |
-| 6r | Open points of review 79 in lighttpd-config-audit (agent 85); names of settings for swupdate-config-audit (agent 86, report only) | IN PROGRESS |
+| 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | IN PROGRESS |
+| 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | IN PROGRESS |
 | 6s | Wave 17 gaps (agents 87–88): sudoers-audit, pam-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 

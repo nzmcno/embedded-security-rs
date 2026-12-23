@@ -645,3 +645,10 @@ an own script found only names of settings in common with 3,110 downloaded files
 and the coordinator read the changed parts of `src/text.rs` and `src/hosts.rs` next to `lib/util/tini.c` and
 `lib/util/access.c` of Samba 4.25: another structure and other steps. This is a technical reading, not legal
 advice. The other changed files were not compared by reading. Nothing was compiled or run.
+
+agent-86 (report only) read the source of SWUpdate (GPL-2.0-only) and the example configuration, apart from the
+people who write swupdate-config-audit, and wrote down names, forms and effects in its own words. The coordinator
+read the report and looked up its header claim: the example configuration is under CC0-1.0, not under the GPL as
+the earlier reports and the coordinator had said. The report shows 51 missing entries and several wrong ones in the
+crate; the worst is `userid` in `globals`, which no release reads, but which the crate took as protection. agent-89
+corrects the crate from this report without opening the source. Until then, the version on main has these errors.
