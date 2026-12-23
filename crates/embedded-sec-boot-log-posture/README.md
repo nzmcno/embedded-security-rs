@@ -13,8 +13,9 @@ Read this before using the results:
 1. **A missing message is never proof.** Log levels can suppress any message. Such findings
    say "not reported" and are at most medium confidence.
 2. **Log text can be forged.** An application can print a line that looks like a bootloader
-   message, or even a whole fake boot. Security claims seen after the application started
-   have low confidence, and no security claim ever has high confidence.
+   message, or even a whole fake boot. Security claims seen after the application visibly
+   started have low confidence, and no security claim ever has high confidence. A hostile
+   application can still reach medium confidence; see "Limitations".
 
 The eFuses are the authority. Use this crate to decide what to check, not to conclude.
 
@@ -40,7 +41,7 @@ The eFuses are the authority. Use this crate to decide what to check, not to con
 ```rust,ignore
 use embedded_sec_boot_log_posture::{AnalyzerConfig, BootLogAnalyzer, CaptureStart};
 
-// Only state BeforeReset if the capture really began before the reset.
+// Only state BeforeReset if the device was off or held in reset when the capture began.
 let config = AnalyzerConfig::new().with_capture_start(CaptureStart::BeforeReset);
 let mut analyzer = BootLogAnalyzer::<64>::new(config);
 analyzer.push_log(captured_bytes);
@@ -91,7 +92,7 @@ A pattern without a source (`waiting for download`) is at most medium.
 | BLP-001 | Secure Boot state not reported (per boot) | medium |
 | BLP-002 | Flash-encryption state not reported (per boot) | medium |
 | BLP-003 | Secure Boot reported as not enabled | high |
-| BLP-004 | Flash encryption reported as not enabled | high |
+| BLP-004 | Flash encryption reported as not enabled, or enabling it failed | high |
 | BLP-005 | Flash encryption reported in development mode | medium |
 | BLP-006 | eFuse emulation reported | high |
 | BLP-007 | Image signature rejected | high |
@@ -119,10 +120,20 @@ Severity assumes the finding is confirmed; always read it together with the conf
 - ESP32-S3 with ESP-IDF only. Secure Boot V1, TEE, Key Manager and other chips' ROM text are
   not recognised. ESP-IDF changes messages between versions; an unknown message yields no
   fact.
-- A malicious bootloader can print anything. A malicious application can fake a complete
-  boot; that fake boot gets medium confidence, while the earlier genuine boot is still judged
-  separately.
-- "0 plaintext flashes left" does not prove release mode.
+- A malicious bootloader can print anything.
+- A malicious application can get **medium** confidence for a false claim in two ways:
+  - It imitates a reset. A forged `rst:` or `ESP-ROM:` line followed by the claim is enough; a
+    complete fake boot is not needed. The earlier genuine boot is still judged separately.
+  - It is built without start-up logs and speaks directly after the bootloader, or directly
+    after the ROM when the bootloader is silent too. Its lines then belong to the genuine
+    boot: they can state a protection as enabled and **clear `BLP-001` and `BLP-002`** for it.
+    An absent finding is therefore no evidence of protection.
+- A reset is not noticed when both the ROM and the bootloader banner are silent.
+- "0 plaintext flashes left" does not prove release mode. A development-mode device that was
+  re-flashed once in plaintext prints it too, and `BLP-005` is then not raised from that line.
+- On the first boot with Secure Boot, ESP-IDF prints "not enabled yet" before it enables Secure
+  Boot, so `BLP-003` is raised although the same boot may end with it enabled.
+- Not recognised although relevant: the ROM's own Secure Boot verdict.
 - A number at the end of a line that was cut in transit cannot be detected unless the caller
   marks the line as truncated.
 - A ROM banner glued to unfinished application output is missed; the following `rst:` line

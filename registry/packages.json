@@ -236,7 +236,13 @@
       "validation": "NOT_RUN",
       "commit": "7c8da2bb96e80b202ba473431517d73d548f97f1d3a872d348eca4cbaf06bd9a",
       "files": 30,
-      "tests": "36 unit, 45 integration (4 of them proptest properties), 1 fuzz target"
+      "tests": "36 unit, 45 integration (4 of them proptest properties), 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-36",
+        "definite_errors_fixed": "0 compile; 3 behaviour (imitated resets could hide an unprotected boot; a failure message was not recognised)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-36.md"
+      }
     },
     {
       "name": "embedded-sec-can-observation",

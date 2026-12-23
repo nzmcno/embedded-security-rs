@@ -55,9 +55,26 @@ fn absence_is_counted_per_boot() {
     let analyzer = trusted(&(bare.clone() + &protected_boot() + &bare));
     let absent = finding(&analyzer, Code::SecureBootNotReported).expect("finding");
     assert_eq!((absent.count, absent.evidence.boot), (2, 1));
-    // An interrupted boot after a judged one adds nothing.
+    // A capture that ends in the ROM output of a later boot adds nothing.
     let analyzer = trusted(&(protected_boot() + &rom()));
     assert!(finding(&analyzer, Code::SecureBootNotReported).is_none());
+    // Once anything else printed in that boot, it is judged too.
+    let analyzer = trusted(&(protected_boot() + &rom() + &info("boot", "something")));
+    let absent = finding(&analyzer, Code::SecureBootNotReported).expect("finding");
+    assert_eq!((absent.count, absent.evidence.boot), (1, 2));
+    assert_eq!(absent.evidence.confidence, Confidence::Low);
+}
+
+#[test]
+fn failed_enabling_after_completed_is_reported_off() {
+    // ESP-IDF prints "completed" before it returns the error of the eFuse write.
+    let text = rom()
+        + &bootloader()
+        + &info("secure_boot_v2", SB_ALREADY)
+        + &info("boot", "Checking flash encryption...")
+        + &info("flash_encrypt", "Flash encryption completed")
+        + &log('E', "boot", "Enabling of Flash encryption failed (-1)");
+    assert_eq!(codes(&trusted(&text)), [Code::FlashEncryptionReportedOff]);
 }
 
 #[test]
@@ -80,6 +97,7 @@ fn message_findings() {
         (Code::FlashEncryptionReportedOff, "boot", "flash encryption is not enabled, and SECURE_FLASH_REQUIRE_ALREADY_ENABLED is set, refusing to boot."),
         (Code::FlashEncryptionReportedOff, "flash_encrypt", "Flash Encryption cannot be enabled (CRYPT_CNT (0) is write protected)"),
         (Code::FlashEncryptionReportedOff, "flash_encrypt", "Flash encryption eFuse bit was not enabled in bootloader but CONFIG_SECURE_FLASH_ENC_ENABLED is on"),
+        (Code::FlashEncryptionReportedOff, "boot", "Enabling of Flash encryption failed (-1)"),
         (Code::FlashEncryptionDevelopment, "flash_encrypt", FE_LEFT_1),
         (Code::FlashEncryptionDevelopment, "flash_encrypt", "Flash encryption mode is DEVELOPMENT (not secure)"),
         (Code::FlashEncryptionDevelopment, "flash_encrypt", "Flash encryption error: app is set for RELEASE, but efuses are DEVELOPMENT (device is not secure). See Flash Encryption docs to transition."),

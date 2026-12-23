@@ -40,7 +40,7 @@ pub enum FindingCode {
     FlashEncryptionNotReported = 2,
     /// `BLP-003`: Secure Boot reported as not enabled or not completed.
     SecureBootReportedOff = 3,
-    /// `BLP-004`: flash encryption reported as not enabled.
+    /// `BLP-004`: flash encryption reported as not enabled or not completed.
     FlashEncryptionReportedOff = 4,
     /// `BLP-005`: flash encryption reported in development mode.
     FlashEncryptionDevelopment = 5,

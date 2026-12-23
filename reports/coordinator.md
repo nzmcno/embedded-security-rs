@@ -82,14 +82,17 @@ Static reading only; nothing was compiled or run.
 | flow-acl | reviewer-33 | 1: a comment could hide a deny rule |
 | sbom-export | reviewer-34 | 1: output that the SPDX Java reader refuses |
 | elf-hardening | reviewer-35 | 5: hidden sections, symbols or entry points were passed over in silence |
+| boot-log-posture | reviewer-36 | 3: two imitated resets hid or excused an unprotected boot, one failure message was unknown |
+| crl-inspect | reviewer-37 | 4, of which 1 could report a revoked certificate as not listed |
 
-The coordinator had read the risk-critical code of all six before pushing and
-missed these errors, so that reading does not replace the independent review.
+The coordinator had read the risk-critical code of all eight before pushing and
+missed these errors (except the crl-inspect serial case, which it had passed to the
+reviewer as a question), so that reading does not replace the independent review.
 
 Changes the coordinator made after a review, which no one has reviewed:
 advisory-match (`EcosystemSuffix`), flow-acl (`MisleadingCharacter`),
-matter-onboarding-audit (`UnsupportedQrVersion`) and elf-hardening (exact
-symbol entry size).
+matter-onboarding-audit (`UnsupportedQrVersion`), elf-hardening (exact symbol
+entry size) and boot-log-posture (`UnusedDigestSlot`).
 
 Script use against the brief: agents 31, 33, 34 and 37 used small Python or
 Perl helpers to edit text or read crates.io JSON; reviewer-34 wrote two

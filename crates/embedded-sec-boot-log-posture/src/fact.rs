@@ -169,14 +169,16 @@ pub enum FlashEncryptionMessage {
     CheckStarted,
     /// Enabled, with the number of plaintext re-flashes still possible.
     ///
-    /// Zero does not prove release mode, which needs further eFuses.
+    /// Zero does not prove release mode, which needs further eFuses: a development-mode
+    /// device that was re-flashed once in plaintext also prints zero.
     Enabled {
         /// Remaining plaintext flashes.
         plaintext_flashes_left: u8,
     },
     /// The eFuse counter is being set to its maximum (release configuration).
     SettingPermanent,
-    /// First-boot encryption completed.
+    /// First-boot encryption completed. ESP-IDF prints this even when writing the eFuse
+    /// counter failed; [`EnableFailed`](Self::EnableFailed) then follows.
     Completed,
     /// Reset requested after first-boot encryption.
     ResettingToApply,
@@ -184,6 +186,8 @@ pub enum FlashEncryptionMessage {
     RefusedNotEnabled,
     /// Cannot be enabled because the eFuse counter is write-protected.
     CannotEnable,
+    /// Key setup, first-boot encryption or setting the eFuse counter failed.
+    EnableFailed,
     /// The application expects flash encryption but the eFuse is not set.
     AppConfigWithoutEfuse,
     /// The application reports development mode.
@@ -194,7 +198,7 @@ pub enum FlashEncryptionMessage {
     ReleaseAppOnDevelopmentEfuses,
 }
 
-/// A hardening step the bootloader reported as skipped.
+/// A hardening step that ESP-IDF reported as skipped.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SecurityControl {
@@ -208,6 +212,9 @@ pub enum SecurityControl {
     RomDownloadMode,
     /// Read-protecting further eFuses left possible.
     EfuseReadProtection,
+    /// An unused Secure Boot key digest slot left un-revoked, so that whoever can write
+    /// eFuses could still add a signing key.
+    UnusedDigestSlot,
 }
 
 /// Application slot named in a "not bootable" message.
@@ -395,6 +402,7 @@ impl Fact {
                     | FlashEncryptionMessage::Completed
                     | FlashEncryptionMessage::RefusedNotEnabled
                     | FlashEncryptionMessage::CannotEnable
+                    | FlashEncryptionMessage::EnableFailed
             )
         )
     }

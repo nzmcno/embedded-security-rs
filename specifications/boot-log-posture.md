@@ -76,8 +76,15 @@ also into default applications.
 Remaining plaintext flashes: `left = (bits - count) / 2`, forced to 0 when the counter is
 write-protected (`flash_encryption/flash_encrypt.c:92-96`). ESP32-S3 has a 3-bit
 `SPI_BOOT_CRYPT_CNT` (`components/efuse/esp32s3/esp_efuse_table.csv:150`), so the value is
-1 in development mode and 0 otherwise. Zero does not prove release mode, which needs
-further eFuses.
+1 only while one bit is set and the counter is writable, and 0 otherwise. One means
+development mode. Zero does not prove release mode: a development-mode device that was
+re-flashed once in plaintext has three bits set, and release mode also needs the eFuses that
+disable manual encryption and the caches in download mode
+(`components/bootloader_support/src/flash_encrypt.c`, `esp_get_flash_encryption_mode`).
+
+`Flash encryption completed` is printed even when the eFuse write failed
+(`flash_encryption/flash_encrypt.c:535`); the bootloader then prints `Enabling of Flash
+encryption failed` (`bootloader_utility.c:755`).
 
 Order of messages: the bootloader prints `Loaded app from partition` *before* the Secure
 Boot and flash-encryption steps (`bootloader_utility.c:477`, then `load_image`).
@@ -125,7 +132,7 @@ moves forward.
 | Evidence | Effect |
 |---|---|
 | `ESP-ROM:` line; `rst:` line not belonging to the current ROM output | new boot, `Rom` |
-| ESP-IDF bootloader banner when this boot already had one, or already left `Bootloader`, or no boot is open | new boot, `Bootloader` |
+| ESP-IDF bootloader banner when this boot already had one, already stated Secure Boot or flash encryption, or already left `Bootloader`, or no boot is open | new boot, `Bootloader` |
 | log line with a tag used by the bootloader | `Rom` to `Bootloader` |
 | `Loaded app from partition`, `Fast booting app` | `Handoff` after that line |
 | log line with any other tag; message only the app image contains; plain text after the ROM's `entry` line | `AppStartup` |
@@ -142,7 +149,7 @@ The minimum of these caps:
 | Cap | Value |
 |---|---|
 | Stage | `Rom` High; `Bootloader`, `Handoff` Medium; `AppStartup` Medium, but Low for security claims; `AppMain`, `Unknown` Low |
-| Boot | High only for the first boot, when the caller states the capture began before reset and no readable text came first. Otherwise Medium for a boot opened by a ROM line and Low for one opened by a bootloader banner alone |
+| Boot | High only for the first boot, when the caller states the capture began with the device off or held in reset and no readable text came first. Otherwise Medium for a boot opened by a ROM line and Low for one opened by a bootloader banner alone |
 | Basis | `Source`, `Documentation` High; `ObservedAssumption` Medium |
 
 So no security claim is ever High: console text is not authenticated.
@@ -151,8 +158,11 @@ So no security claim is ever High: console text is not authenticated.
 
 `BLP-001`..`BLP-016`, see `src/finding.rs` and the README. "Not reported" findings are
 computed per boot, at most Medium, and Medium only if Info-level bootloader output was
-seen in a boot that reached the application. A claim counts as reported only with
-confidence Medium or better, so an application printing it cannot clear the finding.
+seen in a boot that reached the application. A boot is judged when the next one starts, if it
+got past the ROM output (`entry` line or any later stage), and at the end of the capture if it
+left `Rom` or no boot was judged before. A claim counts as reported only with confidence
+Medium or better, so an application that visibly started cannot clear the finding by printing
+one line. The threat model lists the cases where it can.
 Default repeated-reset rule: 3 boot starts within 200 lines (own choice, configurable).
 
 ## Invariants
@@ -188,9 +198,16 @@ ESP-IDF sources because interoperating with them requires the literal text; each
 ## Threat model
 
 - Hostile application: prints imitations. Countered by stage tracking, confidence caps and
-  `BLP-009`. Not countered: an app that prints a complete fake ROM and bootloader sequence
-  gets Medium for that fake boot (the earlier genuine boot is still judged on its own), and
-  an app with silent start-up that speaks right after the bootloader stays in `Handoff`.
+  `BLP-009`. Not countered:
+  1. Imitated reset. A forged `rst:` or `ESP-ROM:` line followed by a claim gives Medium for
+     that fake boot; no complete sequence is needed. The earlier genuine boot is still judged
+     on its own.
+  2. Silent start-up. An application chooses its own log level. If it speaks right after the
+     bootloader (`Handoff`), or right after the ROM when the bootloader is silent too, its
+     claims get Medium **within the genuine boot** and clear `BLP-001` and `BLP-002` for it.
+     Text alone cannot separate these cases, so an absent finding proves nothing.
+  3. With ROM output and the bootloader banner both off, a reset leaves no trace and the
+     following boot is not judged on its own.
 - Hostile bootloader: every bootloader line may be false. Out of scope.
 - Hostile bytes: no panic, bounded work and memory, sanitized text.
 

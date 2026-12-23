@@ -8,8 +8,10 @@
 //!    findings say "not reported" and are at most [`Confidence::Medium`].
 //! 2. **Log text can be forged.** An application can print a line that imitates the
 //!    bootloader. Every fact records the [`Stage`] it was seen in, and security claims
-//!    seen after the application started are [`Confidence::Low`]. No security claim is
-//!    ever [`Confidence::High`]. The eFuses are the authority, not the log.
+//!    seen after the application **visibly** started are [`Confidence::Low`]. An
+//!    application that hides its start-up logs or imitates a reset can still reach
+//!    [`Confidence::Medium`] (README, "Limitations"). No security claim is ever
+//!    [`Confidence::High`]. The eFuses are the authority, not the log.
 //!
 //! Every recognised message carries a [`Citation`] to the ESP-IDF v6.1.1 source line or
 //! documentation it was taken from. No line text is stored beyond the bounded fields of

@@ -127,6 +127,53 @@ fn faked_reboot_is_capped_and_the_genuine_boot_is_still_judged() {
 }
 
 #[test]
+fn boot_replaced_right_after_the_rom_is_still_judged() {
+    // Bootloader and start-up logs are off, so the application speaks first after the ROM
+    // and imitates a protected boot. The genuine boot must not vanish.
+    for spoken in [
+        String::new(),
+        info("boot", "anything"),
+        String::from("hello\n"),
+    ] {
+        let analyzer = trusted(&(rom() + &spoken + &protected_boot()));
+        assert_eq!(analyzer.boots(), 2);
+        let absent = finding(&analyzer, FindingCode::SecureBootNotReported).expect("first boot");
+        assert_eq!((absent.count, absent.evidence.boot, absent.evidence.line), (1, 1, 1));
+        assert_eq!(absent.evidence.confidence, Confidence::Low);
+    }
+}
+
+#[test]
+fn claim_printed_before_a_reset_does_not_count_for_the_next_boot() {
+    // ROM output is off. Before resetting, the application prints a ROM line and a claim;
+    // the genuine bootloader banner follows.
+    let text = protected_boot()
+        + "ESP-ROM:esp32s3-20200102\n"
+        + &info("secure_boot_v2", SB_ALREADY)
+        + &bootloader()
+        + &app();
+    let analyzer = trusted(&text);
+    assert_eq!(analyzer.boots(), 3);
+    let absent = finding(&analyzer, FindingCode::SecureBootNotReported).expect("third boot");
+    // 23 lines of the first boot, two imitated lines, then the banner.
+    assert_eq!((absent.count, absent.evidence.boot, absent.evidence.line), (1, 3, 26));
+    assert_eq!(absent.evidence.confidence, Confidence::Low);
+}
+
+#[test]
+fn message_before_the_banner_belongs_to_the_same_boot() {
+    // The eFuse emulation warning is printed before the banner.
+    let warning = "eFuse virtual mode is enabled. If Secure boot or Flash encryption is enabled then it does not provide any security. FOR TESTING ONLY!";
+    let text = rom() + &log('W', "boot.esp32s3", warning) + &bootloader();
+    let analyzer = trusted(&text);
+    assert_eq!((analyzer.boots(), analyzer.stage()), (1, Stage::Handoff));
+    assert_eq!(
+        origin(&analyzer, Fact::VirtualEfuses),
+        (Stage::Bootloader, Confidence::Medium)
+    );
+}
+
+#[test]
 fn bootloader_banner_alone_after_the_app_is_low() {
     // Same text as a second boot whose ROM output is disabled, or as a cheap imitation.
     let text = protected_boot() + &bootloader() + &protected();

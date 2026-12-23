@@ -49,3 +49,33 @@ settle the one assumed pattern. Do not commit the captures.
 - `tests/robustness.rs` (proptest): arbitrary bytes, shuffled and truncated lines, a log cut at
   any byte, line-wise and buffer input agree.
 - `fuzz/fuzz_targets/analyze_log.rs`.
+
+## Static review (independent)
+
+- Reviewer: reviewer-36. Date: 2026-12-23. Static reading only; nothing compiled or run.
+  Validation remains **NOT_RUN**.
+- Checked: every file in `src/`, `tests/`, `examples/`, `fuzz/`, `Cargo.toml`, README, `docs/`,
+  THIRD_PARTY_NOTICES, CHANGELOG and the specification; message meaning and emitting image
+  against ESP-IDF v6.1.1 source; proptest 1.12.0 source for the strategy types.
+- Definite compile errors found: none. No panic path found in `clean`, `prefix`, `scan`, `text`
+  or `rules`.
+- Fixed (behaviour, with tests):
+  - A genuine boot with silent bootloader and start-up logs escaped `BLP-001`/`BLP-002` when the
+    application imitated a reset straight after the ROM output.
+  - With ROM output off, a claim printed before a reset counted for the next genuine boot.
+  - `Flash encryption completed` followed by a failure message raised no finding; three failure
+    patterns added (`FlashEncryptionMessage::EnableFailed`).
+- Corrected documentation: the residual forgery cases, the meaning of "0 plaintext flashes
+  left", and the precondition of `CaptureStart::BeforeReset`.
+- Open:
+  - A hostile application without start-up logs can state a protection as enabled at medium
+    confidence and clear `BLP-001`/`BLP-002` in the genuine boot. Text alone cannot prevent this.
+  - The ROM's Secure Boot verdict and the un-revoked key digest slot warnings
+    (`secure_boot_v2/secure_boot.c`, `secure_boot.c`) are not recognised.
+
+## Change after the review (coordinator, 2026-12-23)
+
+The reviewer listed as open that the warnings about un-revoked Secure Boot key digest slots were not
+recognised. Both messages (`secure_boot_v2/secure_boot.c:354`, bootloader; `secure_boot.c:141`, application) now
+give `ControlLeftOpen(UnusedDigestSlot)` and `BLP-008`; the cited lines were compared with the ESP-IDF v6.1.1
+files. Two cases added to `tests/facts.rs`. Not independently reviewed; nothing was compiled or executed.

@@ -21,7 +21,11 @@ pub enum CaptureStart {
     /// Unknown: the application may already have been running, so even the first ROM line
     /// could be forged.
     Unknown,
-    /// The assessor started the capture before resetting or powering the device.
+    /// The capture began while the device was off or held in reset, so nothing was running
+    /// that could have printed the first line.
+    ///
+    /// Do not use this when an application was running between the start of the capture and
+    /// the reset: a boot it imitated in that time would be taken for the first boot.
     BeforeReset,
 }
 
@@ -157,6 +161,12 @@ impl Boot {
         if self.stage != Stage::Unknown && self.stage < target {
             self.stage = target;
         }
+    }
+
+    /// `true` once something other than the ROM may have printed. With silent bootloader and
+    /// start-up logs, the ROM's `entry` line is the only sign that an application may run.
+    fn has_left_rom(&self) -> bool {
+        self.rom_finished || self.stage > Stage::Rom
     }
 
     /// Adds "not reported" findings for this boot.
@@ -295,7 +305,7 @@ impl<const FACTS: usize> BootLogAnalyzer<FACTS> {
                     line: 0,
                 },
             );
-        } else if self.boot.stage >= Stage::Handoff || self.judged_boots == 0 {
+        } else if self.boot.stage > Stage::Rom || self.judged_boots == 0 {
             self.boot.report_absence(&mut report);
         }
         report
@@ -371,8 +381,13 @@ impl<const FACTS: usize> BootLogAnalyzer<FACTS> {
                 return;
             }
             Some(Fact::BootloaderIdfVersion { .. }) => {
+                // The bootloader prints its banner before any state message. A state seen
+                // earlier must not count for the boot that this banner opens: with ROM
+                // output off, an application could print it just before a reset.
                 let same_boot = matches!(self.boot.stage, Stage::Rom | Stage::Bootloader)
-                    && !self.boot.banner_seen;
+                    && !self.boot.banner_seen
+                    && !self.boot.secure_boot_stated
+                    && !self.boot.flash_encryption_stated;
                 if !same_boot {
                     self.start_boot(line_number, BootStart::BootloaderBanner);
                 }
@@ -402,7 +417,9 @@ impl<const FACTS: usize> BootLogAnalyzer<FACTS> {
     }
 
     fn start_boot(&mut self, line_number: u32, start: BootStart) {
-        if self.boot.stage >= Stage::Handoff {
+        // Not only boots that reached the hand-off: the application may have printed the line
+        // that ends this boot, and must not escape the judgement by doing so early.
+        if self.boot.has_left_rom() {
             self.boot.report_absence(&mut self.raised);
             self.judged_boots = self.judged_boots.saturating_add(1);
         }
@@ -553,7 +570,10 @@ fn findings_for(fact: &Fact) -> [Option<FindingCode>; 2] {
         ) => FindingCode::SecureBootReportedOff,
         Fact::SecureBoot(Sb::SignatureRejected) => FindingCode::SignatureRejected,
         Fact::FlashEncryption(
-            Fe::RefusedNotEnabled | Fe::CannotEnable | Fe::AppConfigWithoutEfuse,
+            Fe::RefusedNotEnabled
+            | Fe::CannotEnable
+            | Fe::EnableFailed
+            | Fe::AppConfigWithoutEfuse,
         ) => FindingCode::FlashEncryptionReportedOff,
         Fact::FlashEncryption(
             Fe::Enabled {

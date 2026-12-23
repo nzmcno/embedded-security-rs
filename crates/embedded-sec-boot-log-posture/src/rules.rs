@@ -219,6 +219,9 @@ static RULES: &[Rule] = &[
     exact("boot", FE_REFUSED, UTILITY, 719, Emitter::Bootloader, Fact::FlashEncryption(Fe::RefusedNotEnabled)),
     exact("flash_encrypt", FE_REFUSED, FE_BOOT, 129, Emitter::Bootloader, Fact::FlashEncryption(Fe::RefusedNotEnabled)),
     parsed("flash_encrypt", "Flash Encryption cannot be enabled (CRYPT_CNT (%d) is write protected)", FE_BOOT, 76, Emitter::Bootloader, flash_encryption_blocked),
+    parsed("boot", "Initialization of Flash Encryption key failed (%d)", UTILITY, 729, Emitter::Bootloader, flash_encryption_key_failed),
+    parsed("boot", "Encryption flash contents failed (%d)", UTILITY, 749, Emitter::Bootloader, flash_encryption_contents_failed),
+    parsed("boot", "Enabling of Flash encryption failed (%d)", UTILITY, 755, Emitter::Bootloader, flash_encryption_enable_failed),
     exact("flash_encrypt", "Flash encryption eFuse bit was not enabled in bootloader but CONFIG_SECURE_FLASH_ENC_ENABLED is on", FE_COMMON, 40, Emitter::Application, Fact::FlashEncryption(Fe::AppConfigWithoutEfuse)),
     exact("flash_encrypt", "Flash encryption mode is DEVELOPMENT (not secure)", FE_COMMON, 74, Emitter::Application, Fact::FlashEncryption(Fe::ModeDevelopment)),
     exact("flash_encrypt", "Flash encryption mode is RELEASE", FE_COMMON, 77, Emitter::Application, Fact::FlashEncryption(Fe::ModeRelease)),
@@ -231,6 +234,8 @@ static RULES: &[Rule] = &[
     exact("secure_boot", "Not disabling JTAG - SECURITY COMPROMISED", SB_FEATURES, 44, Emitter::Either, Fact::ControlLeftOpen(Control::Jtag)),
     exact("secure_boot", "UART ROM Download mode kept enabled - SECURITY COMPROMISED", SB_FEATURES, 35, Emitter::Either, Fact::ControlLeftOpen(Control::RomDownloadMode)),
     exact("secure_boot", "Allowing read disabling of additional efuses - SECURITY COMPROMISED", SB_FEATURES, 65, Emitter::Either, Fact::ControlLeftOpen(Control::EfuseReadProtection)),
+    parsed("secure_boot_v2", "Unused key digest slot (%d) left un-revoked due to the config SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS", SB_V2, 354, Emitter::Bootloader, digest_slot_not_revoked),
+    parsed("secure_boot", "Unused SECURE_BOOT_DIGEST%d should be revoked. It will not be fixed due to the config", SB_COMMON, 141, Emitter::Application, digest_slot_not_fixed),
     exact("boot.esp32s3", VIRTUAL_EFUSES, SOC, 165, Emitter::Bootloader, Fact::VirtualEfuses),
     exact("efuse_init", VIRTUAL_EFUSES, EFUSE_INIT, 61, Emitter::Application, Fact::VirtualEfuses),
     exact("flash_encrypt", "Flash encryption not really completed. Must disable virtual efuses", FE_BOOT, 538, Emitter::Bootloader, Fact::VirtualEfuses),
@@ -437,12 +442,34 @@ fn app_fast_booted(message: &[u8]) -> Option<Fact> {
     })
 }
 
-fn secure_boot_failed(message: &[u8]) -> Option<Fact> {
+/// `<start>(<error code>)`, the code possibly negative. Returns `fact` on a match.
+fn failure(message: &[u8], start: &[u8], fact: Fact) -> Option<Fact> {
     let code = message
-        .strip_prefix(b"Secure Boot v2 failed (")?
+        .strip_prefix(start)?
+        .strip_prefix(b" (")?
         .strip_suffix(b")")?;
     whole_dec(code.strip_prefix(b"-").unwrap_or(code))?;
-    Some(Fact::SecureBoot(Sb::EnableFailed))
+    Some(fact)
+}
+
+fn secure_boot_failed(message: &[u8]) -> Option<Fact> {
+    let fact = Fact::SecureBoot(Sb::EnableFailed);
+    failure(message, b"Secure Boot v2 failed", fact)
+}
+
+fn flash_encryption_key_failed(message: &[u8]) -> Option<Fact> {
+    let fact = Fact::FlashEncryption(Fe::EnableFailed);
+    failure(message, b"Initialization of Flash Encryption key failed", fact)
+}
+
+fn flash_encryption_contents_failed(message: &[u8]) -> Option<Fact> {
+    let fact = Fact::FlashEncryption(Fe::EnableFailed);
+    failure(message, b"Encryption flash contents failed", fact)
+}
+
+fn flash_encryption_enable_failed(message: &[u8]) -> Option<Fact> {
+    let fact = Fact::FlashEncryption(Fe::EnableFailed);
+    failure(message, b"Enabling of Flash encryption failed", fact)
 }
 
 fn flash_encryption_enabled(message: &[u8]) -> Option<Fact> {
@@ -460,6 +487,24 @@ fn flash_encryption_blocked(message: &[u8]) -> Option<Fact> {
         .strip_suffix(b") is write protected)")?;
     whole_dec(count)?;
     Some(Fact::FlashEncryption(Fe::CannotEnable))
+}
+
+/// Printed by the bootloader when it enables Secure Boot.
+fn digest_slot_not_revoked(message: &[u8]) -> Option<Fact> {
+    let slot = message
+        .strip_prefix(b"Unused key digest slot (")?
+        .strip_suffix(b") left un-revoked due to the config SECURE_BOOT_ALLOW_UNUSED_DIGEST_SLOTS")?;
+    whole_dec(slot)?;
+    Some(Fact::ControlLeftOpen(Control::UnusedDigestSlot))
+}
+
+/// Printed by the application at every start.
+fn digest_slot_not_fixed(message: &[u8]) -> Option<Fact> {
+    let slot = message
+        .strip_prefix(b"Unused SECURE_BOOT_DIGEST")?
+        .strip_suffix(b" should be revoked. It will not be fixed due to the config")?;
+    whole_dec(slot)?;
+    Some(Fact::ControlLeftOpen(Control::UnusedDigestSlot))
 }
 
 fn efuse_secure_version(message: &[u8]) -> Option<Fact> {
