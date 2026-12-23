@@ -1214,6 +1214,24 @@
       }
     },
     {
+      "name": "embedded-sec-lighttpd-config-audit",
+      "capability": "lighttpd-config-audit",
+      "path": "crates/embedded-sec-lighttpd-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-lighttpd-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "0d177b53a08bb038b256f66aa0ed1811962a4edd9239ab9326105e46a1029b56",
+      "files": 40,
+      "tests": "34 unit, 46 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 34,
+        "tests": 46
+      }
+    },
+    {
       "name": "embedded-sec-log-normalize",
       "capability": "log-normalize",
       "path": "crates/embedded-sec-log-normalize",

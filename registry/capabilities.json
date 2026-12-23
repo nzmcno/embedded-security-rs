@@ -3652,17 +3652,35 @@
       "priority": "P2",
       "scope": "Audit of a lighttpd.conf text from the owner's device: listeners without TLS, TLS versions and ciphers, authentication and its password file, directory listing, CGI and FastCGI handlers, WebDAV, proxying, status pages, user rights, conditions that switch a protection off for some requests",
       "source": "wave-12 gap: a crates.io search found linters for nginx but nothing that reads or judges lighttpd.conf; companion to http-policy and tls-policy",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/search?q=lighttpd",
+        "https://github.com/immunant/lighttpd-rust",
+        "https://github.com/lighttpd/lighttpd1.4/tree/lighttpd-1.4.85",
+        "https://redmine.lighttpd.net/projects/lighttpd/wiki"
+      ],
+      "gap": "No crate was found that reads or judges lighttpd.conf",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-75",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-lighttpd-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "0d177b53a08bb038b256f66aa0ed1811962a4edd9239ab9326105e46a1029b56"
     },
     {
       "id": "smb-config-audit",
