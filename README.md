@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-110 packages authored with 7716 test functions; validation NOT_RUN for all.
+111 packages authored with 7788 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -82,6 +82,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-boot-log-posture`](crates/embedded-sec-boot-log-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-36 |
 | [`embedded-sec-coredump-inspect`](crates/embedded-sec-coredump-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-45 |
 | [`embedded-sec-crl-inspect`](crates/embedded-sec-crl-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-37 |
+| [`embedded-sec-dbus-policy-audit`](crates/embedded-sec-dbus-policy-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-device-tree-audit`](crates/embedded-sec-device-tree-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-67 |
 | [`embedded-sec-dnsmasq-config-audit`](crates/embedded-sec-dnsmasq-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-72 |
 | [`embedded-sec-eap-policy`](crates/embedded-sec-eap-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-51 |
@@ -135,7 +136,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | Capability | Priority | Decision | Status | Note |
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| dbus-policy-audit | P2 | RESEARCH | CLAIMED |  |
 | pam-config-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |

@@ -639,6 +639,24 @@
       ]
     },
     {
+      "name": "embedded-sec-dbus-policy-audit",
+      "capability": "dbus-policy-audit",
+      "path": "crates/embedded-sec-dbus-policy-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dbus-policy-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "8e51fe697308d3af8c53b0d49e9e89467742895312afcdac379d9fdd6a53cbe1",
+      "files": 33,
+      "tests": "33 unit, 39 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 33,
+        "tests": 39
+      }
+    },
+    {
       "name": "embedded-sec-dependency-manifest",
       "capability": "dependency-manifest",
       "path": "crates/embedded-sec-dependency-manifest",

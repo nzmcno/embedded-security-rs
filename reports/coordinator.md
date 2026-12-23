@@ -670,3 +670,16 @@ agent-85 worked on the nine points that review 79 left open in lighttpd-config-a
 documented limitation, one recalculated by hand. Point 5 (`ssl.acme-tls-1` and client certificates) stays open; the
 coordinator took that part out of the change and of the report before the commit and adapted the counts. The
 coordinator read the changes to source and tests. Nothing was compiled or run. reviewer-84 reviews the changes.
+
+agent-82 delivered dbus-policy-audit. Two questions of the agent were decided by the coordinator:
+
+- **Overlap with `lamco-dbus-tools` 0.4.3: CREATE stays.** Its source was looked at: the library says that its only public
+  surface is the start of each program, so no text can be passed to it. It needs `std` and Rust 1.89. The README of the new
+  package recommends it for whole Linux machines.
+- **About 760 lines of GPL source were read by mistake** (main branch of dbus-broker, `src/launch/policy.c`). Compared by
+  `diff`, that file differs from the one of version 37, which is under Apache-2.0, in 19 lines, three of them the licence
+  header. A comparison of the package with both versions found no common text apart from names of attributes and limits;
+  their order is also that of the public manual. The package stays. The event is disclosed in its notices.
+
+The coordinator read the source except parts of `finding.rs`, not the tests. Nothing was compiled or run. reviewer-85
+reviews the whole package.

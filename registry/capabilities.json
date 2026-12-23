@@ -3841,17 +3841,43 @@
       "priority": "P2",
       "scope": "Audit of the text of D-Bus bus configuration files (system.conf, system.d/*.conf) from the owner's device: who may own names, send to privileged services or listen to the messages of others, rules that open more than they name, addresses that listen on the network, anonymous logins, text that looks like a secret",
       "source": "wave-16 gap: crates.io queries give clients, launchers and tools for a running bus, but none that judges the policy files",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/lamco-dbus-tools",
+        "https://crates.io/crates/busd",
+        "https://crates.io/crates/abusd",
+        "https://crates.io/crates/xmlparser",
+        "https://dbus.freedesktop.org/doc/dbus-daemon.1.html",
+        "https://www.openwall.com/lists/oss-security/2015/01/27/25"
+      ],
+      "gap": "lamco-dbus-tools audits the policy of a whole machine, with about half of these findings, but it is a set of std programs whose library only starts them. No crate found that judges supplied texts without std, or the settings of the bus itself (addresses, authentication, anonymous clients, user, limits).",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-82",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-dbus-policy-audit",
+      "dependencies": [
+        {
+          "name": "xmlparser",
+          "version": "0.13.6",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "8e51fe697308d3af8c53b0d49e9e89467742895312afcdac379d9fdd6a53cbe1"
     },
     {
       "id": "udev-rules-audit",
