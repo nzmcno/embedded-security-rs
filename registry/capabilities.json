@@ -4119,6 +4119,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "rsyncd-config-audit",
+      "package": "embedded-sec-rsyncd-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of rsyncd.conf from the owner's device: modules that everybody can write or read without a login, no host limits, a chroot that is off or can be left, root as the user of a module, secrets files that others can read, commands before and after a transfer, options of clients that are not refused, a daemon without TLS",
+      "source": "wave-21 gap: no hits for rsyncd in this repository; the crates.io API gives 0 results for rsyncd.conf",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-97",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "crontab-audit",
+      "package": "embedded-sec-crontab-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of system and user crontabs from the owner's device: commands as root whose program or script others can replace, PATH and SHELL entries that others can write, relative programs, wildcards in arguments, passwords in the command line, downloads that are run at once, lines that cron does not run as they seem to say",
+      "source": "wave-21 gap: init-service-audit and systemd-unit-audit judge what starts at boot, nothing judges crontabs; the crates found parse schedules or compare them with logs",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-98",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

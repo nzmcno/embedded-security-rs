@@ -34,6 +34,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6u | Wave 18 gaps (agents 90–92): wpa-supplicant-config-audit (no new package: extension of hostapd-config-audit pushed, review 90 running), ipsec-config-audit | IN PROGRESS |
 | 6v | Wave 19 gaps (agents 93–94): mender-config-audit, package-source-audit | IN PROGRESS |
 | 6w | Wave 20 gaps (agents 95–96): miniupnpd-config-audit, nfs-exports-audit | IN PROGRESS |
+| 6x | Wave 21 gaps (agents 97–98): rsyncd-config-audit, crontab-audit (claimed, not started) | PLANNED |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)

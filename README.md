@@ -139,6 +139,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | Capability | Priority | Decision | Status | Note |
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
+| crontab-audit | P2 | RESEARCH | CLAIMED |  |
 | ipsec-config-audit | P2 | RESEARCH | CLAIMED |  |
 | mender-config-audit | P2 | RESEARCH | CLAIMED |  |
 | miniupnpd-config-audit | P2 | RESEARCH | CLAIMED |  |
@@ -146,6 +147,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | package-source-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
+| rsyncd-config-audit | P2 | RESEARCH | CLAIMED |  |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 | wpa-supplicant-config-audit | P2 | EXTEND | PUSHED_UNVERIFIED | audit_wpa_supplicant judged networks and the certificate check; options of phase1 and phase2, unusable ca_cert |
 <!-- END GENERATED PACKAGES -->
