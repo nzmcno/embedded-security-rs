@@ -619,6 +619,20 @@
       }
     },
     {
+      "name": "embedded-sec-matter-onboarding-audit",
+      "capability": "matter-onboarding-audit",
+      "path": "crates/embedded-sec-matter-onboarding-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-matter-onboarding-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "c95e13881e2c19d7bc08247cfa0434d359bbb17433c9a51d4ebbffa61a49b4fb",
+      "files": 28,
+      "tests": "Base38 and Verhoeff known answers with table walks, field boundaries, every finding code, Debug/Display leak scan, proptest no-panic and round trip, QR fuzz target"
+    },
+    {
       "name": "embedded-sec-mdns-inventory",
       "capability": "mdns-inventory",
       "path": "crates/embedded-sec-mdns-inventory",

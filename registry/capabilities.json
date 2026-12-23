@@ -2096,17 +2096,37 @@
       "priority": "P2",
       "scope": "Matter onboarding payload audit (QR Base38 and manual pairing code with Verhoeff check): field decoding without exposing the passcode, invalid/trivial passcode findings, discriminator/flow/capability posture",
       "source": "wave-3 gap: no no_std onboarding-payload auditor",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": null,
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/project-chip/connectedhomeip/tree/v1.6.1.0/src/setup_payload",
+        "https://cdn.sparkfun.com/assets/home_page_posts/6/2/4/6/Matter-1.0-Core-Specification.pdf",
+        "https://crates.io/crates/rs-matter-pairing",
+        "https://crates.io/crates/matter-commissioning",
+        "https://crates.io/crates/matter_setup_code",
+        "https://crates.io/crates/verhoeff"
+      ],
+      "gap": "Existing parsers expose the passcode, exceed the 1.81 MSRV and report no audit findings.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-35",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-matter-onboarding-audit",
+      "dependencies": [
+        {
+          "name": "proptest (dev)",
+          "version": "1",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys (fuzz package only)",
+          "version": "0.4",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "c95e13881e2c19d7bc08247cfa0434d359bbb17433c9a51d4ebbffa61a49b4fb"
     },
     {
       "id": "flow-acl",
