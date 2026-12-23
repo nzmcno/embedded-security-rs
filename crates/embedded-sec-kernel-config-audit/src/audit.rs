@@ -5,13 +5,17 @@ use crate::scan::{hexadecimal_digits, Raw, Scan, Slot, MAX_FILE_LEN};
 use crate::symbol::{Symbol, ARCHITECTURES, SYMBOLS};
 use crate::{
     Architecture, CommandLineUse, Context, DeviceStage, Facts, FileKind, Finding, FindingKind,
-    IncompleteReason, MemoryAccess, MissingReason, OptionReport, OptionState, Report, Severity,
+    IncompleteReason, KernelVersion, MemoryAccess, MissingReason, OptionReport, OptionState, Report,
+    Severity,
 };
 
 /// SysRq functions that show memory (0x8) or end processes (0x40).
 const SYSRQ_STRONG: u32 = 0x48;
 /// Sync, read-only remount and reboot.
 const SYSRQ_HARMLESS: u32 = 0xb0;
+/// Options without a dependency, from the beginning, the middle and the end of the file. The build
+/// always writes a line for them.
+const ALWAYS_WRITTEN: [Symbol; 3] = [Symbol::Modules, Symbol::Net, Symbol::DebugKernel];
 /// Default of `DEFAULT_MMAP_MIN_ADDR`.
 const LOW_ADDRESSES: u32 = 4096;
 
@@ -151,6 +155,8 @@ fn facts(
         Some(IncompleteReason::EndMissing)
     } else if !scan.has_not_set {
         Some(IncompleteReason::CommentsRemoved)
+    } else if lacks_a_written_option(scan, architecture) {
+        Some(IncompleteReason::OptionsMissing)
     } else {
         None
     };
@@ -171,6 +177,19 @@ fn facts(
             FileKind::Complete
         }),
     }
+}
+
+/// Whether an option has no line although the build writes one in every configuration. The option
+/// that names the architecture is one of them.
+fn lacks_a_written_option(scan: &Scan<'_>, architecture: Option<Architecture>) -> bool {
+    let own_name = ARCHITECTURES
+        .iter()
+        .filter(|&&(_, known)| Some(known) == architecture)
+        .map(|&(symbol, _)| symbol);
+    ALWAYS_WRITTEN.into_iter().chain(own_name).any(|symbol| {
+        let slot = scan.slot(symbol);
+        slot.value.is_none() && slot.invalid.is_none()
+    })
 }
 
 /// State of a switch, as far as it matters for a judgement.
@@ -263,10 +282,15 @@ impl<'t> View<'_, 't> {
             architecture,
             file_kind,
         } = self.facts;
-        let needs_relocatable =
-            matches!(architecture, Some(Architecture::X86 | Architecture::Mips));
+        let needs_relocatable = match architecture {
+            Some(Architecture::X86 | Architecture::Mips) => true,
+            Some(Architecture::Riscv) => {
+                version.is_some_and(|version| version >= KernelVersion::new(7, 2))
+            }
+            _ => false,
+        };
         let off = symbol.needs().iter().find(|&&needed| {
-            // Other architectures switch RELOCATABLE on themselves.
+            // Where it is no dependency, RANDOMIZE_BASE switches RELOCATABLE on itself.
             (needed != Symbol::Relocatable || needs_relocatable)
                 && !self.is_stale(needed)
                 && matches!(self.scan.slot(needed).value, Some(Raw::No | Raw::NotSet))
@@ -287,6 +311,21 @@ impl<'t> View<'_, 't> {
             MissingReason::Unexplained
         } else {
             MissingReason::Fragment
+        }
+    }
+
+    /// Severity of a protection that is missing without a visible reason, if it is `severity`
+    /// when off. The build writes every option that can be chosen, so the protection is not active.
+    /// One step is taken off only if version or architecture is not known, because the option can
+    /// have another name then.
+    fn unexplained(&self, severity: Severity) -> Severity {
+        let is_known = self.facts.version.is_some()
+            && !matches!(self.facts.architecture, None | Some(Architecture::Other));
+        match severity {
+            _ if is_known => severity,
+            Severity::High => Severity::Medium,
+            Severity::Medium => Severity::Low,
+            Severity::Low | Severity::Info => Severity::Info,
         }
     }
 }
@@ -368,7 +407,7 @@ const ARCHITECTURE_PROTECTIONS: &[Protection] = &[
     ),
     protection(&[Symbol::UnmapKernelAtEl0], Severity::Medium),
     protection(&[Symbol::Arm64SwTtbr0Pan], Severity::Low),
-    protection(&[Symbol::CpuSwDomainPan], Severity::Low),
+    protection(&[Symbol::ArmPan, Symbol::CpuSwDomainPan], Severity::Low),
 ];
 
 /// An option that should be off.
@@ -564,10 +603,11 @@ impl<F: FnMut(Finding)> Audit<F> {
         let Some(forced) = forced else {
             return;
         };
-        let possible = [Symbol::LockdownLsm, Symbol::Security]
-            .into_iter()
-            .all(|needed| !view.switch(needed).is_surely_off());
-        self.lockdown = possible && view.is_on(Symbol::LockdownEarly);
+        // A second mode in the text is a contradiction.
+        self.lockdown = !view.is_on(Symbol::LockdownNone)
+            && [Symbol::LockdownEarly, Symbol::LockdownLsm, Symbol::Security]
+                .into_iter()
+                .all(|needed| view.is_on(needed));
         let kind = if self.lockdown {
             FindingKind::LockdownForced
         } else {
@@ -603,17 +643,28 @@ impl<F: FnMut(Finding)> Audit<F> {
         let Some((symbol, reason)) = why_missing(view, rule.names) else {
             return;
         };
-        let is_quiet = match reason {
-            MissingReason::NotYetInVersion if rule.on_before => true,
-            MissingReason::NotOnArchitecture => quiet_elsewhere,
-            _ => quiet_elsewhere && view.facts.architecture == Some(Architecture::Other),
+        let is_quiet = match (reason, view.facts.architecture) {
+            (MissingReason::NotYetInVersion, _) if rule.on_before => true,
+            (MissingReason::NotOnArchitecture, _) => quiet_elsewhere,
+            (_, Some(Architecture::Other)) => quiet_elsewhere,
+            // Only x86 lets the user choose. Elsewhere the option is always on.
+            (_, Some(architecture)) => {
+                symbol == Symbol::CpuMitigations && architecture != Architecture::X86
+            }
+            (_, None) => false,
         };
         if !is_quiet {
-            self.missing_protection(symbol, reason, rule.severity);
+            self.missing_protection(view, symbol, reason, rule.severity);
         }
     }
 
-    fn missing_protection(&mut self, symbol: Symbol, reason: MissingReason, severity: Severity) {
+    fn missing_protection(
+        &mut self,
+        view: &View<'_, '_>,
+        symbol: Symbol,
+        reason: MissingReason,
+        severity: Severity,
+    ) {
         let severity = match reason {
             // One finding says it for all of them.
             MissingReason::DependencyOff("MMU") if self.no_mmu => return,
@@ -621,11 +672,7 @@ impl<F: FnMut(Finding)> Audit<F> {
             MissingReason::NotOnArchitecture | MissingReason::NotYetInVersion => {
                 severity.min(Severity::Medium)
             }
-            MissingReason::Unexplained => match severity {
-                Severity::High => Severity::Medium,
-                Severity::Medium => Severity::Low,
-                Severity::Low | Severity::Info => Severity::Info,
-            },
+            MissingReason::Unexplained => view.unexplained(severity),
             MissingReason::Fragment | MissingReason::NoLongerInVersion => Severity::Info,
         };
         self.report(severity, FindingKind::ProtectionMissing(reason), symbol, None);
@@ -678,12 +725,12 @@ impl<F: FnMut(Finding)> Audit<F> {
                 self.report(Severity::Low, kind, weak, view.line(weak));
             } else if !is_invalid(STRONG) {
                 if let Some((symbol, reason)) = why_missing(view, STRONG) {
-                    self.missing_protection(symbol, reason, Severity::Low);
+                    self.missing_protection(view, symbol, reason, Severity::Low);
                 }
             }
         } else if !is_invalid(NAMES) {
             if let Some((symbol, reason)) = why_missing(view, NAMES) {
-                self.missing_protection(symbol, reason, Severity::Medium);
+                self.missing_protection(view, symbol, reason, Severity::Medium);
             }
         }
     }
@@ -692,7 +739,7 @@ impl<F: FnMut(Finding)> Audit<F> {
         let symbol = Symbol::DefaultMmapMinAddr;
         match view.switch(symbol) {
             Switch::Missing(reason) => {
-                self.missing_protection(symbol, reason, Severity::Medium);
+                self.missing_protection(view, symbol, reason, Severity::Medium);
             }
             Switch::On { .. } => {
                 // A negative number is not a sensible address.
@@ -784,6 +831,8 @@ impl<F: FnMut(Finding)> Audit<F> {
         let strict_io = view.switch(Symbol::IoStrictDevmem);
         let (severity, access) = if strict.is_surely_off() {
             (Severity::High, MemoryAccess::Unrestricted)
+        } else if strict == Switch::Missing(MissingReason::Unexplained) {
+            (view.unexplained(Severity::High), MemoryAccess::Unknown)
         } else if !strict.is_on() {
             (Severity::Medium, MemoryAccess::Unknown)
         } else if strict_io.is_on() {
@@ -817,15 +866,21 @@ impl<F: FnMut(Finding)> Audit<F> {
         if view.any_on(FORCED) {
             return;
         }
-        let (severity, kind) = if FORCED
-            .iter()
-            .all(|&symbol| view.switch(symbol).is_surely_off())
-        {
+        let mut forced = FORCED.iter().map(|&symbol| view.switch(symbol));
+        let (severity, kind) = if forced.clone().all(Switch::is_surely_off) {
             (Severity::High, FindingKind::KexecUnsigned)
+        } else if forced.any(|switch| switch == Switch::Missing(MissingReason::Unexplained)) {
+            let severity = view.unexplained(Severity::High);
+            (severity, FindingKind::KexecSignatureUnknown)
         } else {
             (Severity::Medium, FindingKind::KexecSignatureUnknown)
         };
-        let severity = self.unless_locked(severity);
+        // Without KEXEC_SIG the kernel does not ask lockdown about this system call.
+        let severity = if view.is_on(Symbol::KexecSig) {
+            self.unless_locked(severity)
+        } else {
+            severity
+        };
         self.report(severity, kind, symbol, view.line(symbol));
     }
 
@@ -854,7 +909,8 @@ impl<F: FnMut(Finding)> Audit<F> {
             self.missing_risk(view.switch(symbol), symbol);
             return;
         }
-        if view.is_on(Symbol::DebugFsAllowNone) {
+        // A second mode in the text is a contradiction.
+        if view.is_on(Symbol::DebugFsAllowNone) && !view.is_on(Symbol::DebugFsAllowAll) {
             return;
         }
         let mountable = !view.is_on(Symbol::DebugFsDisallowMount);
@@ -897,7 +953,8 @@ impl<F: FnMut(Finding)> Audit<F> {
             let line = view.line(symbol);
             self.report(Severity::Info, FindingKind::CommandLine(usage), symbol, line);
             let stage = self.stage;
-            let is_whole = judge_arguments(text, stage, |(severity, name, effect)| {
+            let is_alone = usage == CommandLineUse::Always;
+            let is_whole = judge_arguments(text, is_alone, stage, |(severity, name, effect)| {
                 self.report(severity, FindingKind::Argument { name, effect }, symbol, line);
             });
             if !is_whole {
@@ -967,7 +1024,6 @@ fn number(digits: &[u8], radix: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::KernelVersion;
 
     fn view<'s, 't>(
         scan: &'s Scan<'t>,
@@ -1046,22 +1102,23 @@ mod tests {
     }
 
     #[test]
-    fn relocatable_is_a_dependency_on_x86_only() {
+    fn relocatable_is_not_a_dependency_everywhere() {
         let scan = Scan::new(b"# CONFIG_RELOCATABLE is not set\n");
-        let reason = |architecture| {
-            view(
-                &scan,
-                KernelVersion::new(6, 12),
-                architecture,
-                FileKind::Complete,
-            )
-            .missing_reason(Symbol::RandomizeBase)
+        let reason_in = |version, architecture| {
+            view(&scan, version, architecture, FileKind::Complete)
+                .missing_reason(Symbol::RandomizeBase)
         };
+        let reason = |architecture| reason_in(KernelVersion::new(6, 12), architecture);
         assert_eq!(
             reason(Architecture::X86),
             MissingReason::DependencyOff("RELOCATABLE")
         );
         assert_eq!(reason(Architecture::Arm64), MissingReason::Unexplained);
         assert_eq!(reason(Architecture::Arm), MissingReason::NotOnArchitecture);
+        assert_eq!(reason(Architecture::Riscv), MissingReason::Unexplained);
+        assert_eq!(
+            reason_in(KernelVersion::new(7, 2), Architecture::Riscv),
+            MissingReason::DependencyOff("RELOCATABLE")
+        );
     }
 }

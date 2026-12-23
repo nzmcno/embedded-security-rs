@@ -46,9 +46,9 @@ pub enum MissingReason {
     NoLongerInVersion,
     /// The text is not a complete configuration, so the option can have any value.
     Fragment,
-    /// The text is complete and none of the other reasons fits. The build leaves out
-    /// options with a dependency that is off, so it is probably not active under this
-    /// name.
+    /// The text is complete and none of the other reasons fits. The build writes every
+    /// option that can be chosen, so it is not active, unless a line was removed or this
+    /// kernel has another name for it.
     Unexplained,
 }
 
@@ -109,6 +109,8 @@ pub enum IncompleteReason {
     EndMissing,
     /// No line says "is not set". Somebody removed the comments.
     CommentsRemoved,
+    /// An option is missing for which the build always writes a line. Somebody removed lines.
+    OptionsMissing,
 }
 
 /// How far `/dev/mem` is open for root.
@@ -151,7 +153,7 @@ pub enum ArgumentEffect {
     MaintenanceShell,
     /// Switches a protection off.
     ProtectionOff,
-    /// Switches access control or a signature check off.
+    /// Switches access control, a signature check or an integrity check off.
     AccessControlOff,
     /// Kernel debugger or SysRq.
     Debugger,
@@ -163,6 +165,9 @@ pub enum ArgumentEffect {
     RootIntegrityNotSeen,
     /// A kernel console.
     Console,
+    /// The built-in command line is the only one and names no console. Linux chooses one
+    /// itself, often a serial port.
+    ConsoleByDefault,
     /// More messages than usual.
     Verbose,
     /// Looks like a password or key. Every user of the running system can read it.
@@ -180,12 +185,13 @@ impl fmt::Display for ArgumentEffect {
             Self::InitReplaced => "names the first program",
             Self::MaintenanceShell => "starts a rescue mode or shell",
             Self::ProtectionOff => "switches a kernel protection off",
-            Self::AccessControlOff => "switches access control or a signature check off",
+            Self::AccessControlOff => "switches access control or an integrity check off",
             Self::Debugger => "enables kernel debugging",
             Self::NetworkRoot => "takes the root file system from the network",
             Self::RootWritable => "root file system is writable, no integrity check is visible",
             Self::RootIntegrityNotSeen => "no integrity check of the root file system is visible",
             Self::Console => "enables a kernel console",
+            Self::ConsoleByDefault => "is not named, so the kernel chooses one itself",
             Self::Verbose => "prints more kernel messages",
             Self::Secret => "looks like a secret",
             Self::NotJudged => "was not judged",
@@ -242,7 +248,9 @@ pub enum FindingKind {
     /// The kernel is built without a memory management unit: programs can reach the memory
     /// of the kernel. Options that need the unit were not judged.
     NoMmu,
-    /// A protection is off.
+    /// A protection is off in the configuration. For `MODULE_SIG_FORCE`, other ways to require
+    /// signatures are not seen: `module.sig_enforce=1`, lockdown started through `CONFIG_LSM` or
+    /// `lsm=`, an IMA policy.
     ProtectionOff,
     /// A protection is not in the text.
     ProtectionMissing(MissingReason),
@@ -415,6 +423,9 @@ impl fmt::Display for FindingKind {
             }
             Self::NotComplete(IncompleteReason::CommentsRemoved) => {
                 "text has no disabled options; its comments were probably removed"
+            }
+            Self::NotComplete(IncompleteReason::OptionsMissing) => {
+                "lines were removed from the text; missing options can have any value"
             }
             Self::VersionUnknown => "kernel version is not known",
             Self::ArchitectureUnknown => "architecture is not known",
@@ -593,6 +604,9 @@ impl<const N: usize> Report<N> {
 
     /// Whether something could not be judged. Look at the findings for which
     /// [`FindingKind::is_unknown`] is true.
+    ///
+    /// `false` does not mean that every setting of the kernel was judged: the crate reads only the
+    /// options that [`visit_options`](crate::visit_options) lists.
     #[must_use]
     pub const fn is_incomplete(&self) -> bool {
         self.incomplete

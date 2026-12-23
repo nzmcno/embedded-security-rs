@@ -41,12 +41,22 @@ fn complete_or_not() {
         .map(|line| format!("{line}\n"))
         .collect();
     assert_eq!(reason(&bare, &none), Some(IncompleteReason::CommentsRemoved));
+
+    // The build writes these in every configuration.
+    for name in ["ARM64", "MODULES", "NET", "DEBUG_KERNEL"] {
+        assert_eq!(
+            reason(&with(&[(name, "")]), &complete),
+            Some(IncompleteReason::OptionsMissing),
+            "{name}"
+        );
+    }
 }
 
 #[test]
 fn end_of_an_old_file() {
     let heading = HEADING.replace("6.12.0", "4.9.0");
-    let menus = "# CONFIG_NET is not set\n# Kernel hacking\n# Security options\n";
+    let menus = "CONFIG_ARM64=y\nCONFIG_MODULES=y\n# CONFIG_NET is not set\n\
+        # Kernel hacking\nCONFIG_DEBUG_KERNEL=y\n# Security options\n";
     let text = format!("{heading}{menus}# Library routines\n");
     assert_eq!(reason(&text, &Context::new()), None);
     let text = format!("{heading}{menus}");

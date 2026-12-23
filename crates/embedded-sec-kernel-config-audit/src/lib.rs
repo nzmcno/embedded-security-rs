@@ -22,7 +22,10 @@
 //!
 //! # What an empty report means
 //!
-//! It means that none of these checks found anything, not that the kernel is safe.
+//! It means that none of these checks found anything, not that the kernel is safe. Only the
+//! options that [`visit_options`] lists are read. Not seen are, for example, signatures that
+//! `module.sig_enforce=1` or an IMA policy requires, lockdown that `CONFIG_LSM` or `lsm=` starts,
+//! settings at run time, and whether the file belongs to the kernel on the device.
 //!
 //! # Example
 //!

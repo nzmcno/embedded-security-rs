@@ -7,6 +7,6 @@
 - A missing option is never silently fine and never simply "off". Give a `MissingReason`.
 - An option needs a source for its name, its first and last mainline version and its architectures. Compare the Kconfig files of neighbouring releases.
 - Do not open or copy kernel-hardening-checker (GPL-3.0), its rule files or programs generated from them. The kernel and the page of the Kernel Self Protection Project are GPL-2.0: facts only, no text, no lists.
-- Keep `src/arguments.rs` in agreement with `src/kernel.rs` of `embedded-sec-uboot-env-audit`.
+- Keep `src/arguments.rs` in agreement with `embedded-sec-uboot-env-audit` and `src/kernel.rs` of `embedded-sec-device-tree-audit`.
 - Do not describe how a weak setting is used for an attack.
 - Update `CHANGELOG.md`, `docs/design.md`, the tables in `README.md` and the specification with every change.

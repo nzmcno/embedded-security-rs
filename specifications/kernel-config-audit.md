@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (by the author) |
+| Status | STATIC_REVIEWED (author, reviewer-71) |
 | Validation | NOT_RUN |
 | Owner | agent-66 |
 
@@ -54,6 +54,8 @@ Facts only; no text, table or code was copied.
 | Kconfig files of Linux, tags v3.6 to v7.4 (`raw.githubusercontent.com/torvalds/linux`) | GPL-2.0 | Names, types, versions, dependencies, architectures |
 | `scripts/kconfig/confdata.c` and `symbol.c`, v4.4, v5.0 to v5.4, v6.6 to v6.12 | GPL-2.0 | How a `.config` is read |
 | `lib/cmdline.c` v6.12, `security/lockdown/lockdown.c` v6.12 | GPL-2.0 | Splitting of arguments; when lockdown takes effect |
+| `kernel/kexec_file.c`, `security/lsm_init.c`, `fs/debugfs/inode.c`, `init/do_mounts.c` v7.4 | GPL-2.0 | Where lockdown is asked; early modules; `debugfs=`; `ro` and `rw` |
+| Headings: U-Boot v2024.01 `Kconfig`, BusyBox 1.36.1 and Linux v2.6.32 `scripts/kconfig/confdata.c`, [esp-idf-kconfig](https://github.com/espressif/esp-idf-kconfig) v2.0.2 `kconfgen/core.py` | GPL-2.0; the last one Apache-2.0 | How the files of other projects and old kernels begin |
 | `Documentation/admin-guide/sysrq.rst` v6.12 | GPL-2.0 | Bits of the SysRq mask |
 | kernel_lockdown(7), man-pages 6.20 | see man-pages | What lockdown restricts |
 | [Kernel Self Protection Project, Recommended Settings](https://kspp.github.io/Recommended_Settings) | GPL-2.0 (`LICENSE` in the repository of the page) | Which settings matter; the values 65536 and 32768. Facts only, because the license does not allow its list to be copied here |
@@ -82,11 +84,14 @@ As Kconfig v6.12 reads it. "Older" means before v6.8 where not stated otherwise.
 Kconfig writes a heading, then the options that are visible or have a value. The heading names architecture and version
 (`# Linux/arm64 6.1.0 Kernel Configuration`; older: `# Linux kernel version: 2.6.32`).
 
-**Complete or not.** A text counts as complete if it has this heading, has the end of the file, and has at least one line
-"is not set". The end is recognised by `# end of Kernel hacking` (comments of this form exist since v5.2) or, in older
+**Complete or not.** A text counts as complete if it has this heading, has the end of the file, has at least one line
+"is not set", and has a line for MODULES, NET, DEBUG_KERNEL and, on a covered architecture, for the option that names it.
+These have a visible prompt or a fixed value and no dependency in v3.10 to v7.4, so Kconfig always writes them, at the
+beginning, in the middle and near the end. The end is recognised by `# end of Kernel hacking` (comments of this form exist since v5.2) or, in older
 files, by the headings "Kernel hacking", "Security options" and "Library routines". Everything else is a fragment, such
 as a defconfig, which leaves out options that have their default value. The caller can state the kind. `Complete` replaces
-only the heading: a text without the end or without "is not set" stays a fragment, whatever the caller says.
+only the heading: a text that lacks one of the others stays a fragment, whatever the caller says. A single other line
+that somebody removed is not noticed.
 
 **Another project.** U-Boot, BusyBox and ESP-IDF use the same format. If the line behind "Automatically generated" does
 not name Linux, nothing is judged and a High finding says so.
@@ -98,15 +103,16 @@ Checked in this order:
 | Reason | Meaning |
 |---|---|
 | `DependencyOff` | The text switches off an option that it needs |
-| `NotOnArchitecture` | Mainline does not offer it on this architecture (checked at v7.4) |
+| `NotOnArchitecture` | Mainline does not offer it on this architecture in any release from v3.10 to v7.4 |
 | `NotYetInVersion`, `NoLongerInVersion` | Mainline of this version does not have it. Stable and vendor kernels can differ |
 | `Fragment` | The text is not complete, so the option can have any value |
-| `Unexplained` | The text is complete and nothing above fits. Kconfig leaves out options with a dependency that is off, so the option is probably not active under this name |
+| `Unexplained` | The text is complete and nothing above fits. Kconfig writes every option that can be chosen, so this one is not active, unless a line was removed or this kernel has another name for it |
 
 ## Options
 
-"Since" and "last" are mainline releases, found by comparing the Kconfig files of neighbouring releases. "-" means that
-the start is before v3.10 or was not looked for.
+"Since" and "last" are mainline releases, found by comparing the Kconfig files of all releases from v3.10 to v7.4. "-"
+means that the option is already in v3.10. "Since" is the first release for any architecture; the next table has those
+that differ.
 
 | Option | Since | Last | Severity | Remarks |
 |---|---|---|---|---|
@@ -121,10 +127,11 @@ the start is before v3.10 or was not looked for.
 | VMAP_STACK | 4.9 | | Low if off | Not on MIPS |
 | INIT_ON_ALLOC_DEFAULT_ON | 5.3 | | Low if off | |
 | SLAB_FREELIST_RANDOM, SLAB_FREELIST_HARDENED | 4.7, 4.14 | | Low if off | |
-| CPU_MITIGATIONS | 6.9 | | Medium if off | x86. Before: SPECULATION_MITIGATIONS, 5.19 to 6.8 |
-| MITIGATION_PAGE_TABLE_ISOLATION | 6.9 | | Medium if off | x86. Before: PAGE_TABLE_ISOLATION, 4.15 to 6.8 |
+| CPU_MITIGATIONS | 6.9 | | Medium if off | Judged when missing on x86 only: elsewhere it has no prompt and is always on. Before: SPECULATION_MITIGATIONS, 5.19 to 6.8 |
+| MITIGATION_PAGE_TABLE_ISOLATION | 6.9 | | Medium if off | x86. Before: PAGE_TABLE_ISOLATION, 4.15 to 6.8. Needs the common option above since 5.19 |
 | UNMAP_KERNEL_AT_EL0 | 4.16 | | Medium if off | arm64 |
-| ARM64_SW_TTBR0_PAN, CPU_SW_DOMAIN_PAN | 4.10, 4.3 | | Low if off | arm64, ARM |
+| ARM64_SW_TTBR0_PAN | 4.10 | | Low if off | arm64 |
+| ARM_PAN | 6.10 | | Low if off | ARM. Before: CPU_SW_DOMAIN_PAN, since 4.3. Since 6.10 that one follows from ARM_PAN and is missing with large page tables |
 | SECCOMP, SECCOMP_FILTER | - | | Medium if off | |
 | BPF_UNPRIV_DEFAULT_OFF | 5.13 | | Medium if off | Only with BPF_SYSCALL |
 | SECURITY, SECURITY_YAMA, SECURITY_DMESG_RESTRICT | - | | Low if off | |
@@ -141,22 +148,63 @@ the start is before v3.10 or was not looked for.
 | LDISC_AUTOLOAD, LEGACY_TIOCSTI | 5.1, 6.2 | | Low if on | Before: always on |
 | SECURITY_SELINUX_BOOTPARAM, `_DEVELOP`, `_DISABLE` | - | `_DISABLE` 6.3 | Low if on | Only with SECURITY_SELINUX |
 | KGDB | - | | High with a serial console, else Medium | |
-| DEBUG_FS | - | | Medium; Low if it cannot be mounted | Quiet with DEBUG_FS_ALLOW_NONE (since 5.9). DEBUG_FS_DISALLOW_MOUNT: 5.9 to 6.18 |
+| DEBUG_FS | - | | Medium; Low if it cannot be mounted | Quiet with DEBUG_FS_ALLOW_NONE (since 5.9), unless DEBUG_FS_ALLOW_ALL is on as well. DEBUG_FS_DISALLOW_MOUNT: 5.9 to 6.18 |
 | MAGIC_SYSRQ | - | | By its mask, see below | |
 | LKDTM | - | | Medium if on | |
 | KPROBES | - | | Info if on | |
 | MMU | | | Medium if off | One finding; options that need an MMU are not judged then |
 
+First releases per architecture where they differ. "no" means in no release up to v7.4.
+
+| Option | x86 | ARM | arm64 | RISC-V | MIPS |
+|---|---|---|---|---|---|
+| RELOCATABLE | - | no | 4.6 | 6.4 | 4.7 |
+| STRICT_KERNEL_RWX | 4.11 | 4.11 | 4.11 | 5.7 | no |
+| DEBUG_RODATA | - | 3.19 | 4.0 | no | no |
+| STRICT_MODULE_RWX | 4.11 | 4.11 | 4.11 | 5.13 | no |
+| DEBUG_SET_MODULE_RONX | - | 3.14 | 3.18 | no | no |
+| STACKPROTECTOR, `_STRONG` | 4.18 | 4.18 | 4.18 | 5.9 | 4.18 |
+| CC_STACKPROTECTOR | - | - | 3.17 | no | 3.11 |
+| CC_STACKPROTECTOR_NONE, `_REGULAR`, `_STRONG` | 3.14 | 3.14 | 3.17 | no | 3.14 |
+| HARDENED_USERCOPY | 4.8 | 4.8 | 4.8 | 4.15 | 4.9 |
+| FORTIFY_SOURCE | 4.13 | 4.17 | 4.13 | 5.13 | 5.5 |
+| RANDOMIZE_BASE | 3.14 | no | 4.6 | 6.6 | 4.7 |
+| VMAP_STACK | 4.9 | 5.18 | 4.14 | 5.14 | no |
+| SECCOMP | - | - | 3.19 | 5.5 | - |
+| SECCOMP_FILTER | - | - | 3.19 | 5.5 | 3.15 |
+| STRICT_DEVMEM | - | - | 3.15 | 5.11 | no |
+| IO_STRICT_DEVMEM | 4.5 | 4.5 | 4.5 | 5.11 | no |
+| KEXEC | - | - | 4.8 | 5.13 | - |
+| KEXEC_FILE | 3.17 | no | 5.0 | 5.19 | no |
+| KEXEC_SIG | 5.4 | no | 5.4 | no | no |
+| KEXEC_VERIFY_SIG | 3.17 | no | 5.0 | no | no |
+| HIBERNATION | - | 3.16 | 4.7 | 6.4 | - |
+| KGDB | - | - | 3.15 | 5.8 | - |
+| KPROBES | - | - | 4.8 | 5.12 | - |
+| CMDLINE_BOOL, CMDLINE_OVERRIDE | - | no | no | 4.15 | - |
+| CMDLINE_FORCE | no | - | - | 4.17 | no |
+| CMDLINE_EXTEND | no | - | 5.11 | 5.0 | no |
+| CMDLINE_FROM_BOOTLOADER | no | - | 5.11 | no | no |
+| CMDLINE_FALLBACK | no | no | no | 5.0 | no |
+
+KGDB_SERIAL_CONSOLE is like KGDB. CC_STACKPROTECTOR_AUTO (4.16 and 4.17) is not on RISC-V.
+
+x86 only: SPECULATION_MITIGATIONS, both names of page table isolation, X86_MSR, KEXEC_SIG_FORCE. arm64 only:
+UNMAP_KERNEL_AT_EL0, ARM64_SW_TTBR0_PAN. ARM only: ARM_PAN, CPU_SW_DOMAIN_PAN. PROC_KCORE: not on ARM. RANDOMIZE_BASE needs
+RELOCATABLE on x86, on MIPS and, since 7.2, on RISC-V; elsewhere it switches it on.
+
 - **/dev/mem**: no STRICT_DEVMEM: High. Without IO_STRICT_DEVMEM: Medium. With both: Low. STRICT_DEVMEM missing without
-  a reason: Medium, not judged.
+  a reason: not judged; as severe as off in a complete text, Medium in a fragment.
 - **kexec**: `kexec_load` (KEXEC) checks no signature: High. `kexec_file_load` (KEXEC_FILE) is fine only with
   KEXEC_SIG_FORCE (5.4 and later, x86) or KEXEC_VERIFY_SIG (3.17 to 5.3). KEXEC_SIG alone still allows images without a
   signature: High.
 - **SysRq mask**: 1 (everything), or a bit for dumps (0x8) or signals (0x40): Medium. Only sync, read-only remount and
   reboot (0xb0), or 0: Info. Others: Low. No mask in the text: Medium, not judged; the default is 1.
-- **Lockdown** (5.4 and later): with SECURITY_LOCKDOWN_LSM_EARLY and one of the two FORCE options, findings about module
-  signatures, kexec, `/dev/mem`, `/dev/kmem`, `/dev/port`, MSRs, debugfs and hibernation are at most Low. Without EARLY it
-  depends on CONFIG_LSM and `lsm=`; then nothing is lowered.
+- **Lockdown** (5.4 and later): with SECURITY, SECURITY_LOCKDOWN_LSM, SECURITY_LOCKDOWN_LSM_EARLY and one of the two FORCE
+  options all written as on, and LOCK_DOWN_KERNEL_FORCE_NONE not on, findings about module signatures, kexec, `/dev/mem`,
+  `/dev/kmem`, `/dev/port`, MSRs, debugfs and hibernation are at most Low. KEXEC_FILE is lowered only with KEXEC_SIG:
+  without it, the kernel does not ask lockdown in `kexec_file_load`. Without EARLY, lockdown depends on CONFIG_LSM and
+  `lsm=`; then nothing is lowered.
 - **Stable and vendor kernels** take over options from later versions. An option that is written in the text is judged
   even if its mainline version is later. An option that mainline has already removed is reported as `KCA-STALE` and has no
   other effect.
@@ -171,8 +219,9 @@ They are this crate's own judgement and appear in no standard.
 - Protections that make an existing bug harder to use are Medium or Low. `uboot-env-audit` gives Medium for `nokaslr`,
   `nopti` and `rodata=off`; the last one is weaker there than STRICT_KERNEL_RWX here.
 - A missing protection: `DependencyOff` counts as off. `NotOnArchitecture` and `NotYetInVersion` are at most Medium,
-  because the configuration cannot change it. `Unexplained` is one step below off. `Fragment` and `NoLongerInVersion` are
-  Info.
+  because the configuration cannot change it. `Unexplained` counts as off too, because a complete text has a line for
+  every option that can be chosen; it is one step less if version or architecture is not known. `Fragment` and
+  `NoLongerInVersion` are Info.
 - A risky option that is missing gives an Info finding for `Fragment` and `Unexplained`, and none if the text, version or
   architecture explains it.
 - With the stage `Development`, findings about debug interfaces are Info. `Unknown` counts like `Production`, except for
@@ -191,7 +240,10 @@ backslash, `--` ends the kernel's arguments, `-` and `_` are equal in names. How
 | else, also if two of these contradict each other | `Unknown`. MIPS has further options for this, which the crate does not read |
 
 Unless it is `Always`, a finding says that the boot loader can add or replace arguments. Every argument is judged alone, so
-a later `selinux=1` does not hide `selinux=0`. Words longer than 128 bytes are judged by their beginning and reported,
+a later `selinux=1` does not hide `selinux=0`. `rw` and `ro` count only without a value. dm-verity with
+`ignore_corruption` is High, with `check_at_most_once` Medium. `debugfs=on` is Medium, because it undoes
+DEBUG_FS_ALLOW_NONE. If the use is `Always` and no `console=` is there, Linux chooses a console itself; that counts like
+a console. Words longer than 512 bytes are judged by their beginning and reported,
 except for arguments that are not in the table and hold no URL, such as partition tables.
 
 ## Public API
@@ -215,7 +267,7 @@ pub enum OptionState { BuiltIn, Module, No, NotSet, Value, Invalid, Missing(Miss
 
 ## Resource limits
 
-Text up to 1 MiB, 1024 arguments, words of 128 bytes. No allocation. RAM: see the README of the crate.
+Text up to 1 MiB, 1024 arguments, words of 512 bytes. No allocation. RAM: see the README of the crate.
 
 ## Error model
 

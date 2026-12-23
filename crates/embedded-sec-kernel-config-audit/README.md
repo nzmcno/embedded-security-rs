@@ -37,9 +37,9 @@ assert!(report.is_incomplete()); // two lines are not a whole configuration
 
 - `Context` holds what you know: stage of the device, version, architecture, and whether the text is complete. All are optional. If they contradict the text, a finding says so and the fact counts as unknown.
 - `Report<N>` keeps up to `N` findings, severe ones first of all. Look at `dropped()`. `visit_findings` passes on all findings without storing them.
-- `visit_options` gives the state of all 89 options that the crate reads.
+- `visit_options` gives the state of all 92 options that the crate reads.
 
-An empty report means that none of these checks found anything. It does not mean that the kernel is safe.
+An empty report means that none of these checks found anything. It does not mean that the kernel is safe. `is_incomplete() == false` only means that the options which the crate knows could be judged.
 
 ## A missing option is not "off"
 
@@ -52,11 +52,11 @@ An empty report means that none of these checks found anything. It does not mean
 | `NotYetInVersion` | Mainline got it later | At most Medium | Reported if older kernels always behave that way |
 | `NoLongerInVersion` | Mainline removed it earlier | Info | Nothing to report |
 | `Fragment` | The text is not complete | Info | Info |
-| `Unexplained` | None of these. Probably not active | One step below "off" | Info |
+| `Unexplained` | None of these. Not active, unless a line was removed or this kernel has another name for it | As if off. One step less if version or architecture is not known | Info |
 
 `is_incomplete()` is true if something could not be judged. The findings concerned have `kind.is_unknown()`.
 
-A text counts as complete if it has the heading that the kernel build writes, the end of the file and at least one line "is not set". A defconfig is not complete: it leaves out options that have their default value. Audit the generated `.config` instead.
+A text counts as complete if it has the heading that the kernel build writes, the end of the file, at least one line "is not set", and lines for `MODULES`, `NET`, `DEBUG_KERNEL` and the architecture, which the build always writes. A single other line that somebody removed is not noticed. A defconfig is not complete: it leaves out options that have their default value. Audit the generated `.config` instead.
 
 ## Findings
 
@@ -66,28 +66,28 @@ Severities are this crate's own judgement. Sources and versions of the options a
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `KCA-OFF` | High: `STRICT_KERNEL_RWX`, `STRICT_MODULE_RWX`, `MODULE_SIG`, `MODULE_SIG_FORCE`. Medium: stack protector, `HARDENED_USERCOPY` and its `_DEFAULT_ON`, `FORTIFY_SOURCE`, `RANDOMIZE_BASE`, `CPU_MITIGATIONS`, page table isolation, `UNMAP_KERNEL_AT_EL0`, `SECCOMP`, `SECCOMP_FILTER`, `BPF_UNPRIV_DEFAULT_OFF`. Low: `VMAP_STACK`, `INIT_ON_ALLOC_DEFAULT_ON`, `SLAB_FREELIST_*`, `*_PAN`, `SECURITY`, `SECURITY_YAMA`, `SECURITY_DMESG_RESTRICT` | A protection is off. Older names are known, such as `DEBUG_RODATA` |
+| `KCA-OFF` | High: `STRICT_KERNEL_RWX`, `STRICT_MODULE_RWX`, `MODULE_SIG`, `MODULE_SIG_FORCE`. Medium: stack protector, `HARDENED_USERCOPY` and its `_DEFAULT_ON`, `FORTIFY_SOURCE`, `RANDOMIZE_BASE`, `CPU_MITIGATIONS`, page table isolation, `UNMAP_KERNEL_AT_EL0`, `SECCOMP`, `SECCOMP_FILTER`, `BPF_UNPRIV_DEFAULT_OFF`. Low: `VMAP_STACK`, `INIT_ON_ALLOC_DEFAULT_ON`, `SLAB_FREELIST_*`, `ARM64_SW_TTBR0_PAN`, `ARM_PAN`, `CPU_SW_DOMAIN_PAN`, `SECURITY`, `SECURITY_YAMA`, `SECURITY_DMESG_RESTRICT` | A protection is off. Older names are known, such as `DEBUG_RODATA`. For `MODULE_SIG_FORCE`, other ways to require signatures are not seen, see [Limitations](#limitations) |
 | `KCA-MISSING` | See above | A protection is not in the text |
 | `KCA-STACK-WEAK` | Low | Only the weaker form of the stack protector |
 | `KCA-STACK-AUTO` | Low | 4.16 and 4.17: the compiler decided |
 | `KCA-LOW-ADDRESS` | Medium | `DEFAULT_MMAP_MIN_ADDR` below 4096. The help text recommends 65536, on ARM at most 32768 |
 | `KCA-MODULE-HASH` | Low | Modules are signed with SHA-1 |
 | `KCA-NO-MMU` | Medium | No memory management unit. Options that need one are not judged |
-| `KCA-LOCKDOWN` | Info | Lockdown is always active. Findings about modules without a required signature, kexec, `/dev/mem`, `/dev/kmem`, `/dev/port`, MSRs, debugfs and hibernation are at most Low then |
-| `KCA-LOCKDOWN-LSM` | Info | Lockdown is configured, but starts only if `CONFIG_LSM` or `lsm=` names it. Nothing is lowered |
+| `KCA-LOCKDOWN` | Info | Lockdown is always active. Findings about modules without a required signature, kexec, `/dev/mem`, `/dev/kmem`, `/dev/port`, MSRs, debugfs and hibernation are at most Low then. Not lowered: `KEXEC_FILE` without `KEXEC_SIG`, because lockdown is not asked there |
+| `KCA-LOCKDOWN-LSM` | Info | Lockdown is configured, but starts only if `CONFIG_LSM` or `lsm=` names it. Also if a part of it is missing or contradicted. Nothing is lowered |
 
 ### Access
 
 | Code | Severity | Meaning |
 |---|---|---|
-| `KCA-DEVMEM` | High, Medium, Low | `/dev/mem`: all memory; device registers, or limits not shown; only unused registers |
+| `KCA-DEVMEM` | High, Medium, Low | `/dev/mem`: all memory; device registers; only unused registers. Limits not shown: Medium, or High if the text is complete and has no line for `STRICT_DEVMEM` |
 | `KCA-KEXEC` | High | Another kernel can be started without a valid signature. `KEXEC` never checks one; `KEXEC_FILE` insists on one only with `KEXEC_SIG_FORCE` or, up to 5.3, `KEXEC_VERIFY_SIG` |
-| `KCA-KEXEC-UNKNOWN` | Medium | The text does not show whether a signature is required |
+| `KCA-KEXEC-UNKNOWN` | Medium; High if the text is complete | The text does not show whether a signature is required |
 | `KCA-RISK` | High: `DEVKMEM`. Medium: `DEVPORT`, `PROC_KCORE`, `X86_MSR`, `LKDTM`. Low: `HIBERNATION`, `COMPAT_BRK`, `MODULE_FORCE_LOAD`, `LDISC_AUTOLOAD`, `LEGACY_TIOCSTI`, `SECURITY_SELINUX_BOOTPARAM`, `_DEVELOP`, `_DISABLE`. Info: `KPROBES` | The option is on |
 | `KCA-RISK-ALWAYS` | Low | `LDISC_AUTOLOAD` before 5.1, `LEGACY_TIOCSTI` before 6.2: cannot be switched off |
 | `KCA-RISK-MISSING` | Info | Not in the text, not judged |
 | `KCA-KGDB` | High with a serial console, else Medium | Kernel debugger |
-| `KCA-DEBUGFS` | Medium, or Low if it cannot be mounted | debugfs. Nothing is reported with `DEBUG_FS_ALLOW_NONE` |
+| `KCA-DEBUGFS` | Medium, or Low if it cannot be mounted | debugfs. Nothing is reported with `DEBUG_FS_ALLOW_NONE`, but `debugfs=on` from the boot loader undoes it |
 | `KCA-SYSRQ` | Medium: everything, memory dumps or signals, or not shown. Info: only sync, read-only remount and reboot, or nothing. Low: others | Magic SysRq key, functions at boot |
 
 With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKDTM` are Info.
@@ -99,7 +99,7 @@ With `DeviceStage::Development`, `KCA-KGDB`, `KCA-DEBUGFS`, `KCA-SYSRQ` and `LKD
 | `KCA-CMDLINE` | Info | There is a built-in command line, and when it is used |
 | `KCA-CMDLINE-MISSING` | Info | The text does not show whether there is one |
 | `KCA-BOOT-ARGS` | Info | The boot loader can add or replace arguments, for example `nokaslr`. Check what protects them |
-| `KCA-ARG` | High: shell instead of init, rescue mode, access control or signature check off, debugger, network root, secret. Medium: protection off, writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. Console: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
+| `KCA-ARG` | High: shell instead of init, rescue mode, access control or integrity check off (also dm-verity with `ignore_corruption`), debugger, network root, secret. Medium: protection off, dm-verity with `check_at_most_once`, writable root, word too long. Low: other init, root without visible integrity check. Info: more messages, not judged. Console, or no console named if the built-in text is the only one: Medium for `Production`, Low for `Unknown`, Info for `Development` | One argument |
 | `KCA-ARG-LIMIT` | Medium | More than 1024 arguments |
 
 ### Text
@@ -132,11 +132,12 @@ The built-in command line can contain passwords. A finding carries names from th
 
 ## Limitations
 
-- **89 options, not all.** Not covered are, for example, IOMMU settings, `INIT_ON_FREE`, KFENCE, CFI, shadow stacks, `USERFAULTFD`, `USER_NS`, dm-verity, IMA, and the choice of security modules in `CONFIG_LSM`.
-- **Versions are those of mainline.** Stable and vendor kernels take over options from later versions. An option in the text is judged even if mainline got it later. Releases before 3.10 were not compared.
-- **Architectures:** x86, ARM, arm64, RISC-V and MIPS, compared at 7.4. When an option came to each of them was looked up only for `RANDOMIZE_BASE`. x86 is not divided into 32 and 64 bits.
+- **92 options, not all.** Not covered are, for example, IOMMU settings, `INIT_ON_FREE`, KFENCE, CFI, shadow stacks, `USERFAULTFD`, `USER_NS`, dm-verity, IMA, and the choice of security modules in `CONFIG_LSM`.
+- **Versions are those of mainline.** Stable and vendor kernels take over options from later versions. An option in the text is judged even if mainline got it later. Releases before 3.10 were not compared: an option that is in 3.10 counts as always there.
+- **Architectures:** x86, ARM, arm64, RISC-V and MIPS, compared in every release from 3.10 to 7.4. x86 is not divided into 32 and 64 bits, although `VMAP_STACK` and `KEXEC_FILE` exist only on x86_64. For other architectures, only the first release for any architecture is known, and a missing option counts one step less.
 - **Dependencies:** only the main ones are known. `Unexplained` can mean one that the crate does not know, for example a compiler without support.
-- **Signatures by other means are not seen.** `module.sig_enforce=1` from the boot loader or an IMA policy can require signatures too. `KCA-OFF` for `MODULE_SIG_FORCE` stays.
+- **Signatures by other means are not seen.** `module.sig_enforce=1`, in the built-in command line or from the boot loader, or an IMA policy can require signatures too. `KCA-OFF` for `MODULE_SIG_FORCE` stays.
+- **Lockdown by other means is not seen.** `CONFIG_LSM`, `lsm=` and `lockdown=` are not judged. Findings that lockdown would lower stay as they are.
 - **Settings at run time** are not visible: `sysctl`, `kernel.modules_disabled`, `kernel.kexec_load_disabled`, mount options.
 - **A line that looks right is believed.** The crate does not see whether the file belongs to the kernel on the device.
 
@@ -145,15 +146,15 @@ Differences to Kconfig:
 - Values are taken as they stand. Kconfig calculates them again from dependencies and `select`.
 - Lines "is not set" with more text at the end are reported as `KCA-VALUE`. Kernels before 6.8 accept them.
 - Unknown options are not reported. Kconfig ignores them as well.
-- Of the command line, each argument is judged alone. For the kernel often the last one counts. Only the first 128 bytes of an argument are read. A longer one is reported, except if it is not in the crate's table and holds no URL.
+- Of the command line, each argument is judged alone. For the kernel often the last one counts. Only the first 512 bytes of an argument are read. A longer one is reported, except if it is not in the crate's table and holds no URL.
 
 ## Resource estimates (not measured)
 
-No heap. One pass over the text, then a constant amount of work. On a 32-bit target the states of the options take about 3 KB of stack and a stored finding about 36 bytes, so `Report<64>` about 2.4 KB. Allow about 7 KB of stack.
+No heap. One pass over the text, then a constant amount of work. On a 32-bit target the states of the options take about 3 KB of stack and a stored finding about 36 bytes, so `Report<64>` about 2.4 KB. Allow about 8 KB of stack.
 
 ## Reused and new
 
-No runtime dependencies. New: the reader, the table of options and the judgement. The table of kernel arguments follows `embedded-sec-uboot-env-audit`. Compared with `hardhat` (GPL-3.0-only), `kcheck`, `autokernel` and others; see the specification. No list was taken from kernel-hardening-checker or from the page of the Kernel Self Protection Project, whose licenses do not fit this repository.
+No runtime dependencies. New: the reader, the table of options and the judgement. The table of kernel arguments follows `embedded-sec-uboot-env-audit`, the rules for weak dm-verity and unnamed consoles `embedded-sec-device-tree-audit`. Compared with `hardhat` (GPL-3.0-only), `kcheck`, `autokernel` and others; see the specification. No list was taken from kernel-hardening-checker or from the page of the Kernel Self Protection Project, whose licenses do not fit this repository.
 
 ## License
 

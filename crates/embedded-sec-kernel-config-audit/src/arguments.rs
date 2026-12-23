@@ -3,15 +3,17 @@
 //! The table and the severities follow `src/kernel.rs` of the sibling package
 //! `embedded-sec-uboot-env-audit`, so that both say the same about the same argument. Its
 //! source is `admin-guide/kernel-parameters` of the kernel documentation, except where a
-//! comment names another one.
+//! comment names another one. The rules for weak options of dm-verity and for a console that
+//! nobody names follow `embedded-sec-device-tree-audit`. `debugfs` is only here.
 
 use crate::{ArgumentEffect, DeviceStage, Severity};
 
 /// Largest number of arguments that is judged.
 pub const MAX_ARGUMENTS: usize = 1024;
 
-/// Longest beginning of an argument that is kept, in bytes.
-const MAX_WORD_LEN: usize = 128;
+/// Longest beginning of an argument that is kept, in bytes. A device mapper table for dm-verity
+/// with two hashes in hexadecimal and its options takes about 300.
+const MAX_WORD_LEN: usize = 512;
 
 /// When a parameter of the table matches.
 #[derive(Clone, Copy)]
@@ -112,6 +114,8 @@ const RULES: &[Rule] = &[
     rule("hash_pointers", When::Starts(&["never"]), WEAKER),
     rule("vsyscall", When::Starts(&["emulate", "native"]), WEAKER),
     rule("iomem", When::Starts(&["relaxed"]), WEAKER),
+    // Undoes DEBUG_FS_ALLOW_NONE and DEBUG_FS_DISALLOW_MOUNT.
+    rule("debugfs", When::Starts(&["on"]), WEAKER),
     rule("audit", When::Off, WEAKER),
     // Kconfig help of HARDENED_USERCOPY_DEFAULT_ON.
     rule("hardened_usercopy", When::Off, WEAKER),
@@ -176,7 +180,7 @@ const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
         | ArgumentEffect::RootWritable
         | ArgumentEffect::TooLong => Severity::Medium,
         ArgumentEffect::InitReplaced | ArgumentEffect::RootIntegrityNotSeen => Severity::Low,
-        ArgumentEffect::Console => match stage {
+        ArgumentEffect::Console | ArgumentEffect::ConsoleByDefault => match stage {
             DeviceStage::Production => Severity::Medium,
             DeviceStage::Development => Severity::Info,
             DeviceStage::Unknown => Severity::Low,
@@ -189,9 +193,11 @@ const fn severity(effect: ArgumentEffect, stage: DeviceStage) -> Severity {
 pub(crate) type ArgumentFinding = (Severity, Option<&'static str>, ArgumentEffect);
 
 /// Judges a command line, given as the inner part of the string in the configuration.
-/// Returns `false` if there are more than [`MAX_ARGUMENTS`].
+/// `is_alone` means that the boot loader cannot add arguments. Returns `false` if there are more
+/// than [`MAX_ARGUMENTS`].
 pub(crate) fn judge_arguments(
     text: &[u8],
+    is_alone: bool,
     stage: DeviceStage,
     mut sink: impl FnMut(ArgumentFinding),
 ) -> bool {
@@ -203,6 +209,7 @@ pub(crate) fn judge_arguments(
     let mut network_root = false;
     let mut writable = false;
     let mut integrity = false;
+    let mut names_console = false;
     let mut for_init = false;
 
     for count in 0.. {
@@ -228,10 +235,13 @@ pub(crate) fn judge_arguments(
         {
             report(None, ArgumentEffect::Secret);
         }
-        if same_name(name, "rw") {
+        // The kernel ignores `rw` and `ro` with a value.
+        if value.is_none() && same_name(name, "rw") {
             writable = true;
-        } else if same_name(name, "ro") {
+        } else if value.is_none() && same_name(name, "ro") {
             writable = false;
+        } else if same_name(name, "console") {
+            names_console |= value.is_some();
         } else if same_name(name, "root") {
             root = true;
         } else if same_name(name, "roothash") {
@@ -240,6 +250,9 @@ pub(crate) fn judge_arguments(
             // The end of a long table is not known. It is reported as too long.
             integrity |= word.is_cut
                 || value.is_some_and(|value| value.windows(8).any(|part| part == b" verity "));
+        }
+        if let Some((known, effect)) = value.and_then(|value| weak_verity(name, value)) {
+            report(Some(known), effect);
         }
         let init = ["init", "rdinit"]
             .into_iter()
@@ -288,7 +301,39 @@ pub(crate) fn judge_arguments(
             report(Some("root"), ArgumentEffect::RootIntegrityNotSeen);
         }
     }
+    if is_alone && !names_console {
+        report(Some("console"), ArgumentEffect::ConsoleByDefault);
+    }
     true
+}
+
+/// An option that weakens dm-verity: it goes on with changed data, or it checks each block only
+/// once. The kernel ignores the case. The first two parameters hold a device mapper table, the
+/// others a list for systemd-veritysetup-generator(8).
+fn weak_verity(name: &[u8], value: &[u8]) -> Option<(&'static str, ArgumentEffect)> {
+    let known = [
+        "dm_mod.create",
+        "dm",
+        "systemd.verity_root_options",
+        "systemd.verity_usr_options",
+    ]
+    .into_iter()
+    .find(|known| same_name(name, known))?;
+    let has = |option: &str| {
+        value.windows(option.len()).any(|part| {
+            part.iter().zip(option.as_bytes()).all(|(&one, &other)| {
+                let one = if one == b'-' { b'_' } else { one };
+                one.eq_ignore_ascii_case(&other)
+            })
+        })
+    };
+    if has("ignore_corruption") {
+        Some((known, NO_ACCESS_CONTROL))
+    } else if has("check_at_most_once") {
+        Some((known, WEAKER))
+    } else {
+        None
+    }
 }
 
 fn matches(when: When, value: Option<&[u8]>) -> bool {
@@ -415,39 +460,35 @@ impl Iterator for Unescaped<'_> {
     }
 }
 
-/// One argument, split like `next_arg` in `lib/cmdline.c` of the kernel does it.
+/// White space of the kernel, with the no-break space of Latin-1.
+const fn is_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t'..=b'\r' | 0xA0)
+}
+
+/// One argument as it stands in the command line, quotes included.
 struct Word {
     bytes: [u8; MAX_WORD_LEN],
     len: usize,
     /// It is longer than `bytes`.
     is_cut: bool,
-    /// It begins with a quote, which is not in `bytes`.
-    is_quoted: bool,
 }
 
 impl Word {
-    /// Reads the next argument. The kernel takes 0xA0 as white space too.
+    /// Collects the next argument. White space ends it, except behind an odd number of quotes.
     fn read(bytes: &mut impl Iterator<Item = u8>) -> Option<Self> {
-        let is_space = |byte: u8| matches!(byte, b' ' | b'\t'..=b'\r' | 0xA0);
         let first = bytes.find(|&byte| !is_space(byte))?;
         let mut word = Self {
             bytes: [0; MAX_WORD_LEN],
             len: 0,
             is_cut: false,
-            is_quoted: first == b'"',
         };
-        let mut in_quotes = word.is_quoted;
-        if !word.is_quoted {
-            word.push(first);
-        }
-        for byte in bytes {
-            if byte == b'"' {
-                in_quotes = !in_quotes;
-            } else if is_space(byte) && !in_quotes {
-                break;
-            }
-            word.push(byte);
-        }
+        word.push(first);
+        let mut is_open = first == b'"';
+        let rest = bytes.take_while(|&byte| {
+            is_open ^= byte == b'"';
+            is_open || !is_space(byte)
+        });
+        rest.for_each(|byte| word.push(byte));
         Some(word)
     }
 
@@ -460,37 +501,35 @@ impl Word {
         }
     }
 
-    /// Name, and value if there is a `=` behind the first byte.
+    /// Name, and value if there is a `=` behind the first byte. A quote in front of the argument
+    /// or of its value goes together with one quote at the end.
     fn parts(&self) -> (&[u8], Option<&[u8]>) {
-        let word = self.bytes.get(..self.len).unwrap_or(&[]);
-        let equals = word
-            .iter()
-            .skip(1)
-            .position(|&byte| byte == b'=')
-            .map(|at| at.saturating_add(1));
-        let Some((name, rest)) = equals.and_then(|at| word.split_at_checked(at)) else {
-            let name = if self.is_quoted {
-                self.without_quote(word)
-            } else {
-                word
-            };
-            return (name, None);
+        let raw = self.bytes.get(..self.len).unwrap_or(&[]);
+        let inner = raw
+            .strip_prefix(b"\"")
+            .map(|rest| self.without_last_quote(rest));
+        let word = inner.unwrap_or(raw);
+        let equals = word.iter().skip(1).position(|&byte| byte == b'=');
+        let Some((name, rest)) =
+            equals.and_then(|at| word.split_at_checked(at.saturating_add(1)))
+        else {
+            return (word, None);
         };
         let value = rest.get(1..).unwrap_or(&[]);
         let value = match value.strip_prefix(b"\"") {
-            Some(inner) => self.without_quote(inner),
-            None if self.is_quoted => self.without_quote(value),
+            Some(quoted) if inner.is_none() => self.without_last_quote(quoted),
+            Some(quoted) => quoted,
             None => value,
         };
         (name, Some(value))
     }
 
-    /// Removes one quote at the end, if `text` has the end of the word.
-    fn without_quote<'w>(&self, text: &'w [u8]) -> &'w [u8] {
-        if self.is_cut {
-            return text;
+    /// Takes off a quote at the end. The end of a cut word is not known.
+    fn without_last_quote<'w>(&self, text: &'w [u8]) -> &'w [u8] {
+        match text.strip_suffix(b"\"") {
+            Some(rest) if !self.is_cut => rest,
+            _ => text,
         }
-        text.strip_suffix(b"\"").unwrap_or(text)
     }
 }
 
@@ -501,7 +540,7 @@ mod tests {
 
     fn found(text: &str) -> Vec<(Option<&'static str>, ArgumentEffect)> {
         let mut all = Vec::new();
-        let complete = judge_arguments(text.as_bytes(), DeviceStage::Production, |finding| {
+        let complete = judge_arguments(text.as_bytes(), false, DeviceStage::Production, |finding| {
             all.push((finding.1, finding.2));
         });
         assert!(complete);
@@ -550,12 +589,18 @@ mod tests {
                 word("o", Some("")),
             ]
         );
+        assert_eq!(words("\"a=\"b\""), [word("a", Some("b"))]);
+        assert_eq!(words("a=\"b\"c d"), [word("a", Some("b\"c")), word("d", None)]);
+        assert_eq!(words("a=\"b c"), [word("a", Some("b c"))]);
+        assert_eq!(words("a=\" \""), [word("a", Some(" "))]);
+        assert_eq!(words("\""), [word("", None)]);
     }
 
     #[test]
     fn protections() {
         use ArgumentEffect::{AccessControlOff, ProtectionOff};
-        assert!(found("quiet mitigations=auto pti=on selinux=1").is_empty());
+        assert!(found("quiet mitigations=auto pti=on selinux=1 debugfs=off").is_empty());
+        assert_eq!(found("debugfs=on"), [(Some("debugfs"), ProtectionOff)]);
         assert_eq!(
             found("nokaslr mitigations=off selinux=0 selinux=1 module.sig-enforce=0"),
             [
@@ -581,6 +626,15 @@ mod tests {
             found("root=/dev/mmcblk0p2 rw ro"),
             [(Some("root"), RootIntegrityNotSeen)]
         );
+        // With a value, the kernel ignores them.
+        assert_eq!(
+            found("root=/dev/mmcblk0p2 rw ro=1"),
+            [(Some("rw"), RootWritable)]
+        );
+        assert_eq!(
+            found("root=/dev/mmcblk0p2 rw=1"),
+            [(Some("root"), RootIntegrityNotSeen)]
+        );
         assert!(found("root=/dev/dm-0 roothash=00ff rw").is_empty());
         assert_eq!(
             found("root=/dev/dm-0 dm-mod.create=\\\"r,,,ro,0 8 verity 1 /dev/sda1\\\""),
@@ -598,6 +652,53 @@ mod tests {
             found("init=/bin/sh rdinit=/opt/start init="),
             [(Some("init"), InitShell), (Some("rdinit"), InitReplaced)]
         );
+    }
+
+    #[test]
+    fn weak_options_of_dm_verity() {
+        use ArgumentEffect::{AccessControlOff, NotJudged, ProtectionOff};
+        let hash = "0".repeat(64);
+        let table = |options: &str| {
+            found(&std::format!(
+                "root=/dev/dm-0 dm-mod.create=\\\"r,,,ro,0 8 verity 1 /dev/sda1 /dev/sda2 \
+                 4096 4096 1 1 sha256 {hash} {hash} {options}\\\""
+            ))
+        };
+        let present = (Some("dm_mod.create"), NotJudged);
+        assert_eq!(table("1 restart_on_corruption"), [present]);
+        assert_eq!(
+            table("1 Ignore_Corruption"),
+            [(Some("dm_mod.create"), AccessControlOff), present]
+        );
+        assert_eq!(
+            table("1 check_at_most_once"),
+            [(Some("dm_mod.create"), ProtectionOff), present]
+        );
+        assert_eq!(
+            found("systemd.verity_root_options=ignore-corruption"),
+            [(Some("systemd.verity_root_options"), AccessControlOff)]
+        );
+        assert!(found("board.note=ignore_corruption").is_empty());
+    }
+
+    #[test]
+    fn console_that_nobody_names() {
+        let found = |text: &str, is_alone| {
+            let mut count = 0;
+            judge_arguments(text.as_bytes(), is_alone, DeviceStage::Unknown, |finding| {
+                if finding.2 == ArgumentEffect::ConsoleByDefault {
+                    count += 1;
+                }
+            });
+            count
+        };
+        assert_eq!(found("quiet", true), 1);
+        assert_eq!(found("quiet console", true), 1);
+        assert_eq!(found("quiet -- console=null", true), 1);
+        assert_eq!(found("quiet", false), 0);
+        for text in ["console=", "console=null", "console=ttyS0"] {
+            assert_eq!(found(text, true), 0);
+        }
     }
 
     #[test]
@@ -658,7 +759,8 @@ mod tests {
     #[test]
     fn number_of_words_is_limited() {
         let exact = "a ".repeat(MAX_ARGUMENTS);
-        let judge = |text: &str| judge_arguments(text.as_bytes(), DeviceStage::Unknown, |_| {});
+        let judge =
+            |text: &str| judge_arguments(text.as_bytes(), false, DeviceStage::Unknown, |_| {});
         assert!(judge(&exact));
         assert!(!judge(&std::format!("{exact}a")));
     }

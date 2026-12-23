@@ -8,27 +8,27 @@ use embedded_sec_kernel_config_audit::{
     MemoryAccess, MissingReason, OptionState,
 };
 
-/// Protections of the hardened file, the severity when off, and when missing.
-const PROTECTIONS: [(&str, &str, &str); 19] = [
-    ("STRICT_KERNEL_RWX", "high", "medium"),
-    ("STRICT_MODULE_RWX", "high", "medium"),
-    ("MODULE_SIG", "high", "medium"),
-    ("MODULE_SIG_FORCE", "high", "medium"),
-    ("HARDENED_USERCOPY", "medium", "low"),
-    ("FORTIFY_SOURCE", "medium", "low"),
-    ("RANDOMIZE_BASE", "medium", "low"),
-    ("UNMAP_KERNEL_AT_EL0", "medium", "low"),
-    ("SECCOMP", "medium", "low"),
-    ("SECCOMP_FILTER", "medium", "low"),
-    ("BPF_UNPRIV_DEFAULT_OFF", "medium", "low"),
-    ("VMAP_STACK", "low", "info"),
-    ("INIT_ON_ALLOC_DEFAULT_ON", "low", "info"),
-    ("SLAB_FREELIST_RANDOM", "low", "info"),
-    ("SLAB_FREELIST_HARDENED", "low", "info"),
-    ("ARM64_SW_TTBR0_PAN", "low", "info"),
-    ("SECURITY", "low", "info"),
-    ("SECURITY_YAMA", "low", "info"),
-    ("SECURITY_DMESG_RESTRICT", "low", "info"),
+/// Protections of the hardened file, and the severity when they are off or missing.
+const PROTECTIONS: [(&str, &str); 19] = [
+    ("STRICT_KERNEL_RWX", "high"),
+    ("STRICT_MODULE_RWX", "high"),
+    ("MODULE_SIG", "high"),
+    ("MODULE_SIG_FORCE", "high"),
+    ("HARDENED_USERCOPY", "medium"),
+    ("FORTIFY_SOURCE", "medium"),
+    ("RANDOMIZE_BASE", "medium"),
+    ("UNMAP_KERNEL_AT_EL0", "medium"),
+    ("SECCOMP", "medium"),
+    ("SECCOMP_FILTER", "medium"),
+    ("BPF_UNPRIV_DEFAULT_OFF", "medium"),
+    ("VMAP_STACK", "low"),
+    ("INIT_ON_ALLOC_DEFAULT_ON", "low"),
+    ("SLAB_FREELIST_RANDOM", "low"),
+    ("SLAB_FREELIST_HARDENED", "low"),
+    ("ARM64_SW_TTBR0_PAN", "low"),
+    ("SECURITY", "low"),
+    ("SECURITY_YAMA", "low"),
+    ("SECURITY_DMESG_RESTRICT", "low"),
 ];
 
 fn fragment(major: u16, minor: u16, architecture: Architecture) -> Context {
@@ -51,12 +51,63 @@ fn hardened_file_has_no_weakness() {
 
 #[test]
 fn protections_that_are_off_or_missing() {
-    for (name, off, missing) in PROTECTIONS {
-        let expected = [format!("{off} OFF {name}")];
+    for (name, severity) in PROTECTIONS {
+        let expected = [format!("{severity} OFF {name}")];
         assert_eq!(changed(&[(name, &not_set(name))]), expected);
         assert_eq!(changed(&[(name, &format!("CONFIG_{name}=n"))]), expected);
-        assert_eq!(changed(&[(name, "")]), [format!("{missing} MISSING {name}")]);
+        assert_eq!(changed(&[(name, "")]), [format!("{severity} MISSING {name}")]);
     }
+}
+
+#[test]
+fn missing_without_version_or_architecture_is_less_severe() {
+    let text = with(&[("STRICT_KERNEL_RWX", ""), ("ARM64", "")]);
+    let text = text.replace("Linux/arm64", "Linux/powerpc");
+    assert_eq!(
+        about("STRICT_KERNEL_RWX", &text, &Context::new()),
+        ["medium MISSING STRICT_KERNEL_RWX"]
+    );
+    let text = with(&[("SECCOMP", "")]).replace("6.12.0", "unknown");
+    assert_eq!(about("SECCOMP", &text, &Context::new())[0], "low MISSING SECCOMP");
+}
+
+#[test]
+fn first_release_depends_on_the_architecture() {
+    // RISC-V got the filter for /dev/mem with 5.11, so it is surely not there in 5.10.
+    let text = "CONFIG_DEVMEM=y\n";
+    assert_eq!(
+        about("DEVMEM", text, &fragment(5, 10, Architecture::Riscv)),
+        ["high DEVMEM DEVMEM"]
+    );
+    assert_eq!(
+        about("DEVMEM", text, &fragment(5, 11, Architecture::Riscv)),
+        ["medium DEVMEM DEVMEM"]
+    );
+    assert_eq!(
+        about("KERNEL_RWX", "", &fragment(5, 6, Architecture::Riscv)),
+        ["medium MISSING STRICT_KERNEL_RWX"]
+    );
+    assert!(about("KEXEC_FILE", "", &fragment(6, 12, Architecture::Arm)).is_empty());
+}
+
+#[test]
+fn mitigations_can_be_chosen_on_x86_only() {
+    let found = |architecture| about("CPU_MITIGATIONS", "", &fragment(6, 12, architecture));
+    assert_eq!(found(Architecture::X86), ["info MISSING CPU_MITIGATIONS"]);
+    assert!(found(Architecture::Arm64).is_empty());
+}
+
+#[test]
+fn user_memory_on_arm() {
+    let found = |text: &str| about("PAN", text, &fragment(6, 12, Architecture::Arm));
+    // With large page tables there is no CPU_SW_DOMAIN_PAN, but the protection is on.
+    assert!(found("CONFIG_ARM_PAN=y\n").is_empty());
+    assert_eq!(found("# CONFIG_ARM_PAN is not set\n"), ["low OFF ARM_PAN"]);
+    assert_eq!(found(""), ["info MISSING ARM_PAN"]);
+    assert_eq!(
+        about("PAN", "", &fragment(4, 9, Architecture::Arm)),
+        ["info MISSING CPU_SW_DOMAIN_PAN"]
+    );
 }
 
 #[test]
@@ -234,6 +285,8 @@ fn memory_device() {
     assert_eq!(access(&[strict, io]), Some(MemoryAccess::UnusedRegisters));
 
     let device = ("DEVMEM", "CONFIG_DEVMEM=y");
+    // The file is complete, so the missing filter is as bad as one that is off.
+    assert_eq!(changed(&[device]), ["high DEVMEM DEVMEM"]);
     assert_eq!(changed(&[device, not_strict]), ["high DEVMEM DEVMEM"]);
     assert_eq!(changed(&[device, strict, not_io]), ["medium DEVMEM DEVMEM"]);
     assert_eq!(changed(&[device, strict, io]), ["low DEVMEM DEVMEM"]);
@@ -357,12 +410,13 @@ fn debug_interfaces() {
         ]),
         ["low DEBUGFS DEBUG_FS"]
     );
-    assert!(changed(&[
-        files,
-        no_test_module,
-        ("DEBUG_FS_ALLOW_NONE", "CONFIG_DEBUG_FS_ALLOW_NONE=y")
-    ])
-    .is_empty());
+    let no_access = ("DEBUG_FS_ALLOW_NONE", "CONFIG_DEBUG_FS_ALLOW_NONE=y");
+    let all_access = ("DEBUG_FS_ALLOW_ALL", "CONFIG_DEBUG_FS_ALLOW_ALL=y");
+    assert!(changed(&[files, no_test_module, no_access]).is_empty());
+    assert_eq!(
+        changed(&[files, no_test_module, no_access, all_access]),
+        ["medium DEBUGFS DEBUG_FS"]
+    );
     assert_eq!(
         changed(&[files, ("LKDTM", "CONFIG_LKDTM=m")]),
         ["medium RISK LKDTM", "medium DEBUGFS DEBUG_FS"]
@@ -417,8 +471,31 @@ fn lockdown() {
             "high KEXEC KEXEC",
         ]
     );
-    early.push(("SECURITY", "# CONFIG_SECURITY is not set"));
-    assert!(changed(&early).contains(&"high KEXEC KEXEC".to_owned()));
+    // Lockdown must not be assumed if a part of it is off, not shown or contradicted.
+    for part in [
+        ("SECURITY", "# CONFIG_SECURITY is not set"),
+        ("SECURITY", ""),
+        ("SECURITY_LOCKDOWN_LSM", ""),
+        (
+            "LOCK_DOWN_KERNEL_FORCE_NONE",
+            "CONFIG_LOCK_DOWN_KERNEL_FORCE_NONE=y",
+        ),
+    ] {
+        let mut changes = early.clone();
+        changes.push(part);
+        assert!(changed(&changes).contains(&"high KEXEC KEXEC".to_owned()));
+    }
+
+    // Without KEXEC_SIG, lockdown has no effect on kexec_file_load.
+    let file = ("KEXEC_FILE", "CONFIG_KEXEC_FILE=y");
+    for (signature, expected) in [
+        ("# CONFIG_KEXEC_SIG is not set", "high KEXEC KEXEC_FILE"),
+        ("CONFIG_KEXEC_SIG=y", "low KEXEC KEXEC_FILE"),
+    ] {
+        let mut changes = early.clone();
+        changes.extend([file, ("KEXEC_SIG", signature)]);
+        assert!(changed(&changes).contains(&expected.to_owned()));
+    }
 }
 
 #[test]
@@ -462,7 +539,7 @@ fn faults_of_x86_processors() {
         found("# CONFIG_CPU_MITIGATIONS is not set\n", 6, 12),
         [
             "medium OFF CPU_MITIGATIONS",
-            "info MISSING MITIGATION_PAGE_TABLE_ISOLATION",
+            "medium MISSING MITIGATION_PAGE_TABLE_ISOLATION",
         ]
     );
     assert_eq!(

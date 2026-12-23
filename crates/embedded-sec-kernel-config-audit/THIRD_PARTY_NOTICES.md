@@ -11,12 +11,13 @@ Read for facts, not copied:
 
 | Source | License |
 |---|---|
-| Linux: Kconfig files (v3.6 to v7.4), `scripts/kconfig/confdata.c`, `scripts/kconfig/symbol.c`, `lib/cmdline.c`, `security/lockdown/lockdown.c`, `Documentation/admin-guide` | GPL-2.0 |
+| Linux: Kconfig files (v3.6 to v7.4), `scripts/kconfig/confdata.c`, `scripts/kconfig/symbol.c`, `lib/cmdline.c`, `security/lockdown/lockdown.c`, `security/lsm_init.c`, `kernel/kexec_file.c`, `fs/debugfs/inode.c`, `init/do_mounts.c`, `Documentation/admin-guide` | GPL-2.0 |
+| Headings: U-Boot v2024.01 `Kconfig` (GPL-2.0), BusyBox 1.36.1 and Linux v2.6.32 `scripts/kconfig/confdata.c` (GPL-2.0), esp-idf-kconfig v2.0.2 `kconfgen/core.py` (Apache-2.0) | as named |
 | Kernel Self Protection Project, Recommended Settings, https://kspp.github.io/Recommended_Settings | GPL-2.0 (`LICENSE` of its repository) |
 | kernel_lockdown(7), https://man7.org/linux/man-pages/man7/kernel_lockdown.7.html | see man-pages |
 | https://crates.io/crates/kcheck 0.2.1, `src/kconfig.rs` | MPL-2.0 |
 
-From this repository (MIT OR Apache-2.0): the table of kernel arguments in `src/arguments.rs` follows `embedded-sec-uboot-env-audit`.
+From this repository (MIT OR Apache-2.0): the table of kernel arguments in `src/arguments.rs` follows `embedded-sec-uboot-env-audit`; the rules for weak options of dm-verity and unnamed consoles follow `embedded-sec-device-tree-audit`.
 
 Not opened: kernel-hardening-checker (GPL-3.0) and its rule files. Of `hardhat` 0.1.0 (GPL-3.0-only) only the README and the manifest were read.
 

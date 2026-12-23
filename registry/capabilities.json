@@ -3360,7 +3360,7 @@
       ],
       "gap": "The one crate found that judges a .config is GPL-3.0-only and needs std; none that was read says why an option is missing",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-66",
       "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-kernel-config-audit",
       "dependencies": [

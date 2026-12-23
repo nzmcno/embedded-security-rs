@@ -514,3 +514,16 @@ coordinator compared crate and documents with the saved OpenVPN files by a text 
 seven or more words are the usual example lines (`ca ca.crt` and so on) and one alphabetical run of nine
 option names. The table of 325 options has at most four names in a row in the order of `options.c`.
 Reviewer-74 makes a second, own comparison. Nothing was compiled or run.
+
+Review 71 (kernel-config-audit) found no compile error by reading and fixed 11 logic errors, among them:
+lockdown was believed to protect `KEXEC_FILE` where the kernel does not ask it, and a protection missing
+from a complete file counted less than one that is off. It also found that the splitter of kernel
+arguments followed `next_arg` of Linux (GPL-2.0) too closely, in its steps and flags, and wrote it anew.
+The reviewer had read the Linux function, so this is not a clean-room rewrite. The coordinator read old
+and new version: the new one collects the word with an iterator and takes it apart afterwards, without
+the loop, index and flags of the original. The earlier version, about 60 lines, was on main from commit
+d4d4a10d until this one and stays in the history of the repository, because history is not rewritten here.
+The splitters of device-tree-audit, uboot-env-audit and avb-vbmeta-inspect were read as well: they are
+built differently. Licence review of the present source: DONE. This is a technical reading, not legal
+advice. The coordinator checked the 44 rows of first releases against the table of options with an own
+script. Nothing was compiled or run.

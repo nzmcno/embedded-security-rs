@@ -18,12 +18,13 @@ Find settings that weaken a device in the `.config` of one's own embedded Linux 
 ## Decisions
 
 - **Missing has a reason.** The order is fixed: dependency, architecture, version, then the kind of the text. The first ones hold for a fragment too.
-- **Complete needs proof:** heading, end, and a line "is not set". The caller can replace only the heading. Otherwise a truncated file would turn unknown options into "probably off".
+- **Complete needs proof:** heading, end, a line "is not set", and a line for four options that the build always writes. The caller can replace only the heading. Otherwise a truncated file would turn unknown options into "probably off".
+- **Missing without a reason counts as off** in a complete text of a known version and architecture. Kconfig writes a line for every option that can be chosen, so a missing one is not active. `DependencyOff` counts as off too, and the effect is the same. With an unknown version or architecture the option can have another name, so it is one step less.
 - **Contradictions make a fact unknown.** The crate does not decide who is right.
 - **The configuration of another project is refused**, because its missing options would look like weaknesses of a kernel.
 - **Several names of one protection:** a name that is off counts more than another one that is on. A name that this version no longer has counts nothing and is reported.
 - **Options from later versions count if they are written**, because stable and vendor kernels take them over.
-- **Lockdown lowers findings only if it surely starts** (`..._EARLY`). Otherwise its start depends on a list that is not judged.
+- **Lockdown lowers findings only if it surely starts:** `SECURITY`, the module, `..._EARLY` and a forced mode are all written as on. It does not lower `KEXEC_FILE` without `KEXEC_SIG`, because the kernel does not ask it there. Otherwise its start depends on a list that is not judged.
 - **`KEXEC_SIG` is not enough** for `KEXEC_FILE`: without `..._FORCE` an image without a signature still loads.
 - **The command line is judged word by word**, like the boot arguments in `uboot-env-audit`, so that a later argument cannot hide an earlier one.
 - **The numeric value of `MAGIC_SYSRQ_DEFAULT_ENABLE` is returned.** It is a bit mask and cannot hold a secret in practice. Other values are not returned.
@@ -32,7 +33,7 @@ Find settings that weaken a device in the `.config` of one's own embedded Linux 
 ## Invariants
 
 - No panic on any input: no indexing, no unchecked arithmetic on input.
-- One pass over the text, one walk over the command line. Each line is compared with 89 names at most.
+- One pass over the text, one walk over the command line. Each line is compared with 92 names at most.
 - `len + dropped` is the number of findings.
 - `DeviceStage` changes severities, never which findings there are.
 - A finding that says "not judged" has `is_unknown() == true`.
@@ -51,5 +52,4 @@ There are no errors. A text that cannot be judged gives a finding.
 ## Open questions
 
 - Severities are judgement.
-- For most options only the first version on any architecture is known. On an architecture that got an option later, a missing one is `Unexplained` instead of `NotYetInVersion`.
-- The headings of BusyBox, ESP-IDF and Linux 2.6 are from general knowledge, not from a source.
+- For architectures other than the five covered ones, only the first version on any architecture is known.

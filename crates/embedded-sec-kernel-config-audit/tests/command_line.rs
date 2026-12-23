@@ -96,17 +96,45 @@ fn arguments() {
 
 #[test]
 fn escaped_quotes() {
-    let line = "CONFIG_CMDLINE=\"board.note=\\\"a nokaslr b\\\" pti=off\"";
+    let line = "CONFIG_CMDLINE=\"console=null board.note=\\\"a nokaslr b\\\" pti=off\"";
     assert_eq!(changed(&[("CMDLINE", line)]), ["medium ARG CMDLINE"]);
 }
 
 #[test]
 fn too_many_arguments() {
-    let words = "a ".repeat(MAX_ARGUMENTS);
+    let words = format!("console=null {}", "a ".repeat(MAX_ARGUMENTS - 1));
     let line = |end: &str| format!("CONFIG_CMDLINE=\"{words}{end}\"");
     assert!(changed(&[("CMDLINE", &line(""))]).is_empty());
     assert_eq!(
         changed(&[("CMDLINE", &line("nokaslr"))]),
         ["medium ARG-LIMIT CMDLINE"]
+    );
+}
+
+#[test]
+fn console_that_nobody_names() {
+    // The boot loader can name one, unless the built-in text is the only one.
+    let line = ("CMDLINE", "CONFIG_CMDLINE=\"quiet\"");
+    assert_eq!(changed(&[line]), ["low ARG CMDLINE"]);
+    let fallback = [
+        line,
+        ("CMDLINE_FORCE", ""),
+        ("CMDLINE_FROM_BOOTLOADER", "CONFIG_CMDLINE_FROM_BOOTLOADER=y"),
+    ];
+    assert_eq!(changed(&fallback), ["info BOOT-ARGS -"]);
+}
+
+#[test]
+fn weak_integrity_check_of_the_root_file_system() {
+    let line = |options: &str| {
+        format!("CONFIG_CMDLINE=\"console=null systemd.verity_root_options={options}\"")
+    };
+    assert_eq!(
+        changed(&[("CMDLINE", &line("ignore-corruption"))]),
+        ["high ARG CMDLINE"]
+    );
+    assert_eq!(
+        changed(&[("CMDLINE", &line("check-at-most-once"))]),
+        ["medium ARG CMDLINE"]
     );
 }

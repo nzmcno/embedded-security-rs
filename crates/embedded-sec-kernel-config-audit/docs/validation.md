@@ -27,16 +27,42 @@ No hardware is needed. With a kernel source tree:
 
 ## Authored tests
 
-- `src/context.rs`: versions and architectures from text. `src/symbol.rs`: consistency of the table.
+- `src/context.rs`: versions and architectures from text. `src/symbol.rs`: consistency of the table, first releases per architecture.
 - `src/scan.rs`: values of each type, duplicates, comments, line ends, headings, end of the file.
-- `src/arguments.rs`: division into words, protections, root and init, secrets, long words, limit at the boundary.
+- `src/arguments.rs`: division into words, protections, root and init, weak dm-verity, unnamed console, secrets, long words, limit at the boundary.
 - `src/audit.rs`: numbers, order of the reasons, choice between old and new names. `src/finding.rs`: full report, capacity 0, message format.
-- `tests/options.rs`: each protection off, `=n` and missing; risks; states; reasons; old names; stack protector, `/dev/mem`, kexec, modules, SysRq, debug interfaces, lockdown, no MMU, SELinux, x86 mitigations.
+- `tests/options.rs`: each protection off, `=n` and missing; risks; states; reasons; old names; stack protector, `/dev/mem`, kexec, modules, SysRq, debug interfaces, lockdown, no MMU, SELinux, x86 mitigations, differences between architectures.
 - `tests/text.rs`: complete or not, other projects, unknown and contradictory facts, duplicates, values without effect, ignored lines, CRLF, size limit, full report.
-- `tests/command_line.rs`: use of the text, arguments, escaped quotes, limit.
+- `tests/command_line.rs`: use of the text, arguments, escaped quotes, unnamed console, weak dm-verity, limit.
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes, configurations and command lines; a weak last line is always found.
 - `fuzz/fuzz_targets/config_text.rs`: report and visitor agree.
 
 ## Static review
 
 By the author on 2026-12-23, reading only; see `../../../reports/agent-66.md`.
+
+## Static review (independent)
+
+Reviewer: reviewer-71. Date: 2026-12-23. Method: reading and tracing by hand. Nothing was compiled or run.
+
+Checked: every file of the crate and the specification; expected values of the tests; name, type, first and last release,
+architectures and main dependencies of each option except `NET` against the Kconfig files of all 76 releases from v3.10 to
+v7.4 (`NET` only at v3.10 and v7.4); headings of U-Boot, BusyBox, ESP-IDF and Linux 2.6.32 in their sources; provenance against
+the GPL files named in the notices.
+
+No compile error was found. Fixed:
+
+1. `audit.rs`: lockdown lowered `KEXEC_FILE` without `KEXEC_SIG` to Low. The kernel does not ask lockdown there.
+2. `audit.rs`: lockdown was assumed although `SECURITY` or the module was missing, or a second mode was written.
+3. `symbol.rs`: first releases per architecture for all options that differ. `/dev/mem` on RISC-V before 5.11 and on arm64
+   before 3.15 was Medium "not shown" instead of High.
+4. `audit.rs`: a missing protection in a complete text counts as off. It was one step less, also less than `DependencyOff`.
+5. `audit.rs`: a text without `MODULES`, `NET`, `DEBUG_KERNEL` or the option of its architecture is not complete.
+6. `arguments.rs`: weak options of dm-verity, `ro=1` after `rw`, no named console, `debugfs=on`. Words are kept up to 512 bytes;
+   with 128, the options of a dm-verity table were always cut off.
+7. `arguments.rs`: the splitting of arguments followed the steps of `next_arg` in Linux. Written anew from the rules.
+8. `symbol.rs`: `ARM_PAN`, dependency of page table isolation on the common option, `RELOCATABLE` on RISC-V since 7.2,
+   `CPU_MITIGATIONS` on other architectures than x86.
+9. Documentation: what is not seen, and what `is_incomplete() == false` means.
+
+Tests were added or changed for items 1 to 8. Open: see `reports/reviewer-71.md` in the repository.
