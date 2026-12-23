@@ -3356,6 +3356,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "systemd-unit-audit",
+      "package": "embedded-sec-systemd-unit-audit",
+      "priority": "P2",
+      "scope": "Audit of systemd service and socket unit text from the owner's firmware image: root shells without a login, network services in clear text, commands from writable places, missing or cancelled sandboxing, sockets open to the network, secrets in the environment; companion to init-service-audit",
+      "source": "wave-9 gap: systemd-unit-edit, systemd-parser and freedesktop_entry_parser read unit files, none found that judges them in no_std; systemd-analyze security is a host tool",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-69",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

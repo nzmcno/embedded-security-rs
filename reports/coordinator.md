@@ -304,7 +304,8 @@ snmpd-config-audit and rauc-config-audit. A crates.io keyword search found parse
 and editors for device trees, SNMP codecs and agents, and programs that call RAUC,
 but none that judges such a file. For the kernel configuration, `hardhat` and
 `kcheck-utils` exist and are read first; if they cover the need, the decision is
-REUSE. Not claimed yet: dnsmasq, sysctl and systemd units.
+REUSE. Not claimed yet: dnsmasq and sysctl.
+systemd-unit-audit (agent-69) was added to the wave later on the same day.
 
 Review 63 (firewall-ruleset-audit) found no compile error by reading, fixed 10 logic
 errors and one dangerous README step. The coordinator had asked whether a doubt may be
