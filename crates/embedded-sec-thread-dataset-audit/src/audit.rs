@@ -13,10 +13,13 @@ pub const MAX_FINDINGS: usize = 26;
 /// PAN ID that addresses every network.
 const BROADCAST_PAN_ID: u16 = 0xFFFF;
 
-/// Default of esp-idf v5.5.1 (`components/openthread/Kconfig:59-98`) and of the
-/// web form of ot-br-posix 9e1af51
-/// (`src/web/web-service/frontend/res/js/app.js:100`).
-const DEFAULT_PAN_ID: u16 = 0x1234;
+const DEFAULT_PAN_IDS: [u16; 2] = [
+    // esp-idf v5.5.1, components/openthread/Kconfig, and the web form of
+    // ot-br-posix 9e1af51, src/web/web-service/frontend/res/js/app.js:100.
+    0x1234,
+    // Zephyr v4.3.0, modules/openthread/Kconfig.thread:8 (43981).
+    0xABCD,
+];
 
 const DEFAULT_EXTENDED_PAN_IDS: [[u8; 8]; 3] = [
     // OpenThread v2026.12.0, src/core/meshcop/network_identity.cpp:41-43, and
@@ -28,7 +31,7 @@ const DEFAULT_EXTENDED_PAN_IDS: [[u8; 8]; 3] = [
     [0xDE, 0xAD, 0x11, 0x11, 0xDE, 0xAD, 0x22, 0x22],
 ];
 
-const DEFAULT_NETWORK_NAMES: [&[u8]; 4] = [
+const DEFAULT_NETWORK_NAMES: [&[u8]; 5] = [
     // OpenThread v2026.12.0, src/core/meshcop/network_identity.cpp:45.
     b"OpenThread",
     // esp-idf v5.5.1, components/openthread/Kconfig.
@@ -37,6 +40,8 @@ const DEFAULT_NETWORK_NAMES: [&[u8]; 4] = [
     b"OpenThreadDemo",
     // ot-docs f0deaf4, external-commissioning/prepare.md:31.
     b"OpenThreadGuide",
+    // Zephyr v4.3.0, modules/openthread/Kconfig.thread:16.
+    b"ot_zephyr",
 ];
 
 const DEFAULT_MESH_LOCAL_PREFIXES: [[u8; 8]; 2] = [
@@ -112,7 +117,7 @@ pub enum Severity {
     /// Unusual; check that it is intended.
     Low,
     /// OpenThread refuses, ignores or changes the value, or the setting weakens
-    /// the network.
+    /// the network. Delay timers that OpenThread changes are only `Low`.
     Medium,
     /// A secret is publicly known, there is no network key, or the dataset
     /// cannot be read.
@@ -132,7 +137,8 @@ impl fmt::Display for Severity {
 
 /// What was found.
 ///
-/// No variant carries a secret, a part of one, or a value from the dataset.
+/// No variant carries a value from the dataset. If the framing is damaged, an
+/// offset can still depend on a byte of a secret; see the crate documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FindingKind {
@@ -149,13 +155,16 @@ pub enum FindingKind {
     Missing(Element),
     /// The PAN ID is 0xFFFF, the broadcast PAN ID.
     PanIdBroadcast,
-    /// The PAN ID is a default of ESP-IDF and the OpenThread border router.
+    /// The PAN ID is a default of ESP-IDF, the OpenThread border router or
+    /// Zephyr.
     PanIdDefault,
     /// The extended PAN ID is all zeros or all ones.
     ExtendedPanIdInvalid,
     /// The extended PAN ID is a default or a documentation example.
     ExtendedPanIdDefault,
-    /// The network name is empty, not UTF-8, or has a control character.
+    /// The network name is empty, not UTF-8, or has a control character. See
+    /// [`NetworkName::is_valid`](crate::NetworkName::is_valid) for names that
+    /// OpenThread accepts nevertheless.
     NetworkNameInvalid,
     /// The network name is a default or a documentation example.
     NetworkNameDefault,
@@ -167,9 +176,11 @@ pub enum FindingKind {
     ChannelOutOfRange,
     /// The channel is on a page that this crate does not evaluate.
     ChannelPageNotEvaluated,
-    /// The channel mask does not contain the channel.
+    /// The channel mask does not contain the channel. If the mask has entries
+    /// for other pages only, OpenThread built for 2.4 GHz refuses the dataset.
     ChannelNotInMask,
-    /// The channel mask contains no usable channel.
+    /// The channel mask contains no usable channel, and no entry for another
+    /// page.
     ChannelMaskEmpty,
     /// The former, experimental wake-up channel element is present.
     WakeUpChannelPresent,
@@ -193,7 +204,9 @@ pub enum FindingKind {
     /// Thread 1.0 and 1.1 routers are allowed.
     LegacyRoutersEnabled,
     /// Commercial commissioning is enabled. The bit is inverted, so software
-    /// that writes 0 for "off" enables it by mistake.
+    /// that writes 0 for "off" enables it by mistake. Unless
+    /// [`NonCcmRoutersEnabled`](Self::NonCcmRoutersEnabled) is found as well,
+    /// devices without CCM support may then not become routers.
     CommercialCommissioningEnabled,
     /// Autonomous enrollment is enabled. The bit is inverted.
     AutonomousEnrollmentEnabled,
@@ -515,8 +528,11 @@ fn check_identity<const N: usize>(dataset: &Dataset, findings: &mut Findings<N>)
     match dataset.pan_id() {
         None => findings.push(Severity::Low, FindingKind::Missing(Element::PanId)),
         Some(BROADCAST_PAN_ID) => findings.push(Severity::Medium, FindingKind::PanIdBroadcast),
-        Some(DEFAULT_PAN_ID) => findings.push(Severity::Low, FindingKind::PanIdDefault),
-        Some(_) => {}
+        Some(id) => findings.push_if(
+            DEFAULT_PAN_IDS.contains(&id),
+            Severity::Low,
+            FindingKind::PanIdDefault,
+        ),
     }
 
     match dataset.extended_pan_id() {
@@ -590,8 +606,17 @@ fn check_channels<const N: usize>(dataset: &Dataset, findings: &mut Findings<N>)
 }
 
 fn check_timing<const N: usize>(dataset: &Dataset, kind: DatasetKind, findings: &mut Findings<N>) {
+    // OpenThread drops a pending dataset without an active timestamp when the
+    // delay timer expires (v2026.12.0, src/core/meshcop/dataset_manager.cpp:933).
+    let missing_active_severity = match kind {
+        DatasetKind::Active => Severity::Low,
+        DatasetKind::Pending => Severity::Medium,
+    };
     match dataset.active_timestamp() {
-        None => findings.push(Severity::Low, FindingKind::Missing(Element::ActiveTimestamp)),
+        None => findings.push(
+            missing_active_severity,
+            FindingKind::Missing(Element::ActiveTimestamp),
+        ),
         Some(timestamp) => findings.push_if(
             timestamp.is_invalid(),
             Severity::Medium,

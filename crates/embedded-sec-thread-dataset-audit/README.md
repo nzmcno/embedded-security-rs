@@ -13,14 +13,15 @@ Checks the operational dataset of your own Thread network for configuration prob
 
 ## The secrets stay out
 
-A dataset contains two secrets, the network key and the PSKc. The parser reads each of them once and keeps only a `SecretStatus`: `Missing`, `AllZero`, `DocumentedExample` or `Set`. The decoded `Dataset` does not contain them. No function returns, compares or hashes them, and `Debug`, `Display`, errors and findings never show them.
+A dataset contains two secrets, the network key and the PSKc. The parser reads each of them once and keeps only a `SecretStatus`: `Missing`, `AllZero`, `DocumentedExample` or `Set`. The decoded `Dataset` does not contain them. No function returns or hashes them or compares them with a value you supply. For a dataset with intact framing, `Debug`, `Display`, errors and findings do not show them.
+
+> **Damaged datasets can show secrets.** If a type or length byte is wrong or a byte is missing, by accident or by intent, bytes of a secret can be read as any other element: a TLV type or length, a PAN ID, a timestamp, even the whole network name. They are then returned and printed like that element. Treat the output for a dataset that may be damaged or altered as if it contained the secrets, and do not offer the audit as a service on datasets that others can modify.
 
 What remains your responsibility:
 
 - **The input still contains both secrets.** Do not log it next to the findings, and do not pass it on a command line.
 - `TDA-KEY-EXAMPLE`, `TDA-KEY-ZERO` and their PSKc counterparts tell a reader that the secret is one of a few public values. Replace it.
 - The decoded dataset identifies the network: PAN ID, extended PAN ID, name and prefix are in it and in its `Debug` output.
-- Audit only datasets whose origin you trust. If someone alters type or length bytes, a byte of a secret can be read as a type, a length or part of the name, and be reported as such.
 
 ## Features
 
@@ -67,15 +68,15 @@ for finding in findings.iter() {
 | `TDA-KEY-ZERO`, `TDA-PSKC-ZERO` | High | all bytes are 0 |
 | `TDA-KEY-EXAMPLE`, `TDA-PSKC-EXAMPLE` | High | a value published in OpenThread or ESP-IDF documentation or defaults |
 | `TDA-MISSING-KEY` | High | no network key |
-| `TDA-MISSING-PSKC` | Medium | no PSKc; a device keeps the one it had |
+| `TDA-MISSING-PSKC` | Medium | no PSKc; a device keeps the one it had. An OpenThread border agent that never had one uses 16 zero bytes, which anyone can guess |
 | `TDA-MISSING-PENDING-TS`, `TDA-MISSING-DELAY` | Medium | a pending dataset without them; without the delay timer it never takes effect |
-| `TDA-MISSING-ACTIVE-TS`, `-CHANNEL`, `-MASK`, `-PAN`, `-XPAN`, `-NAME`, `-PREFIX`, `-POLICY` | Low | incomplete dataset |
+| `TDA-MISSING-ACTIVE-TS`, `-CHANNEL`, `-MASK`, `-PAN`, `-XPAN`, `-NAME`, `-PREFIX`, `-POLICY` | Low | incomplete dataset. `TDA-MISSING-ACTIVE-TS` is Medium for a pending dataset, which OpenThread then drops when the delay expires |
 | `TDA-PAN-BROADCAST` | Medium | PAN ID 0xFFFF |
-| `TDA-PAN-DEFAULT` | Low | PAN ID 0x1234 |
+| `TDA-PAN-DEFAULT` | Low | PAN ID 0x1234 or 0xABCD |
 | `TDA-XPAN-INVALID` | Medium | extended PAN ID all zeros or all ones |
 | `TDA-XPAN-DEFAULT` | Low | a default or published example |
 | `TDA-NAME-INVALID` | Medium | name empty, not UTF-8, or with a control character |
-| `TDA-NAME-DEFAULT` | Low | `OpenThread`, `OpenThread-ESP`, `OpenThreadDemo`, `OpenThreadGuide` |
+| `TDA-NAME-DEFAULT` | Low | `OpenThread`, `OpenThread-ESP`, `OpenThreadDemo`, `OpenThreadGuide`, `ot_zephyr` |
 | `TDA-PREFIX-INVALID` | Medium | mesh-local prefix not in fd00::/8 |
 | `TDA-PREFIX-DEFAULT` | Low | the default prefix of OpenThread or ESP-IDF |
 | `TDA-CHANNEL-RANGE` | Medium | not one of 11 to 26 |
@@ -117,6 +118,13 @@ On a 32-bit target: `Dataset` about 270 bytes, `Findings<26>` about 430 bytes. N
 - Timestamps are not compared with a clock or with each other.
 - Channels on pages other than 0 are not evaluated.
 - Duplicate TLVs and wrong lengths end the decoding, with one finding.
+- The verdict differs from OpenThread v2026.12.0 in these cases:
+  - Values longer than expected: `TDA-E-LENGTH` here. OpenThread accepts them and ignores the excess, except for the network name.
+  - Names with overlong UTF-8 forms, surrogates or values above U+10FFFF: `TDA-NAME-INVALID` here, accepted by OpenThread. A build option of OpenThread allows the empty name.
+  - A channel mask with entries for other pages only: at most `TDA-CHANNEL-NOT-IN-MASK` here. OpenThread built for 2.4 GHz refuses it. Mask entries for other pages may have any length here.
+  - Channels are judged as by a 2.4 GHz build. A build for both bands accepts channels 1 to 26 on page 0 and on page 2.
+  - An empty input: `TDA-E-EMPTY` here. For OpenThread it is valid and deletes the stored dataset.
+- A version threshold that is too high for every current router is not reported.
 - The ToBLE bit and the former beacon bit are decoded or ignored but never reported.
 
 ## Reused crates vs. new code

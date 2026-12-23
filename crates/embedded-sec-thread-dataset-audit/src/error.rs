@@ -57,7 +57,8 @@ impl fmt::Display for Element {
 ///
 /// Variants carry offsets and element names only, never a byte or digit of the
 /// input. Even a wrong length or a repeated TLV type is left out: when the
-/// structure is damaged, that byte may belong to a secret.
+/// structure is damaged, that byte may belong to a secret. An offset is a sum of
+/// length bytes, so in a damaged dataset it can depend on a byte of a secret.
 ///
 /// `offset` counts bytes of the dataset and points to the type byte of the TLV
 /// concerned. `position` counts bytes of the hexadecimal text.
@@ -73,7 +74,10 @@ pub enum Error {
         /// Offset of the incomplete TLV.
         offset: usize,
     },
-    /// The value of an element has a length it cannot have.
+    /// The value of an element does not have the expected length.
+    ///
+    /// Also returned for values that are too long. Except for the network name,
+    /// OpenThread accepts those and ignores the additional bytes.
     WrongLength {
         /// The element concerned.
         element: Element,

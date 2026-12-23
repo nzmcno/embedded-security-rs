@@ -11,9 +11,16 @@
 //! A dataset contains the network key and the PSKc. The parser reads each of
 //! them once, notes whether it is missing, all zero or equal to a published
 //! example ([`SecretStatus`]), and keeps nothing else. No type of this crate
-//! holds a secret, and no function returns, compares or hashes one.
+//! holds a secret, no function returns or hashes one, and none compares one with
+//! a value from the caller.
 //!
 //! The input still contains both secrets and remains the caller's to protect.
+//!
+//! **This holds only while the TLV framing is intact.** If a type or length byte
+//! is wrong or a byte is missing, by accident or by intent, bytes of a secret can
+//! be read as any other element, even as the whole network name, and are then
+//! returned and printed like that element. Treat the output for a dataset that
+//! may be damaged or altered as if it contained the secrets.
 //!
 //! # Example
 //!

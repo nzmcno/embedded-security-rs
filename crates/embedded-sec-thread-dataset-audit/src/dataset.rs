@@ -50,8 +50,9 @@ pub struct UnknownTlv {
 /// A decoded operational dataset, without its secrets.
 ///
 /// For the network key and the PSKc it holds a [`SecretStatus`] and nothing
-/// else, so it can be printed or stored. It does identify the network: PAN ID,
-/// extended PAN ID, name and prefix are included.
+/// else, so it can be printed or stored, provided that the framing of the input
+/// was intact (see the crate documentation). It does identify the network: PAN
+/// ID, extended PAN ID, name and prefix are included.
 ///
 /// It does not implement `PartialEq`, because two datasets that differ only in
 /// their secrets would compare equal.

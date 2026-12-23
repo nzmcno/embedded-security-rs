@@ -55,7 +55,7 @@ The former beacon bit (0x08) is written as 1 by older versions and as 0 by curre
 
 With intact framing, the output depends on a secret only through its status. `tests/redaction.rs` and `tests/properties.rs` check this by comparing the output for different secrets.
 
-With damaged framing this does not hold. Someone who can change a dataset without being able to read it, and who sees each report, could shift the framing so that key bytes land in the position of a TLV type, a length or the network name. The API cannot prevent that, because it must report these fields. The precondition is documented in the README.
+With damaged framing this does not hold. Someone who can change a dataset without being able to read it, and who sees each report, could shift the framing so that key bytes land in the position of any other element, a TLV type or a length. A key TLV relabelled as a network name is shown completely, if there is no other name (`tests/redaction.rs`). A byte lost while copying can have a similar effect without intent. The API cannot prevent that, because it must report these fields. The precondition is documented in the README and in the crate documentation.
 
 ## Invariants
 

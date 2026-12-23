@@ -173,6 +173,16 @@ fn secrets_with_wrong_lengths_and_extended_form() {
     assert_nothing_leaks(&inputs, &synthetic_secrets());
 }
 
+/// The documented limit of the redaction: with a wrong type byte, the key is
+/// read as another element and shown like it.
+#[test]
+fn a_key_labelled_as_a_name_is_shown() {
+    let dataset = parse_dataset(&tlv(3, &test_support::NETWORK_KEY)).unwrap();
+    let name = dataset.network_name().unwrap();
+    assert_eq!(name.as_bytes(), &test_support::NETWORK_KEY);
+    assert_eq!(dataset.network_key(), SecretStatus::Missing);
+}
+
 #[test]
 fn published_example_is_not_printed_even_when_reported() {
     // OpenThread v2026.12.0, src/cli/README_DATASET.md:581.

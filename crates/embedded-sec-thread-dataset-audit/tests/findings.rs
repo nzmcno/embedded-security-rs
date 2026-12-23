@@ -99,6 +99,10 @@ fn pskc() {
             Some(key("198886f519a8fd7c981fee95d72f4ba7")),
             &[("TDA-PSKC-EXAMPLE", High)],
         ),
+        (
+            Some(key("445f2b5ca6f2a93a55ce570a70efeecb")),
+            &[("TDA-PSKC-EXAMPLE", High)],
+        ),
         (Some(key("104810e2315100afd6bc9215a6bfac52")), &[]),
         (Some(key("00112233445566778899aabbccddeeff")), &[]),
     ] {
@@ -133,6 +137,7 @@ fn pan_id() {
         (0xFFFF, &[("TDA-PAN-BROADCAST", Medium)][..]),
         (0xFFFE, &[]),
         (0x1234, &[("TDA-PAN-DEFAULT", Low)]),
+        (0xABCD, &[("TDA-PAN-DEFAULT", Low)]),
         (0x3412, &[]),
         (0x0000, &[]),
     ] {
@@ -175,6 +180,7 @@ fn network_name() {
         (b"OpenThread-ESP", &[("TDA-NAME-DEFAULT", Low)]),
         (b"OpenThreadDemo", &[("TDA-NAME-DEFAULT", Low)]),
         (b"OpenThreadGuide", &[("TDA-NAME-DEFAULT", Low)]),
+        (b"ot_zephyr", &[("TDA-NAME-DEFAULT", Low)]),
         // Names that OpenThread generates end in the PAN ID.
         (b"OpenThread-5938", &[]),
         (b"openthread", &[]),
@@ -290,6 +296,13 @@ fn timestamps() {
         ..Fields::PENDING
     };
     assert_eq!(pending(&fields), [("TDA-MISSING-PENDING-TS", Medium)]);
+
+    // Low in an active dataset, see `other_missing_elements`.
+    let fields = Fields {
+        active_timestamp: None,
+        ..Fields::PENDING
+    };
+    assert_eq!(pending(&fields), [("TDA-MISSING-ACTIVE-TS", Medium)]);
 }
 
 #[test]

@@ -43,8 +43,14 @@ impl NetworkName {
     }
 
     /// Whether the name is 1 to 16 bytes of UTF-8 without ASCII control
-    /// characters. OpenThread refuses other names (v2026.12.0,
-    /// `src/core/meshcop/meshcop_tlvs.cpp:61-78`).
+    /// characters.
+    ///
+    /// OpenThread refuses most other names (v2026.12.0,
+    /// `src/core/meshcop/meshcop_tlvs.cpp:61-78`), but not all: its UTF-8 check
+    /// (`src/core/common/string.cpp:382-439`) looks only at the pattern of
+    /// leading and continuation bytes. It accepts overlong forms, surrogates
+    /// and values above U+10FFFF, for which this returns `false`. A build option
+    /// allows the empty name.
     #[must_use]
     pub fn is_valid(&self) -> bool {
         self.as_str().is_some_and(|name| {
@@ -110,6 +116,11 @@ mod tests {
             // A continuation byte alone, and a cut-off two-byte character.
             b"\x80",
             b"a\xC3",
+            // OpenThread accepts these: an overlong form, a surrogate, and a
+            // value above U+10FFFF.
+            b"\xC0\x80",
+            b"\xED\xA0\x80",
+            b"\xF5\x80\x80\x80",
         ] {
             assert!(!name(invalid).unwrap().is_valid(), "{invalid:?}");
         }

@@ -96,7 +96,12 @@ specification" are OpenThread's own.
   `site/en/guides/border-router/external-commissioning/prepare.md:20-52`.
 - **[OTBR]** openthread/ot-br-posix, commit
   `9e1af51c44fe69c9bb25e6d3438b199128b38fff`,
-  `src/web/web-service/frontend/res/js/app.js:97-104` (form defaults).
+  `src/web/web-service/frontend/res/js/app.js:97-104` (form defaults),
+  `src/rest/openapi.yaml:2337,2369,2474` (example values and dataset).
+- **[ZEPHYR]** zephyrproject-rtos/zephyr, tag `v4.3.0`, commit
+  `3568e1b6d5cdd51a6b964a2a1d6d29200fea2056`,
+  `modules/openthread/Kconfig.thread:6-22` (default PAN ID and name; the network
+  key has no default).
 - **[IDF]** espressif/esp-idf, tag `v5.5.1`, commit
   `fcae32885b0296b32044cb99ecbdc50d98dddb83`,
   `components/openthread/Kconfig:59-98` and
@@ -177,11 +182,25 @@ A missing second byte means the defaults for bits 8 to 15.
 - The **extended length form** is decoded and reported as a finding, because [OT]
   rejects datasets that use it.
 
+Other differences from [OT]:
+
+- The network name is checked as strict UTF-8. [OT] checks only the pattern of
+  leading and continuation bytes, so it accepts overlong forms, surrogates and
+  values above U+10FFFF. `OPENTHREAD_CONFIG_ALLOW_EMPTY_NETWORK_NAME` allows the
+  empty name.
+- A channel mask with entries for other pages only is not reported as empty. A
+  2.4 GHz build of [OT] refuses it (`meshcop_tlvs.cpp:151-156`).
+- Channels are judged as by a 2.4 GHz build. A build for both bands accepts 1 to
+  26 on pages 0 and 2 (`mle_tlvs.cpp:279-282`, `radio.hpp:189-192`).
+- An empty dataset is an error here. In [OT] it is valid and deletes the stored
+  one.
+
 ## Finding codes
 
 Severity: High means that a secret is publicly known, that there is no network
 key, or that the dataset cannot be read. Medium: OpenThread refuses, ignores or
-changes the value, or the setting weakens the network. Low: unusual, check it.
+changes the value, or the setting weakens the network (delay timers that
+OpenThread changes are only Low). Low: unusual, check it.
 Info: worth knowing, often a default.
 
 | Code | Severity | Condition |
@@ -189,15 +208,16 @@ Info: worth knowing, often a default.
 | `TDA-KEY-ZERO`, `TDA-PSKC-ZERO` | High | all 16 bytes are 0 |
 | `TDA-KEY-EXAMPLE`, `TDA-PSKC-EXAMPLE` | High | equals a published example (list in `src/secret.rs`) |
 | `TDA-MISSING-KEY` | High | no network key |
-| `TDA-MISSING-PSKC` | Medium | no PSKc; a device keeps the one it had |
+| `TDA-MISSING-PSKC` | Medium | no PSKc; a device keeps the one it had. An [OT] border agent that never had one uses 16 zero bytes (`border_agent.cpp:177-178`, `key_manager.cpp:210`) |
+| `TDA-MISSING-ACTIVE-TS` | Medium | pending dataset without it; [OT] drops the dataset when the delay expires (`dataset_manager.cpp:933`). Low in an active dataset |
 | `TDA-MISSING-PENDING-TS`, `TDA-MISSING-DELAY` | Medium | pending dataset without the element |
 | `TDA-MISSING-…` | Low | another element of a complete dataset is absent |
 | `TDA-PAN-BROADCAST` | Medium | PAN ID 0xFFFF |
-| `TDA-PAN-DEFAULT` | Low | 0x1234 |
+| `TDA-PAN-DEFAULT` | Low | 0x1234, 0xABCD |
 | `TDA-XPAN-INVALID` | Medium | all bytes 0x00 or all 0xFF |
 | `TDA-XPAN-DEFAULT` | Low | dead00beef00cafe, 1111111122222222, dead1111dead2222 |
 | `TDA-NAME-INVALID` | Medium | empty, not UTF-8, or with an ASCII control character |
-| `TDA-NAME-DEFAULT` | Low | `OpenThread`, `OpenThread-ESP`, `OpenThreadDemo`, `OpenThreadGuide` |
+| `TDA-NAME-DEFAULT` | Low | `OpenThread`, `OpenThread-ESP`, `OpenThreadDemo`, `OpenThreadGuide`, `ot_zephyr` |
 | `TDA-PREFIX-INVALID` | Medium | not in fd00::/8 |
 | `TDA-PREFIX-DEFAULT` | Low | fdde:ad00:beef:0::/64, fd00:db8:a0:0::/64 |
 | `TDA-CHANNEL-RANGE` | Medium | page 0, channel outside 11–26 |
@@ -266,11 +286,13 @@ and line. MIT OR Apache-2.0.
   - The caller's input still holds both secrets.
   - `…-ZERO` and `…-EXAMPLE` say that a secret is one of a few public values. The
     report does not say which. Such a network is compromised anyway.
-  - **Damaged framing.** If a length or type byte is wrong, bytes of a secret can
-    end up in the position of a type or length, or of the network name, and be
-    reported as such. Someone who can alter a dataset they cannot read, and who
-    sees every report, can use that to learn secret bytes. Do not offer the audit
-    as a service on datasets that others may modify.
+  - **Damaged framing.** If a length or type byte is wrong or a byte is missing,
+    by accident or by intent, bytes of a secret can end up in the position of a
+    type, a length or any other element, even as the whole network name, and be
+    returned and printed as such. Offsets can depend on them too. Someone who can
+    alter a dataset they cannot read, and who sees every report, can use that to
+    learn secret bytes. Do not offer the audit as a service on datasets that
+    others may modify.
   - PAN ID, extended PAN ID, name and prefix identify a network and are printed.
 - Mis-audit: a wrong bit polarity would report a weak policy as strong. The
   polarity was checked in three OpenThread versions and is tested bit by bit.

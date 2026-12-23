@@ -1372,7 +1372,13 @@
       "validation": "NOT_RUN",
       "commit": "6c38b7eb75c6f0d36477ddb902eacdaac36f38a58f32beb65bf01c39712e9e84",
       "files": 30,
-      "tests": "36 unit, 47 integration, 7 proptest properties, 1 fuzz target"
+      "tests": "37 unit, 48 integration, 7 proptest properties, 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-43",
+        "definite_errors_fixed": "0 compile; 2 behaviour (pending dataset without active timestamp rated too low; published key and PSKcs missing); redaction limit understated in the docs",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-43.md"
+      }
     },
     {
       "name": "embedded-sec-tls-policy",

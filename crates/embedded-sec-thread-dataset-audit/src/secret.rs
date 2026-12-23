@@ -8,7 +8,7 @@ pub(crate) const SECRET_LEN: usize = 16;
 /// Network keys printed in public documentation or built into public software.
 ///
 /// Read on 2026-12-23. "OT" is openthread/openthread at tag v2026.12.0.
-pub(crate) const EXAMPLE_NETWORK_KEYS: [u128; 10] = [
+pub(crate) const EXAMPLE_NETWORK_KEYS: [u128; 11] = [
     // OT src/cli/README.md:3241, src/cli/README_DATASET.md:581;
     // esp-idf v5.5.1 components/openthread/Kconfig:89 (default);
     // ot-br-posix 9e1af51 src/web/web-service/frontend/res/js/app.js:102 (form
@@ -33,10 +33,12 @@ pub(crate) const EXAMPLE_NETWORK_KEYS: [u128; 10] = [
     0x9929_154d_bc36_3218_bcd2_2f90_7caf_5c15,
     // esp-idf v5.5.1 examples/openthread/ot_cli/README.md:102 (inside a dataset)
     0xb391_4792_d44f_45b6_c7d7_6eb9_306e_ec94,
+    // ot-br-posix 9e1af51 src/rest/openapi.yaml:2337
+    0x0827_7229_f21f_b734_2d70_5d3c_efdc_042a,
 ];
 
 /// PSKc values printed in public documentation. Sources as above.
-pub(crate) const EXAMPLE_PSKCS: [u128; 11] = [
+pub(crate) const EXAMPLE_PSKCS: [u128; 13] = [
     // esp-idf v5.5.1 components/openthread/Kconfig:95 (default)
     0x1048_10e2_3151_00af_d6bc_9215_a6bf_ac53,
     // ot-docs f0deaf4 site/en/guides/border-router/external-commissioning/prepare.md:47
@@ -59,6 +61,11 @@ pub(crate) const EXAMPLE_PSKCS: [u128; 11] = [
     0xc23a_76e9_8f1a_6483_639b_1ac1_271e_2e27,
     // esp-idf v5.5.1 examples/openthread/ot_cli/README.md:102 (inside a dataset)
     0xe35c_581a_f502_9b05_4fc9_04a2_4c2b_2770,
+    // ot-br-posix 9e1af51 src/rest/openapi.yaml:2474 (inside a dataset with the
+    // name, PAN ID, extended PAN ID and network key that the web form presets)
+    0x445f_2b5c_a6f2_a93a_55ce_570a_70ef_eecb,
+    // ot-br-posix 9e1af51 src/rest/openapi.yaml:2369
+    0xfd94_3eca_225a_2897_9b99_1efa_c121_8a72,
 ];
 
 /// What is known about the network key or the PSKc of a dataset.
@@ -148,6 +155,17 @@ mod tests {
                 changed[index] ^= 0x80;
                 assert_eq!(classify(&changed), Some(SecretStatus::Set));
             }
+        }
+    }
+
+    #[test]
+    fn every_pskc_example_is_recognised() {
+        for example in EXAMPLE_PSKCS {
+            let mut bytes = Vec::from([4, 16]);
+            bytes.extend_from_slice(&example.to_be_bytes());
+            let tlv = Source::Bytes(&bytes).tlv(0).unwrap();
+            let status = SecretStatus::classify(&tlv.value, &EXAMPLE_PSKCS);
+            assert_eq!(status, Some(SecretStatus::DocumentedExample));
         }
     }
 
