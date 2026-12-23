@@ -3932,6 +3932,24 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "wpa-supplicant-config-audit",
+      "package": "embedded-sec-wpa-supplicant-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of wpa_supplicant.conf from the owner's device: open, WEP and TKIP networks, management frames without protection, enterprise networks that do not check the certificate or name of the server, weak inner methods, passphrases and passwords in plain text, a control interface open to others, WPS, networks that are joined without a choice, settings that a program may overwrite",
+      "source": "wave-18 gap: hostapd-config-audit covers the access point only; crates.io queries for wpa_supplicant give clients, bindings and a supplicant, but none that judges its configuration",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-90",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }

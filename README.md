@@ -142,6 +142,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 | sudoers-audit | P2 | RESEARCH | CLAIMED |  |
 | udev-rules-audit | P2 | RESEARCH | CLAIMED |  |
+| wpa-supplicant-config-audit | P2 | RESEARCH | CLAIMED |  |
 <!-- END GENERATED PACKAGES -->
 
 ## Layout

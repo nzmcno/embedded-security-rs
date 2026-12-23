@@ -31,6 +31,7 @@ Experimental. Nothing compiled, no tests run, hardware unverified. `registry/cap
 | 6r | Open points of review 79 in lighttpd-config-audit (agent 85) | PUSHED_UNVERIFIED, review 84 running |
 | 6t | swupdate-config-audit: names and effects of settings (agent 86, report only, done), corrections from that report (agent 89) | IN PROGRESS |
 | 6s | Wave 17 gaps (agents 87–88): sudoers-audit, pam-config-audit | IN PROGRESS |
+| 6u | Wave 18 gap (agent 90): wpa-supplicant-config-audit | IN PROGRESS |
 | 7 | Validation phase (compile matrix, tests, fuzz, hardware) — not in this phase | NOT STARTED |
 
 ## P0 assignments (wave 2)
