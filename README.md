@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-84 packages authored with 5452 test functions; validation NOT_RUN for all.
+86 packages authored with 5614 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-account-file-audit`](crates/embedded-sec-account-file-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-47 |
 | [`embedded-sec-advisory-match`](crates/embedded-sec-advisory-match/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-30 |
 | [`embedded-sec-auth-throttle`](crates/embedded-sec-auth-throttle/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-41 |
+| [`embedded-sec-ble-mesh-provisioning-audit`](crates/embedded-sec-ble-mesh-provisioning-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-ble-pairing-audit`](crates/embedded-sec-ble-pairing-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-23 |
 | [`embedded-sec-ble-tracker-detect`](crates/embedded-sec-ble-tracker-detect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-26 |
 | [`embedded-sec-boot-log-posture`](crates/embedded-sec-boot-log-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-36 |
@@ -103,19 +104,18 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-thread-dataset-audit`](crates/embedded-sec-thread-dataset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-43 |
 | [`embedded-sec-wifi-mgmt-anomaly`](crates/embedded-sec-wifi-mgmt-anomaly/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-28 |
 | [`embedded-sec-wireguard-config-audit`](crates/embedded-sec-wireguard-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-52 |
+| [`embedded-sec-wmbus-metadata`](crates/embedded-sec-wmbus-metadata/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 
 ### Capabilities without a package (yet)
 
 | Capability | Priority | Decision | Status | Note |
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| ble-mesh-provisioning-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |
 | radio-observation-adapter | P2 | HARDWARE_REQUIRED | SPECIFIED | Receive-only adapter contract specified; esp-radio 1.0.0-rc.0 needs Rust 1.100, sniffer/BLE APIs unstable, bt- |
 | storage-records | P2 | REUSE | SPECIFIED | None in software: sequential-storage 8.0.2 provides power-fail-safe CRC-protected wear-levelled queue/map over |
 | suit-manifest-inspect | P2 | RESEARCH | CLAIMED |  |
 | uboot-env-audit | P2 | RESEARCH | CLAIMED |  |
-| wmbus-metadata | P2 | RESEARCH | CLAIMED |  |
 <!-- END GENERATED PACKAGES -->
 
 ## Layout

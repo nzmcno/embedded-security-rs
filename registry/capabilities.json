@@ -2823,17 +2823,38 @@
       "priority": "P2",
       "scope": "Bluetooth Mesh provisioning exchange from supplied PDUs: algorithms, public key type, OOB method and strength; findings on exchanges without authentication and on static or short OOB values",
       "source": "wave-6 gap: ble-pairing-audit covers pairing only, Mesh devices are provisioned by another protocol",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/bluetooth-mesh-stack",
+        "https://crates.io/crates/bluetooth_mesh",
+        "https://crates.io/crates/ble-mesh",
+        "https://crates.io/crates/amaran-mesh",
+        "https://www.bluetooth.com/specifications/specs/mesh-protocol/",
+        "https://www.bluetooth.com/wp-content/uploads/2025/04/MeshSecurityOverview_INFO_v1.0-1.pdf",
+        "https://kb.cert.org/vuls/id/799380"
+      ],
+      "gap": "No permissively licensed no_std crate was found that parses supplied Mesh provisioning PDUs from both sides and reports how well the exchange was protected.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-54",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-mesh-provisioning-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "3281c165dbc7d652a942d3eec71fe367e98150176969459099330d53cc1d0c9a"
     },
     {
       "id": "wmbus-metadata",
@@ -2841,17 +2862,54 @@
       "priority": "P2",
       "scope": "Wireless M-Bus and OMS frame metadata from supplied bytes: link header, transport header, security mode, access number and status; findings on unencrypted meters, weak modes and repeated access numbers, with meter identifiers redacted",
       "source": "wave-6 gap: metering radio is not covered; existing crates parse, none was found that judges the security mode",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/mbus-kit",
+        "https://crates.io/crates/m-bus-oms-rules",
+        "https://github.com/maebli/m-bus-parser",
+        "https://oms-group.org/en/specification/",
+        "https://reveng.sourceforge.io/crc-catalogue/16.htm"
+      ],
+      "gap": "Existing crates decode Wireless M-Bus or check OMS conformity. None was found that judges the protection of a telegram without a key, compares it over time in fixed memory and redacts meter addresses.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-55",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wmbus-metadata",
+      "dependencies": [
+        {
+          "name": "hmac",
+          "version": "0.12",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "sha2",
+          "version": "0.10",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "zeroize",
+          "version": ">=1.6, <1.9",
+          "license": "Apache-2.0 OR MIT",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "66fa2b363becf6785ee51d94e8e6e2b95511e2c478413fa49601080d22a86d04"
     },
     {
       "id": "espnow-observation",

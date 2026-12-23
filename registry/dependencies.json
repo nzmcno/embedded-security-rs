@@ -80,7 +80,8 @@
       "optional_or_dev": "optional",
       "used_by": [
         "embedded-sec-capture-redaction",
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-wmbus-metadata"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.12.1 read on docs.rs (2026-12-23)"
     },
@@ -117,6 +118,7 @@
         "embedded-sec-auth-throttle",
         "embedded-sec-binary-regions",
         "embedded-sec-ble-ad-analysis",
+        "embedded-sec-ble-mesh-provisioning-audit",
         "embedded-sec-ble-pairing-audit",
         "embedded-sec-ble-tracker-detect",
         "embedded-sec-boot-log-posture",
@@ -175,6 +177,7 @@
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
         "embedded-sec-wireguard-config-audit",
+        "embedded-sec-wmbus-metadata",
         "embedded-sec-zigbee-metadata"
       ],
       "license_source": "0.4.13 archive read (2026-12-23): Cargo.toml, LICENSE-MIT, LICENSE-APACHE; no NCSA text file. 0.4.9-0.4.13 declare the same expression"
@@ -216,6 +219,7 @@
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-gatt-audit",
         "embedded-sec-ble-inventory",
+        "embedded-sec-ble-mesh-provisioning-audit",
         "embedded-sec-ble-pairing-audit",
         "embedded-sec-ble-tracker-detect",
         "embedded-sec-boot-log-posture",
@@ -288,6 +292,7 @@
         "embedded-sec-wifi-mgmt-anomaly",
         "embedded-sec-wifi-security-profile",
         "embedded-sec-wireguard-config-audit",
+        "embedded-sec-wmbus-metadata",
         "embedded-sec-zigbee-metadata"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.12.0 read in the local copy (2026-12-23)"
@@ -358,7 +363,8 @@
         "embedded-sec-evidence-manifest",
         "embedded-sec-secure-boot-block",
         "embedded-sec-secure-boot-verify",
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-wmbus-metadata"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 0.10.9 read on docs.rs (2026-12-23)"
     },
@@ -406,7 +412,8 @@
       "used_by": [
         "embedded-sec-capture-redaction",
         "embedded-sec-secure-boot-verify",
-        "embedded-sec-wifi-inventory"
+        "embedded-sec-wifi-inventory",
+        "embedded-sec-wmbus-metadata"
       ],
       "license_source": "Cargo.toml, LICENSE-MIT and LICENSE-APACHE of 1.8.2 read on docs.rs (2026-12-23)"
     }

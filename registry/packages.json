@@ -269,6 +269,24 @@
       }
     },
     {
+      "name": "embedded-sec-ble-mesh-provisioning-audit",
+      "capability": "ble-mesh-provisioning-audit",
+      "path": "crates/embedded-sec-ble-mesh-provisioning-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ble-mesh-provisioning-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "3281c165dbc7d652a942d3eec71fe367e98150176969459099330d53cc1d0c9a",
+      "files": 27,
+      "tests": "31 unit, 43 integration (3 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 31,
+        "tests": 43
+      }
+    },
+    {
       "name": "embedded-sec-ble-pairing-audit",
       "capability": "ble-pairing-audit",
       "path": "crates/embedded-sec-ble-pairing-audit",
@@ -2067,6 +2085,24 @@
         "definite_errors_fixed": "0 compile; 2 behaviour errors (text with peers only, hooks in a text for wg)",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-52.md"
+      }
+    },
+    {
+      "name": "embedded-sec-wmbus-metadata",
+      "capability": "wmbus-metadata",
+      "path": "crates/embedded-sec-wmbus-metadata",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-wmbus-metadata",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "66fa2b363becf6785ee51d94e8e6e2b95511e2c478413fa49601080d22a86d04",
+      "files": 32,
+      "tests": "36 unit, 52 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 36,
+        "tests": 52
       }
     },
     {
