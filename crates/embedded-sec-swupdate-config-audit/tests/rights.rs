@@ -7,6 +7,10 @@ use embedded_sec_swupdate_config_audit::{Setup, Signatures};
 
 const NEWEST: (u16, u8, u8) = (2026, 12, 1);
 
+/// Both sockets of [`CONFIG`] have a group that a process without one is not in.
+const APART: &str = "medium SOCKET-GROUP(ctrl-socket-group) 2, \
+    medium SOCKET-GROUP(progress-socket-group) 2";
+
 #[test]
 fn users_of_the_processes() {
     let sections = "suricatta = { };\ndownload = { userid = 0; };\nwebserver_x = { };";
@@ -16,8 +20,6 @@ fn users_of_the_processes() {
     );
     for (rights, expected) in [
         ("userid = 1000; groupid = 1000;", ""),
-        ("userid = 1000;", "low ROOT-GROUP 10"),
-        ("userid = 1000; groupid = 0;", "low ROOT-GROUP 10"),
         ("groupid = 1000;", "medium RUNS-AS-ROOT 10"),
         // SWUpdate ignores a text, and the process stays what it was.
         (
@@ -36,6 +38,10 @@ fn users_of_the_processes() {
     ] {
         let found = config_after(&format!("suricatta = {{ {rights} }};"));
         assert_eq!(found, expected, "{rights}");
+    }
+    for rights in ["userid = 1000;", "userid = 1000; groupid = 0;"] {
+        let found = config_after(&format!("suricatta = {{ {rights} }};"));
+        assert_eq!(found, format!("low ROOT-GROUP 10, {APART}"), "{rights}");
     }
 }
 
@@ -61,7 +67,7 @@ fn users_in_the_wrong_place() {
     );
     assert_eq!(
         config_after("delta = { };\ndownload = { userid = 1; };"),
-        "low ROOT-GROUP 10 x2"
+        format!("low ROOT-GROUP 10 x2, {APART}")
     );
     // These groups belong to the process of `suricatta`.
     for name in ["gservice", "thingsboard", "hawkbit", "wfx"] {
@@ -185,6 +191,9 @@ fn rights_of_the_sockets() {
         ("ctrl-socket-mode = \"0664\";", ""),
         ("ctrl-socket-mode = \"0666\";", "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 2"),
         ("ctrl-socket-mode = \"0662\";", "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 2"),
+        ("ctrl-socket-mode = \"0606\";", "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 2"),
+        ("ctrl-socket-mode = \"777\";", "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 2"),
+        ("ctrl-socket-mode = \"0060\";", ""),
         ("", "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 0"),
         // A group alone locks nobody out.
         (
@@ -235,6 +244,44 @@ fn processes_that_cannot_reach_a_socket() {
     // The process still has the group of the socket.
     assert_eq!(found(for_group, "userid = 1;"), "low ROOT-GROUP 10");
     assert_eq!(found(for_owner, ""), "medium RUNS-AS-ROOT 10");
+    // It has not when only the socket has one.
+    assert_eq!(
+        found(&format!("{for_group} {group}"), "userid = 1;"),
+        "low ROOT-GROUP 10, medium SOCKET-GROUP(ctrl-socket-group) 2"
+    );
+    // The group of SWUpdate, written down.
+    for root in ["root", "0"] {
+        let control = format!("{for_group} ctrl-socket-group = \"{root}\";");
+        assert_eq!(found(&control, own), "medium SOCKET-GROUP(ctrl-socket-group) 2", "{root}");
+        assert_eq!(found(&control, "userid = 1;"), "low ROOT-GROUP 10", "{root}");
+    }
+}
+
+/// An older version ignores these settings, whatever their value is or will be.
+#[test]
+fn unclear_rights_without_a_version() {
+    let text = at(
+        CONFIG,
+        &[
+            (2, "{ ctrl-socket-mode = \"@@MODE@@\"; progress-socket-mode = \"0680\";"),
+            (4, ""),
+            (5, ""),
+            (6, ""),
+            (10, "download = { user = \"@@USER@@\"; };"),
+        ],
+    );
+    assert_eq!(
+        in_config(&text, setup(Signatures::Rsa, NEWEST)),
+        "high VALUE-INVALID(progress-socket-mode) 2, low ROOT-GROUP 10, \
+         medium PLACEHOLDER 2 x2"
+    );
+    assert_eq!(
+        in_config(&text, Setup::new(Signatures::Rsa)),
+        "medium CONTROL-SOCKET-OPEN(ctrl-socket-mode) 2, \
+         high VALUE-INVALID(progress-socket-mode) 2, \
+         low PROGRESS-SOCKET-OPEN(progress-socket-mode) 2, \
+         medium RUNS-AS-ROOT 10, medium PLACEHOLDER 2 x2"
+    );
 }
 
 #[test]

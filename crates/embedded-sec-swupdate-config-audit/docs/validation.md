@@ -34,7 +34,7 @@ On a test machine, never on a device in use. `swupdate -c -i <image>` checks an 
 
 ## Authored tests
 
-Counted by `#[test]`, not run: 39 unit tests, 80 integration tests, 4 property tests, 1 doc test, 1 fuzz target.
+Counted by `#[test]`, not run: 39 unit tests, 83 integration tests, 4 property tests, 1 doc test, 1 fuzz target.
 
 - `src/text.rs`: strings, escapes, comments, comparisons, variables, encodings, misleading characters and their neighbours, secrets.
 - `src/lexer.rs`, `src/reader.rs`: tokens, events, syntax errors, repeated names, names and nesting at and above the limits, includes, numbers.
@@ -42,9 +42,9 @@ Counted by `#[test]`, not run: 39 unit tests, 80 integration tests, 4 property t
 - `src/path.rs`, `src/address.rs`, `src/part.rs`, `src/config.rs`: places, schemes and hosts, handlers, patterns, ciphers.
 - `src/finding.rs`: messages, full list.
 - `tests/format.rs`: encodings, both formats, names, sections, links, includes, variables, limits, forms of values, versions.
-- `tests/signatures.rs`: keys for each kind of signature, `ca-path` alone and with `public-key-file`, providers, settings without effect, GnuPG, signers, revocation, older images, update types, decryption keys, places.
+- `tests/signatures.rs`: keys for each kind of signature, `ca-path` alone and with `public-key-file`, providers, also one that contradicts the caller, settings without effect, an unknown purpose, GnuPG, signers, revocation, older images, update types, decryption keys, places.
 - `tests/services.rs`: addresses, certificates that are not checked, stated servers, tokens, headers, ciphers, groups that overlap, names without effect, long texts, web server with its password and TLS, programs, restarts, logs, boot loader.
-- `tests/rights.rs`: users by number and by name, users in the wrong place, groups for programs, modes and groups of the sockets, limit of connections.
+- `tests/rights.rs`: users by number and by name, users in the wrong place, groups for programs, modes and groups of the sockets, unclear values without a version, limit of connections.
 - `tests/parts.rs`: hashes, handlers, files, scripts, hooks, encryption, versions of parts.
 - `tests/fallback.rs`: hardware, version, copies, targets, switching, boot loader variables, markers.
 - `tests/typical.rs`: the typical texts of the README and the texts of the example.
@@ -60,9 +60,7 @@ Self-review by the author, agent-79, 2026-12-23: see `reports/agent-79.md` in th
 
 ## Changes after the independent review
 
-agent-89, 2026-12-23, see `reports/agent-89.md` in the repository. **Written after the review by reviewer-80 and not reviewed independently.** It concerns nearly all of `src/config.rs` and `src/setting.rs`, most of `src/values.rs`, `src/finding.rs` and `src/setup.rs`, a few lines of `src/description.rs`, and the tests for `swupdate.cfg`. The facts come from `reports/agent-86.md`; nobody has checked them on a running SWUpdate. The author traced the expected results by hand and compared the codes, the table in the README and the tests with a text search.
-
-A reviewer should look first at: what counts as a protection without a stated version, the advice about sockets and users in the README, and the matching of programs with their groups.
+agent-89, 2026-12-23, see `reports/agent-89.md` in the repository. Written after the review by reviewer-80; reviewer-87 reviewed it, see the last section. It concerns nearly all of `src/config.rs` and `src/setting.rs`, most of `src/values.rs`, `src/finding.rs` and `src/setup.rs`, a few lines of `src/description.rs`, and the tests for `swupdate.cfg`. The facts come from `reports/agent-86.md`; nobody has checked them on a running SWUpdate. The author traced the expected results by hand and compared the codes, the table in the README and the tests with a text search.
 
 Open:
 
@@ -99,3 +97,27 @@ reviewer-80, 2026-12-23. Reading only; nothing was compiled or run. Details with
 - `SWU-ONE-COPY` appears for a UBI volume with `replaces` and for links that always lead to the other copy.
 - An `@include` where a value belongs gives `SWU-SYNTAX`, not `SWU-INCLUDE`.
 - What json-c does with comments, a last comma and repeated names is not known.
+
+## Static review (independent), of the changes by agent-89
+
+reviewer-87, 2026-12-23. Reading only; nothing was compiled or run. Details: `reports/reviewer-87.md` in the repository. The source of SWUpdate and libconfig was not opened.
+
+**Checked:** the 154 rows of `src/setting.rs` against `reports/agent-86.md`; the changed source files as a compiler would read them; the expected results of `tests/rights.rs`, `tests/services.rs`, `tests/signatures.rs`, `tests/typical.rs` and `tests/format.rs`, as far as they concern `swupdate.cfg`, traced by hand; all 106 codes in README and tests by a text search; the advice in the README against the example configuration (CC0-1.0) and the documentation.
+
+**Fixed:**
+
+1. No finding for a socket with a group and a process with a user, but without a group: it cannot get in, and updates can stop. The same for a socket whose group is written as `root` or `0`. Now `SWU-SOCKET-GROUP`.
+2. Without a stated version, a socket mode that is a variable of the build system or not octal hid `SWU-CONTROL-SOCKET-OPEN`, and a variable as `user` hid `SWU-RUNS-AS-ROOT`. Older versions ignore these settings.
+3. `forced-signer-name`, `crl-path` and others counted as protections if the caller stated `Cms`, or `Required` without a version, and `digest-provider` named a library for RSA or GnuPG. Now `SWU-SETTING-UNUSED`.
+4. An unknown `cert-purpose` stops the start for every kind of signature, but was reported only for certificates.
+5. The advice about `usetokentodwl = false` did not say that hawkBit itself needs the token: devices would get no images. README and message say so now.
+6. Rows about `update-type-required`, `decryption-key-file`, `allowed-origin` and `timeout` were missing in the table "Before you change a configuration".
+
+**Open:**
+
+- `nocheckcert` in `download`: the report gives 2024.05 for names of connections there and 2024.12 for this name in the file. The table has the earlier one, which reports more.
+- With a stated `UpdateServer::Hawkbit`, a number as `id` or a text as `polldelay` in `suricatta` is accepted, although hawkBit ignores it.
+- `userid` above 2147483647 counts as a user. Whether SWUpdate reads such a number is not known.
+- An entry of `processes` without `exec` does not start, but gives `SWU-PROCESS-AS-ROOT`. So does a program with the name of a known group, such as `download`.
+- `usetokentodwl` in `suricatta` is not looked at for a token in `hawkbit`, so `SWU-TOKEN-WITH-DOWNLOAD` can be a false alarm.
+- Whether a process keeps further groups of SWUpdate, with which it could reach a socket, is not known.

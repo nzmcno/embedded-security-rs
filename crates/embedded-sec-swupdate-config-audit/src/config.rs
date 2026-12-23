@@ -130,7 +130,7 @@ struct Socket {
     line: u32,
     /// Its group can use it.
     is_for_group: bool,
-    /// This group is set. Else it is the one of SWUpdate.
+    /// This group is set, and it is not root. Else it is the one of SWUpdate.
     has_group: bool,
 }
 
@@ -571,8 +571,8 @@ impl<'a> Config<'a> {
             return is_set;
         }
         let Held::Text(text) = held else {
-            // A placeholder, which has a finding.
-            return true;
+            // A placeholder, which has a finding. An older version ignores the name.
+            return !self.setup.may_be_older(RIGHTS_ADDED);
         };
         let kind = FindingKind::UserByName(name);
         report(Finding::new(Severity::Low, kind, line));
@@ -616,6 +616,7 @@ impl<'a> Config<'a> {
         self.is_type_required = self.settings.is_flag(Setting::UpdateTypeRequired, true)
             && !self.setup.may_be_older(TYPES_ADDED);
         self.judge_keys(report);
+        self.judge_purpose(report);
         for setting in [Setting::AesKeyFile, Setting::DecryptionKeyFile] {
             if self.settings.has(setting) {
                 let kind = FindingKind::DecryptionKey(setting);
@@ -752,26 +753,38 @@ impl<'a> Config<'a> {
         open: Finding,
         report: &mut Report<'_>,
     ) -> Option<Socket> {
+        // An older version ignores both settings, whatever they say.
+        let may_be_ignored = self.setup.may_be_older(RIGHTS_ADDED);
         let mut bits = None;
         if let Some((held, line)) = self.settings.get(mode) {
-            let Held::Text(text) = held else {
-                // A placeholder, which has a finding.
-                return None;
-            };
-            bits = digits(text, 8).filter(|bits| *bits <= 0o7777);
+            if let Held::Text(text) = held {
+                bits = digits(text, 8).filter(|bits| *bits <= 0o7777);
+                if bits.is_none() {
+                    // SWUpdate does not start.
+                    report(Finding::new(Severity::High, FindingKind::ValueInvalid(mode), line));
+                }
+            }
+            // Else it is a placeholder, which has a finding.
             if bits.is_none() {
-                // SWUpdate does not start.
-                report(Finding::new(Severity::High, FindingKind::ValueInvalid(mode), line));
+                if may_be_ignored {
+                    report(open);
+                }
                 return None;
             }
         }
         match bits {
             // Whoever may write can connect.
-            Some(bits) if bits & 0o002 == 0 && !self.setup.may_be_older(RIGHTS_ADDED) => {
+            Some(bits) if bits & 0o002 == 0 && !may_be_ignored => {
+                let has_group = match self.settings.get(group) {
+                    Some((Held::Text(name), _)) => {
+                        !name.is("root") && digits(name, 10) != Some(0)
+                    }
+                    held => held.is_some(),
+                };
                 Some(Socket {
                     line: self.settings.line(mode),
                     is_for_group: bits & 0o020 != 0,
-                    has_group: self.settings.has(group),
+                    has_group,
                 })
             }
             _ => {
@@ -781,22 +794,26 @@ impl<'a> Config<'a> {
         }
     }
 
+    /// The kind of signature that belongs to the library in the text.
+    fn provider(&self) -> Option<Signatures> {
+        let (provider, _) = self.settings.text(Setting::DigestProvider)?;
+        if provider.is("GPG") {
+            Some(Signatures::Gpg)
+        } else if provider.is_one_of(&["opensslRSA", "mbedTLSRSA"]) {
+            Some(Signatures::Rsa)
+        } else if provider.is_one_of(&["opensslCMS", "pkcs#7WolfSSL"]) {
+            Some(Signatures::Cms)
+        } else {
+            None
+        }
+    }
+
     /// What decides about signatures: the setup, or a library that the text names.
     fn signatures(&self) -> Signatures {
         let stated = self.setup.signatures();
         let is_open = matches!(stated, Signatures::Unknown | Signatures::Required);
-        let provider = self.settings.text(Setting::DigestProvider);
-        let Some((provider, _)) = provider else {
-            return stated;
-        };
-        if !is_open || self.setup.may_be_older(TYPES_ADDED) {
-            stated
-        } else if provider.is("GPG") {
-            Signatures::Gpg
-        } else if provider.is_one_of(&["opensslRSA", "mbedTLSRSA"]) {
-            Signatures::Rsa
-        } else if provider.is_one_of(&["opensslCMS", "pkcs#7WolfSSL"]) {
-            Signatures::Cms
+        if is_open && !self.setup.may_be_older(TYPES_ADDED) {
+            self.provider().unwrap_or(stated)
         } else {
             stated
         }
@@ -850,7 +867,10 @@ impl<'a> Config<'a> {
             Signatures::Gpg => (false, true),
             _ => (has_key || !is_for_gpg, is_for_gpg),
         };
-        if matches!(signatures, Signatures::Rsa | Signatures::Gpg) {
+        // Also if the library in the text contradicts what the caller stated.
+        let has_no_certificates =
+            |kind: Signatures| matches!(kind, Signatures::Rsa | Signatures::Gpg);
+        if has_no_certificates(signatures) || self.provider().is_some_and(has_no_certificates) {
             self.judge_unused(report);
         }
         if may_be_gpg {
@@ -894,16 +914,19 @@ impl<'a> Config<'a> {
         }
     }
 
-    fn judge_certificates(&self, report: &mut Report<'_>) {
-        let purpose = self.settings.text(Setting::CertPurpose);
-        let is_other_purpose = purpose.is_some_and(|(purpose, _)| !purpose.is("emailProtection"));
-        if let Some((name, line)) = purpose {
-            if is_other_purpose && !name.is("codeSigning") {
-                // SWUpdate does not start.
+    /// With an unknown value SWUpdate does not start, whatever checks signatures.
+    fn judge_purpose(&self, report: &mut Report<'_>) {
+        if let Some((purpose, line)) = self.settings.text(Setting::CertPurpose) {
+            if !purpose.is_one_of(&["emailProtection", "codeSigning"]) {
                 let kind = FindingKind::ValueUnknown(Setting::CertPurpose);
                 report(Finding::new(Severity::High, kind, line));
             }
         }
+    }
+
+    fn judge_certificates(&self, report: &mut Report<'_>) {
+        let purpose = self.settings.text(Setting::CertPurpose);
+        let is_other_purpose = purpose.is_some_and(|(purpose, _)| !purpose.is("emailProtection"));
         if self.settings.has(Setting::ForcedSignerName) {
             if self.setup.may_be_older(CMS_REPAIRED) {
                 let line = self.settings.line(Setting::ForcedSignerName);
@@ -1250,13 +1273,21 @@ impl<'a> Config<'a> {
             (Setting::CtrlSocketMode, Setting::CtrlSocketGroup),
             (Setting::ProgressSocketMode, Setting::ProgressSocketGroup),
         ];
+        let with_user = self.processes.own_user.count;
+        let with_group = self.processes.own_group.count;
         for (socket, (mode, group)) in self.sockets.into_iter().zip(names) {
             let Some(socket) = socket else {
                 continue;
             };
-            let setting = if !socket.is_for_group && self.processes.own_user.count > 0 {
+            // One side has a group of its own, the other one that of SWUpdate.
+            let is_apart = if socket.has_group {
+                with_user > with_group
+            } else {
+                with_group > 0
+            };
+            let setting = if !socket.is_for_group && with_user > 0 {
                 mode
-            } else if !socket.has_group && self.processes.own_group.count > 0 {
+            } else if is_apart {
                 group
             } else {
                 continue;

@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED by reviewer-80; the changes of agent-89 came later and are not reviewed |
+| Status | STATIC_REVIEWED by reviewer-80, the later changes of agent-89 by reviewer-87 |
 | Validation | NOT_RUN |
 | Owner | agent-79, then agent-89 |
 
@@ -101,12 +101,12 @@ the table of names with forms, places and first versions.
 | Key for decryption | `aes-key-file` or `decryption-key-file` (2025.12), which wins. `decryption-key` is an option only |
 | `cert-purpose` | an unknown value stops the start |
 | Users | `userid` and `groupid` are read in `suricatta`, `download`, `webserver` and in groups named after an entry of `processes`; since 2026.12 `user` and `group`, too, if the number is missing or 0. An unknown name is ignored without a message. `globals` and `delta` are not read. The process for `delta` takes the user of `download` |
-| Sockets | open to all local users before 2026.12, and later by default. Settings for mode (text, octal) and group for each. An invalid text stops the start. With systemd, its unit decides |
+| Sockets | open to all local users before 2026.12, and later by default. Settings for mode (text, octal) and group for each. An invalid text stops the start. The group has to be that of `suricatta` and `webserver` if these have a user of their own (example configuration). With systemd, its unit decides |
 | `progress-max-clients` | since 2026.12; missing or 0 means no limit. SWUpdate's own connections count (example configuration) |
 | Certificate of the server | `nocheckcert` for hawkBit, ThingsBoard, `gservice`, `download`, `delta`; `strictssl` for servers written in Lua. Neither is read in the place of the other |
 | Groups `hawkbit`, `wfx` (2025.05) | read after `suricatta`, their values win. Since 2024.12, `hawkbit` without `nocheckcert` turns the check on again |
 | Lua modules | get all values of the group, so own names are possible |
-| Token when images are loaded | sent by default, `usetokentodwl = false` prevents it |
+| Token when images are loaded | sent by default, `usetokentodwl = false` prevents it. hawkBit itself checks the token (example configuration) |
 | `confirm` (Mender), `pstate` (wfx) | fix the result of the last update |
 | `usessl` | does not turn TLS on or off |
 | TLS of the web server | only an option turns it on. `ssl_certificate` and `ssl_certificate_key` name files |

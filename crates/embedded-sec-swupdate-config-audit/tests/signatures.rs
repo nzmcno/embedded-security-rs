@@ -27,22 +27,56 @@ fn the_caller_states_whether_signatures_are_required() {
     );
 }
 
+/// Findings of [`CONFIG`] where nothing looks at certificates.
+const UNUSED: &str = "medium SETTING-UNUSED(forced-signer-name) 4, \
+    medium SETTING-UNUSED(crl-path) 5, medium SETTING-UNUSED(crl-check-all) 6";
+
 /// A public RSA key has no name, purpose or revocation list, and GnuPG gets none.
 #[test]
 fn settings_for_certificates_only() {
-    let unused = "medium SETTING-UNUSED(forced-signer-name) 4, medium SETTING-UNUSED(crl-path) 5, \
-                  medium SETTING-UNUSED(crl-check-all) 6";
-    assert_eq!(in_config(CONFIG, setup(Signatures::Rsa, NEWEST)), unused);
+    assert_eq!(in_config(CONFIG, setup(Signatures::Rsa, NEWEST)), UNUSED);
     let text = at(
         CONFIG,
         &[(3, "gpg-home-dir = \"/etc/gpg\"; gpgme-protocol = \"cms\"; digest-provider = \"GPG\";")],
     );
-    assert_eq!(in_config(&text, setup(Signatures::Gpg, NEWEST)), unused);
+    assert_eq!(in_config(&text, setup(Signatures::Gpg, NEWEST)), UNUSED);
     let text = at(CONFIG, &[(4, "cert-purpose = \"codeSigning\";"), (5, ""), (6, "")]);
     assert_eq!(
         in_config(&text, setup(Signatures::Rsa, NEWEST)),
         "medium SETTING-UNUSED(cert-purpose) 4"
     );
+}
+
+/// SWUpdate does not start with it, also where nothing looks at certificates.
+#[test]
+fn an_unknown_purpose() {
+    let text = at(CONFIG, &[(4, "cert-purpose = \"serverAuth\";"), (5, ""), (6, "")]);
+    assert_eq!(
+        in_config(&text, setup(Signatures::Rsa, NEWEST)),
+        "medium SETTING-UNUSED(cert-purpose) 4, high VALUE-UNKNOWN(cert-purpose) 4"
+    );
+    assert_eq!(
+        in_config(&text, setup(Signatures::NotRequired, NEWEST)),
+        "high SIGNATURES-NOT-REQUIRED 0, medium KEY-UNUSED(public-key-file) 3, \
+         high VALUE-UNKNOWN(cert-purpose) 4"
+    );
+}
+
+/// The caller states certificates, and the text names a library without them.
+#[test]
+fn a_provider_that_contradicts_the_caller() {
+    let rest = "info REVOCATION-LIST-NEEDED 5";
+    for provider in ["opensslRSA", "mbedTLSRSA", "GPG"] {
+        let text = at(CONFIG, &[(8, &format!("digest-provider = \"{provider}\";"))]);
+        assert_eq!(in_config(&text, CMS), format!("{UNUSED}, {rest}"), "{provider}");
+        // Without a version, SWUpdate may read the name of the library.
+        let found = in_config(&text, Setup::new(Signatures::Required));
+        assert!(found.starts_with(UNUSED), "{provider}");
+    }
+    for provider in ["opensslCMS", "pkcs#7WolfSSL"] {
+        let text = at(CONFIG, &[(8, &format!("digest-provider = \"{provider}\";"))]);
+        assert_eq!(in_config(&text, CMS), rest, "{provider}");
+    }
 }
 
 #[test]

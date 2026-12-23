@@ -2431,17 +2431,26 @@
       "validation": "NOT_RUN",
       "commit": "798852e02656d711504cc41c0d4799674b988cbc7e1e2f8e0dae55ac7074412e",
       "files": 38,
-      "tests": "39 unit, 84 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "39 unit, 87 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 39,
-        "tests": 84
+        "tests": 87
       },
       "independent_review": {
         "reviewer": "reviewer-80",
         "definite_errors_fixed": "0 compile; 13 behaviour; 2 in the advice of the README",
         "compile_confidence_estimate": "estimate: medium to high",
         "report": "reports/reviewer-80.md"
-      }
+      },
+      "later_reviews": [
+        {
+          "reviewer": "reviewer-87",
+          "scope": "changes of agent-89: names, places and first versions of settings, users, sockets, TLS",
+          "definite_errors_fixed": "closed sockets that a process cannot reach, unclear values without a version, provider that contradicts the caller, unknown cert-purpose, advice about usetokentodwl",
+          "compile_confidence_estimate": "about 80 percent (estimate)",
+          "report": "reports/reviewer-87.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-sysctl-config-audit",

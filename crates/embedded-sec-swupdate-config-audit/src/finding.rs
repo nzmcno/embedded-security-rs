@@ -101,8 +101,8 @@ pub enum FindingKind {
     SettingMissing(Setting),
     /// A key is named, but images do not have to be signed.
     KeyUnused(Setting),
-    /// The setting is about certificates, but the stated kind of signature has none
-    /// or does not look at it.
+    /// The setting is about certificates, but the kind of signature that is stated,
+    /// or that belongs to `digest-provider`, has none or does not look at it.
     SettingUnused(Setting),
     /// GHSA-p837-xh6v-hmff.
     AnyCertificateAccepted,
@@ -586,7 +586,7 @@ impl FindingKind {
             Self::TokenWithDownload => (
                 "SWU-TOKEN-WITH-DOWNLOAD",
                 Some(Setting::Usetokentodwl),
-                "not false, another server that has the images also gets the token",
+                "not false, another server with the images also gets the token; hawkBit needs it",
             ),
             Self::ClientCertificateIncomplete => (
                 "SWU-CLIENT-CERTIFICATE",
