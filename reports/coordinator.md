@@ -765,3 +765,9 @@ them, and the package's THIRD_PARTY_NOTICES.md says so.
 reviewer-90 reviewed the extension of `audit_wpa_supplicant`: no compile error found, one severity raised (a login key from a server
 that nobody checked), one hidden word, five names of older versions, better advice in the README. The coordinator ran its text
 scans, compared the lists of names again and read the full diff. Nothing was compiled or run.
+
+Agent-91 delivered ipsec-config-audit (strongSwan: swanctl.conf, strongswan.conf, ipsec.conf, ipsec.secrets). The coordinator ran
+its text scans, compared the 85 codes with tests and README, counted the tables, read all source and test files and traced most
+expected values of the integration tests by hand; the specification was not read in full. No compile error was found. One test had a
+synthetic key header that the commit guard refused; it was split in another place. The agent ran two scripts of its own and used
+`cp` for the licence files, both told in its report. Nothing of the repository was compiled or run. reviewer-91 reviews it next.

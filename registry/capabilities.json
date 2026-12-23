@@ -4036,17 +4036,36 @@
       "priority": "P2",
       "scope": "Audit of the text of strongSwan configuration (swanctl.conf, ipsec.conf, ipsec.secrets, security settings of strongswan.conf) from the owner's device: weak or missing proposals, IKEv1 aggressive mode with a pre-shared key, peers that are not authenticated or not bound to a name, short secrets in plain text, traffic selectors that open everything, missing revocation checks, a control socket open to others",
       "source": "wave-18 gap: openvpn-config-audit and wireguard-config-audit exist, IPsec is missing; crates.io queries for strongswan and swanctl give clients and bindings, but none that judges the configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/pq-doctor",
+        "https://crates.io/crates/strongswan",
+        "https://crates.io/crates/rustici",
+        "https://crates.io/crates/rsvici",
+        "https://crates.io/crates/ipsec-parser"
+      ],
+      "gap": "No library found that judges the security of swanctl.conf, strongswan.conf, ipsec.conf and ipsec.secrets, without a heap and without returning secrets.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-91",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ipsec-config-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "00d3244c42c46011989db19d80838f448758296cc83664950f48866adf0e7d04"
     },
     {
       "id": "mender-config-audit",

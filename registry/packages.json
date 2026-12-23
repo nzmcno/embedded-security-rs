@@ -1257,6 +1257,24 @@
       ]
     },
     {
+      "name": "embedded-sec-ipsec-config-audit",
+      "capability": "ipsec-config-audit",
+      "path": "crates/embedded-sec-ipsec-config-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-ipsec-config-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "00d3244c42c46011989db19d80838f448758296cc83664950f48866adf0e7d04",
+      "files": 40,
+      "tests": "43 unit, 53 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 43,
+        "tests": 53
+      }
+    },
+    {
       "name": "embedded-sec-ir-timing-analysis",
       "capability": "ir-timing-analysis",
       "path": "crates/embedded-sec-ir-timing-analysis",
