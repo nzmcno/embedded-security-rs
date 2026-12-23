@@ -2209,10 +2209,16 @@
       "validation": "NOT_RUN",
       "commit": "991b5937e0c8ba792f18db9ea2284943be14e1c75991470a054b5ad826588ae8",
       "files": 36,
-      "tests": "43 unit, 46 integration (5 property), 1 doc test, 1 fuzz target",
+      "tests": "44 unit, 49 integration (5 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 43,
-        "tests": 46
+        "src": 44,
+        "tests": 49
+      },
+      "independent_review": {
+        "reviewer": "reviewer-96",
+        "definite_errors_fixed": "0 compile errors; hosts deny with *.*, unreadable masks, open name patterns, loopback behind a proxy or tunnel and user rules of versions without the fix for CVE-2026-70463 were judged too mildly; two false alarms and four README steps corrected",
+        "compile_confidence_estimate": "about 88 % (estimate)",
+        "report": "reports/reviewer-96.md"
       }
     },
     {

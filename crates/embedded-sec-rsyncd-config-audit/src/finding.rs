@@ -108,6 +108,7 @@ kinds! {
     UsersWildcard "RSY-USERS-WILDCARD" "every name in the secrets file gets in";
     UsersCanWrite "RSY-USERS-CAN-WRITE" "some users can write although the module is read only";
     UserRuleUnreached "RSY-USER-RULE-UNREACHED" "restriction stands behind a rule for everybody and does nothing";
+    UserRuleSplit "RSY-USER-RULE-SPLIT" "versions without the fix split names at blanks, so these rules may let in others";
     SecretsNotChecked "RSY-SECRETS-NOT-CHECKED" "daemon accepts a secrets file that others can read or change";
     SecretsInModule "RSY-SECRETS-IN-MODULE" "secrets file lies below the path of a module";
     SecretsInOpenPlace "RSY-SECRETS-IN-OPEN-PLACE" "secrets file lies in a folder where everybody on the device can write";

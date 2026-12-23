@@ -129,15 +129,20 @@ impl<'a> Text<'a> {
         }
     }
 
-    pub(crate) fn contains(self, word: &str) -> bool {
+    /// How often `%RSYNC_NAME%` stands in the text. An empty name counts all
+    /// variables of rsync.
+    pub(crate) fn count_variable(self, name: &str) -> usize {
+        let end = if name.is_empty() { "" } else { "%" };
+        let mut count: usize = 0;
         let mut rest = self.bytes();
         loop {
             let mut ahead = rest.clone();
-            if word.bytes().all(|byte| ahead.next() == Some(byte)) {
-                return true;
+            let mut wanted = "%RSYNC_".bytes().chain(name.bytes()).chain(end.bytes());
+            if wanted.all(|byte| ahead.next() == Some(byte)) {
+                count = count.saturating_add(1);
             }
             if rest.next().is_none() {
-                return false;
+                return count;
             }
         }
     }
@@ -167,9 +172,11 @@ impl<'a> Text<'a> {
         for byte in self.trim().bytes() {
             let is_hidden = match (before, byte) {
                 (_, 0..=8 | 10..=31 | 127) => true,
-                // No-break space, U+200B to U+200F, U+2028 to U+202E, U+FEFF.
+                // No-break space, U+200B to U+200F, U+2028 to U+202E, U+2060,
+                // U+2066 to U+2069, U+FEFF.
                 ((_, 0xc2), 0xa0) => true,
                 ((0xe2, 0x80), 0x8b..=0x8f | 0xa8..=0xae) => true,
+                ((0xe2, 0x81), 0xa0 | 0xa6..=0xa9) => true,
                 ((0xef, 0xbb), 0xbf) => true,
                 _ => false,
             };
@@ -467,13 +474,16 @@ mod tests {
         assert!(text("a\u{a0}b").is_misleading());
         assert!(text("\u{feff}[a]").is_misleading());
         assert!(text("a\u{202e}b").is_misleading());
+        assert!(text("a\u{2066}b").is_misleading());
     }
 
     #[test]
-    fn search() {
-        assert!(text("aab").contains("ab"));
-        assert!(text("a\\\nb").contains("ab"));
-        assert!(!text("ba").contains("ab"));
-        assert!(!text("").contains("ab"));
+    fn variables_of_rsync() {
+        let command = text("/x %RSYNC_PID% %RSYNC_\\\nARG1% %RSYNC_PIDS%");
+        assert_eq!(command.count_variable(""), 3);
+        assert_eq!(command.count_variable("PID"), 1);
+        assert_eq!(command.count_variable("ARG1"), 1);
+        assert_eq!(command.count_variable("ARG"), 0);
+        assert_eq!(text("").count_variable(""), 0);
     }
 }

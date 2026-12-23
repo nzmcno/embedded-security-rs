@@ -33,12 +33,17 @@ impl Hosts {
 
     fn add(&mut self, word: Text<'_>) {
         let is_number = |byte: u8| byte.is_ascii_digit() || matches!(byte, b'.' | b'/');
-        if word.bytes().any(|byte| byte == b'*')
-            && word.bytes().all(|byte| matches!(byte, b'*' | b'?' | b'.'))
-        {
+        if word.bytes().all(|byte| byte == b'*') {
             // A pattern for the name, but it fits every name.
             self.all_v4 = true;
             self.all_v6 = true;
+        } else if word.bytes().any(|byte| byte == b'*')
+            && word.bytes().all(|byte| matches!(byte, b'*' | b'?' | b'.'))
+        {
+            // `*.*` does not fit a name without a dot, so as a list of refused hosts
+            // it is not everybody.
+            self.has_names = true;
+            self.is_large = true;
         } else if word.has_variable() {
             // It can stand for anything.
             self.is_large = true;
@@ -47,16 +52,24 @@ impl Hosts {
         } else if word.bytes().any(|byte| byte == b':') || word.bytes().all(is_number) {
             match Network::read(word) {
                 Some(network) => self.add_network(&network),
-                None => self.is_unclear = true,
+                None => self.add_unclear(word),
             }
         } else if word.bytes().any(|byte| byte == b'/')
             || !word.bytes().any(|byte| byte.is_ascii_alphabetic() || !byte.is_ascii())
         {
             // Not a name. Also `192.168.1.*`, which is a pattern for names.
-            self.is_unclear = true;
+            self.add_unclear(word);
         } else {
             self.has_names = true;
+            self.is_large |= has_open_end(word);
         }
+    }
+
+    /// An entry with a mask that cannot be read, such as `0/0`, may cover
+    /// everybody.
+    fn add_unclear(&mut self, word: Text<'_>) {
+        self.is_unclear = true;
+        self.is_large |= word.bytes().any(|byte| byte == b'/') || has_open_end(word);
     }
 
     fn add_network(&mut self, network: &Network) {
@@ -72,8 +85,14 @@ impl Hosts {
                 let [first, second, ..] = address.octets();
                 // fc00::/7 and fe80::/10.
                 let is_private = first & 0xfe == 0xfc || (first == 0xfe && second & 0xc0 == 0x80);
+                // ::ffff:0:0/96 stands for all IPv4 addresses. Whether it counts for
+                // IPv4 clients is not documented.
+                let other_bits = u128::from(address) ^ (0xffff_u128 << 32);
+                let has_all_v4 = matches!(network.prefix, 1..=96)
+                    && other_bits >> (128 - network.prefix) == 0;
                 match network.prefix {
                     0 => self.all_v6 = true,
+                    _ if has_all_v4 => self.is_large = true,
                     1..=6 => self.is_large = true,
                     7..=15 if !is_private => self.is_large = true,
                     128 if address.is_unspecified() => self.is_unclear = true,
@@ -95,8 +114,28 @@ impl Hosts {
 
     /// Only this machine itself.
     const fn is_loopback(self) -> bool {
-        self.has_loopback && !self.is_wide() && !self.has_names && !self.has_addresses
+        self.has_loopback
+            && !self.is_wide()
+            && !self.has_names
+            && !self.has_addresses
+            && !self.is_unclear
     }
+}
+
+/// Whether a pattern fits names of every domain, such as `nas*`. The owner of an
+/// address chooses its name.
+fn has_open_end(pattern: Text<'_>) -> bool {
+    let mut is_open = false;
+    let mut before = 0;
+    for byte in pattern.bytes() {
+        if byte == b'*' {
+            is_open = true;
+        } else if before == b'.' && !matches!(byte, b'?' | b'[' | b'.') {
+            is_open = false;
+        }
+        before = byte;
+    }
+    is_open
 }
 
 struct Network {
@@ -121,7 +160,7 @@ impl Network {
         if prefix > width {
             return None;
         }
-        if let (IpAddr::V6(v6), 96..) = (address, prefix) {
+        if let (IpAddr::V6(v6), 97..) = (address, prefix) {
             if let Some(v4) = v6.to_ipv4_mapped() {
                 return Some(Self {
                     address: IpAddr::V4(v4),
@@ -191,10 +230,6 @@ impl Limit {
             Some(_) => Self::Listed,
         }
     }
-
-    pub(crate) const fn is_narrow(self) -> bool {
-        matches!(self, Self::Listed | Self::Loopback)
-    }
 }
 
 /// Whether the daemon listens for this machine only.
@@ -212,7 +247,7 @@ mod tests {
 
     #[test]
     fn everybody() {
-        for list in ["*", "*.*", "0.0.0.0/0 ::/0", "10.0.0.1, 0/0 *"] {
+        for list in ["*", "**", "0.0.0.0/0 ::/0", "10.0.0.1, 0/0 *"] {
             assert!(read(list).is_everybody(), "{list}");
         }
         for list in [
@@ -221,7 +256,12 @@ mod tests {
             "0.0.0.0/1 128.0.0.0/1",
             "0.0.0.0/0.0.0.0",
             "2000::/3",
+            "::ffff:0.0.0.0/96",
+            "::/64",
             "%A%",
+            "*.*",
+            "nas*",
+            "*.[a-z]*",
         ] {
             assert!(read(list).is_wide() && !read(list).is_everybody(), "{list}");
         }
@@ -246,34 +286,37 @@ mod tests {
             };
             assert_eq!(read(list), expected, "{list}");
         }
-        assert!(read("::ffff:0.0.0.0/96").all_v4);
     }
 
     #[test]
     fn unclear_entries() {
-        for list in [
-            "192.168.1.",
-            "192.168.1.*",
-            "192.168.1",
-            "10.0.0.0/33",
-            "10.0.0.0/255.0.255.0",
-            "10.0.0.0/",
-            "0.0.0.0",
-            "::",
-            "host.example/24",
-            "?",
+        for (list, is_wide) in [
+            ("192.168.1.", false),
+            ("192.168.1", false),
+            ("0.0.0.0", false),
+            ("::", false),
+            ("?", false),
+            // A name such as 192.168.1.host.example fits.
+            ("192.168.1.*", true),
+            ("0/0", true),
+            ("10.0.0.0/", true),
+            ("10.0.0.0/33", true),
+            ("0.0.0.0/0.0.0.1", true),
+            ("host.example/24", true),
         ] {
             let hosts = read(list);
-            assert!(hosts.is_unclear, "{list}");
-            assert!(!hosts.has_names && !hosts.is_wide(), "{list}");
+            assert!(hosts.is_unclear && !hosts.has_names, "{list}");
+            assert_eq!(hosts.is_wide(), is_wide, "{list}");
+            assert!(!hosts.is_everybody(), "{list}");
         }
     }
 
     #[test]
     fn names() {
-        for list in ["host.example", "*.example.com", "@machines", "nas", "3com"] {
+        for list in ["host.example", "*.example.com", "@machines", "nas", "3com", "nas?"] {
             let hosts = read(list);
             assert!(hosts.has_names && !hosts.is_unclear, "{list}");
+            assert!(!hosts.is_wide(), "{list}");
         }
     }
 
@@ -285,6 +328,8 @@ mod tests {
         };
         assert_eq!(limit("", ""), Limit::Everybody);
         assert_eq!(limit("", "*"), Limit::Nobody);
+        assert_eq!(limit("", "*.*"), Limit::DenyOnly);
+        assert_eq!(limit("192.0.2.1", "*.*"), Limit::Gap);
         assert_eq!(limit("", "0.0.0.0/0"), Limit::DenyOnly);
         assert_eq!(limit("", "192.0.2.1"), Limit::DenyOnly);
         assert_eq!(limit("192.0.2.1", ""), Limit::Listed);
@@ -294,6 +339,8 @@ mod tests {
         assert_eq!(limit("*", "192.0.2.0/24"), Limit::Wide);
         assert_eq!(limit("127.0.0.1 ::1", ""), Limit::Loopback);
         assert_eq!(limit("127.0.0.1 192.0.2.1", ""), Limit::Listed);
+        assert_eq!(limit("127.0.0.1 192.0.2.", ""), Limit::Listed);
+        assert_eq!(limit("::ffff:127.0.0.1", ""), Limit::Loopback);
     }
 
     #[test]

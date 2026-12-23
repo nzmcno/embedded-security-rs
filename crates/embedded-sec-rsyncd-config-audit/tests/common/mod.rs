@@ -103,7 +103,7 @@ auth users = marmoset-fan
 secrets file = /etc/marmoset.secrets
 [heron-lake]
 path = /srv/heron-lake
-auth users = heron-keeper
+auth users = , heron-keeper, bittern keeper:ro
 [off-duty-gecko]
 max connections = -1
 [global]
@@ -123,7 +123,7 @@ pub const EVERY_SECRET: [SecretsText<'static>; 3] = [
 ];
 
 /// Names, paths, hosts and passwords of the texts above and of the policy below.
-pub const PRIVATE: [&str; 34] = [
+pub const PRIVATE: [&str; 35] = [
     "/zebrafish/cage",
     "/quokka/burrow.conf",
     "hidden quagmire",
@@ -150,6 +150,7 @@ pub const PRIVATE: [&str; 34] = [
     "heron-lake",
     "/srv/heron-lake",
     "heron-keeper",
+    "bittern keeper",
     "off-duty-gecko",
     "changeme",
     "no colon here",

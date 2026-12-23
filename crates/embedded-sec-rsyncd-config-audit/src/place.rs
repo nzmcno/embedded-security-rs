@@ -98,10 +98,15 @@ fn starts_with(path: Text<'_>, folder: &[&str]) -> bool {
         .all(|name| parts.next().is_some_and(|part| part.is(name)))
 }
 
-/// Whether a path is a folder or lies below it.
+/// Whether a path is a folder or lies below it. A name with a variable in the
+/// folder can be any name.
 pub(crate) fn is_below(path: Text<'_>, folder: Text<'_>) -> bool {
     let mut names = parts(path);
-    parts(folder).all(|name| names.next().is_some_and(|part| part.same(name)))
+    parts(folder).all(|name| {
+        names
+            .next()
+            .is_some_and(|part| part.same(name) || name.has_variable())
+    })
 }
 
 /// Whether the path starts at the root and never goes up.
@@ -160,6 +165,8 @@ mod tests {
         assert!(is_below(text("/etc/x"), text("/")));
         assert!(!is_below(text("/srv/ab"), text("/srv/a")));
         assert!(!is_below(text("/srv"), text("/srv/a")));
+        assert!(is_below(text("/home/ann/s"), text("/home/%RSYNC_USER_NAME%")));
+        assert!(!is_below(text("/srv/ann/s"), text("/home/%RSYNC_USER_NAME%")));
     }
 
     #[test]

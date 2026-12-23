@@ -137,7 +137,33 @@ fn hosts() {
         &module(),
         &[
             ("hosts deny = *\n", &["low OPEN-READ 7"]),
-            ("hosts allow = 127.0.0.1\n", &["low OPEN-READ 7"]),
+            ("hosts deny = *, old.example\n", &["low OPEN-READ 7"]),
+            // All clients of the tunnel have this address.
+            ("hosts allow = 127.0.0.1\n", &["medium OPEN-READ 7"]),
+            (
+                "hosts allow = 0/0\n",
+                &[
+                    "medium VALUE-UNCLEAR 9",
+                    "medium OPEN-READ 7",
+                    "medium HOSTS-WIDE 9",
+                ],
+            ),
+            (
+                "hosts allow = nas*\n",
+                &[
+                    "medium OPEN-READ 7",
+                    "medium HOSTS-WIDE 9",
+                    "low HOSTS-BY-NAME 9",
+                ],
+            ),
+            (
+                "hosts deny = *.*\n",
+                &[
+                    "medium OPEN-READ 7",
+                    "medium HOSTS-GAP 9",
+                    "medium HOSTS-BY-NAME 9",
+                ],
+            ),
             (
                 "hosts deny = 192.0.2.128/25\n",
                 &["medium OPEN-READ 7", "medium HOSTS-GAP 9"],
@@ -383,4 +409,18 @@ fn commands() {
         some(config, &Policy::new(), &["COMMAND-VARIABLE"]),
         ["high COMMAND-VARIABLE 2"]
     );
+}
+
+#[test]
+fn variables_that_clients_do_not_influence() {
+    let found = |proxy: &str, path: &str, variables: &str| {
+        let config = format!("{proxy}\n[m]\npath = {path}\npost-xfer exec = /x {variables}\n");
+        some(&config, &quiet(), &["COMMAND-VARIABLE"])
+    };
+    let own = "%RSYNC_PID% %RSYNC_MODULE_NAME% %RSYNC_MODULE_PATH% %RSYNC_HOST_ADDR%";
+    let line = ["medium COMMAND-VARIABLE 4"];
+    assert!(found("", "/srv/m", own).is_empty());
+    assert_eq!(found("", "/srv/m", &format!("{own} %RSYNC_ARG1%")), line);
+    assert_eq!(found("", "/srv/%RSYNC_USER_NAME%", own), line);
+    assert_eq!(found("proxy protocol = yes", "/srv/m", own), line);
 }

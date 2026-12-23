@@ -211,7 +211,9 @@ impl<'a, V: Visitor<'a>> Reader<'a, '_, V> {
         };
         let before = settings.get(key);
         settings.set(key, Setting { value, line });
-        if before.is_some_and(|setting| setting.line > self.part) {
+        // A default may change between two modules, a setting of the daemon counts
+        // once.
+        if before.is_some_and(|setting| known.is_global || setting.line > self.part) {
             self.remark(finding(Severity::Medium, FindingKind::SettingRepeated));
         }
     }
@@ -334,6 +336,10 @@ mod tests {
         assert_eq!(
             log("read only = 1\n[a]\nread only = 0\nReadOnly = 1\n"),
             ["RSY-SETTING-REPEATED 4", "module 1 2 4", "1"]
+        );
+        assert_eq!(
+            log("address = 192.0.2.1\n[global]\naddress = 127.0.0.1\n"),
+            ["RSY-SETTING-REPEATED 3", "0"]
         );
     }
 

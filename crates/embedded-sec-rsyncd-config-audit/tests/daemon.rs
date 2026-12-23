@@ -173,8 +173,24 @@ fn a_daemon_for_this_machine_only() {
     let config = format!("address = 127.0.0.1\n{MIRROR}list = no\n");
     let policy = Policy::new().with_version(CURRENT);
     assert_eq!(list(&config, &policy), ["low OPEN-READ 5"]);
+    // A tunnel that ends on this machine lets others in.
+    assert_eq!(list(&config, &quiet()), ["medium OPEN-READ 5"]);
     let config = format!("{MIRROR}list = no\nhosts allow = ::1\n");
     assert_eq!(list(&config, &policy), ["low OPEN-READ 4"]);
+}
+
+#[test]
+fn a_proxy_on_this_machine_lets_others_in() {
+    let config = format!("address = 127.0.0.1\nproxy protocol = yes\n{MIRROR}list = no\n");
+    assert_eq!(
+        list(&config, &Policy::new().with_version(CURRENT)),
+        [
+            "medium OPEN-READ 6",
+            "medium NO-HOST-LIMIT 6",
+            "low PROXY-WITHOUT-HOSTS 2",
+            "medium NOT-ENCRYPTED 6"
+        ]
+    );
 }
 
 #[test]

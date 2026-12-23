@@ -66,18 +66,18 @@ Look at the findings with [high] first.
 
 ## Before you change this
 
-The daemon reads the file again for each connection, so a change counts at once, also for tonight's backup. Work in this order. After each step, let every client do one run with `--dry-run`, then one real run, and look at the result.
+The daemon reads the file again for each connection, so a change counts at once, also for tonight's backup. Only settings such as `port` and `address` need a restart. Work in this order. After each step, let every client do one run with `--dry-run`, then one real run, and look at the result.
 
 1. **Keep a way back.** Copy the file. Have a console or ssh to the device that does not depend on rsync. Write down which client uses which module, with which user, and whether it reads or writes.
 2. **Limit the hosts.** Put `hosts allow` with the addresses of your clients in the module, or as a default *before* the first module. A client with a changing address (DHCP) needs a reservation or the range of its network. Names stop working when DNS does. Use `hosts deny` only as `hosts deny = *`: with anything else, hosts in neither list get in. If clients come through a proxy or tunnel on the same machine, the daemon sees the address of the proxy; then the list has to allow that one, and the limit belongs in the proxy.
-3. **Add a login.** First create the secrets file outside of every module, owned by root, mode 600, with one long random password for each client. Then set `secrets file` and `auth users` together. In the time between, clients without the password are refused, so prepare the scheduled jobs first (`--password-file` on the client). The manual warns that some old clients cannot send more than 8 characters; update such a client instead of using a short password. Passwords that were short, well known or readable for others have to be replaced, not only hidden.
-4. **Update rsync.** On 2026-12-23 the versions with all published fixes are 3.5.2 and 3.2.8. A distribution may have put the fixes into a package with an older number; its security page tells. Until the update, the lists of hosts and a firewall matter most.
+3. **Add a login.** First create the secrets file outside of every module, owned by the user that starts the daemon (usually root), mode 600, with one long random password for each client. Then set `secrets file` and `auth users` together. In the time between, clients without the password are refused, so prepare the scheduled jobs first (`--password-file` on the client). The manual warns that some old clients cannot send more than 8 characters; update such a client instead of using a short password. Passwords that were short, well known or readable for others have to be replaced, not only hidden.
+4. **Update rsync.** On 2026-12-23 the versions with all published fixes are 3.5.2 and 3.2.8. A distribution may have put the fixes into a package with an older number; its security page tells. Until the update, the lists of hosts and a firewall matter most. The fixed versions refuse more, so check four things before the update: `proxy protocol = yes` needs `proxy protocol hosts` with the address of the proxy, otherwise nobody can connect; a command with `%RSYNC_...%` fails if the value has blanks or characters of the shell, also a path with a blank; a name in `hosts deny` that DNS does not know refuses clients; links that belong to other users are no longer followed. An older version does not know `proxy protocol hosts`, so add it together with the update.
 5. **`read only`.** A module that receives backups has to be writable. Split it: one writable module for each client, and a read-only one for restoring.
 6. **`uid` and `gid`.** A new user needs rights for the folder, and files that root wrote stay with root. A backup that keeps owners needs root or `fake super = yes`; the second one stores owners in another way, so begin a new folder for it and test a restore. Do not change the owner of an existing backup in place.
 7. **`use chroot = yes`.** Needs a daemon started by root. Links that lead out of the module no longer work, and owners may be stored as numbers instead of names. If the chroot fails, all transfers fail.
 8. **`munge symlinks`.** Switching it changes how links are stored. An existing backup then has links of both kinds. Test a restore before you rely on it.
-9. **`refuse options = delete`.** Jobs that use `--delete` fail. Then old files stay and the disk fills. For a mirror that has to delete, keep it allowed and take snapshots on the device.
-10. **`auth digest`.** Clients older than 3.2.0 and the rsync that comes with macOS cannot log in any more. The daemon needs OpenSSL for SHA-2.
+9. **`refuse options = delete`.** Jobs that use `--delete` fail, and also those that fetch files with `--remove-source-files`. Then old files stay and the disk fills. Clients can still overwrite files, so this does not replace snapshots. For a mirror that has to delete, keep it allowed and take snapshots on the device.
+10. **`auth digest`.** Exists since 3.5.0, not in 3.2.8. With SHA-2, clients older than 3.2.0 and the rsync that comes with macOS cannot log in any more. The release notes name 3.2.7 as the first version with SHA-2 for logins, so test every client that is older. The daemon needs OpenSSL for SHA-2.
 11. **TLS or ssh.** Set up the new way next to the old one, move the clients, then close the old port. Not the other way round.
 12. **`max connections`.** Allow at least as many as jobs run at the same time, plus one for you.
 
@@ -89,7 +89,7 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 
 ## Findings
 
-"Limited" means: `hosts allow` has neither everybody nor a very large range, and `hosts deny`, if it is there, covers everybody; or the daemon listens on a loopback address only. "Fixed version" means 3.2.8 and later ones of that line, or 3.5.0 and later. "Public" is a module that the policy names and that clients cannot write. The severities are judgements of this crate.
+"Limited" means: `hosts allow` has neither everybody nor a very large range, and `hosts deny`, if it is there, covers everybody; or the daemon listens on a loopback address only and has no `proxy protocol`. With `Reach::Tunnel` a loopback address is not a limit, neither in `address` nor alone in `hosts allow`, because all clients of a tunnel on the same machine have it. "Fixed version" means 3.2.8 and later ones of that line, or 3.5.0 and later. "Public" is a module that the policy names and that clients cannot write. The severities are judgements of this crate.
 
 ### Text
 
@@ -108,7 +108,7 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 | `RSY-DEFAULT-LATE` | Medium | default behind a module, which does not get it |
 | `RSY-VALUE-UNCLEAR` | Medium | value is empty or not documented, a path is relative or has `..`. The weaker meaning was assumed |
 | `RSY-VALUE-VARIABLE` | Medium; Low for paths | value has a `%NAME%`. A list of hosts with one counts as very large |
-| `RSY-SETTING-REPEATED` | Medium | setting twice in one part. The last one was judged; the manual does not say which one counts |
+| `RSY-SETTING-REPEATED` | Medium | setting twice in one part, or a setting of the whole daemon twice anywhere. The last one was judged; the manual does not say which one counts |
 | `RSY-MODULE-REPEATED` | Medium | the same module twice. Both were judged |
 
 ### Whole daemon
@@ -120,7 +120,7 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 | `RSY-PROXY-PROTOCOL` | High; Medium if `proxy protocol hosts` is narrow but the version unknown | clients may state any address, so lists of hosts do not protect |
 | `RSY-PROXY-WITHOUT-HOSTS` | Low | fixed version without `proxy protocol hosts`: nobody can connect |
 | `RSY-NOT-ENCRYPTED` | Medium; Low for `LocalNetwork`; none for `Tunnel` | reported once, for the first module that is not public. Not for modules that only this machine reaches |
-| `RSY-LOGIN-DIGEST` | Medium for MD5 and MD4 or before 3.2.7; Low for SHA-1 or an unknown version; otherwise Info without `auth digest` | reported once. None for `Tunnel` |
+| `RSY-LOGIN-DIGEST` | Medium for MD5 and MD4 or before 3.2.7; Low for SHA-1 or an unknown version, also with SHA-2, since old versions do not have the setting; otherwise Info without `auth digest` | reported once. None for `Tunnel` |
 | `RSY-PUBLIC-NAME-UNUSED` | Low | the policy names a module that is not there |
 
 ### Access
@@ -135,8 +135,8 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 | `RSY-NO-HOST-LIMIT` | Medium; Low with a login and only readable; none if public | no list of hosts |
 | `RSY-HOSTS-DENY-ONLY` | Medium; Info if public | only `hosts deny`, all others get in |
 | `RSY-HOSTS-GAP` | Medium; Info if public | hosts in neither list get in |
-| `RSY-HOSTS-WIDE` | Medium; Info if public | everybody, or a range larger than /8 (IPv6: /16) |
-| `RSY-HOSTS-BY-NAME` | Low in `hosts allow`, Medium in `hosts deny` | names, patterns of names, netgroups |
+| `RSY-HOSTS-WIDE` | Medium; Info if public | everybody, or a range larger than /8 (IPv6: /16, or one with all IPv4 addresses in it); a mask that cannot be read, such as `0/0`; a pattern with `*` in its last part, such as `nas*` or `192.168.1.*`, since the owner of an address chooses its name |
+| `RSY-HOSTS-BY-NAME` | Low in `hosts allow`, Medium in `hosts deny` | names, patterns of names, netgroups, unless the list covers everybody anyway |
 
 ### User, chroot, links
 
@@ -157,6 +157,7 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 | `RSY-USERS-WILDCARD` | Low | rule `*` |
 | `RSY-USERS-CAN-WRITE` | Low | `:rw` in a module with `read only = yes` |
 | `RSY-USER-RULE-UNREACHED` | Medium | `:deny` or `:ro` behind a rule `*` |
+| `RSY-USER-RULE-SPLIT` | Medium | list with a comma at its start and a blank inside of an entry, without a fixed version (CVE-2026-70463). Both ways of reading were judged, the weaker one counts |
 | `RSY-SECRETS-NOT-CHECKED` | Medium | `strict modes = no` |
 | `RSY-SECRETS-IN-MODULE` | High if that module is writable or runs as root, or with `strict modes = no`; otherwise Medium | secrets file below the path of a module |
 | `RSY-SECRETS-IN-OPEN-PLACE` | Medium | secrets file in `/tmp`, `/var/tmp`, `/dev/shm` or a folder for locks |
@@ -174,7 +175,7 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 |---|---|---|
 | `RSY-COMMAND-REPLACEABLE` | High for the program, Medium for other words | path in `/tmp` or a similar place, or below a module that clients can write |
 | `RSY-COMMAND-OPEN` | Medium | command in a writable module without a login; `early exec` in any module without a login |
-| `RSY-COMMAND-VARIABLE` | High; Medium for a fixed version | `%RSYNC_...%` in a command. Read the variable of the environment inside of the script instead, in quotes |
+| `RSY-COMMAND-VARIABLE` | High; Medium for a fixed version | `%RSYNC_...%` in a command, except for values that clients do not influence: number and exit values of the transfer, name of the module, its path if that has no variable, address of the client without `proxy protocol`. Read the variable of the environment inside of the script instead, in quotes |
 | `RSY-COMMAND-RUNS` | Info | a command is set |
 | `RSY-DELETE-ALLOWED` | Low | writable, and `refuse options` does not refuse deleting |
 | `RSY-DEVICES-ALLOWED` | High for `write-devices` in a writable module and `copy-devices` in a readable one that runs as root; otherwise Medium | accepted in `refuse options` with `!` |
@@ -194,7 +195,8 @@ No finding, no `Display` and no `Debug` output has names of modules, paths, user
 - `daemon chroot`, `daemon uid`, `fake super`, `temp dir`, `log file`, `lock file`, `reverse lookup`, `ignore errors` and other settings are known but not judged. All of them are in `src/settings.rs`. With `daemon chroot`, paths have another meaning.
 - What a path is good for is guessed from common names. Homes and settings in other places, such as `/volume1/homes`, are not recognised, and links are not visible.
 - Two modules with overlapping paths are compared only for secrets files and commands. A read-only module can lie in a writable one.
-- `hosts allow` with a loopback address counts as "only this machine", also if a proxy on the machine passes everybody on. Many small ranges that cover everything together are not recognised.
+- Without `Reach::Tunnel` and `proxy protocol`, a loopback address counts as "only this machine", also if a proxy on the machine passes everybody on. A list with this and other addresses always counts as limited. Many small ranges that cover everything together are not recognised, and patterns such as `*.com` count as names.
+- `RSY-USER-RULE-UNREACHED` knows only the rule `*`. A `:deny` or `:ro` behind the same name or behind a pattern such as `a*` is not noticed.
 - Groups in `auth users` are not looked up. With a group rule in front, names in the secrets file count as used.
 - A command is judged by the paths in it. A program without a path, what scripts do and quotes inside of words are not judged.
 - **Not visible:** permissions and owners of files, the firewall, whether the daemon runs or uses this file.
@@ -212,7 +214,7 @@ Estimates from the source for a 32-bit target, not measured.
 | Flash | about 7 KB for names and messages, plus code |
 | Time | two walks over the configuration and one for each secrets text. Usual files have a few KB |
 
-The worst made-up case, with 64 modules, full lists and two texts of 64 KB, takes in the order of a billion simple steps, mostly for comparing users. If the texts come from an untrusted image, limit their size first or run the audit without a deadline. The texts have to be in memory as a whole.
+The worst made-up case, with 64 modules, full lists and two texts of 64 KB, takes in the order of a few billion simple steps: for looking up users in the secrets texts, for comparing the names there with the rules, and for comparing long commands with the paths of all modules. If the texts come from an untrusted image, limit their size first or run the audit without a deadline. The texts have to be in memory as a whole.
 
 ## Reused and new
 

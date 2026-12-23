@@ -28,6 +28,9 @@
 - **Path and openness are two findings.** `RSY-OPEN-READ` stays Medium, and `RSY-PATH-SENSITIVE` carries the High. Each can be repaired alone.
 - **A public mirror is Info, but only if the caller says so,** and never if clients can write it or its path is private.
 - **A limit by address lowers a finding by one step.** An address is no proof of who is there.
+- **A mask or pattern that may fit everybody counts as very large** in `hosts allow`, but never as everybody in `hosts deny`. So both errors make the result stricter.
+- **A tunnel or proxy on the same machine is not "only this machine".** With `Reach::Tunnel` or `proxy protocol` a loopback address does not lower a finding.
+- **Rules for users are read in two ways** if the list starts with a comma, a name has a blank and the version has no fix for CVE-2026-70463. The weaker reading counts, and there is a finding.
 - **Versions.** The crate does not list weaknesses. It knows which versions have the published fixes, since almost all older ones lack some that need no login. 3.5.0 and 3.5.1 lack only one, which costs time but opens nothing, so they are Medium.
 - **An unset `use chroot` is Info.** The daemon tries it, and with root it usually works.
 - **Things that are true for most modules are reported once,** with a count.

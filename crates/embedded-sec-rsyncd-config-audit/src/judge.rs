@@ -27,12 +27,13 @@ pub(crate) struct Access {
 }
 
 impl Access {
-    pub(crate) fn new(settings: &Settings<'_>) -> Self {
+    /// `is_old` means that the version may split user names at blanks.
+    pub(crate) fn new(settings: &Settings<'_>, is_old: bool) -> Self {
         let is_read_only = settings.flag(Key::ReadOnly, true, false);
         let can_read = !settings.flag(Key::WriteOnly, false, false);
         let users = settings
             .text(Key::AuthUsers)
-            .and_then(|list| Users::read(list, is_read_only));
+            .and_then(|list| Users::read(list, is_read_only, is_old));
         let can_write = users.map_or(!is_read_only, |users| users.can_write);
         let hosts = |key| settings.text(key).map(Hosts::read);
         let limit = Limit::new(hosts(Key::HostsAllow), hosts(Key::HostsDeny));
@@ -91,15 +92,21 @@ pub(crate) struct Summary<'a> {
 pub(crate) struct Survey<'a> {
     modules: [Option<Summary<'a>>; MAX_MODULES],
     len: usize,
-    /// The daemon listens for this machine only.
+    is_old: bool,
+    /// A proxy in front of the daemon states the addresses of the clients.
+    pub(crate) has_proxy: bool,
+    /// The daemon listens for this machine only, and no proxy is known.
     is_local: bool,
 }
 
 impl<'a> Survey<'a> {
-    pub(crate) const fn new() -> Self {
+    /// `is_old` is that of [`Access::new`].
+    pub(crate) const fn new(is_old: bool) -> Self {
         Self {
             modules: [None; MAX_MODULES],
             len: 0,
+            is_old,
+            has_proxy: false,
             is_local: false,
         }
     }
@@ -111,7 +118,7 @@ impl<'a> Survey<'a> {
 
 impl<'a> Visitor<'a> for Survey<'a> {
     fn module(&mut self, module: &Module<'a>) {
-        let access = Access::new(&module.settings);
+        let access = Access::new(&module.settings, self.is_old);
         if let Some(slot) = self.modules.get_mut(self.len) {
             *slot = Some(Summary {
                 name: module.name,
@@ -124,7 +131,8 @@ impl<'a> Visitor<'a> for Survey<'a> {
     }
 
     fn end(&mut self, globals: &Settings<'a>, _modules: u32) {
-        self.is_local = globals.text(Key::Address).is_some_and(is_loopback);
+        self.has_proxy = globals.flag(Key::ProxyProtocol, false, true);
+        self.is_local = !self.has_proxy && globals.text(Key::Address).is_some_and(is_loopback);
     }
 }
 
@@ -186,6 +194,11 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
         self.policy.version().is_some_and(Version::is_hardened)
     }
 
+    /// Only programs on this machine reach the module.
+    fn is_local(&self, access: &Access) -> bool {
+        self.survey.is_local || access.limit == Limit::Loopback
+    }
+
     fn is_before(&self, major: u8, minor: u8, patch: u8) -> Option<bool> {
         self.policy
             .version()
@@ -222,7 +235,9 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
     /// Who gets in, and to what.
     fn openness(&mut self, subject: &Subject<'_, 'a>, is_public: bool) {
         let access = &subject.access;
-        let is_narrow = access.limit.is_narrow() || self.survey.is_local;
+        // Clients of a tunnel that ends on this machine have its own address.
+        let is_narrow = access.limit == Limit::Listed
+            || (self.is_local(access) && self.policy.reach() != Reach::Tunnel);
         let is_anonymous = access.is_anonymous();
         if access.can_write && is_anonymous {
             let severity = if is_narrow {
@@ -292,8 +307,9 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
             (Key::HostsAllow, Severity::Low),
             (Key::HostsDeny, Severity::Medium),
         ] {
-            let list = subject.module.settings.text(key);
-            if list.is_some_and(|list| Hosts::read(list).has_names) {
+            let list = subject.module.settings.text(key).map(Hosts::read);
+            // With `*` in the list, its names change nothing.
+            if list.is_some_and(|list| list.has_names && !list.is_everybody()) {
                 self.report
                     .add(subject.finding(severity, FindingKind::HostsByName, key));
             }
@@ -373,6 +389,7 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
                 Severity::Medium,
                 FindingKind::UserRuleUnreached,
             ),
+            (users.is_split, Severity::Medium, FindingKind::UserRuleSplit),
         ] {
             if is_found {
                 self.report
@@ -386,8 +403,9 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
                 Some(digest) if digest.is_word("md5") || digest.is_word("md4") => {
                     Some(Severity::Medium)
                 }
-                // Another name lets nobody in and is reported as unclear.
-                Some(_) => None,
+                // Another name lets nobody in and is reported as unclear. An unknown
+                // version may not have the setting.
+                Some(_) => self.policy.version().is_none().then_some(Severity::Low),
                 None => Some(match self.is_before(3, 2, 7) {
                     Some(true) => Severity::Medium,
                     Some(false) => Severity::Info,
@@ -552,7 +570,7 @@ impl<'a, 's, R: Report> Judge<'a, 's, R> {
             Reach::LocalNetwork => Some(Severity::Low),
             Reach::Tunnel => None,
         };
-        let is_local = self.survey.is_local || subject.access.limit == Limit::Loopback;
+        let is_local = self.is_local(&subject.access);
         if let Some(severity) = severity.filter(|_| !is_public && !is_local) {
             self.not_encrypted.add(
                 Finding::new(severity, FindingKind::NotEncrypted)
@@ -604,7 +622,7 @@ impl<'a, R: Report> Visitor<'a> for Judge<'a, '_, R> {
     fn module(&mut self, module: &Module<'a>) {
         let subject = Subject {
             module,
-            access: Access::new(&module.settings),
+            access: Access::new(&module.settings, !self.is_hardened()),
         };
         self.identity(module, &subject);
         if let Some(key) = subject.access.closed_by {

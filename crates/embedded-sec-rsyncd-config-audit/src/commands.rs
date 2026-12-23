@@ -35,7 +35,7 @@ pub(crate) fn judge(
         if subject.access.is_anonymous() && works_on_input {
             report.add(subject.finding(Severity::Medium, FindingKind::CommandOpen, key));
         }
-        if command.has_variable() && command.contains("%RSYNC_") {
+        if command.has_variable() && has_text_of_clients(command, subject, survey) {
             let severity = if is_hardened {
                 Severity::Medium
             } else {
@@ -44,6 +44,24 @@ pub(crate) fn judge(
             report.add(subject.finding(severity, FindingKind::CommandVariable, key));
         }
     }
+}
+
+/// Whether the command has a variable of rsync whose value the client influences.
+fn has_text_of_clients(command: Text<'_>, subject: &Subject<'_, '_>, survey: &Survey<'_>) -> bool {
+    // These come from the daemon or the configuration.
+    let mut harmless = ["MODULE_NAME", "PID", "EXIT_STATUS", "RAW_STATUS"]
+        .map(|name| command.count_variable(name))
+        .into_iter()
+        .fold(0, usize::saturating_add);
+    let path = subject.module.settings.text(Key::Path);
+    if path.is_some_and(|path| !path.has_variable()) {
+        harmless = harmless.saturating_add(command.count_variable("MODULE_PATH"));
+    }
+    // A proxy states this address.
+    if !survey.has_proxy {
+        harmless = harmless.saturating_add(command.count_variable("HOST_ADDR"));
+    }
+    command.count_variable("") > harmless
 }
 
 /// Whether the command uses a file that others can replace.
@@ -80,7 +98,7 @@ mod tests {
 
     #[test]
     fn places_of_commands() {
-        let survey = Survey::new();
+        let survey = Survey::new(false);
         for (command, expected) in [
             ("/usr/bin/x /srv/y", None),
             ("/tmp/x", Some(Severity::High)),

@@ -1,6 +1,6 @@
 //! Rules for logins, `auth users`.
 
-use crate::text::{matches, Text};
+use crate::text::{matches, Split, Text};
 use crate::MAX_LIST_ENTRIES;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -70,6 +70,16 @@ pub(crate) fn rules(list: Text<'_>) -> impl Iterator<Item = Rule<'_>> {
     list.entries().take(MAX_LIST_ENTRIES).map(Rule::read)
 }
 
+/// Whether a version without the fix for CVE-2026-70463 reads the rules in another
+/// way: the list starts with a comma, but such a version splits at blanks too.
+fn has_split_names(list: Text<'_>) -> bool {
+    list.trim().first() == Some(b',')
+        && list
+            .words(Split::Commas)
+            .take(MAX_LIST_ENTRIES)
+            .any(|entry| entry.words(Split::Blanks).nth(1).is_some())
+}
+
 /// What the rules of a module mean together.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(crate) struct Users {
@@ -83,15 +93,36 @@ pub(crate) struct Users {
     pub(crate) is_wildcard: bool,
     /// A restriction stands behind a rule for everybody.
     pub(crate) is_unreached: bool,
+    /// The version may split names at blanks.
+    pub(crate) is_split: bool,
 }
 
 impl Users {
-    /// `None` if there is no rule, so that nobody is asked for a password.
-    pub(crate) fn read(list: Text<'_>, is_read_only: bool) -> Option<Self> {
+    /// `None` if there is no rule, so that nobody is asked for a password. `is_old`
+    /// means that the version may split names at blanks. Then both ways of reading
+    /// count.
+    pub(crate) fn read(list: Text<'_>, is_read_only: bool, is_old: bool) -> Option<Self> {
+        let users = Self::of(rules(list), is_read_only)?;
+        if !is_old || !has_split_names(list) {
+            return Some(users);
+        }
+        let parts = list.words(Split::BlanksAndCommas).take(MAX_LIST_ENTRIES);
+        let split = Self::of(parts.map(Rule::read), is_read_only)?;
+        Some(Self {
+            is_open: users.is_open || split.is_open,
+            can_write: users.can_write || split.can_write,
+            is_override: users.is_override || split.is_override,
+            is_wildcard: users.is_wildcard || split.is_wildcard,
+            is_unreached: users.is_unreached || split.is_unreached,
+            is_split: true,
+        })
+    }
+
+    fn of<'a>(rules: impl Iterator<Item = Rule<'a>>, is_read_only: bool) -> Option<Self> {
         let mut users = Self::default();
         let mut has_rules = false;
         let mut is_decided = false;
-        for rule in rules(list) {
+        for rule in rules {
             has_rules = true;
             if is_decided {
                 users.is_unreached |= matches!(rule.access, Access::Deny | Access::ReadOnly);
@@ -149,8 +180,26 @@ mod tests {
 
     #[test]
     fn no_rules() {
-        assert_eq!(Users::read(text(""), true), None);
-        assert_eq!(Users::read(text(" , ,"), true), None);
+        assert_eq!(Users::read(text(""), true, false), None);
+        assert_eq!(Users::read(text(" , ,"), true, true), None);
+    }
+
+    #[test]
+    fn old_versions_split_names() {
+        // Read as `a`, `b:deny`: the user `a` gets in.
+        let list = text(", a b:deny");
+        assert!(has_split_names(list));
+        assert_eq!(Users::read(list, false, false), Some(Users::default()));
+        let open = Users {
+            is_open: true,
+            can_write: true,
+            is_split: true,
+            ..Users::default()
+        };
+        assert_eq!(Users::read(list, false, true), Some(open));
+        assert!(has_split_names(text(",ann : ro")));
+        assert!(!has_split_names(text(", ann:ro , bob")));
+        assert!(!has_split_names(text("ann, b c")));
     }
 
     #[test]
@@ -205,7 +254,8 @@ mod tests {
             ("ann *:deny bob", false, write),
             (", ann : ro , b c:ro", false, open),
         ] {
-            assert_eq!(Users::read(text(list), is_read_only), Some(expected), "{list}");
+            let users = Users::read(text(list), is_read_only, false);
+            assert_eq!(users, Some(expected), "{list}");
         }
     }
 

@@ -84,7 +84,8 @@ pub fn audit<const N: usize>(
         if text.len() < config.len() {
             findings.add(Finding::new(Severity::High, FindingKind::TooLarge));
         }
-        let mut survey = Survey::new();
+        let is_old = !policy.version().is_some_and(Version::is_hardened);
+        let mut survey = Survey::new(is_old);
         reader::read(text, policy.version(), &mut survey);
         let mut judge = Judge::new(policy, secrets, &survey, &mut findings);
         reader::read(text, policy.version(), &mut judge);

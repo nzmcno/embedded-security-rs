@@ -72,11 +72,11 @@ Read on 2026-12-23. **The source code of rsync was not opened.**
 | Variables | `%NAME%` is replaced from the environment, since 3.1.0 [OLD], texts as late as possible [MAN] |
 | Other files | `&include` and `&merge` name a file or a folder [MAN] |
 | Reading and writing | `read only` is yes, `write only` no by default. Rules `:ro` and `:rw` in `auth users` replace `read only` [MAN] |
-| Login | Without `auth users` nobody is asked for a password. The first rule that fits counts. A leading comma means that only commas separate. Groups and options since 3.1.0 [MAN] [OLD] |
+| Login | Without `auth users` nobody is asked for a password. The first rule that fits counts. A leading comma means that only commas separate; versions without the fix for CVE-2026-70463 split at blanks too [CVE]. Groups and options since 3.1.0 [MAN] [OLD] |
 | Secrets | Lines `name:password` and `@group:password`; `#` as the very first character is a comment. Without a usable file nobody can log in. `strict modes` (default yes) rejects a file that others can read [MAN] |
 | Digest | MD5 or MD4 before 3.2.7. Later the best common one, but the choice is not protected on the way. `auth digest` sets the lowest one [MAN] [NEWS] |
 | Encryption | None in the daemon protocol. A TLS proxy or ssh adds it [MAN] [SSL] |
-| Hosts | `hosts allow` is checked first, then `hosts deny`. **A host in neither list gets in if both exist.** Names depend on DNS. A pattern with `*` is compared with the name of the host [MAN] |
+| Hosts | `hosts allow` is checked first, then `hosts deny`. **A host in neither list gets in if both exist.** Names depend on DNS. A pattern with `*` is compared with the name of the host [MAN], which the owner of its address chooses |
 | User | A daemon started by root changes to `uid`, by default nobody [MAN] |
 | chroot | Default yes before 3.2.7. Since then an unset value means: try, and go on without if it fails. A `/./` in the path makes an unset value count as yes [MAN] |
 | Links | `munge symlinks` is off by default only for a plain chroot. Since 3.5.0 and 3.2.8 targets of links are cleaned even when it is off [MAN] [OLD] |
@@ -116,7 +116,7 @@ Output: a finding has a severity, a kind with a stable code, the documented name
 
 ## Findings
 
-"Limited" means that `hosts allow` has no entry for everybody or a very large range, and that `hosts deny`, if present, covers everybody; or that the daemon listens on a loopback address only. "Fixed version" means 3.2.8 to 3.2.x, or 3.5.0 and later. An unknown version is judged like an old one. "Public" is a module that the policy names and that clients cannot write.
+"Limited" means that `hosts allow` has no entry for everybody or a very large range, and that `hosts deny`, if present, covers everybody; or that the daemon listens on a loopback address only and has no `proxy protocol`. With `Reach::Tunnel` a loopback address is not a limit. "Fixed version" means 3.2.8 to 3.2.x, or 3.5.0 and later. An unknown version is judged like an old one. "Public" is a module that the policy names and that clients cannot write.
 
 | Code | Severity | When |
 |---|---|---|
@@ -133,14 +133,14 @@ Output: a finding has a severity, a kind with a stable code, the documented name
 | `RSY-DEFAULT-LATE` | Medium | default behind a module, for which it does not count |
 | `RSY-VALUE-UNCLEAR` | Medium | value is empty or not documented; also a relative path or one with `..` |
 | `RSY-VALUE-VARIABLE` | Medium; Low for paths | value has a `%NAME%`; a list of hosts with one counts as very large |
-| `RSY-SETTING-REPEATED` | Medium | the same setting twice in one part; the last one is judged |
+| `RSY-SETTING-REPEATED` | Medium | the same setting twice in one part, or one of the daemon twice anywhere; the last one is judged |
 | `RSY-MODULE-REPEATED` | Medium | the same module name again, letter case ignored; both are judged |
 | `RSY-VERSION-VULNERABLE` | High; Medium for 3.5.0 and 3.5.1 | version without all fixes |
 | `RSY-VERSION-UNKNOWN` | Low | no version in the policy |
 | `RSY-PROXY-PROTOCOL` | High; Medium if the list is good and the version unknown | clients may state any address |
 | `RSY-PROXY-WITHOUT-HOSTS` | Low | fixed version, no `proxy protocol hosts` |
 | `RSY-NOT-ENCRYPTED` | Medium; Low with `LocalNetwork`; none with `Tunnel` | first module that is not public; not if only this machine gets in |
-| `RSY-LOGIN-DIGEST` | Medium for MD5, MD4 or before 3.2.7; Low for SHA-1 or an unknown version; Info if nothing is set later | first module with a login; none with `Tunnel` |
+| `RSY-LOGIN-DIGEST` | Medium for MD5, MD4 or before 3.2.7; Low for SHA-1 or an unknown version, also with SHA-2; Info if nothing is set later | first module with a login; none with `Tunnel` |
 | `RSY-PUBLIC-NAME-UNUSED` | Low | the policy names a module that is not there |
 | `RSY-MODULE-OFF` | Info | negative `max connections`, everybody denied, only `:deny` rules, or neither reading nor writing; nothing else is judged for it |
 | `RSY-NO-PATH` | Low from 3.0.8 on, otherwise Medium | no `path` |
@@ -150,8 +150,8 @@ Output: a finding has a severity, a kind with a stable code, the documented name
 | `RSY-NO-HOST-LIMIT` | Medium; Low with a login and only readable; none if public | no list of hosts |
 | `RSY-HOSTS-DENY-ONLY` | Medium; Info if public | only `hosts deny` |
 | `RSY-HOSTS-GAP` | Medium; Info if public | both lists, and `hosts deny` does not cover everybody |
-| `RSY-HOSTS-WIDE` | Medium; Info if public | everybody, or shorter than /8 (IPv6: /16, except private ranges) |
-| `RSY-HOSTS-BY-NAME` | Low in `hosts allow`, Medium in `hosts deny` | names or netgroups |
+| `RSY-HOSTS-WIDE` | Medium; Info if public | everybody, or shorter than /8 (IPv6: /16, except private ranges), or with all of ::ffff:0:0/96; a mask that cannot be read; a pattern with `*` in its last part |
+| `RSY-HOSTS-BY-NAME` | Low in `hosts allow`, Medium in `hosts deny` | names or netgroups, unless the list covers everybody |
 | `RSY-RUNS-AS-ROOT` | High if writable, otherwise Medium | `uid` is root or 0 |
 | `RSY-GROUP-ROOT` | Medium if writable, otherwise Low | `gid` has root or 0, and `uid` is another one |
 | `RSY-CHROOT-OFF` | Medium if writable, otherwise Low | `use chroot = no`, path is not `/` |
@@ -162,6 +162,7 @@ Output: a finding has a severity, a kind with a stable code, the documented name
 | `RSY-USERS-WILDCARD` | Low | rule `*`: every name in the secrets file |
 | `RSY-USERS-CAN-WRITE` | Low | `:rw` in a module with `read only = yes` |
 | `RSY-USER-RULE-UNREACHED` | Medium | `:deny` or `:ro` behind a rule `*` |
+| `RSY-USER-RULE-SPLIT` | Medium | comma at the start and a blank inside of an entry, not a fixed version; the weaker of both readings is judged |
 | `RSY-SECRETS-NOT-CHECKED` | Medium | `strict modes = no` with a login |
 | `RSY-SECRETS-IN-MODULE` | High if that module is writable or runs as root, or without `strict modes`; otherwise Medium | secrets file lies below the path of a module |
 | `RSY-SECRETS-IN-OPEN-PLACE` | Medium | secrets file in `/tmp` or a similar place |
@@ -174,7 +175,7 @@ Output: a finding has a severity, a kind with a stable code, the documented name
 | `RSY-SECRET-UNUSED` | Low | no rule accepts the name of this line |
 | `RSY-COMMAND-REPLACEABLE` | High for the program, Medium for other words | path in `/tmp` or below a module that clients can write |
 | `RSY-COMMAND-OPEN` | Medium | command in a module that needs no login: any command if writable, otherwise only `early exec` |
-| `RSY-COMMAND-VARIABLE` | High; Medium for a fixed version | `%RSYNC_...%` in a command |
+| `RSY-COMMAND-VARIABLE` | High; Medium for a fixed version | `%RSYNC_...%` in a command, if clients can influence the value |
 | `RSY-COMMAND-RUNS` | Info | a command is set |
 | `RSY-DELETE-ALLOWED` | Low | writable, and deleting is not refused |
 | `RSY-DEVICES-ALLOWED` | High if `write-devices` is accepted in a writable module or `copy-devices` in a readable one that runs as root; otherwise Medium | `!write-devices`, `!copy-devices` |

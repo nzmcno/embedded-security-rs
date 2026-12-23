@@ -54,6 +54,21 @@ fn rules() {
 }
 
 #[test]
+fn old_versions_split_names_at_blanks() {
+    let found = |policy: Policy<'_>, users: &str| {
+        let config = format!("{}auth users = {users}\n", module());
+        some(&config, &policy, &["SPLIT", "MODULE-OFF"])
+    };
+    let version = |minor, patch| Policy::new().with_version(Version::new(3, minor, patch));
+    let split = ["medium USER-RULE-SPLIT 9"];
+    assert_eq!(found(version(4, 4), ", ann lee:deny"), split);
+    assert_eq!(found(Policy::new(), ", ann lee:deny"), split);
+    assert_eq!(found(version(2, 8), ", ann lee:deny"), ["info MODULE-OFF 9"]);
+    assert_eq!(found(version(5, 2), ", ann lee:deny"), ["info MODULE-OFF 9"]);
+    assert!(found(version(4, 4), ", ann:ro, lee").is_empty());
+}
+
+#[test]
 fn place_of_the_file() {
     check(
         &module(),
@@ -179,6 +194,10 @@ fn digests() {
     assert_eq!(found(version(5, 2), "auth digest = sha1\n"), ["low LOGIN-DIGEST 11"]);
     assert_eq!(found(version(5, 2), "auth digest = md5\n"), ["medium LOGIN-DIGEST 11"]);
     assert!(found(version(5, 2), "auth digest = sha256\n").is_empty());
+    assert_eq!(
+        found(Policy::new(), "auth digest = sha256\n"),
+        ["low LOGIN-DIGEST 11"]
+    );
     // This version does not have the setting.
     assert_eq!(
         found(version(2, 8), "auth digest = sha256\n"),
