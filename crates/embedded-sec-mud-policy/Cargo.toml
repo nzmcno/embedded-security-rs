@@ -1,0 +1,22 @@
+[package]
+name = "embedded-sec-mud-policy"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Allocation-free model of Manufacturer Usage Description files (RFC 8520): reports problems in a file and evaluates observed flows against it, naming whatever cannot be resolved. Does not verify signatures, never enforces. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "mud", "rfc8520"]
+categories = ["no-std", "embedded", "network-programming"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
