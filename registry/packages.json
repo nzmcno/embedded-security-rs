@@ -2616,6 +2616,24 @@
       ]
     },
     {
+      "name": "embedded-sec-udev-rules-audit",
+      "capability": "udev-rules-audit",
+      "path": "crates/embedded-sec-udev-rules-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-udev-rules-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "4ac0d98cba1e5f42ce60eb64449068d69d7fdc7ea338a5f96117ee1b6c272469",
+      "files": 37,
+      "tests": "38 unit, 49 integration (5 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 38,
+        "tests": 49
+      }
+    },
+    {
       "name": "embedded-sec-usb-descriptor-audit",
       "capability": "usb-descriptor-audit",
       "path": "crates/embedded-sec-usb-descriptor-audit",

@@ -695,3 +695,13 @@ reviewer-82 finished the first review of time-sync-config-audit: 20 wrong behavi
 finding, and one new code (`TSC-START-OPEN`, 78 codes now). The coordinator read all changes to source and tests, found no
 mismatch, and accepts the two bounds that the reviewer chose for a useful limit (one day, 100 updates); the README names
 them as this crate's own. Nobody has reviewed the fixes themselves. Nothing was compiled or run.
+
+agent-83 delivered udev-rules-audit (65 codes). The coordinator read the code of jumps, patterns, device scopes, commands,
+values, lines and judgement, not `finding.rs`, `input.rs`, `secret.rs` and the tests beyond single places. Nothing was compiled or run.
+reviewer-86 reviews the whole package.
+
+agent-90 found that the claim of wpa-supplicant-config-audit was a mistake of the coordinator:
+`embedded-sec-hostapd-config-audit` already has `audit_wpa_supplicant`, and the registry said wrongly that it covers the
+access point only. No package was written. The capability is now EXTEND with the specification of agent-90, and agent-92
+extends the existing package. One proposal is left out: a finding for every passphrase in the file would also be given for
+each correct configuration.

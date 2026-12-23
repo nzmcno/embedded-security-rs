@@ -3885,17 +3885,36 @@
       "priority": "P2",
       "scope": "Audit of the text of udev rules files from the owner's device: device files that every user may read or write, sensitive devices given to a broad group, programs that a rule starts and values from a device that reach them, programs in writable places, rules that have no effect",
       "source": "wave-16 gap: crates.io queries give programs that install or use rules, but none that reads and judges them",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://www.freedesktop.org/software/systemd/man/latest/udevadm.html",
+        "https://github.com/Celine1337/udev-rules",
+        "https://crates.io/crates/sootmark-persistence",
+        "https://crates.io/crates/reforge-lintian-udev",
+        "https://crates.io/crates/aur-scanner-core"
+      ],
+      "gap": "udevadm verify and udev-rules check the grammar, sootmark-persistence marks some commands. No no_std library found that judges access by kind of device, programs with text from devices, and rules without effect.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-83",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-udev-rules-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "4ac0d98cba1e5f42ce60eb64449068d69d7fdc7ea338a5f96117ee1b6c272469"
     },
     {
       "id": "sudoers-audit",
@@ -3935,19 +3954,27 @@
     },
     {
       "id": "wpa-supplicant-config-audit",
-      "package": "embedded-sec-wpa-supplicant-config-audit",
+      "package": "embedded-sec-hostapd-config-audit",
       "priority": "P2",
       "scope": "Audit of the text of wpa_supplicant.conf from the owner's device: open, WEP and TKIP networks, management frames without protection, enterprise networks that do not check the certificate or name of the server, weak inner methods, passphrases and passwords in plain text, a control interface open to others, WPS, networks that are joined without a choice, settings that a program may overwrite",
-      "source": "wave-18 gap: hostapd-config-audit covers the access point only; crates.io queries for wpa_supplicant give clients, bindings and a supplicant, but none that judges its configuration",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "source": "wave-18 gap, claimed by mistake as a new package: hostapd-config-audit already has audit_wpa_supplicant; the capability is what that function does not judge yet",
+      "decision": "EXTEND",
+      "evidence": [
+        "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-hostapd-config-audit",
+        "https://crates.io/crates/supplicant-rs",
+        "https://crates.io/crates/wifi-station",
+        "https://crates.io/crates/network",
+        "https://crates.io/crates/wifi-ctrl",
+        "https://crates.io/crates/wpactrl",
+        "https://git.w1.fi/cgit/hostap/"
+      ],
+      "gap": "embedded-sec-hostapd-config-audit already judges wpa_supplicant.conf; missing are options of phase1 and phase2, unusable ca_cert values, open networks without a name, priority of weak networks, a login name in the clear, library paths",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
-      "owner": "agent-90",
+      "license_review": "DONE",
+      "owner": "agent-92",
       "repo": null,
       "dependencies": [],
-      "status": "CLAIMED",
+      "status": "SPECIFIED",
       "validation": "NOT_RUN",
       "commit": null
     },
