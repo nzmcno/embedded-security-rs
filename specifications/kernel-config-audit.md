@@ -260,9 +260,11 @@ A double quote that is never closed is Medium: the rest of the text is one argum
 than 1024 arguments.
 
 Low instead of Medium: `init_on_free=0`, `proc_mem.force_override=always`, `iommu.strict=0`, `kvm.nx_huge_pages=off`,
-`debug_boot_weak_hash`, `loadpin.exclude=`, and these values, which keep a part of the protection: `spectre_bhi=vmexit`,
+`debug_boot_weak_hash`, `loadpin.exclude=`, `intremap=off` or `nosid`, `nointremap`, `pci=disable_acs_redir=`,
+`efi=no_disable_early_pci_dma`, `slab_merge`, `slub_merge`, `mem_encrypt=off`, `nopku`, and these values, which keep a part
+of the protection: `spectre_bhi=vmexit`,
 `spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`, `indirect_target_selection=vmexit`, `rodata=noalias`,
-`intel_iommu=igfx_off` or `tboot_noforce`. For these parameters a value that is not documented is Medium, not judged: `nobp`,
+`intel_iommu=igfx_off`, `tboot_noforce` or `nobounce`. For these parameters a value that is not documented is Medium, not judged: `nobp`,
 `kvm-intel.vmentry_l1d_flush`, `kvm.nx_huge_pages`, `proc_mem.force_override`, `checkreqprot`, `iommu.passthrough`, `iommu.strict`,
 `stack_guard_gap`. Reasons for each parameter are in the design notes of the crate.
 

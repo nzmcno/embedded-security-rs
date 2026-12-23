@@ -44,7 +44,7 @@ measure stack use, which is the main risk (two copies of about 3.4 KiB).
   of findings, 50,000 nested nodes, hostile names, trees in an image; five properties with random input.
 - `fuzz/fuzz_targets/audit_tree.rs`.
 
-64 unit tests and 60 integration tests (control 20, linux 24, robustness 16; 5 of them are properties), one fuzz target.
+66 unit tests and 60 integration tests (control 20, linux 24, robustness 16; 5 of them are properties), one fuzz target.
 Counted by `#[test]`, not run. Every finding code occurs in the integration tests.
 
 ## Static review (independent)
@@ -89,6 +89,20 @@ Three tests added. Changed on purpose: `off_has_many_spellings`, `selinux_and_ap
 `shells_and_rescue_modes` (`-- init=/bin/sh` was expected to give nothing), `sysrq_is_not_a_debugger`. Open: see
 `reports/reviewer-77.md`.
 
+Third review, of the change of agent-84 only. Reviewer: reviewer-83. Date: 2026-12-23. Reading and tracing by hand; nothing
+was compiled or run.
+
+Checked: the 31 new rows and the six partial values against the kernel documentation of v5.10 to v7.4; `module.sig_enforce`;
+words for "off"; long names; open quotes; the list "Left out"; the tables and severities of the three crates against each
+other; tests; compile errors; provenance. No compile error and no wrong expected result was found in the change.
+
+Fixed in `kernel.rs`: `xmon=nobt` and `=disable` gave no finding. New: `arm-smmu.disable_bypass=0`, `intremap=`,
+`nointremap`, `pci=disable_acs_redir=`, `efi=no_disable_early_pci_dma`, `slab_merge`, `slub_merge`, `mem_encrypt=off`,
+`nopku`, `intel_iommu=nobounce`. Three wrong reasons in the design notes corrected.
+
+Two unit tests added; `off_has_many_spellings`, `debuggers` and `parameters_that_weaken_a_part` have more cases. Open: see
+`reports/reviewer-83.md`.
+
 ## Maintenance after the review
 
 - agent-77, 2026-12-23. SysRq, `sysctl.*=`, numbers in `selinux=`, more parameters, comparison with
@@ -102,5 +116,5 @@ Three tests added. Changed on purpose: `off_has_many_spellings`, `selinux_and_ap
   **Not compiled or run**; reviewed by reviewer-77. See `../../../reports/agent-77.md`.
 - agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of parameters, values that keep a part of a
   protection, `module.sig_enforce=0` from High to Info, new code `DTA-056`. Eight unit tests and two integration tests added;
-  `codes_follow_the_order_of_the_kinds` expects 56 kinds instead of 55, on purpose. **Written after both reviews. Not
-  compiled, not run, not reviewed independently.** See `../../../reports/agent-84.md`.
+  `codes_follow_the_order_of_the_kinds` expects 56 kinds instead of 55, on purpose. **Not compiled or run**; reviewed
+  by reviewer-83. See `../../../reports/agent-84.md`.

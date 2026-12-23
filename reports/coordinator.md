@@ -683,3 +683,10 @@ agent-82 delivered dbus-policy-audit. Two questions of the agent were decided by
 
 The coordinator read the source except parts of `finding.rs`, not the tests. Nothing was compiled or run. reviewer-85
 reviews the whole package.
+
+reviewer-83 finished the narrow review of the new kernel arguments (agent-84). No compile error and no wrong test was
+found; ten kinds of arguments that gave no finding are reported now, the same in uboot-env-audit, device-tree-audit and
+kernel-config-audit. The coordinator read the changes to source and tests of all three and confirmed in the public kernel
+documentation that a first letter `d` means off. Nobody has reviewed the fixes themselves. Nothing was compiled or run.
+
+The dependency `xmlparser` of dbus-policy-audit was missing in `registry/dependencies.json`; the coordinator added it.

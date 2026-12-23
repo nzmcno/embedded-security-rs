@@ -457,6 +457,16 @@
       "license_source": "Cargo.toml and LICENSE (BSD-3-Clause) of 2.6.1 read (2026-12-23)"
     },
     {
+      "name": "xmlparser",
+      "version": "0.13.6",
+      "license": "MIT OR Apache-2.0",
+      "optional_or_dev": "runtime",
+      "used_by": [
+        "embedded-sec-dbus-policy-audit"
+      ],
+      "license_source": "crates.io lists MIT/Apache-2.0; the archive of 0.13.6 has LICENSE-MIT (copyright 2018 Reizner Evgeniy) and LICENSE-APACHE, first lines of both read (2026-12-23). No dependencies. Last release 2023-09-30"
+    },
+    {
       "name": "zeroize",
       "version": ">=1.6, <1.9",
       "license": "Apache-2.0 OR MIT",

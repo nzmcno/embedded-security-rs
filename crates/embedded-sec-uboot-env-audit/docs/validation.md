@@ -29,7 +29,7 @@ In a separate environment, with synthetic values only:
 
 ## Authored tests
 
-83 unit tests, 69 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
+85 unit tests, 69 integration tests (4 of them property tests), 1 fuzz target. Counted by reading, not by running.
 
 - Unit (`src/`): CRC check value and split updates; flag schemes; size search; entries, end marker, text rules;
   name redaction; lexer; tables without duplicates; kernel parameter values; list capacity.
@@ -86,6 +86,20 @@ Second review, of the rules for kernel arguments and SysRq only:
   `off_has_many_spellings`, `selinux_and_apparmor_take_a_number` (renamed).
 - Open: see `../../../reports/reviewer-77.md`.
 
+Third review, of the change of agent-84 only:
+
+- Reviewer: reviewer-83. Date: 2026-12-23. Reading and tracing by hand; nothing was compiled or executed.
+- Checked: the 31 new rows and the six partial values against the kernel documentation of v5.10 to v7.4;
+  `module.sig_enforce`; words for "off"; long names; open quotes; the list "Left out"; the tables and severities of the three
+  crates against each other; tests; compile errors; provenance.
+- No compile error and no wrong expected result was found in the change.
+- Fixed: `xmon=nobt` and `=disable` gave no finding. New: `arm-smmu.disable_bypass=0`, `intremap=`, `nointremap`,
+  `pci=disable_acs_redir=`, `efi=no_disable_early_pci_dma`, `slab_merge`, `slub_merge`, `mem_encrypt=off`, `nopku`,
+  `intel_iommu=nobounce`. Three wrong reasons in the design notes corrected.
+- Tests: two unit tests added; `off_has_many_spellings`, the test of the debuggers and `parameters_that_weaken_a_part` have
+  more cases.
+- Open: see `../../../reports/reviewer-83.md`.
+
 ## Maintenance after the review
 
 - agent-74, 2026-12-23. Rules for kernel arguments corrected after the review of `embedded-sec-device-tree-audit`. New
@@ -97,5 +111,5 @@ Second review, of the rules for kernel arguments and SysRq only:
   `../../../reports/agent-77.md`.
 - agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of parameters, values that keep a part of a
   protection, `module.sig_enforce=0` from High to Info, new code `UEA-082`. Seven unit tests and two integration tests added;
-  `newest_numbers` and `hardened_arguments_have_no_finding` have more cases. **Written after both reviews. Not compiled, not
-  run, not reviewed independently.** See `../../../reports/agent-84.md`.
+  `newest_numbers` and `hardened_arguments_have_no_finding` have more cases. **Not compiled or run**; reviewed by
+  reviewer-83. See `../../../reports/agent-84.md`.

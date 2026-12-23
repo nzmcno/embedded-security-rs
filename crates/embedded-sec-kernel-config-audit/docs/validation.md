@@ -37,7 +37,7 @@ No hardware is needed. With a kernel source tree:
 - `tests/robustness.rs`: a marker at every position never appears in output; arbitrary bytes, configurations and command lines; a weak last line is always found.
 - `fuzz/fuzz_targets/config_text.rs`: report and visitor agree.
 
-49 unit tests, 49 integration tests (4 of them property tests), 1 fuzz target. Counted by `#[test]`, not run.
+52 unit tests, 49 integration tests (4 of them property tests), 1 fuzz target. Counted by `#[test]`, not run.
 
 ## Static review
 
@@ -85,6 +85,19 @@ Two unit tests and three cases added. Changed on purpose: `selinux_and_apparmor_
 `severity_depends_on_the_stage` (more stages). `Word::read`, `Word::parts` and `without_last_quote` were not touched.
 Open: see `reports/reviewer-77.md`.
 
+Third review, of the change of agent-84 only. Reviewer: reviewer-83. Date: 2026-12-23. Reading and tracing by hand; nothing was
+compiled or run.
+
+Checked: the 31 new rows and the six partial values against the kernel documentation of v5.10 to v7.4; `module.sig_enforce`;
+words for "off"; long names; open quotes; the list "Left out"; the tables and severities of the three crates against each other;
+tests; compile errors; provenance. No compile error and no wrong expected result was found in the change.
+
+Fixed in `arguments.rs`: `xmon=nobt` and `=disable` gave no finding. New: `arm-smmu.disable_bypass=0`, `intremap=`, `nointremap`,
+`pci=disable_acs_redir=`, `efi=no_disable_early_pci_dma`, `slab_merge`, `slub_merge`, `mem_encrypt=off`, `nopku`,
+`intel_iommu=nobounce`. Three wrong reasons in the design notes corrected.
+
+Three unit tests added; `debuggers` and `parameters_that_weaken_a_part` have more cases. Open: see `reports/reviewer-83.md`.
+
 ## Maintenance after the review
 
 - agent-77, 2026-12-23. Kernel arguments aligned with the related packages. Seven tests added. Expected results that changed, on
@@ -94,5 +107,5 @@ Open: see `reports/reviewer-77.md`.
 - agent-84, 2026-12-23. Gaps that reviewer-77 listed: 31 rows in the table of arguments, values that keep a part of a
   protection, new effect `QuoteOpen`. Seven unit tests and two integration tests added. Changed on purpose: `protections`
   (`module.sig-enforce=0` is "not judged", it was High); the test of the debuggers has more cases. `Word::read`,
-  `Word::parts` and `without_last_quote` were not touched. **Written after both reviews. Not compiled, not run, not
-  reviewed independently.** See `../../../reports/agent-84.md`.
+  `Word::parts` and `without_last_quote` were not touched. **Not compiled or run**; reviewed by reviewer-83. See
+  `../../../reports/agent-84.md`.

@@ -131,6 +131,18 @@ fn parameters_that_weaken_a_part() {
         ("apparmor.enabled=0", K::ProtectionOff("apparmor.enabled"), High),
         ("kgdboc.kgdboc=ttyS0", K::KernelDebugger("kgdboc.kgdboc"), High),
         ("xmon=on", K::KernelDebugger("xmon"), High),
+        ("xmon=nobt", K::KernelDebugger("xmon"), High),
+        ("kpti=disable", K::ProtectionOff("kpti"), Medium),
+        ("slab_merge", K::ProtectionOff("slab_merge"), Low),
+        ("mem_encrypt=off", K::ProtectionOff("mem_encrypt"), Low),
+        ("intremap=off", K::ProtectionOff("intremap"), Low),
+        ("pci=disable_acs_redir=0000:00:1c.0", K::ProtectionOff("pci"), Low),
+        ("efi=no_disable_early_pci_dma", K::ProtectionOff("efi"), Low),
+        (
+            "arm-smmu.disable_bypass=0",
+            K::ProtectionOff("arm-smmu.disable_bypass"),
+            Medium,
+        ),
         (
             "module.sig_enforce=0",
             K::KernelParameterNotJudged("module.sig_enforce"),

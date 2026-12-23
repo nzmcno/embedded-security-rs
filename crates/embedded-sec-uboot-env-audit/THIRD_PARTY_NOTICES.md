@@ -50,6 +50,8 @@ Other projects:
   vmscape, indirect-target-selection, srso, attack_vector_controls); Kconfig help texts of security, hardening, init,
   kernel/module, drivers/md, drivers/iommu, KASAN and powerpc debugging. The AppArmor wiki, pages AppArmorInterfaces and
   Kernel_interfaces (license not checked, nothing copied)
+- Read by reviewer-83, for facts, no C source: most of the same documents, and of Linux (GPL-2.0) driver-api/vfio,
+  core-api/protection-keys and the Kconfig help texts of arch/x86, mm, fs/proc, drivers/firmware/efi and drivers/iommu/arm
 - CRC-32/ISO-HDLC: published parameters and check value
 
 Crates inspected for the gap analysis only: `fw_env` 0.1.0 (MIT, source and LICENSE read), `libubootenv` 0.1.2

@@ -217,7 +217,7 @@ Kernel arguments, the boot command and seeds are never printed. `Property::value
   So do `bpf.keyring_unsealed` and `initcall_blacklist=`, and `module.sig_enforce=0` and `dm_verity.require_signatures=0`,
   which bring back the default but cannot undo a stricter build.
 - The version and the architecture of the kernel are not known here. `slab_debug` is reported because newer kernels then
-  print addresses; `checkreqprot=1` has no effect on newer ones. The design notes list what each parameter means.
+  print addresses; `checkreqprot=1` has no effect on newer ones; `=disable` means off only since 7.0. The design notes list what each parameter means.
 - `DTA-033` begins at 1024 bytes. The kernel documentation says that the limit is between 256 and 4096 characters,
   depending on the architecture. Check the value for yours.
 - The text behind a quote that is never closed (`DTA-056`) is judged as one argument, as the kernel does.

@@ -29,7 +29,7 @@
     initramfs-tools read them there. `-- init=/bin/sh` and `-- systemd.unit=rescue.target` gave no finding.
   - `cfi=` is a list: `cfi=warn` and `cfi=kcfi,off` are reported. `apparmor=` takes 0 or 1, like `selinux=`.
   - New in the table: `noexec=off`, `arm64.nogcs`, `ipe.enforce=0`.
-- Kernel arguments, gaps named by that review. The same in the two related crates. Not compiled, run or reviewed.
+- Kernel arguments, gaps named by that review. The same in the two related crates. Not compiled or run.
   - New: `UEA-082` (`KernelQuoteOpen`), a quote in `bootargs` that is never closed. Medium.
   - `module.sig_enforce=0` is Info ("not judged"); it was High. No way to switch the check off is documented.
   - New, Medium: `nobp=0`, `kvm-intel.vmentry_l1d_flush=never`, `kasan=off`, `stack_guard_gap` below 256, `checkreqprot=1`,
@@ -42,3 +42,8 @@
     `ohci1394_dma=early`, `firewire_ohci.remote_dma`.
   - New, others: `netconsole.netconsole` (console), `printk.ignore_loglevel` (messages); not judged:
     `bpf.keyring_unsealed`, `initcall_blacklist`, `dm_verity.require_signatures=0`.
+- Kernel arguments, after an independent review of that change. The same in the two related crates. Not compiled or run.
+  - `xmon=nobt` is a debugger; it counted as off. `=disable` counts as off, as in Linux 7.0 (`kpti=disable`).
+  - New, Medium: `arm-smmu.disable_bypass=0`.
+  - New, Low: `intremap=off` and `nosid`, `nointremap`, `pci=disable_acs_redir=`, `efi=no_disable_early_pci_dma`,
+    `slab_merge`, `slub_merge`, `mem_encrypt=off`, `nopku`, `intel_iommu=nobounce`.

@@ -49,6 +49,9 @@ indirect-target-selection, srso, attack_vector_controls); Kconfig help texts of 
 drivers/md, drivers/iommu, KASAN and powerpc debugging. The AppArmor wiki, pages AppArmorInterfaces and Kernel_interfaces
 (license not checked, nothing copied).
 
+Read by reviewer-83, for facts, no C source: most of the same documents, and of Linux (GPL-2.0) driver-api/vfio,
+core-api/protection-keys and the Kconfig help texts of arch/x86, mm, fs/proc, drivers/firmware/efi and drivers/iommu/arm.
+
 Because the author read GPL sources, reviewer-67 compared `src/control.rs`, `src/key.rs`, `src/linux.rs`, `src/memory.rs`
 and `src/kernel.rs` with them on 2026-12-23. No wording, comment or table was taken over. The splitting of
 arguments went through the text in the same steps as Linux, so it was written anew from the rules. See

@@ -22,7 +22,9 @@ enum When {
     Present,
     /// Present without a value that means "off".
     NotOff,
-    /// The value means "off" for a yes/no parameter.
+    /// Present, unless the value is one of these.
+    Unless(&'static [&'static str]),
+    /// The value means "off" for a yes/no parameter, see [`is_off`].
     Off,
     /// The value is the number 0. The number 1 means "on". Nothing else has a documented meaning,
     /// words such as "no" included: the kernel may keep its default.
@@ -31,6 +33,8 @@ enum When {
     Starts(&'static [&'static str]),
     /// The value is a list with commas, and one of these is in it.
     Lists(&'static [&'static str]),
+    /// The value is a list with commas, and a part of it begins with one of these.
+    ListStarts(&'static [&'static str]),
     /// The value is none of these. Without `=` it does not match.
     Except(&'static [&'static str]),
     /// The value is one of the first words. The second words are harmless. Nothing else has a
@@ -175,12 +179,27 @@ const RULES: &[Rule] = &[
     rule("slab_debug", When::Unsettled(&["-"]), WEAKER),
     rule("slub_debug", When::Unsettled(&["-"]), WEAKER),
     slightly_weaker("debug_boot_weak_hash", When::Present),
+    // Kconfig help of SLAB_MERGE_DEFAULT: an overflow then reaches objects of other caches.
+    slightly_weaker("slab_merge", When::Present),
+    slightly_weaker("slub_merge", When::Present),
+    // Up to 6.6, a kernel could be built with encryption on by default.
+    slightly_weaker("mem_encrypt", OFF_WORD),
+    slightly_weaker("nopku", When::Present),
     // Without the IOMMU, a device reaches all memory. `soft` goes around it with a buffer.
     rule("iommu", When::Lists(&["off", "pt", "soft"]), WEAKER),
     rule("iommu.passthrough", When::Words(&["1", "on"], &["0", "off"]), WEAKER),
     slightly_weaker("iommu.strict", When::Words(&["0"], &["1"])),
     rule("intel_iommu", When::Lists(&["off"]), WEAKER),
     rule("amd_iommu", When::Lists(&["off"]), WEAKER),
+    // Kconfig help of the Arm SMMU: devices that Linux did not attach then get past it.
+    rule("arm-smmu.disable_bypass", When::Off, WEAKER),
+    // Memory stays protected, but a device can send interrupts that are not its own.
+    slightly_weaker("intremap", When::Lists(&["off", "nosid"])),
+    slightly_weaker("nointremap", When::Present),
+    // The named devices are no longer isolated from each other.
+    slightly_weaker("pci", When::ListStarts(&["disable_acs_redir="])),
+    // Undoes EFI_DISABLE_PCI_DMA, for the time until Linux has set up the IOMMU.
+    slightly_weaker("efi", When::Lists(&["no_disable_early_pci_dma"])),
     // Trusted keys: traces with secrets, and no test for a key of zeros.
     rule("trusted.debug", When::NotOff, WEAKER),
     rule("trusted.dcp_skip_zk_test", When::NotOff, WEAKER),
@@ -208,8 +227,8 @@ const RULES: &[Rule] = &[
     rule("ekgdboc", When::Present, ArgumentEffect::Debugger),
     rule("kgdbdbgp", When::Present, ArgumentEffect::Debugger),
     rule("kgdbwait", When::Present, ArgumentEffect::Debugger),
-    // The debugger of PowerPC.
-    rule("xmon", When::NotOff, ArgumentEffect::Debugger),
+    // The debugger of PowerPC. `nobt` begins like "no", but only turns a backtrace off (Kconfig).
+    rule("xmon", When::Unless(&["off"]), ArgumentEffect::Debugger),
     // Memory over FireWire, `core-api/debugging-via-ohci1394`.
     rule("ohci1394_dma", When::Starts(&["early"]), ArgumentEffect::Debugger),
     rule("firewire_ohci.remote_dma", When::NotOff, ArgumentEffect::Debugger),
@@ -265,7 +284,8 @@ const PARTIAL: [(&str, &[&str]); 6] = [
     ("indirect_target_selection", &["vmexit"]),
     // For arm64.
     ("rodata", &["noalias"]),
-    ("intel_iommu", &["igfx_off", "tboot_noforce"]),
+    // `nobounce` is documented in 5.10, not in 5.15.
+    ("intel_iommu", &["igfx_off", "tboot_noforce", "nobounce"]),
 ];
 
 const SYSRQ: &str = "sysctl.kernel.sysrq";
@@ -590,7 +610,7 @@ fn setting_number(value: &[u8]) -> Option<u32> {
 /// Effect of a parameter of the table with its severity, if that is not the usual one, or `None` if
 /// the value is harmless.
 fn effect_of(rule: &Rule, value: Option<&[u8]>) -> Option<(ArgumentEffect, Option<Severity>)> {
-    match matches(rule.when, value) {
+    match matches(rule, value) {
         None => Some((ArgumentEffect::ValueUnclear, None)),
         Some(true) => Some((rule.effect, rule.severity)),
         Some(false) => value
@@ -600,12 +620,12 @@ fn effect_of(rule: &Rule, value: Option<&[u8]>) -> Option<(ArgumentEffect, Optio
 }
 
 /// `None` if the documentation does not say what the value does.
-fn matches(when: When, value: Option<&[u8]>) -> Option<bool> {
-    Some(match (when, value) {
-        (When::Present, _) | (When::NotOff | When::Unsettled(_), None) => true,
+fn matches(rule: &Rule, value: Option<&[u8]>) -> Option<bool> {
+    Some(match (rule.when, value) {
+        (When::Present, _) | (When::NotOff | When::Unless(_) | When::Unsettled(_), None) => true,
         (When::NotOff, Some(value)) => !is_no(value),
         (_, None) => false,
-        (When::Off, Some(value)) => is_no(value),
+        (When::Off, Some(value)) => is_off(rule.name, value),
         (When::Zero, Some(value)) => match kernel_number(value) {
             Some(0) => true,
             Some(1) => false,
@@ -615,7 +635,8 @@ fn matches(when: When, value: Option<&[u8]>) -> Option<bool> {
             list.iter().any(|start| value.starts_with(start.as_bytes()))
         }
         (When::Lists(list), Some(value)) => has_part(value, list),
-        (When::Except(list), Some(value)) => !is_one_of(value, list),
+        (When::ListStarts(list), Some(value)) => has_part_with_start(value, list),
+        (When::Except(list) | When::Unless(list), Some(value)) => !is_one_of(value, list),
         (When::Words(weak, harmless), Some(value)) => {
             let is_weak = is_one_of(value, weak);
             if !is_weak && !is_one_of(value, harmless) {
@@ -649,6 +670,13 @@ fn has_part(value: &[u8], words: &[&str]) -> bool {
     value
         .split(|&byte| byte == b',')
         .any(|part| is_one_of(part, words))
+}
+
+/// Whether a part of a list with commas begins with one of the words.
+fn has_part_with_start(value: &[u8], words: &[&str]) -> bool {
+    value
+        .split(|&byte| byte == b',')
+        .any(|part| words.iter().any(|word| part.starts_with(word.as_bytes())))
 }
 
 /// Words that init understands behind `--`.
@@ -697,6 +725,13 @@ fn is_no(value: &[u8]) -> bool {
         value,
         [b'0' | b'n' | b'N' | b'f' | b'F', ..] | [b'o' | b'O', b'f' | b'F', ..]
     )
+}
+
+/// Whether the value switches a yes/no parameter off. Since 7.0 the kernel also takes a `d`, as in
+/// "disable", for "no". The version is not known here, so it counts for every kernel. systemd does
+/// not know that word.
+fn is_off(name: &str, value: &[u8]) -> bool {
+    is_no(value) || (matches!(value, [b'd' | b'D', ..]) && !is_for_user_space(name.as_bytes()))
 }
 
 /// Whether a unit of systemd starts a rescue mode or a shell, by its name.
@@ -1121,6 +1156,63 @@ mod tests {
     }
 
     #[test]
+    fn isolation_of_devices() {
+        use Severity::{Low, Medium};
+        let bypass = "arm-smmu.disable_bypass";
+        for value in ["0", "n", "off"] {
+            assert_eq!(of(bypass, value), weaker(bypass, Medium), "{value}");
+        }
+        assert_eq!(of(bypass, "1"), None);
+        assert!(found(bypass).is_empty());
+
+        for (name, value) in [
+            ("intremap", "off"),
+            ("intremap", "nosid"),
+            ("intremap", "no_x2apic_optout,off"),
+            ("pci", "disable_acs_redir=0000:00:1c.0"),
+            ("pci", "nomsi,disable_acs_redir=pci:1af4:1;pci:1af4:2"),
+            ("efi", "debug,no_disable_early_pci_dma"),
+            ("intel_iommu", "on,nobounce"),
+        ] {
+            assert_eq!(of(name, value), weaker(name, Low), "{name}={value}");
+        }
+        let remapping = "nointremap";
+        assert_eq!(only(remapping, DeviceStage::Production), weaker(remapping, Low));
+        for (name, value) in [
+            ("intremap", "on"),
+            ("intremap", "nopost"),
+            ("pci", "nomsi"),
+            ("pci", "disable_acs_redir"),
+            ("efi", "debug,disable_early_pci_dma"),
+        ] {
+            assert_eq!(of(name, value), None, "{name}={value}");
+        }
+    }
+
+    #[test]
+    fn hardening_of_the_build_that_is_undone() {
+        use Severity::Low;
+        for name in ["slab_merge", "slub_merge", "nopku"] {
+            assert_eq!(only(name, DeviceStage::Production), weaker(name, Low));
+        }
+        assert_eq!(of("mem_encrypt", "off"), weaker("mem_encrypt", Low));
+        assert_eq!(of("mem_encrypt", "on"), None);
+        assert!(found("slab_nomerge").is_empty());
+    }
+
+    #[test]
+    fn values_that_mean_off() {
+        use Severity::{High, Medium};
+        for value in ["0", "OFF", "No", "false", "disable", "D"] {
+            assert_eq!(of("kpti", value), weaker("kpti", Medium), "{value}");
+        }
+        assert_eq!(of("kpti", "on"), None);
+        let verity = "systemd.verity";
+        assert_eq!(of(verity, "no"), Some((High, Some(verity), NO_ACCESS_CONTROL)));
+        assert_eq!(of(verity, "disable"), None);
+    }
+
+    #[test]
     fn a_part_of_a_protection() {
         use Severity::{Low, Medium};
         for (name, value) in [
@@ -1357,6 +1449,7 @@ mod tests {
             ("kgdbwait", "kgdbwait"),
             ("xmon", "xmon"),
             ("xmon=ro", "xmon"),
+            ("xmon=nobt", "xmon"),
             ("ohci1394_dma=early", "ohci1394_dma"),
             ("firewire_ohci.remote_dma=1", "firewire_ohci.remote_dma"),
         ] {

@@ -25,6 +25,8 @@ reviewer-77 read, for facts: the kernel documentation of v5.10, v6.12, v7.0 and 
 
 agent-84 read, for facts, no C source: Linux documentation (GPL-2.0), kernel-parameters of v5.10, v5.15, v6.1, v6.6, v6.12, v6.18, v7.0 and v7.4; in some of these versions also device-mapper/verity, module-signing, LSM/apparmor, LSM/LoadPin, LSM/ipe, printk-formats, mm/slub, admin-guide/mm/slab, kgdb, kasan, netconsole, debugging-via-ohci1394, x86 boot-options and iommu, keys/trusted-encrypted, core-api/kernel-api, the ABI notes on checkreqprot, and hw-vuln pages (multihit, spectre, vmscape, indirect-target-selection, srso, attack_vector_controls); Kconfig help texts of security, hardening, init, kernel/module, drivers/md, drivers/iommu, KASAN and powerpc debugging. The AppArmor wiki, pages AppArmorInterfaces and Kernel_interfaces (license not checked, nothing copied).
 
+reviewer-83 read, for facts, no C source: most of the same documents, and of Linux (GPL-2.0) driver-api/vfio, core-api/protection-keys and the Kconfig help texts of arch/x86, mm, fs/proc, drivers/firmware/efi and drivers/iommu/arm.
+
 Not opened: kernel-hardening-checker (GPL-3.0) and its rule files. Of `hardhat` 0.1.0 (GPL-3.0-only) only the README and the manifest were read.
 
 All configurations in tests, documentation and the example are synthetic.

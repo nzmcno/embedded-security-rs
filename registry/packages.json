@@ -708,9 +708,9 @@
       "validation": "NOT_RUN",
       "commit": "5611443faa1769c5ba7a08e85e40d5c1187456d5a69f99f71602bbbaa405aa3f",
       "files": 32,
-      "tests": "64 unit, 60 integration (5 property), 1 fuzz target",
+      "tests": "66 unit, 60 integration (5 property), 1 fuzz target",
       "test_functions": {
-        "src": 64,
+        "src": 66,
         "tests": 60
       },
       "independent_review": {
@@ -726,6 +726,13 @@
           "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
           "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
           "report": "reports/reviewer-77.md"
+        },
+        {
+          "reviewer": "reviewer-83",
+          "scope": "Narrow review of the new kernel arguments (commit cb42d3c) in three packages",
+          "definite_errors_fixed": "No compile error, no wrong test. Wrong behaviour fixed in all three: xmon=nobt and =disable gave no finding; arm-smmu.disable_bypass=0, intremap=off, nointremap, pci=disable_acs_redir=, efi=no_disable_early_pci_dma, slab_merge, slub_merge, mem_encrypt=off, nopku and intel_iommu=nobounce are new. These fixes have not been reviewed independently",
+          "compile_confidence_estimate": "high (estimate from reading)",
+          "report": "reports/reviewer-83.md"
         }
       ]
     },
@@ -1270,9 +1277,9 @@
       "validation": "NOT_RUN",
       "commit": "d4d4a10d3c5c687d793e82e446a519377963048ed163ec848e4461ab37a34aa2",
       "files": 27,
-      "tests": "49 unit, 49 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "52 unit, 49 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 49,
+        "src": 52,
         "tests": 49
       },
       "independent_review": {
@@ -1288,6 +1295,13 @@
           "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
           "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
           "report": "reports/reviewer-77.md"
+        },
+        {
+          "reviewer": "reviewer-83",
+          "scope": "Narrow review of the new kernel arguments (commit cb42d3c) in three packages",
+          "definite_errors_fixed": "No compile error, no wrong test. Wrong behaviour fixed in all three: xmon=nobt and =disable gave no finding; arm-smmu.disable_bypass=0, intremap=off, nointremap, pci=disable_acs_redir=, efi=no_disable_early_pci_dma, slab_merge, slub_merge, mem_encrypt=off, nopku and intel_iommu=nobounce are new. These fixes have not been reviewed independently",
+          "compile_confidence_estimate": "high (estimate from reading)",
+          "report": "reports/reviewer-83.md"
         }
       ]
     },
@@ -2567,9 +2581,9 @@
       "validation": "NOT_RUN",
       "commit": "1f9c7276b45f79f72e3531be6be612e0cc54f2922393b9b8fc9c3f2161c05920",
       "files": 38,
-      "tests": "83 unit, 69 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "85 unit, 69 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
-        "src": 83,
+        "src": 85,
         "tests": 69
       },
       "independent_review": {
@@ -2585,6 +2599,13 @@
           "definite_errors_fixed": "0 compile; 5 behaviour (parameters and secrets after --, lists in cfi=, apparmor= as a number, three missing parameters)",
           "compile_confidence_estimate": "estimate: about 90 % compile unchanged",
           "report": "reports/reviewer-77.md"
+        },
+        {
+          "reviewer": "reviewer-83",
+          "scope": "Narrow review of the new kernel arguments (commit cb42d3c) in three packages",
+          "definite_errors_fixed": "No compile error, no wrong test. Wrong behaviour fixed in all three: xmon=nobt and =disable gave no finding; arm-smmu.disable_bypass=0, intremap=off, nointremap, pci=disable_acs_redir=, efi=no_disable_early_pci_dma, slab_merge, slub_merge, mem_encrypt=off, nopku and intel_iommu=nobounce are new. These fixes have not been reviewed independently",
+          "compile_confidence_estimate": "high (estimate from reading)",
+          "report": "reports/reviewer-83.md"
         }
       ]
     },

@@ -211,9 +211,11 @@ same fact they equal those of `fit-image-inspect` and `uboot-env-audit`.
 | DTA-056 | A double quote in the kernel arguments is never closed | Medium | |
 
 Low in DTA-041: `init_on_free=0`, `proc_mem.force_override=always`, `iommu.strict=0`, `kvm.nx_huge_pages=off`,
-`debug_boot_weak_hash`, `loadpin.exclude=`, and these values, which keep a part of the protection: `spectre_bhi=vmexit`,
+`debug_boot_weak_hash`, `loadpin.exclude=`, `intremap=off` or `nosid`, `nointremap`, `pci=disable_acs_redir=`,
+`efi=no_disable_early_pci_dma`, `slab_merge`, `slub_merge`, `mem_encrypt=off`, `nopku`, and these values, which keep a part
+of the protection: `spectre_bhi=vmexit`,
 `spec_rstack_overflow=microcode` or `ibpb-vmexit`, `tsa=user` or `vm`, `indirect_target_selection=vmexit`, `rodata=noalias`,
-`intel_iommu=igfx_off` or `tboot_noforce`. For these parameters a value that is not documented gives DTA-055: `nobp`,
+`intel_iommu=igfx_off`, `tboot_noforce` or `nobounce`. For these parameters a value that is not documented gives DTA-055: `nobp`,
 `kvm-intel.vmentry_l1d_flush`, `kvm.nx_huge_pages`, `proc_mem.force_override`, `checkreqprot`, `iommu.passthrough`, `iommu.strict`,
 `stack_guard_gap`. DTA-042 also covers `xmon`, `ohci1394_dma=early` and `firewire_ohci.remote_dma`. DTA-045 also covers
 `bpf.keyring_unsealed`, `initcall_blacklist`, `module.sig_enforce=0` and `dm_verity.require_signatures=0`. Reasons for each
