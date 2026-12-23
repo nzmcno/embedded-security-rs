@@ -2430,17 +2430,44 @@
       "priority": "P2",
       "scope": "ESP-IDF core dump image inspection: header, integrity field, crashed task and memory regions, and findings on what the dump would disclose",
       "source": "wave-4 gap from the firmware image family: partition-inspect only reports that a coredump partition exists",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://github.com/espressif/esp-idf/tree/v6.1.1/components/espcoredump",
+        "https://github.com/espressif/esp-coredump",
+        "https://crates.io/crates/espflash",
+        "https://crates.io/crates/elf",
+        "https://crates.io/crates/object",
+        "https://crates.io/crates/goblin",
+        "https://crates.io/crates/hephaestus-esp-idf"
+      ],
+      "gap": "No crate found that inspects ESP-IDF core dump images offline and reports presence, integrity, structure and disclosure without exposing memory.",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-43",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-coredump-inspect",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "8090aafd34dad43d61551eec33b0ca06806258a3ec76679319527dd4785c2690"
     },
     {
       "id": "auth-throttle",

@@ -388,6 +388,20 @@
       ]
     },
     {
+      "name": "embedded-sec-coredump-inspect",
+      "capability": "coredump-inspect",
+      "path": "crates/embedded-sec-coredump-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-coredump-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "8090aafd34dad43d61551eec33b0ca06806258a3ec76679319527dd4785c2690",
+      "files": 37,
+      "tests": "45 unit, 57 integration, 4 property, 1 fuzz target"
+    },
+    {
       "name": "embedded-sec-crl-inspect",
       "capability": "crl-inspect",
       "path": "crates/embedded-sec-crl-inspect",
