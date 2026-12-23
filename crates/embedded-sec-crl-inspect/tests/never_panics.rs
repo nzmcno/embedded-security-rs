@@ -55,6 +55,14 @@ fn exercise(bytes: &[u8], serial: &[u8], now: i64) {
         Lookup::Inconclusive { caveats } => assert!(!caveats.is_empty()),
         _ => assert!(answer.entry().is_some_and(|e| e.serial == serial)),
     }
+
+    // The octets of a listed serial never clear a certificate, whatever sign
+    // they are read with.
+    if let Some(last) = crl.revoked().last() {
+        let octets = Integer::from_unsigned_be(last.serial.canonical_octets());
+        let query = LookupQuery::new(octets, crl.issuer_der(), now).signature_verified_by_caller();
+        assert!(!matches!(crl.lookup(&query), Lookup::NotListed));
+    }
 }
 
 #[test]
@@ -107,6 +115,23 @@ proptest! {
         let mut tbs = HAND_BUILT[TBS_CONTENT_START..TBS_CONTENT_START + 54].to_vec();
         tbs.extend_from_slice(&tail);
         exercise(&wrap(&tbs, &alg(OID_ECDSA_SHA256)), &[5], NOW);
+    }
+
+    /// One side of the comparison lost its sign octet, or neither did.
+    #[test]
+    fn sign_octet_never_decides_for_not_listed(
+        content in proptest::collection::vec(any::<u8>(), 1..24),
+    ) {
+        let mut signed = vec![0u8];
+        signed.extend_from_slice(&content);
+        let issuer = crl_issuer();
+        for (listed, queried) in [(&content, &signed), (&signed, &content)] {
+            let der = CrlSpec::with_entries(vec![entry(listed, &[])]).build();
+            let crl = parse_crl(&der).unwrap();
+            let serial = Integer::from_der_content(queried).unwrap();
+            let query = LookupQuery::new(serial, &issuer, NOW).signature_verified_by_caller();
+            prop_assert!(!matches!(crl.lookup(&query), Lookup::NotListed), "false all-clear");
+        }
     }
 
     /// Lookup agrees with a plain u64 comparison for minimal and padded serials.

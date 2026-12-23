@@ -118,6 +118,11 @@ impl<'a> Reader<'a> {
         self.rest.is_empty()
     }
 
+    /// Number of octets not read yet.
+    pub(crate) const fn remaining(&self) -> usize {
+        self.rest.len()
+    }
+
     /// Returns the next identifier octet without consuming it.
     pub(crate) fn peek_tag(&self) -> Option<u8> {
         self.rest.first().copied()

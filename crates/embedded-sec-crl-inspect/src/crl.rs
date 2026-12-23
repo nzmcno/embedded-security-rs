@@ -325,8 +325,9 @@ impl<'a> Crl<'a> {
     /// Looks for two entries that name the same certificate.
     ///
     /// Immediate for CRLs sorted by serial. Otherwise entries are compared
-    /// pairwise, spending one unit of `budget` per comparison, plus one per 64
-    /// octets of serial and, when serials are equal, of issuer name.
+    /// pairwise. Each comparison decodes the later entry again and spends one
+    /// unit of `budget`, plus one per 64 octets of that entry and, when serials
+    /// are equal, of issuer name.
     #[must_use]
     pub fn find_duplicate(&self, budget: u32) -> DuplicateCheck {
         if self.strictly_ascending {
@@ -337,25 +338,24 @@ impl<'a> Crl<'a> {
         let mut first: u32 = 0;
         while let Some(a) = outer.next() {
             let mut second = first;
-            let cost = blocks(a.serial.canonical_octets()).saturating_add(1);
-            for b in outer.clone() {
+            let mut inner = outer.clone();
+            let mut before = inner.remaining();
+            while let Some(b) = inner.next() {
                 second = second.saturating_add(1);
-                if !spend(&mut budget, cost) {
+                let after = inner.remaining();
+                let entry_octets = before.saturating_sub(after);
+                before = after;
+                if !spend(&mut budget, blocks(entry_octets).saturating_add(1)) {
                     return DuplicateCheck::BudgetExhausted;
                 }
                 if a.serial != b.serial {
                     continue;
                 }
-                let name = self.primary_issuer(&a.issuer);
-                if !spend(&mut budget, name.map_or(0, blocks)) {
+                let issuer = self.issuer_key(&a.issuer);
+                if !spend(&mut budget, blocks(issuer.len())) {
                     return DuplicateCheck::BudgetExhausted;
                 }
-                let same_issuer = match (name, self.primary_issuer(&b.issuer)) {
-                    (Some(x), Some(y)) => x == y,
-                    (None, None) => a.issuer == b.issuer,
-                    _ => false,
-                };
-                if same_issuer {
+                if issuer == self.issuer_key(&b.issuer) {
                     return DuplicateCheck::Duplicate { first, second };
                 }
             }
@@ -364,18 +364,23 @@ impl<'a> Crl<'a> {
         DuplicateCheck::Unique
     }
 
-    /// The distinguished name an entry is attributed to, if it has one.
-    fn primary_issuer(&self, issuer: &EntryIssuer<'a>) -> Option<&'a [u8]> {
+    /// Octets that identify the issuer of an entry: its distinguished name or,
+    /// if it has none, all its names. The two forms are never equal, because a
+    /// `Name` starts with `30` and a GeneralName with a context tag.
+    fn issuer_key(&self, issuer: &EntryIssuer<'a>) -> &'a [u8] {
         match issuer {
-            EntryIssuer::CrlIssuer => Some(self.issuer),
-            EntryIssuer::Named(names) => names.directory_names().next(),
+            EntryIssuer::CrlIssuer => self.issuer,
+            EntryIssuer::Named(names) => names
+                .directory_names()
+                .next()
+                .unwrap_or_else(|| names.content()),
         }
     }
 }
 
-/// Number of full 64-octet blocks in `octets`.
-fn blocks(octets: &[u8]) -> u32 {
-    u32::try_from(octets.len() / 64).unwrap_or(u32::MAX)
+/// Number of full 64-octet blocks in `octets` octets.
+fn blocks(octets: usize) -> u32 {
+    u32::try_from(octets / 64).unwrap_or(u32::MAX)
 }
 
 /// Takes `amount` from `budget`; `false` if it does not cover it.
@@ -422,8 +427,8 @@ mod tests {
 
     #[test]
     fn budget_arithmetic() {
-        assert_eq!(blocks(&[0; 63]), 0);
-        assert_eq!(blocks(&[0; 128]), 2);
+        assert_eq!(blocks(63), 0);
+        assert_eq!(blocks(128), 2);
         let mut budget = 2;
         assert!(spend(&mut budget, 2));
         assert_eq!(budget, 0);

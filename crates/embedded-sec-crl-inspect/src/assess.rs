@@ -17,7 +17,7 @@ pub struct AssessPolicy<'p> {
 
 impl<'p> AssessPolicy<'p> {
     /// Default for [`Self::with_duplicate_check_budget`]: enough to compare
-    /// every pair of about 1400 unsorted entries.
+    /// every pair of about 1400 unsorted entries of less than 64 octets each.
     pub const DEFAULT_DUPLICATE_CHECK_BUDGET: u32 = 1_000_000;
 
     /// Evaluates at `now` (Unix seconds, UTC), without clock tolerance and
@@ -79,13 +79,17 @@ pub fn assess(crl: &Crl<'_>, policy: &AssessPolicy<'_>) -> Findings {
 
     match crl.version() {
         CrlVersion::Unknown(raw) => out.push_if(true, Finding::InvalidVersion(raw)),
-        CrlVersion::V1 => out.push_if(
-            crl.has_extensions() || stats.with_extensions > 0,
-            Finding::ExtensionsInV1 {
-                crl_extensions: crl.has_extensions(),
-                entries: stats.with_extensions,
-            },
-        ),
+        CrlVersion::V1 => {
+            let extended = crl.has_extensions() || stats.with_extensions > 0;
+            out.push_if(!extended, Finding::Version1);
+            out.push_if(
+                extended,
+                Finding::ExtensionsInV1 {
+                    crl_extensions: crl.has_extensions(),
+                    entries: stats.with_extensions,
+                },
+            );
+        }
         CrlVersion::V2 => {}
     }
 
@@ -136,12 +140,18 @@ pub fn assess(crl: &Crl<'_>, policy: &AssessPolicy<'_>) -> Findings {
         Finding::WeakSignatureAlgorithm(algorithm),
     );
 
-    out.push_if(extensions.crl_number.is_none(), Finding::CrlNumberMissing);
+    // The v1 format has no field for these two. The version finding covers it.
+    let expects_extensions = crl.version() != CrlVersion::V1 || crl.has_extensions();
     out.push_if(
-        extensions
-            .authority_key_identifier
-            .and_then(|aki| aki.key_identifier)
-            .is_none(),
+        expects_extensions && extensions.crl_number.is_none(),
+        Finding::CrlNumberMissing,
+    );
+    out.push_if(
+        expects_extensions
+            && extensions
+                .authority_key_identifier
+                .and_then(|aki| aki.key_identifier)
+                .is_none(),
         Finding::KeyIdentifierMissing,
     );
     out.push_if(

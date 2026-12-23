@@ -52,6 +52,9 @@ impl<'a> Integer<'a> {
 
     /// Reads an unsigned big-endian magnitude, as printed by most certificate
     /// tools. `80` means 128 here, and an empty slice means zero.
+    ///
+    /// A serial that a tool prints with a minus sign is not a magnitude. Use
+    /// [`Self::from_der_content`] with the octets of the certificate instead.
     #[must_use]
     pub fn from_unsigned_be(magnitude: &'a [u8]) -> Self {
         let mut octets = magnitude;
@@ -82,6 +85,18 @@ impl<'a> Integer<'a> {
     #[must_use]
     pub const fn canonical_octets(&self) -> &'a [u8] {
         self.octets
+    }
+
+    /// The negative value these octets turn into when an encoder forgets the
+    /// leading `00` of a positive INTEGER, or `None` if this value does not
+    /// need that octet. 128 (`00 80`) becomes -128 (`80`).
+    ///
+    /// The result is canonical, so it equals the forgetful encoding even when
+    /// that looks like an over-long negative number: 65408 (`00 FF 80`) is
+    /// written `FF 80`, which is -128 too.
+    pub(crate) fn without_sign_octet(&self) -> Option<Self> {
+        let misread = Self::from_der_content(self.octets).ok()?;
+        (!self.negative && misread.negative).then_some(misread)
     }
 
     /// The value as `u64`, or `None` if it is negative or too large.
@@ -184,6 +199,26 @@ mod tests {
         assert_eq!(der(&[0xFF, 0x7F]).canonical_octets(), &[0xFF, 0x7F]);
         // FF is -1.
         assert_eq!(der(&[0xFF, 0xFF, 0xFF]).canonical_octets(), &[0xFF]);
+    }
+
+    #[test]
+    fn forgotten_sign_octet() {
+        let unsigned = Integer::from_unsigned_be;
+        assert_eq!(unsigned(&[0x80]).without_sign_octet(), Some(der(&[0x80])));
+        // FF 80 and FF FF 80 lose their redundant octets as negative numbers.
+        assert_eq!(unsigned(&[0xFF, 0x80]).without_sign_octet(), Some(der(&[0x80])));
+        assert_eq!(
+            unsigned(&[0xFF, 0xFF, 0x80]).without_sign_octet(),
+            Some(der(&[0x80]))
+        );
+        assert_eq!(
+            unsigned(&[0xFF, 0x7F]).without_sign_octet(),
+            Some(der(&[0xFF, 0x7F]))
+        );
+        // Positive without a sign octet, zero, and already negative.
+        assert_eq!(unsigned(&[0x7F]).without_sign_octet(), None);
+        assert_eq!(unsigned(&[]).without_sign_octet(), None);
+        assert_eq!(der(&[0x80]).without_sign_octet(), None);
     }
 
     #[test]

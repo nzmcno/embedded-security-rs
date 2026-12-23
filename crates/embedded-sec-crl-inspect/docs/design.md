@@ -56,6 +56,17 @@ See `../../../specifications/crl-inspect.md` (checked 2026-12-23).
 8. **Integers are canonical.** `00 80` and the magnitude `80` are equal; DER
    content `80` is -128 and differs. RFC 5280 §4.1.2.2 asks consumers to handle
    zero and negative serials.
+9. **A forgotten sign octet is a caveat, not a match.** An issuer that writes
+   128 as `80` in the certificate or in the CRL, but not in both, would make a
+   listed certificate look unlisted. `lookup` therefore also compares the
+   positive serial as if its leading `00` were missing, after the same
+   canonicalisation (`FF 80` is -128 too), and sets `SerialSignMismatch`. It
+   does not answer `Listed`, because the integers do differ. A minus sign that
+   the caller dropped from a tool's output cannot be detected.
+10. **Issuer attribution is evaluated once per certificateIssuer extension.**
+   Repeating it for every entry that inherits a long name would be quadratic.
+11. **A v1 CRL gets one version finding.** RFC 5280 §5 requires v2. Reporting
+   the absence of extensions that v1 cannot carry would only repeat that.
 
 ## Invariants
 
@@ -74,7 +85,7 @@ findings. Any malformed value of a decoded extension is `InvalidExtension`.
 
 Hostile DER: truncation, huge lengths, many tiny entries, duplicate extensions,
 long integers. Mitigations are listed under Invariants. Quadratic work exists
-only in the duplicate check, behind a budget that also charges for long serials
+only in the duplicate check, behind a budget that also charges for long entries
 and names. `Debug` output hides names and serials. Forged CRLs and a wrong
 clock are not defended against; both are inputs the caller vouches for.
 

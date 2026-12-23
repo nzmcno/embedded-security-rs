@@ -58,6 +58,11 @@ impl<'a> RevokedEntries<'a> {
         }
     }
 
+    /// Number of octets not decoded yet.
+    pub(crate) const fn remaining(&self) -> usize {
+        self.reader.remaining()
+    }
+
     /// Decodes the next entry; `Ok(None)` at the end.
     pub(crate) fn try_next(&mut self) -> Result<Option<RevokedEntry<'a>>, Error> {
         if self.reader.is_empty() {

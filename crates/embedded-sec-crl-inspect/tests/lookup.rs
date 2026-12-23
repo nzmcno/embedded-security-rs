@@ -64,10 +64,83 @@ fn serial_comparison_is_canonical() {
     assert!(ask(Integer::from_unsigned_be(&[0x80])));
     assert!(ask(Integer::from_unsigned_be(&[0x00, 0x00, 0x80])));
     assert!(ask(Integer::from_der_content(&[0x00, 0x80]).unwrap()));
-    // DER content 80 is -128, a different serial.
+    // DER content 80 is -128, a different serial (see the next test).
     assert!(!ask(Integer::from_der_content(&[0x80]).unwrap()));
     // 05 00 is 1280, not 5.
     assert!(!ask(Integer::from_unsigned_be(&[0x05, 0x00])));
+}
+
+#[test]
+fn forgotten_sign_octet_is_never_a_false_all_clear() {
+    let issuer = crl_issuer();
+    let lookup = |listed: &[u8], queried: Integer<'_>| -> (bool, Vec<Caveat>) {
+        let der = CrlSpec::with_entries(vec![entry(listed, &[reason(1)])]).build();
+        let crl = parse_crl(&der).unwrap();
+        let query = LookupQuery::new(queried, &issuer, NOW).signature_verified_by_caller();
+        let answer = crl.lookup(&query);
+        let not_listed = matches!(answer, Lookup::NotListed);
+        assert!(not_listed || matches!(answer, Lookup::Inconclusive { .. }));
+        (not_listed, answer.caveats().iter().collect())
+    };
+    // (without, with the sign octet), both as DER INTEGER content.
+    let pairs: [(&[u8], &[u8]); 5] = [
+        (&[0x80], &[0x00, 0x80]),
+        (&[0x9A, 0x01], &[0x00, 0x9A, 0x01]),
+        (&[0xFF, 0x7F], &[0x00, 0xFF, 0x7F]),
+        // Over-long negative forms, reduced to 80 when parsed.
+        (&[0xFF, 0x80], &[0x00, 0xFF, 0x80]),
+        (&[0xFF, 0xFF, 0x80], &[0x00, 0xFF, 0xFF, 0x80]),
+    ];
+    let expected = (false, vec![Caveat::SerialSignMismatch]);
+    for (short, full) in pairs {
+        // Either side can be the badly encoded one.
+        assert_eq!(lookup(short, Integer::from_der_content(full).unwrap()), expected);
+        assert_eq!(lookup(full, Integer::from_der_content(short).unwrap()), expected);
+        // Hex output of a tool, read as a magnitude.
+        assert_eq!(lookup(short, Integer::from_unsigned_be(short)), expected);
+    }
+    // Other octets are still a plain "not listed".
+    let clear = (true, Vec::new());
+    assert_eq!(lookup(&[0x80], Integer::from_unsigned_be(&[0x81])), clear);
+    assert_eq!(lookup(&[0xFF, 0x7F], Integer::from_unsigned_be(&[0x7F])), clear);
+}
+
+#[test]
+fn sign_mismatch_accompanies_an_exact_match() {
+    let issuer = crl_issuer();
+    let entries = vec![entry(&[0x80], &[reason(4)]), entry(&[0x00, 0x80], &[reason(1)])];
+    let der = CrlSpec::with_entries(entries).build();
+    let crl = parse_crl(&der).unwrap();
+    match crl.lookup(&query(&[0x80], &issuer)) {
+        Lookup::Listed { entry, caveats } => {
+            assert_eq!(entry.reason, Some(CrlReason::KeyCompromise));
+            assert_eq!(
+                caveats.iter().collect::<Vec<_>>(),
+                [Caveat::SerialSignMismatch]
+            );
+        }
+        other => panic!("unexpected answer {other:?}"),
+    }
+}
+
+#[test]
+fn sign_mismatch_follows_the_entry_issuer() {
+    // Serial 80 without its sign octet, listed under "CA B" only.
+    let mut spec = CrlSpec::with_entries(vec![
+        entry(&[5], &[]),
+        entry(&[0x80], &[certificate_issuer(&name("CA B"))]),
+    ]);
+    spec.extensions.push(idp(&IDP_INDIRECT));
+    let der = spec.build();
+    let crl = parse_crl(&der).unwrap();
+    let has_caveat = |issuer: &[u8]| {
+        crl.lookup(&query(&[0x80], issuer))
+            .caveats()
+            .contains(Caveat::SerialSignMismatch)
+    };
+    assert!(has_caveat(&name("CA B")));
+    assert!(!has_caveat(&name("CA C")));
+    assert!(!has_caveat(&crl_issuer()));
 }
 
 #[test]

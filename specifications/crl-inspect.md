@@ -5,7 +5,7 @@
 | Priority | P2 |
 | Decision | CREATE (bounded, allocation-free in-house DER walker for RFC 5280 §5 CRLs; no `x509-cert` bridge) |
 | Target | PORTABLE_NO_STD |
-| Status | STATIC_REVIEWED (self-review) |
+| Status | STATIC_REVIEWED (self-review; independent review by reviewer-37) |
 | Validation | NOT_RUN |
 | Owner | agent-34 |
 | Date | 2026-12-23 (first draft 2026-12-20) |
@@ -121,6 +121,12 @@ No function answers a revocation question with a `bool` or an `Option`.
 | `SerialListedElsewhere` | serial listed, issuer attribution unclear | crate policy |
 | `MultipleEntries` | more than one match | crate policy |
 | `RemoveFromCrlInBase` | matching removeFromCRL entry, not a delta | §5.3.1 |
+| `SerialSignMismatch` | an entry not attributed to another issuer has the queried octets with the opposite sign | crate policy; §4.1.2.2 |
+
+`SerialSignMismatch` covers issuers that forget the leading `00` of a positive
+INTEGER on one side only. The positive serial is re-read as two's complement,
+canonicalised and compared with the negative one, so `00 80` against `80` and
+`00 FF 80` against `FF 80` both set it. It is not a match.
 
 Indirect CRLs: certificateIssuer applies to the entry and to those after it
 until the next one; before the first, entries belong to the CRL issuer.
@@ -147,7 +153,8 @@ until the next one; before the first, entries belong to the CRL issuer.
 - `Crl`: about 300 bytes on 32-bit targets. `Findings`: about 800 bytes.
 - `parse_crl` and `lookup` are linear. `assess` adds at most
   `duplicate_check_budget` units (default 1,000,000) if serials do not strictly
-  increase.
+  increase. A comparison costs one unit, plus one per 64 octets of the entry
+  decoded for it and, if serials are equal, of issuer name.
 - `MAX_EXTENSIONS`, `MAX_NAME_ATTRIBUTES`, `MAX_GENERAL_NAMES`: 64 each.
 
 ## Error model
@@ -168,6 +175,7 @@ are errors; policy problems are findings.
 | `CRL-THIS-UPDATE-FUTURE` | thisUpdate > now + skew | Medium | §5.1.2.4 |
 | `CRL-NEXT-BEFORE-THIS` | nextUpdate < thisUpdate | High | §5.1.2.5 |
 | `CRL-VERSION-INVALID` | version present, not v2 | Medium | §5.1.2.1 |
+| `CRL-VERSION-1` | v1 without extensions | Low | §5 |
 | `CRL-V1-EXTENSIONS` | v1 with CRL or entry extensions | Medium | §5.1 |
 | `CRL-CRITICAL-UNKNOWN-EXT` | unprocessed critical extension | High | §5.2, §5.3 |
 | `CRL-EXT-CRITICALITY` | known extension, wrong critical flag | Low | §5.2.1–§5.3.3 |
@@ -178,8 +186,8 @@ are errors; policy problems are findings.
 | `CRL-ISSUER-MISMATCH` | issuer ≠ caller-supplied DER | High | §6.3.3 (caller policy) |
 | `CRL-SIGALG-MISMATCH` | inner ≠ outer algorithm | High | §5.1.1.2 |
 | `CRL-WEAK-SIGNATURE-ALG` | MD2, MD5 (High); SHA-1 (Medium) | High/Medium | RFC 6151, RFC 9155 context |
-| `CRL-NO-CRL-NUMBER` | CRL Number absent | Low | §5.2.3 |
-| `CRL-NO-KEY-ID` | AKI or its keyIdentifier absent | Low | §5.2.1 |
+| `CRL-NO-CRL-NUMBER` | CRL Number absent, unless v1 without crlExtensions | Low | §5.2.3 |
+| `CRL-NO-KEY-ID` | AKI or its keyIdentifier absent, unless v1 without crlExtensions | Low | §5.2.1 |
 | `CRL-TIME-ENCODING` | GeneralizedTime for 1950–2049 | Low | §5.1.2.4, §5.1.2.6 |
 | `CRL-SERIAL-NOT-DER` | non-minimal serial | Low | X.690 §8.3.2 |
 | `CRL-UNKNOWN-REASON` | unassigned reasonCode | Low | §5.3.1 |
@@ -217,7 +225,8 @@ key identifier, dummy signature. No real CRLs, CAs or serials.
 ## Acceptance cases
 
 - The hand-built v2 CRL decodes to hand-derived values.
-- `00 80` matches magnitude `80`; DER `80` (-128) does not.
+- `00 80` matches magnitude `80`; DER `80` (-128) does not, but gives
+  `Inconclusive` with `SerialSignMismatch`, in both directions.
 - Every finding and every caveat has a test with and without it.
 - `NotListed` is unreachable without the caller's signature declaration.
 - Indirect CRL entries are attributed with inheritance.

@@ -48,6 +48,10 @@ pub enum Finding {
     },
     /// The version field is present but does not say v2 (§5.1.2.1).
     InvalidVersion(u8),
+    /// A v1 CRL, without extensions. RFC 5280 §5 requires v2 with CRL Number
+    /// and Authority Key Identifier, which v1 cannot carry; their absence is
+    /// not reported separately.
+    Version1,
     /// A v1 CRL carries CRL or entry extensions (§5.1, §5.1.2.7).
     ExtensionsInV1 {
         /// The crlExtensions field is present.
@@ -139,6 +143,7 @@ impl Finding {
             Self::ThisUpdateInFuture { .. } => "CRL-THIS-UPDATE-FUTURE",
             Self::NextUpdateBeforeThisUpdate { .. } => "CRL-NEXT-BEFORE-THIS",
             Self::InvalidVersion(_) => "CRL-VERSION-INVALID",
+            Self::Version1 => "CRL-VERSION-1",
             Self::ExtensionsInV1 { .. } => "CRL-V1-EXTENSIONS",
             Self::UnknownCriticalExtension { .. } => "CRL-CRITICAL-UNKNOWN-EXT",
             Self::WrongCriticality { .. } => "CRL-EXT-CRITICALITY",
@@ -182,7 +187,8 @@ impl Finding {
             | Self::RemoveFromCrlInBase { .. }
             | Self::ConflictingIdpScope
             | Self::CertificateIssuerOutsideIndirect { .. } => Severity::Medium,
-            Self::WrongCriticality { .. }
+            Self::Version1
+            | Self::WrongCriticality { .. }
             | Self::CrlNumberMissing
             | Self::KeyIdentifierMissing
             | Self::TimeEncoding { .. }
@@ -204,6 +210,7 @@ impl Finding {
             Self::ThisUpdateInFuture { .. } => "thisupdate is in the future",
             Self::NextUpdateBeforeThisUpdate { .. } => "nextupdate precedes thisupdate",
             Self::InvalidVersion(_) => "version field does not say v2",
+            Self::Version1 => "v1 crl; rfc 5280 requires v2",
             Self::ExtensionsInV1 { .. } => "v1 crl carries extensions",
             Self::UnknownCriticalExtension { .. } => {
                 "critical extension not processed; crl must not be used for status"
@@ -299,13 +306,14 @@ mod tests {
     use std::vec::Vec;
 
     /// One value per variant.
-    fn every_kind() -> [Finding; 24] {
+    fn every_kind() -> [Finding; 25] {
         [
             Finding::Stale { next_update: 0, now: 1 },
             Finding::NextUpdateMissing,
             Finding::ThisUpdateInFuture { this_update: 1, now: 0 },
             Finding::NextUpdateBeforeThisUpdate { this_update: 1, next_update: 0 },
             Finding::InvalidVersion(0),
+            Finding::Version1,
             Finding::ExtensionsInV1 { crl_extensions: true, entries: 0 },
             Finding::UnknownCriticalExtension { crl_extensions: 1, entries: 0 },
             Finding::WrongCriticality { crl_extensions: 1, entries: 0 },
@@ -334,7 +342,7 @@ mod tests {
         assert!(codes.iter().all(|c| c.starts_with("CRL-")));
         codes.sort_unstable();
         codes.dedup();
-        assert_eq!(codes.len(), 24);
+        assert_eq!(codes.len(), 25);
     }
 
     #[test]
@@ -345,8 +353,8 @@ mod tests {
         for finding in every_kind() {
             list.push_if(true, finding);
         }
-        assert_eq!(list.len(), 24);
-        assert_eq!(list.iter().count(), 24);
+        assert_eq!(list.len(), 25);
+        assert_eq!(list.iter().count(), 25);
         assert_eq!(list.highest_severity(), Some(Severity::High));
         for _ in 0..MAX_FINDINGS {
             list.push_if(true, Finding::DeltaCrl);

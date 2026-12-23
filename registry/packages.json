@@ -370,7 +370,13 @@
       "validation": "NOT_RUN",
       "commit": "7694a06bddedd7573cec768e496c2242301e3766e6bdfc1d76d0f6d49f7bc6b7",
       "files": 33,
-      "tests": "50 unit, 70 integration, 5 proptest properties, 1 fuzz target"
+      "tests": "50 unit, 70 integration, 5 proptest properties, 1 fuzz target",
+      "independent_review": {
+        "reviewer": "reviewer-37",
+        "definite_errors_fixed": "0 compile; 4 behaviour (a revoked certificate could be reported as not listed when one side lost the sign octet)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-37.md"
+      }
     },
     {
       "name": "embedded-sec-dependency-manifest",

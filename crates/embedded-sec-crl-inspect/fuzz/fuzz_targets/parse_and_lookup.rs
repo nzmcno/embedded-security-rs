@@ -21,6 +21,11 @@ fuzz_target!(|data: &[u8]| {
     if let Some(entry) = crl.revoked().last() {
         let answer = crl.lookup(&LookupQuery::serial_only(entry.serial));
         assert!(answer.entry().is_some_and(|e| e.serial == entry.serial));
+
+        // Its octets never clear a certificate, whatever sign they are read with.
+        let octets = Integer::from_unsigned_be(entry.serial.canonical_octets());
+        let query = LookupQuery::new(octets, crl.issuer_der(), now).signature_verified_by_caller();
+        assert!(!matches!(crl.lookup(&query), Lookup::NotListed));
     }
     let query = LookupQuery::new(Integer::from_unsigned_be(&[0x05]), crl.issuer_der(), now);
     assert!(!matches!(crl.lookup(&query), Lookup::NotListed));

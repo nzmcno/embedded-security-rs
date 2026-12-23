@@ -100,14 +100,29 @@ fn v1_with_extensions() {
     spec.extensions.clear();
     assert_eq!(
         findings(&spec),
+        [Finding::ExtensionsInV1 { crl_extensions: false, entries: 1 }]
+    );
+    // With a crlExtensions field, its missing members are reported.
+    spec.extensions = vec![crl_number(7)];
+    assert_eq!(
+        findings(&spec),
         [
-            Finding::ExtensionsInV1 { crl_extensions: false, entries: 1 },
-            Finding::CrlNumberMissing,
+            Finding::ExtensionsInV1 { crl_extensions: true, entries: 1 },
             Finding::KeyIdentifierMissing,
         ]
     );
-    // A genuine v1 CRL does not get this finding.
+}
+
+#[test]
+fn genuine_v1_gets_one_version_finding() {
+    let mut spec = CrlSpec::clean();
+    spec.version = None;
+    spec.extensions.clear();
     spec.revoked = vec![entry(&[5], &[])];
+    // Not also CRL-NO-CRL-NUMBER and CRL-NO-KEY-ID: v1 has no field for them.
+    assert_eq!(findings(&spec), [Finding::Version1]);
+    // The same content as v2 does lack them.
+    spec.version = Some(vec![1]);
     assert_eq!(
         findings(&spec),
         [Finding::CrlNumberMissing, Finding::KeyIdentifierMissing]
@@ -353,12 +368,44 @@ fn certificate_issuer_outside_indirect_crl() {
 }
 
 #[test]
-fn long_serials_cost_more_budget() {
-    // One comparison (unsorted pair); the outer serial has 128 octets, which
-    // adds 128 / 64 = 2 units.
-    let spec = CrlSpec::with_entries(vec![entry(&[0x01; 128], &[]), entry(&[5], &[])]);
+fn long_entries_cost_more_budget() {
+    // One comparison (unsorted pair). The later entry has 3 + (3 + 128) + 15 =
+    // 149 octets, which adds 149 / 64 = 2 units.
+    let spec = CrlSpec::with_entries(vec![entry(&[0x02; 128], &[]), entry(&[0x01; 128], &[])]);
     let der = spec.build();
     let crl = parse_crl(&der).unwrap();
     assert_eq!(crl.find_duplicate(3), DuplicateCheck::Unique);
     assert_eq!(crl.find_duplicate(2), DuplicateCheck::BudgetExhausted);
+
+    // Redundant octets are decoded too: serial 5 with 127 leading zeros.
+    let mut padded = [0u8; 128];
+    padded[127] = 5;
+    let spec = CrlSpec::with_entries(vec![entry(&[9], &[]), entry(&padded, &[])]);
+    let der = spec.build();
+    let crl = parse_crl(&der).unwrap();
+    assert_eq!(crl.find_duplicate(3), DuplicateCheck::Unique);
+    assert_eq!(crl.find_duplicate(2), DuplicateCheck::BudgetExhausted);
+}
+
+#[test]
+fn issuers_without_a_directory_name() {
+    // certificateIssuer { URI "u" } and { URI "v" }.
+    let uri = |c: u8| extension(OID_CERT_ISSUER, true, &[0x30, 0x03, 0x86, 0x01, c]);
+    let mut spec = CrlSpec::with_entries(vec![
+        entry(&[5], &[uri(b'u')]),
+        entry(&[5], &[uri(b'v')]),
+    ]);
+    spec.extensions.push(idp(&IDP_INDIRECT));
+    let der = spec.build();
+    let crl = parse_crl(&der).unwrap();
+    assert_eq!(crl.find_duplicate(100), DuplicateCheck::Unique);
+
+    // The third entry inherits "v" and repeats the serial of the second.
+    spec.revoked.push(entry(&[5], &[]));
+    let der = spec.build();
+    let crl = parse_crl(&der).unwrap();
+    assert_eq!(
+        crl.find_duplicate(100),
+        DuplicateCheck::Duplicate { first: 1, second: 2 }
+    );
 }

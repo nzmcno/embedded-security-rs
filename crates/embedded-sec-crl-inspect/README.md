@@ -69,16 +69,29 @@ match crl.lookup(&query) {
 If you have matched the certificate's cRLDistributionPoints against the CRL's
 scope yourself, `caveats.without(Caveat::ScopedByIdp)` removes that one caveat.
 
+## Serial numbers
+
+Serials are compared as integers, so padding does not matter. Some issuers
+forget the leading `00` of a positive serial: `00 80` (128) becomes `80`
+(-128). If an entry and the query have the same octets but opposite signs, the
+answer is not a match, but it carries the `SerialSignMismatch` caveat and can
+never be `NotListed`.
+
+Prefer `Integer::from_der_content` with the octets from the certificate. If a
+tool prints a serial with a minus sign, do not drop the sign and pass the
+digits to `Integer::from_unsigned_be`: that is a different number.
+
 ## Findings
 
-`assess` reports each code at most once per CRL.
+`assess` reports each code at most once per CRL. A v1 CRL gets `CRL-VERSION-1`
+instead of findings about the extensions it cannot carry.
 
 | Code | Severity |
 |---|---|
 | `CRL-STALE`, `CRL-NEXT-BEFORE-THIS`, `CRL-CRITICAL-UNKNOWN-EXT`, `CRL-ISSUER-MISMATCH`, `CRL-SIGALG-MISMATCH` | High |
 | `CRL-WEAK-SIGNATURE-ALG` | High (MD2, MD5) or Medium (SHA-1) |
 | `CRL-NO-NEXT-UPDATE`, `CRL-THIS-UPDATE-FUTURE`, `CRL-VERSION-INVALID`, `CRL-V1-EXTENSIONS`, `CRL-DUPLICATE-SERIAL`, `CRL-REMOVE-FROM-BASE`, `CRL-IDP-SCOPE-CONFLICT`, `CRL-CERT-ISSUER-NOT-INDIRECT` | Medium |
-| `CRL-EXT-CRITICALITY`, `CRL-NO-CRL-NUMBER`, `CRL-NO-KEY-ID`, `CRL-TIME-ENCODING`, `CRL-SERIAL-NOT-DER`, `CRL-UNKNOWN-REASON` | Low |
+| `CRL-VERSION-1`, `CRL-EXT-CRITICALITY`, `CRL-NO-CRL-NUMBER`, `CRL-NO-KEY-ID`, `CRL-TIME-ENCODING`, `CRL-SERIAL-NOT-DER`, `CRL-UNKNOWN-REASON` | Low |
 | `CRL-DELTA`, `CRL-IDP-SCOPED`, `CRL-INDIRECT`, `CRL-DUPLICATE-CHECK-INCOMPLETE` | Info |
 
 ## Indirect CRLs
@@ -111,6 +124,12 @@ because the crate does not see the certificate's cRLDistributionPoints.
   are accepted and reported as a finding.
 - One malformed entry or known extension rejects the whole CRL.
 - issuerAltName, freshestCRL and authorityInfoAccess are recognised, not decoded.
+  If `has_freshest_crl` is set, a delta CRL may list newer revocations; no
+  caveat says so.
+- The hash of an RSASSA-PSS signature is not decoded, so SHA-1 there (also its
+  default) does not give `CRL-WEAK-SIGNATURE-ALG`.
+- Not reported: an empty revokedCertificates list, an empty IDP, freshestCRL in
+  a delta CRL, and a CRL Number longer than 20 octets.
 - Repeated unrecognised extensions are not detected.
 - PEM input is not accepted.
 

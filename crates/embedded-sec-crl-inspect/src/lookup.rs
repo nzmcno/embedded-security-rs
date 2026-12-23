@@ -62,6 +62,11 @@ pub enum Caveat {
     MultipleEntries,
     /// removeFromCRL was used in a CRL that is not a delta CRL.
     RemoveFromCrlInBase,
+    /// An entry has the octets of the queried serial but the opposite sign,
+    /// for example `80` (-128) against `00 80` (128). Issuers that forget the
+    /// leading `00` produce such serials, so the entry may well mean the
+    /// queried certificate. Treat this as a possible revocation.
+    SerialSignMismatch,
 }
 
 impl Caveat {
@@ -84,6 +89,7 @@ impl Caveat {
         Self::SerialListedElsewhere,
         Self::MultipleEntries,
         Self::RemoveFromCrlInBase,
+        Self::SerialSignMismatch,
     ];
 
     const fn bit(self) -> u32 {
@@ -114,6 +120,7 @@ impl Caveat {
             Self::SerialListedElsewhere => "serial listed under an issuer that was not matched",
             Self::MultipleEntries => "more than one entry matched",
             Self::RemoveFromCrlInBase => "removefromcrl entry in a crl that is not a delta",
+            Self::SerialSignMismatch => "serial listed with the same octets but the opposite sign",
         }
     }
 }
@@ -144,6 +151,10 @@ impl Caveats {
     /// The set minus one caveat that the caller has resolved by other means,
     /// for example [`Caveat::ScopedByIdp`] after matching the certificate's
     /// cRLDistributionPoints against the CRL's scope.
+    ///
+    /// Clearing [`Caveat::IndirectCrl`] also relies on the CRL issuer to name
+    /// certificate issuers in the certificate's own encoding (RFC 5280
+    /// §5.3.3): entries under a different directoryName are not reported.
     #[must_use]
     pub const fn without(self, resolved: Caveat) -> Self {
         Self(self.0 & !resolved.bit())
@@ -231,8 +242,9 @@ impl<'q> LookupQuery<'q> {
     /// Declares that the **caller** has verified
     /// [`Crl::signature_value`](crate::Crl::signature_value) over
     /// [`Crl::tbs_der`](crate::Crl::tbs_der) of this very CRL, with the key of
-    /// an issuer it trusts for CRL signing (RFC 5280 §6.3.3 (f) as amended by
-    /// RFC 10007, and (g)).
+    /// an issuer it trusts for CRL signing (RFC 5280 §6.3.3 (f) and (g)). As
+    /// amended by RFC 10007 §4, step (f) requires a version 3 certificate of
+    /// the CRL issuer to have a key usage extension with the cRLSign bit set.
     ///
     /// This crate cannot check that claim. It only removes
     /// [`Caveat::SignatureNotVerified`].
@@ -284,6 +296,9 @@ pub enum Lookup<'a> {
     /// No entry matches and no caveat applies: the caller vouched for the
     /// signature, and the CRL is current, complete, unscoped and from the
     /// certificate's issuer.
+    ///
+    /// If [`CrlExtensions::has_freshest_crl`](crate::CrlExtensions) is set, a
+    /// delta CRL may already list newer revocations (RFC 5280 §5.2.6).
     NotListed,
     /// No entry matches, but that **does not mean the certificate is good**.
     /// The caveats (never empty) say why.
@@ -316,6 +331,7 @@ impl<'a> Lookup<'a> {
 }
 
 /// How an entry with the queried serial relates to the queried issuer.
+#[derive(Clone, Copy)]
 enum Attribution {
     Match,
     OtherIssuer,
@@ -334,15 +350,33 @@ impl<'a> Crl<'a> {
     /// byte by byte, which that section makes sufficient for
     /// certificateIssuer; where encodings differ anyway the answer is
     /// [`Lookup::Inconclusive`], never a false "not listed".
+    ///
+    /// Serials are compared as integers. An entry that differs only by a
+    /// forgotten sign octet is not a match, but it sets
+    /// [`Caveat::SerialSignMismatch`].
     pub fn lookup(&self, query: &LookupQuery<'_>) -> Lookup<'a> {
         let mut caveats = self.caveats_for(query);
         let mut found: Option<RevokedEntry<'a>> = None;
+        let misread_query = query.serial.without_sign_octet();
+        // Evaluated once per certificateIssuer extension: comparing a long
+        // name again for every entry that inherits it would not be linear.
+        let mut attribution: Option<Attribution> = None;
         for entry in self.revoked() {
-            if entry.serial != query.serial {
+            if entry.has_certificate_issuer {
+                attribution = None;
+            }
+            let same_serial = entry.serial == query.serial;
+            let same_octets = misread_query == Some(entry.serial)
+                || (query.serial.is_negative()
+                    && entry.serial.without_sign_octet() == Some(query.serial));
+            if !same_serial && !same_octets {
                 continue;
             }
-            match self.attribute(&entry, query.certificate_issuer) {
+            let relation = *attribution
+                .get_or_insert_with(|| self.attribute(&entry, query.certificate_issuer));
+            match relation {
                 Attribution::OtherIssuer => {}
+                _ if !same_serial => caveats.insert_if(true, Caveat::SerialSignMismatch),
                 Attribution::Ambiguous => {
                     caveats.insert_if(true, Caveat::SerialListedElsewhere);
                 }
@@ -474,9 +508,9 @@ mod tests {
             seen |= caveat.bit();
             assert_eq!(caveat.description(), caveat.description().to_lowercase());
         }
-        // Declaration order without gaps: bits 0..=17.
-        assert_eq!(Caveat::ALL.len(), 18);
-        assert_eq!(seen, (1 << 18) - 1);
+        // Declaration order without gaps: bits 0..=18.
+        assert_eq!(Caveat::ALL.len(), 19);
+        assert_eq!(seen, (1 << 19) - 1);
     }
 
     #[test]
