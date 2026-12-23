@@ -4,7 +4,8 @@ mod common;
 
 use common::*;
 use embedded_sec_mcuboot_inspect::{
-    inspect, tlvs, Content, Context, InputKind, MaxAlign, Report, Signing, SlotRole, UpdateMode,
+    inspect, tlvs, Content, Context, InputKind, MaxAlign, Report, Signing, SlotRole, TlvArea,
+    TlvKind, UpdateMode,
 };
 use proptest::prelude::*;
 
@@ -16,7 +17,8 @@ fn exercise(data: &[u8], context: &Context) -> Option<Report> {
         let mut count = 0;
         for tlv in records.by_ref() {
             assert!(tlv.offset as usize + usize::from(tlv.len) <= data.len());
-            if matches!(tlv.kind, embedded_sec_mcuboot_inspect::TlvKind::Signature(_)) {
+            let possible = tlv.area == TlvArea::Unprotected && !tlv.crosses_areas;
+            if possible && matches!(tlv.kind, TlvKind::Signature(_)) {
                 signatures += 1;
             }
             count += 1;
@@ -30,11 +32,9 @@ fn exercise(data: &[u8], context: &Context) -> Option<Report> {
     for finding in &report.findings {
         assert!(finding.to_string().starts_with(finding.code()));
     }
-    assert_eq!(
-        report.signing == Signing::SignaturePresent,
-        complete && signatures > 0
-    );
-    if report.signing != Signing::SignaturePresent {
+    if report.signing == Signing::SignaturePresent {
+        assert!(complete && signatures > 0);
+    } else {
         assert!(!report.findings.is_empty());
     }
     Some(report)

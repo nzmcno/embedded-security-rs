@@ -194,6 +194,10 @@ hash that musl accepts as a locked account, and eap-policy called an ordinary
 login suspicious if packets were missing from the capture. reviewer-48 found that
 radius-observation gave contradictory advice for EAP in accounting requests. The
 coordinator changed that rule; the change is not independently reviewed yet.
+reviewer-49 fixed 8 more errors in mcuboot-inspect. With wrong statements by the
+caller, single bytes of a stored image key could appear in the trailer fields,
+and a signature in an impossible place counted as present. That completes the
+reviews of wave 5.
 
 On 2026-12-23 a usage limit stopped five agents at work: the authors of
 suit-manifest-inspect and uboot-env-audit and reviewers 49, 53 and 54. Their files

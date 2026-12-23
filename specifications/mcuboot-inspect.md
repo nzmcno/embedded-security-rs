@@ -183,6 +183,11 @@ Direct-xip with revert support erases a slot without a good magic, or with copy_
 set (`loader.c`:2287-2299). An interrupted swap is resumed if the primary magic is good, copy_done is unset and the
 secondary magic is not good (`swap_move.c`:339-345, `swap_offset.c`:410-416); its type is then in swap_info.
 
+An application that asks for an update writes type and image number into swap_info of the *secondary* slot, with
+copy_done unset (`bootutil_public.c`:556-573). That is not an interrupted swap. A request for a slot without an image is
+dropped (`loader.c`:562-596). With `MCUBOOT_BOOTSTRAP` an image can be installed without a request
+(`loader.c`:1535-1561).
+
 ### Older releases
 
 | Release | Difference |
@@ -217,7 +222,8 @@ pub struct Report {
 }
 ```
 
-There is no "is fine" function. `Signing::SignaturePresent` is the best possible answer and means what it says.
+There is no "is fine" function. `Signing::SignaturePresent` is the best possible answer. It says that a signature record
+has a possible place and length, not that it is valid.
 
 ## Findings
 
@@ -231,7 +237,7 @@ weaker than it could be. **Info**: context.
 |---|---|---|
 | `UNSIGNED` | High | Neither signature nor hash |
 | `HASH_ONLY` | High | A hash, no signature |
-| `SIGNATURE_UNDETERMINED` | High | The records could not be read completely |
+| `SIGNATURE_UNDETERMINED` | High | The records could not be read completely, or no signature record has a possible place and length |
 | `TLV_CROSSES_AREAS` | High | A record runs from the protected into the unprotected area |
 | `SECURITY_COUNTER_UNPROTECTED` | High | Counter outside the protected area |
 | `TRAILER_KEYS_POSSIBLE` | High | The place of the swap keys holds data |
@@ -240,6 +246,7 @@ weaker than it could be. **Info**: context.
 | `TRUNCATED` | Medium | The input ends before the TLV area does |
 | `ENCRYPTION_FLAGS_CONFLICT`, `COMPRESSION_FLAGS_CONFLICT`, `NON_BOOTABLE` | Medium | Flags MCUboot refuses |
 | `TLV_AREA_MISSING`, `PROTECTED_SIZE_MISMATCH`, `TLV_TOTAL_INVALID`, `TLV_MALFORMED` | Medium | Framing |
+| `RECORD_COVERS_ITSELF` | Medium | Hash or signature record in the protected area, which both cover |
 | `TLV_LENGTH_UNEXPECTED` | Medium | A known record with a wrong length |
 | `TLV_NOT_ON_ALLOW_LIST` | Medium | Unprotected record that the allow list refuses |
 | `HASH_MISSING` | Medium | Signature without hash and without a valid SIG_PURE |
@@ -249,14 +256,15 @@ weaker than it could be. **Info**: context.
 | `DEPENDENCY_UNPROTECTED` | Medium | MCUboot ignores it |
 | `ENCRYPTED_WITHOUT_KEY`, `KEY_WITHOUT_ENCRYPTED_FLAG` | Medium | Flag and record disagree |
 | `TRAILER_MAGIC_BAD`, `TRAILER_ALIGN_MISMATCH`, `TRAILER_FLAG_BAD` | Medium | Trailer damaged or built with another alignment |
-| `SWAP_INTERRUPTED`, `REVERT_PENDING` | Medium | See "Next boot" |
+| `SWAP_INTERRUPTED` | Medium | Primary slot, swap modes: good magic, swap type set, copy_done unset |
+| `REVERT_PENDING` | Medium | See "Next boot" |
 | `SECURITY_COUNTER_MISSING`, `SECURITY_COUNTER_ZERO`, `SECURITY_COUNTER_DUPLICATE` | Low | No or weak protection against downgrades |
 | `RSA_2048_SIGNATURE` | Low | 112 bits of strength. NIST SP 800-57 part 1 rev. 5, tables 2 and 4: not for new signatures from 2031. MCUboot itself supports it without remark |
 | `MULTIPLE_SIGNATURES`, `MULTIPLE_HASHES`, `MULTIPLE_ENCRYPTION_KEYS` | Low | Which one counts depends on the build |
 | `COMPRESSION_INCONSISTENT` | Low | Flag without DECOMP_SIZE and DECOMP_SHA, or the reverse |
 | `VERSION_ZERO` | Low | 0.0.0; the build number does not count by default |
 | `UNKNOWN_FLAGS`, `UNKNOWN_TLVS` | Low | Not known to v2.5.0 |
-| `UNCONFIRMED_IMAGE` | Low | Good magic, image_ok unset |
+| `UNCONFIRMED_IMAGE` | Low | Good magic, image_ok unset, header not erased |
 | `SWAP_TYPE_INVALID` | Low | swap_info with another type |
 | `TRAILING_DATA`, `LEADING_DATA`, `RESIDUAL_DATA` | Low | Data behind or in front of the image, or in a slot without one |
 | `INPUT_BEYOND_SLOT`, `INPUT_INCOMPLETE` | Low | Input and slot size disagree |
@@ -281,7 +289,8 @@ weaker than it could be. **Info**: context.
 - No panics, no allocation, no `unsafe`, no recursion.
 - The walk follows `tlv.c` of v2.5.0. Its length is bounded by the format: two u16 totals give at most 32765
   records.
-- `Signing` is `Undetermined` unless the walk reached the end without error.
+- `Signing` is `Undetermined` unless the walk reached the end without error. `SignaturePresent` also needs
+  a signature record outside the protected area with a length that fits.
 - Nothing prints or returns record contents, except security counter, dependency and decompressed size.
 - Every state that cannot be judged has a finding or an explicit unknown value.
 
@@ -324,7 +333,9 @@ carry a well-formed signature record with random contents. This crate cannot tel
 5. A record over the area border gives `TLV_CROSSES_AREAS`.
 6. Trailer offsets for A = 8, 16 and 32 match hand-computed values.
 7. All rows of the "Next boot" table.
-8. No record contents or key bytes in any output.
+8. No record contents or key bytes in any output. Two slots that differ only in key bytes give the same report, also with
+   wrong statements about alignment and mode.
+9. An update request in the secondary slot gives no `SWAP_INTERRUPTED`.
 
 ## Validation status
 

@@ -54,8 +54,9 @@ pub enum Flag {
     Set,
     /// Erased.
     Unset,
-    /// Any other value.
-    Bad(u8),
+    /// Any other value. It is not shown: with a wrong statement by the caller, it could be a byte
+    /// of a key.
+    Bad,
 }
 
 impl Flag {
@@ -65,7 +66,7 @@ impl Flag {
         } else if raw == 1 {
             Self::Set
         } else {
-            Self::Bad(raw)
+            Self::Bad
         }
     }
 }
@@ -82,8 +83,9 @@ pub enum SwapType {
     Permanent,
     /// Revert.
     Revert,
-    /// Other value. MCUboot treats values above 4 as none.
-    Unknown(u8),
+    /// Other value, not shown for the reason given at [`Flag::Bad`]. MCUboot treats values above 4
+    /// as none.
+    Unknown,
 }
 
 /// Flags and values of the trailer.
@@ -96,10 +98,11 @@ pub struct TrailerFields {
     pub copy_done: Flag,
     /// Type of a swap that was started.
     pub swap_type: SwapType,
-    /// Image number of that swap.
+    /// Image number of that swap. 0 without a good magic or a known type.
     pub swap_image: u8,
-    /// Number of bytes to swap. `None` if erased, if the update mode is not stated, or if the mode
-    /// has no such field.
+    /// Number of bytes to swap. `None` if erased, without a good magic, if the update mode is not
+    /// stated or has no such field, or if the value does not look like a size: larger than the
+    /// slot, or followed by data where the field is padded. The place can then hold a key.
     pub swap_size: Option<u32>,
 }
 
@@ -109,7 +112,7 @@ pub struct TrailerFields {
 pub struct Trailer {
     /// Magic.
     pub magic: TrailerMagic,
-    /// Alignment used to locate the fields: the stated one, else the one from the magic.
+    /// Alignment used to locate the fields: the one from the magic, else the stated one.
     pub max_align: Option<MaxAlign>,
     /// Fields. `None` without a known alignment.
     pub fields: Option<TrailerFields>,
@@ -129,11 +132,13 @@ pub enum TrailerStatus {
 ///
 /// MCUboot decides from both slots, and a request in the secondary slot has priority. The value
 /// covers this slot only and assumes that the image is accepted. An interrupted swap comes first,
-/// see [`crate::Finding::SwapInterrupted`].
+/// see [`crate::Finding::SwapInterrupted`]. With swap using scratch, the scratch area can hold the
+/// only trace of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum NextBoot {
-    /// Cannot be told: trailer not read, or the slot role or update mode is missing.
+    /// Cannot be told: trailer not read, slot role or update mode missing, a bad magic that another
+    /// build could accept, or a request for something that is not a readable image.
     Undetermined,
     /// This slot asks for nothing.
     NoChange,
@@ -141,8 +146,9 @@ pub enum NextBoot {
     Test,
     /// The image replaces the current one for good.
     Permanent,
-    /// The image is replaced by the previous one. With direct-xip or RAM load, if built with revert
-    /// support, the slot is erased.
+    /// The previous image comes back into the primary slot. With swap using offset, the secondary
+    /// slot can say so, and it is the image there that comes back. With direct-xip or RAM load, if
+    /// built with revert support, the slot is erased.
     Revert,
 }
 
@@ -256,15 +262,23 @@ pub(crate) fn read(slot: &[u8], context: &Context) -> TrailerStatus {
         RawMagic::Valid(own) if stated.unwrap_or(own) == own => (TrailerMagic::Good, Some(own)),
         RawMagic::Valid(own) => (TrailerMagic::OtherAlign(own), Some(own)),
     };
-    let Some(align) = stated.or(own) else {
+    // Whoever wrote a valid magic wrote the fields for the same alignment.
+    let Some(align) = own.or(stated) else {
         return TrailerStatus::Present(Trailer {
             magic,
             max_align: None,
             fields: None,
         });
     };
-    let fields = Offsets::new(slot_size, align, context.update_mode())
-        .and_then(|offsets| read_fields(slot, &offsets, context.erased_value()));
+    let fields = Offsets::new(slot_size, align, context.update_mode()).and_then(|offsets| {
+        let reader = FieldReader {
+            slot,
+            align: align.bytes(),
+            erased: context.erased_value(),
+            magic_is_good: magic == TrailerMagic::Good,
+        };
+        reader.fields(&offsets)
+    });
     if fields.is_none() {
         return too_small;
     }
@@ -275,34 +289,79 @@ pub(crate) fn read(slot: &[u8], context: &Context) -> TrailerStatus {
     })
 }
 
-fn read_fields(slot: &[u8], offsets: &Offsets, erased: u8) -> Option<TrailerFields> {
-    let swap_info = u8_at(slot, offsets.swap_info)?;
-    let (swap_type, swap_image) = if swap_info == erased {
-        (SwapType::None, 0)
-    } else {
-        let swap_type = match swap_info & 0x0F {
+/// Reads the fields without letting key bytes out.
+///
+/// MCUboot writes the keys before the magic. Without a good magic, the position of the fields rests
+/// on the word of the caller, and a wrong one can point into the keys.
+struct FieldReader<'a> {
+    slot: &'a [u8],
+    align: u32,
+    erased: u8,
+    magic_is_good: bool,
+}
+
+impl FieldReader<'_> {
+    fn fields(&self, offsets: &Offsets) -> Option<TrailerFields> {
+        let (swap_type, swap_image) = self.swap_info(offsets.swap_info)?;
+        Some(TrailerFields {
+            image_ok: self.flag(offsets.image_ok)?,
+            copy_done: self.flag(offsets.copy_done)?,
+            swap_type,
+            swap_image,
+            swap_size: offsets.swap_size.and_then(|offset| self.swap_size(offset)),
+        })
+    }
+
+    /// `true` if the field of `len` bytes is followed by erased bytes up to the next field, as
+    /// MCUboot and `imgtool` write it.
+    fn is_padded(&self, offset: u32, len: u32) -> bool {
+        let from = offset.saturating_add(len);
+        let to = offset.saturating_add(self.align);
+        existing(self.slot, from, to)
+            .iter()
+            .all(|&byte| byte == self.erased)
+    }
+
+    fn flag(&self, offset: u32) -> Option<Flag> {
+        let raw = u8_at(self.slot, offset)?;
+        Some(if self.magic_is_good || self.is_padded(offset, 1) {
+            Flag::decode(raw, self.erased)
+        } else {
+            Flag::Bad
+        })
+    }
+
+    fn swap_info(&self, offset: u32) -> Option<(SwapType, u8)> {
+        let raw = u8_at(self.slot, offset)?;
+        if !self.magic_is_good && !self.is_padded(offset, 1) {
+            return Some((SwapType::Unknown, 0));
+        }
+        if raw == self.erased {
+            return Some((SwapType::None, 0));
+        }
+        let swap_type = match raw & 0x0F {
             1 => SwapType::None,
             2 => SwapType::Test,
             3 => SwapType::Permanent,
             4 => SwapType::Revert,
-            other => SwapType::Unknown(other),
+            _ => return Some((SwapType::Unknown, 0)),
         };
-        (swap_type, swap_info >> 4)
-    };
-    let erased_word = u32::from_le_bytes([erased; 4]);
-    Some(TrailerFields {
-        image_ok: Flag::decode(u8_at(slot, offsets.image_ok)?, erased),
-        copy_done: Flag::decode(u8_at(slot, offsets.copy_done)?, erased),
-        swap_type,
-        swap_image,
-        swap_size: offsets
-            .swap_size
-            .and_then(|offset| u32_at(slot, offset))
-            .filter(|&size| size != erased_word),
-    })
+        let image = if self.magic_is_good { raw >> 4 } else { 0 };
+        Some((swap_type, image))
+    }
+
+    fn swap_size(&self, offset: u32) -> Option<u32> {
+        let size = u32_at(self.slot, offset)?;
+        let plausible = self.magic_is_good
+            && size != u32::from_le_bytes([self.erased; 4])
+            && size <= saturating_u32(self.slot.len())
+            && self.is_padded(offset, 4);
+        plausible.then_some(size)
+    }
 }
 
 impl TrailerStatus {
+    /// What the trailer asks for. Does not know whether there is an image.
     pub(crate) fn next_boot(&self, context: &Context) -> NextBoot {
         let Self::Present(trailer) = self else {
             return NextBoot::Undetermined;
@@ -310,11 +369,19 @@ impl TrailerStatus {
         let mode = context.update_mode();
         let either_slot = matches!(mode, UpdateMode::DirectXip | UpdateMode::RamLoad);
         if trailer.magic != TrailerMagic::Good {
-            // With revert support, these modes erase a slot without a good magic.
-            return if either_slot {
-                NextBoot::Undetermined
-            } else {
+            let ignored = match mode {
+                UpdateMode::SwapScratch | UpdateMode::SwapMove | UpdateMode::SwapOffset => true,
+                // Builds without swap can use an alignment, and so a magic, unknown to this crate.
+                UpdateMode::OverwriteOnly | UpdateMode::Unknown => {
+                    trailer.magic != TrailerMagic::Bad
+                }
+                // With revert support, these modes erase a slot without a good magic.
+                UpdateMode::DirectXip | UpdateMode::RamLoad => false,
+            };
+            return if ignored {
                 NextBoot::NoChange
+            } else {
+                NextBoot::Undetermined
             };
         }
         let Some(fields) = trailer.fields else {
@@ -334,7 +401,7 @@ impl TrailerStatus {
             (SlotRole::Primary, _) if mode == UpdateMode::OverwriteOnly => NextBoot::Undetermined,
             (SlotRole::Primary, Flag::Unset) if copied => NextBoot::Revert,
             (SlotRole::Primary, _) => NextBoot::NoChange,
-            (SlotRole::Secondary, Flag::Bad(_)) => NextBoot::NoChange,
+            (SlotRole::Secondary, Flag::Bad) => NextBoot::NoChange,
             (SlotRole::Secondary, Flag::Set) => NextBoot::Permanent,
             // There is no way back in this mode, so a test is permanent.
             (SlotRole::Secondary, Flag::Unset) if mode == UpdateMode::OverwriteOnly => {
@@ -424,8 +491,27 @@ mod tests {
     fn flag_values() {
         assert_eq!(Flag::decode(0xFF, 0xFF), Flag::Unset);
         assert_eq!(Flag::decode(0x01, 0xFF), Flag::Set);
-        assert_eq!(Flag::decode(0x00, 0xFF), Flag::Bad(0));
+        assert_eq!(Flag::decode(0x00, 0xFF), Flag::Bad);
         assert_eq!(Flag::decode(0x00, 0x00), Flag::Unset);
-        assert_eq!(Flag::decode(0xFF, 0x00), Flag::Bad(0xFF));
+        assert_eq!(Flag::decode(0xFF, 0x00), Flag::Bad);
+    }
+
+    #[test]
+    fn fields_without_padding() {
+        // One field of 8 bytes with something behind its value.
+        let slot = [0x12, 0, 0, 0, 0xFF, 0xFF, 0xFF, 0x55];
+        let reader = |magic_is_good| FieldReader {
+            slot: &slot,
+            align: 8,
+            erased: 0xFF,
+            magic_is_good,
+        };
+        // A good magic vouches for the position, as for MCUboot.
+        assert_eq!(reader(true).swap_info(0), Some((SwapType::Test, 1)));
+        assert_eq!(reader(false).swap_info(0), Some((SwapType::Unknown, 0)));
+        assert_eq!(reader(false).flag(4), Some(Flag::Bad));
+        assert_eq!(reader(true).flag(4), Some(Flag::Unset));
+        assert_eq!(reader(true).swap_size(0), None);
+        assert_eq!(reader(true).flag(8), None);
     }
 }

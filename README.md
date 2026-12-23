@@ -87,7 +87,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-fit-image-inspect`](crates/embedded-sec-fit-image-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-flow-acl`](crates/embedded-sec-flow-acl/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-33 |
 | [`embedded-sec-matter-onboarding-audit`](crates/embedded-sec-matter-onboarding-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-32 |
-| [`embedded-sec-mcuboot-inspect`](crates/embedded-sec-mcuboot-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-mcuboot-inspect`](crates/embedded-sec-mcuboot-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-49 |
 | [`embedded-sec-mud-policy`](crates/embedded-sec-mud-policy/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-42 |
 | [`embedded-sec-ndp-observation`](crates/embedded-sec-ndp-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-29 |
 | [`embedded-sec-nvs-inspect`](crates/embedded-sec-nvs-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-27 |

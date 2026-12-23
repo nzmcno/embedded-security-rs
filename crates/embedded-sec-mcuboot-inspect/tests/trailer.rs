@@ -163,13 +163,11 @@ fn swap_using_offset_has_one_more_word() {
 #[test]
 fn unknown_swap_type() {
     let mut slot = slot_with_magic();
-    slot[SWAP_INFO] = 0x05;
+    slot[SWAP_INFO] = 0x25;
     slot[IMAGE_OK] = 1;
     let context = role(SlotRole::Primary, UpdateMode::SwapMove);
-    assert_eq!(
-        fields_of(&slot, &context).swap_type,
-        SwapType::Unknown(5)
-    );
+    assert_eq!(fields_of(&slot, &context).swap_type, SwapType::Unknown);
+    assert_eq!(fields_of(&slot, &context).swap_image, 0);
     let report = inspect(&slot, &context).unwrap();
     assert_eq!(codes(&report), ["SWAP_TYPE_INVALID"]);
 }
@@ -350,4 +348,168 @@ fn slot_too_small_for_a_trailer() {
         report.trailer,
         TrailerStatus::NotChecked(TrailerNotChecked::SlotTooSmall)
     );
+}
+
+#[test]
+fn an_update_request_is_not_an_interrupted_swap() {
+    // `boot_set_pending` writes the swap information into the secondary slot.
+    let mut slot = slot_with_magic();
+    slot[SWAP_INFO] = 2;
+    let context = role(SlotRole::Secondary, UpdateMode::SwapMove);
+    let report = inspect(&slot, &context).unwrap();
+    assert_eq!(codes(&report), ["UNCONFIRMED_IMAGE"]);
+    assert_eq!(report.next_boot, NextBoot::Test);
+    // Without the role, both readings are possible.
+    let unknown = role(SlotRole::Unknown, UpdateMode::SwapMove);
+    assert_eq!(
+        codes(&inspect(&slot, &unknown).unwrap()),
+        ["UNCONFIRMED_IMAGE", "SLOT_ROLE_UNKNOWN"]
+    );
+
+    slot[SWAP_INFO] = 3;
+    slot[IMAGE_OK] = 1;
+    let report = inspect(&slot, &context).unwrap();
+    assert_eq!(codes(&report), ["PERMANENT_UPDATE"]);
+    assert_eq!(report.next_boot, NextBoot::Permanent);
+}
+
+/// Slot of a device with the given alignment (8, 16 or 32), with `keys` where it stores them.
+fn slot_with_keys(align: usize, one_more_word: bool, magic: &[u8; 16], keys: &[u8; 64]) -> Vec<u8> {
+    let mut slot = slot(&Image::signed().build());
+    let below_magic = SLOT_SIZE - 16 - align;
+    let image_ok = below_magic - below_magic % align;
+    let swap_info = image_ok - 2 * align;
+    let swap_size = swap_info - if one_more_word { 2 * align } else { align };
+    slot[swap_info] = 2;
+    slot[swap_size..swap_size + 4].copy_from_slice(&0x0800u32.to_le_bytes());
+    slot[swap_size - 64..swap_size].copy_from_slice(keys);
+    slot[SLOT_SIZE - 16..].copy_from_slice(magic);
+    slot
+}
+
+#[test]
+fn the_report_does_not_depend_on_key_bytes() {
+    let mut magic_a16 = MAGIC_A32;
+    magic_a16[0] = 16;
+    let one = [0xA5; 64];
+    // 0x10 to 0x4F: every low half byte occurs, and no value with a meaning of its own.
+    let mut other = [0; 64];
+    for (byte, value) in other.iter_mut().zip(0x10u8..) {
+        *byte = value;
+    }
+
+    let modes = [
+        UpdateMode::Unknown,
+        UpdateMode::SwapScratch,
+        UpdateMode::SwapMove,
+        UpdateMode::SwapOffset,
+        UpdateMode::OverwriteOnly,
+        UpdateMode::DirectXip,
+        UpdateMode::RamLoad,
+    ];
+    let aligns = [
+        None,
+        Some(MaxAlign::A8),
+        Some(MaxAlign::A16),
+        Some(MaxAlign::A32),
+    ];
+    for (align, good) in [(8, MAGIC_A8), (16, magic_a16), (32, MAGIC_A32)] {
+        // The keys are written before the magic, so an erased one next to keys is possible.
+        for magic in [good, [0xFF; 16], [0x77; 16]] {
+            for one_more_word in [false, true] {
+                let first = slot_with_keys(align, one_more_word, &magic, &one);
+                let second = slot_with_keys(align, one_more_word, &magic, &other);
+                // Also with statements that do not fit the device.
+                for mode in modes {
+                    for stated in aligns {
+                        for erased in [0xFF, 0x00] {
+                            let mut context =
+                                role(SlotRole::Primary, mode).with_erased_value(erased);
+                            if let Some(stated) = stated {
+                                context = context.with_max_align(stated);
+                            }
+                            assert_eq!(
+                                inspect(&first, &context),
+                                inspect(&second, &context),
+                                "{align} {magic:?} {one_more_word} {context:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn swap_size_must_look_like_one() {
+    let context = role(SlotRole::Primary, UpdateMode::SwapScratch);
+    let size_of = |size: u32, behind: u8| {
+        let mut slot = slot_with_magic();
+        slot[SWAP_SIZE..SWAP_SIZE + 4].copy_from_slice(&size.to_le_bytes());
+        slot[SWAP_SIZE + 7] = behind;
+        fields_of(&slot, &context).swap_size
+    };
+    assert_eq!(size_of(0x1000, 0xFF), Some(0x1000));
+    assert_eq!(size_of(0x1001, 0xFF), None);
+    assert_eq!(size_of(0x1000, 0x5A), None);
+
+    // Not without a good magic, because nothing else vouches for the place.
+    let mut slot = slot(&Image::signed().build());
+    slot[SWAP_SIZE..SWAP_SIZE + 4].copy_from_slice(&0x0800u32.to_le_bytes());
+    let context = context.with_max_align(MaxAlign::A8);
+    assert_eq!(fields_of(&slot, &context).swap_size, None);
+}
+
+#[test]
+fn a_valid_magic_locates_the_fields() {
+    let mut slot = slot_with_magic();
+    slot[IMAGE_OK] = 1;
+    slot[COPY_DONE] = 1;
+    let context = role(SlotRole::Primary, UpdateMode::SwapMove).with_max_align(MaxAlign::A32);
+    let trailer = trailer_of(&slot, &context);
+    assert_eq!(trailer.magic, TrailerMagic::OtherAlign(MaxAlign::A8));
+    assert_eq!(trailer.max_align, Some(MaxAlign::A8));
+    let fields = trailer.fields.unwrap();
+    assert_eq!((fields.image_ok, fields.copy_done), (Flag::Set, Flag::Set));
+    assert_eq!(
+        codes(&inspect(&slot, &context).unwrap()),
+        ["TRAILER_ALIGN_MISMATCH"]
+    );
+}
+
+#[test]
+fn a_request_without_an_image_is_undetermined() {
+    let context = role(SlotRole::Secondary, UpdateMode::SwapMove);
+    let mut slot = vec![0xFF; SLOT_SIZE];
+    slot[SLOT_SIZE - 16..].copy_from_slice(&MAGIC_A8);
+    for image_ok in [0xFF, 1] {
+        slot[IMAGE_OK] = image_ok;
+        let report = inspect(&slot, &context).unwrap();
+        assert_eq!(codes(&report), ["NO_IMAGE"]);
+        assert_eq!(report.next_boot, NextBoot::Undetermined);
+    }
+}
+
+#[test]
+fn no_change_needs_a_magic_that_every_build_ignores() {
+    let mut slot = slot_with_magic();
+    slot[SLOT_SIZE - 1] ^= 1;
+    for (mode, expected) in [
+        (UpdateMode::SwapScratch, NextBoot::NoChange),
+        (UpdateMode::SwapMove, NextBoot::NoChange),
+        (UpdateMode::SwapOffset, NextBoot::NoChange),
+        (UpdateMode::OverwriteOnly, NextBoot::Undetermined),
+        (UpdateMode::Unknown, NextBoot::Undetermined),
+        (UpdateMode::DirectXip, NextBoot::Undetermined),
+    ] {
+        let report = inspect(&slot, &role(SlotRole::Secondary, mode)).unwrap();
+        assert_eq!(report.next_boot, expected, "{mode:?}");
+    }
+
+    // Cipher text in place of the header: the trailer is cipher text too.
+    slot[0] ^= 2;
+    let report = inspect(&slot, &role(SlotRole::Primary, UpdateMode::SwapMove)).unwrap();
+    assert!(codes(&report).contains(&"UNKNOWN_CONTENT"));
+    assert_eq!(report.next_boot, NextBoot::Undetermined);
 }

@@ -3,7 +3,8 @@
 use std::fmt::Write;
 
 use embedded_sec_mcuboot_inspect::{
-    inspect, tlvs, Context, InputKind, MaxAlign, Signing, SlotRole, TlvKind, UpdateMode,
+    inspect, tlvs, Context, InputKind, MaxAlign, Signing, SlotRole, TlvArea, TlvKind,
+    UpdateMode,
 };
 use libfuzzer_sys::fuzz_target;
 
@@ -50,15 +51,21 @@ fuzz_target!(|data: &[u8]| {
     if let Some(mut records) = tlvs(image, &context) {
         for tlv in records.by_ref() {
             assert!(tlv.offset as usize + usize::from(tlv.len) <= image.len());
-            signed |= matches!(tlv.kind, TlvKind::Signature(_));
+            signed |= matches!(tlv.kind, TlvKind::Signature(_))
+                && tlv.area == TlvArea::Unprotected
+                && !tlv.crosses_areas;
         }
         signed &= records.error_offset().is_none();
     }
     let Ok(report) = inspect(image, &context) else {
         return;
     };
-    assert_eq!(report.signing == Signing::SignaturePresent, signed);
-    assert!(signed || !report.findings.is_empty());
+    // A signature in a possible place can still have a wrong length.
+    if report.signing == Signing::SignaturePresent {
+        assert!(signed);
+    } else {
+        assert!(!report.findings.is_empty());
+    }
     assert_eq!(report.findings.dropped(), 0);
     let mut output = String::new();
     for finding in &report.findings {

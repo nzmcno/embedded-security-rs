@@ -6,7 +6,7 @@ use crate::context::MaxAlign;
 use crate::header::HEADER_LEN;
 use crate::trailer::{SwapType, TrailerNotChecked};
 
-/// Capacity of [`FindingList`]. `docs/design.md` derives an upper bound of 64 per report.
+/// Capacity of [`FindingList`]. `docs/design.md` derives an upper bound of 62 per report.
 pub const MAX_FINDINGS: usize = 64;
 
 /// Severity of a finding. The rating is this crate's own judgement, not MCUboot's.
@@ -117,10 +117,8 @@ pub enum Finding {
 
     /// No TLV info header where one must be.
     TlvAreaMissing {
-        /// Expected offset.
+        /// Expected offset. What was found there is not shown: a damaged size can point anywhere.
         offset: u32,
-        /// The two bytes found there.
-        magic: u16,
     },
     /// Header and protected area state different sizes. Refused.
     ProtectedSizeMismatch {
@@ -143,6 +141,14 @@ pub enum Finding {
     /// cover then decide how the rest is read.
     TlvCrossesAreas {
         /// Offset of its contents.
+        offset: u32,
+    },
+    /// Hash or signature records in the protected area. They would have to cover themselves, so
+    /// they cannot be right.
+    RecordCoversItself {
+        /// Number of records.
+        count: u32,
+        /// Offset of the contents of the first one.
         offset: u32,
     },
     /// Known records with a length that does not fit their type.
@@ -173,7 +179,8 @@ pub enum Finding {
         count: u32,
     },
 
-    /// The records could not be read completely, so nothing can be said about a signature.
+    /// The records could not be read completely, or no signature record has a possible place and
+    /// length. Treat the image as not signed.
     SignatureUndetermined,
     /// Neither signature nor hash.
     Unsigned,
@@ -262,14 +269,13 @@ pub enum Finding {
     /// data, for example of an older image.
     TrailerKeysPossible,
     /// The swap information has an unknown type.
-    SwapTypeInvalid {
-        /// The type.
-        raw: u8,
-    },
-    /// A swap was started and not finished. In the primary slot it goes on at the next boot, unless
-    /// the secondary slot has a good magic.
+    SwapTypeInvalid,
+    /// Primary slot: a swap was started and not finished. It goes on at the next boot, unless the
+    /// secondary slot has a good magic. Not raised for the secondary slot, where the same fields
+    /// are a normal request for an update, nor without a stated slot role.
     SwapInterrupted(SwapType),
-    /// The next boot reverts to the previous image, or erases this one with direct-xip or RAM load.
+    /// The next boot goes back to the previous image, or erases this one with direct-xip or RAM
+    /// load. See [`crate::NextBoot::Revert`].
     RevertPending,
     /// The trailer is valid, but the image is not confirmed. As an update it is a test: it is
     /// reverted unless the application confirms it.
@@ -329,6 +335,7 @@ impl Finding {
             Self::TlvTotalInvalid { .. } => "TLV_TOTAL_INVALID",
             Self::TlvMalformed { .. } => "TLV_MALFORMED",
             Self::TlvCrossesAreas { .. } => "TLV_CROSSES_AREAS",
+            Self::RecordCoversItself { .. } => "RECORD_COVERS_ITSELF",
             Self::TlvLengthUnexpected { .. } => "TLV_LENGTH_UNEXPECTED",
             Self::TlvNotOnAllowList { .. } => "TLV_NOT_ON_ALLOW_LIST",
             Self::UnknownTlvs { .. } => "UNKNOWN_TLVS",
@@ -360,7 +367,7 @@ impl Finding {
             Self::TrailerAlignMismatch { .. } => "TRAILER_ALIGN_MISMATCH",
             Self::TrailerFlagBad(_) => "TRAILER_FLAG_BAD",
             Self::TrailerKeysPossible => "TRAILER_KEYS_POSSIBLE",
-            Self::SwapTypeInvalid { .. } => "SWAP_TYPE_INVALID",
+            Self::SwapTypeInvalid => "SWAP_TYPE_INVALID",
             Self::SwapInterrupted(_) => "SWAP_INTERRUPTED",
             Self::RevertPending => "REVERT_PENDING",
             Self::UnconfirmedImage => "UNCONFIRMED_IMAGE",
@@ -397,6 +404,7 @@ impl Finding {
             | Self::ProtectedSizeMismatch { .. }
             | Self::TlvTotalInvalid { .. }
             | Self::TlvMalformed { .. }
+            | Self::RecordCoversItself { .. }
             | Self::TlvLengthUnexpected { .. }
             | Self::TlvNotOnAllowList { .. }
             | Self::HashMissing
@@ -425,7 +433,7 @@ impl Finding {
             | Self::MultipleEncryptionKeys { .. }
             | Self::CompressionInconsistent
             | Self::TrailerLayoutUnknown
-            | Self::SwapTypeInvalid { .. }
+            | Self::SwapTypeInvalid
             | Self::UnconfirmedImage
             | Self::TrailingData { .. }
             | Self::ResidualData { .. }
@@ -484,9 +492,7 @@ impl fmt::Display for Finding {
             Self::UnknownFlags { flags } => write!(f, "unknown header flags {flags:#x}"),
             Self::VersionZero => f.write_str("the version is 0.0.0"),
             Self::HeaderPadding { value } => write!(f, "header padding is {value:#x}, not 0"),
-            Self::TlvAreaMissing { offset, magic } => {
-                write!(f, "no TLV info header at {offset:#x} (found {magic:#06x})")
-            }
+            Self::TlvAreaMissing { offset } => write!(f, "no TLV info header at {offset:#x}"),
             Self::ProtectedSizeMismatch { header, area } => write!(
                 f,
                 "protected area has {area} bytes, the header states {header}"
@@ -502,6 +508,10 @@ impl fmt::Display for Finding {
                 f,
                 "the record at {offset:#x} runs from the protected into the unprotected area"
             ),
+            Self::RecordCoversItself { count, offset } => write!(
+                f,
+                "{count} hash or signature records in the area they cover, first at {offset:#x}"
+            ),
             Self::TlvLengthUnexpected { count, offset } => write!(
                 f,
                 "{count} records with a wrong length, first at {offset:#x}"
@@ -515,7 +525,7 @@ impl fmt::Display for Finding {
             }
             Self::VendorTlvs { count } => write!(f, "{count} vendor records"),
             Self::SignatureUndetermined => {
-                f.write_str("the records could not be read; assume that the image is not signed")
+                f.write_str("no usable statement about a signature; treat the image as not signed")
             }
             Self::Unsigned => f.write_str("the image has neither signature nor hash"),
             Self::HashOnly => {
@@ -587,7 +597,7 @@ impl fmt::Display for Finding {
             Self::TrailerKeysPossible => {
                 f.write_str("the trailer may hold image encryption keys in plain text")
             }
-            Self::SwapTypeInvalid { raw } => write!(f, "unknown swap type {raw}"),
+            Self::SwapTypeInvalid => f.write_str("unknown swap type"),
             Self::SwapInterrupted(kind) => write!(
                 f,
                 "a {} swap was started and not finished",
@@ -595,10 +605,12 @@ impl fmt::Display for Finding {
                     SwapType::Test => "test",
                     SwapType::Permanent => "permanent",
                     SwapType::Revert => "revert",
-                    SwapType::None | SwapType::Unknown(_) => "unknown",
+                    SwapType::None | SwapType::Unknown => "unknown",
                 }
             ),
-            Self::RevertPending => f.write_str("the next boot removes this image"),
+            Self::RevertPending => {
+                f.write_str("the next boot returns to the previous image or erases this one")
+            }
             Self::UnconfirmedImage => f.write_str("the image is not confirmed"),
             Self::PermanentUpdate => f.write_str("the next boot installs this image for good"),
             Self::SlotRoleUnknown => {

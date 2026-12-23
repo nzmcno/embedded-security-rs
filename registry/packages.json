@@ -1093,10 +1093,16 @@
       "validation": "NOT_RUN",
       "commit": "ebd736bf28233e5836c171284297996ba651012fe73d23d24a941d6bee7fe896",
       "files": 31,
-      "tests": "33 unit, 47 integration (proptest among them), 1 fuzz target",
+      "tests": "34 unit, 56 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 34,
         "tests": 56
+      },
+      "independent_review": {
+        "reviewer": "reviewer-49",
+        "definite_errors_fixed": "0 compile; 8 behaviour errors (key bytes in trailer fields, signatures that cannot be right counted as present, update requests reported as interrupted swaps, next boot)",
+        "compile_confidence_estimate": "high",
+        "report": "reports/reviewer-49.md"
       }
     },
     {

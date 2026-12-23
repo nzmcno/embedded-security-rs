@@ -101,8 +101,8 @@ pub fn inspect(data: &[u8], context: &Context) -> Result<Report, Error> {
         findings.push_if(end > limit, Finding::ImageOverlapsTrailer { end, limit });
     }
 
-    let next_boot = trailer.next_boot(context);
-    report_trailer(&trailer, next_boot, context, &mut findings);
+    let next_boot = next_boot(content, &trailer, context);
+    report_trailer(&trailer, content, next_boot, context, &mut findings);
     let keys = report_keys(&view, offsets.as_ref(), image_end, context, &mut findings);
     let input_end = saturating_u32(view.data.len());
     let tail_end = match (keys, &offsets, &trailer) {
@@ -124,6 +124,18 @@ pub fn inspect(data: &[u8], context: &Context) -> Result<Report, Error> {
         next_boot,
         findings,
     })
+}
+
+/// What the slot asks for, given what lies in it.
+fn next_boot(content: Content, trailer: &TrailerStatus, context: &Context) -> NextBoot {
+    match (content, trailer.next_boot(context)) {
+        (Content::Image, asked) => asked,
+        // The bootloader drops a request if there is no image it can use.
+        (_, NextBoot::Test | NextBoot::Permanent) => NextBoot::Undetermined,
+        // In a raw dump of encrypted flash, the trailer is cipher text as well.
+        (Content::Unknown, NextBoot::NoChange) => NextBoot::Undetermined,
+        (_, asked) => asked,
+    }
 }
 
 /// Position of the trailer fields, if slot size and alignment are known.
@@ -192,7 +204,7 @@ fn layout_finding(error: LayoutError, actual: u32) -> Finding {
         LayoutError::Overflow => Finding::SizeOverflow,
         LayoutError::ExceedsSlot { end, slot_size } => Finding::ImageExceedsSlot { end, slot_size },
         LayoutError::Truncated { needed } => Finding::Truncated { needed, actual },
-        LayoutError::Missing { offset, magic } => Finding::TlvAreaMissing { offset, magic },
+        LayoutError::Missing { offset } => Finding::TlvAreaMissing { offset },
         LayoutError::ProtectedSize { header, area } => {
             Finding::ProtectedSizeMismatch { header, area }
         }
@@ -201,6 +213,7 @@ fn layout_finding(error: LayoutError, actual: u32) -> Finding {
 
 fn report_trailer(
     status: &TrailerStatus,
+    content: Content,
     next_boot: NextBoot,
     context: &Context,
     findings: &mut FindingList,
@@ -221,7 +234,7 @@ fn report_trailer(
         }
         _ => {}
     }
-    report_trailer_fields(trailer, next_boot, context, findings);
+    report_trailer_fields(trailer, content, next_boot, context, findings);
     match next_boot {
         NextBoot::Revert => findings.push(Finding::RevertPending),
         NextBoot::Permanent => findings.push(Finding::PermanentUpdate),
@@ -231,6 +244,7 @@ fn report_trailer(
 
 fn report_trailer_fields(
     trailer: &Trailer,
+    content: Content,
     next_boot: NextBoot,
     context: &Context,
     findings: &mut FindingList,
@@ -243,11 +257,12 @@ fn report_trailer_fields(
         (fields.image_ok, TrailerFlag::ImageOk),
         (fields.copy_done, TrailerFlag::CopyDone),
     ] {
-        findings.push_if(matches!(flag, Flag::Bad(_)), Finding::TrailerFlagBad(name));
+        findings.push_if(flag == Flag::Bad, Finding::TrailerFlagBad(name));
     }
-    if let SwapType::Unknown(raw) = fields.swap_type {
-        findings.push(Finding::SwapTypeInvalid { raw });
-    }
+    findings.push_if(
+        fields.swap_type == SwapType::Unknown,
+        Finding::SwapTypeInvalid,
+    );
     if trailer.magic != TrailerMagic::Good {
         return;
     }
@@ -259,12 +274,17 @@ fn report_trailer_fields(
         fields.swap_type,
         SwapType::Test | SwapType::Permanent | SwapType::Revert
     );
+    // In the secondary slot, the same bytes are the normal request for an update.
     findings.push_if(
-        swaps && started && fields.copy_done == Flag::Unset,
+        swaps
+            && started
+            && fields.copy_done == Flag::Unset
+            && context.slot_role() == SlotRole::Primary,
         Finding::SwapInterrupted(fields.swap_type),
     );
     findings.push_if(
-        fields.image_ok == Flag::Unset
+        content != Content::Erased
+            && fields.image_ok == Flag::Unset
             && next_boot != NextBoot::Revert
             && mode != UpdateMode::OverwriteOnly,
         Finding::UnconfirmedImage,
@@ -287,7 +307,7 @@ fn report_keys(
         return None;
     }
     let (from, to) = offsets?.possible_keys(view.data, context.erased_value())?;
-    // The image itself lies there, which is reported as an overlap.
+    // The image itself reaches that place. Data behind it still counts as trailing data.
     if image_end.is_some_and(|end| end > from) {
         return None;
     }

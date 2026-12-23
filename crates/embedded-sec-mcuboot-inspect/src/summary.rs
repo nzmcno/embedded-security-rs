@@ -9,13 +9,16 @@ use crate::walk::Tlvs;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Signing {
-    /// No image, or its records could not be read completely. Treat it as not signed.
+    /// No image, its records could not be read completely, or no signature record can be right:
+    /// each lies in the area it would have to cover, crosses its border, or has a wrong length.
+    /// Treat the image as not signed.
     Undetermined,
     /// Neither signature nor hash.
     Unsigned,
     /// Only a hash, which anyone can compute.
     HashOnly,
-    /// There is a signature record. **It was not verified.** Its contents may be random.
+    /// There is a signature record with a possible place and length. **It was not verified.** Its
+    /// contents may be random.
     SignaturePresent,
 }
 
@@ -89,7 +92,11 @@ pub(crate) struct Facts {
     not_allowed: Tally<u16>,
     unknown: Tally<u16>,
     vendor: Tally<u16>,
+    /// Hashes and signatures in the protected area, which both of them cover.
+    self_covering: Tally<u32>,
     signatures: Tally<SignatureKind>,
+    /// At least one signature has a possible place and length.
+    usable_signature: bool,
     rsa2048: bool,
     ecdsa224: bool,
     /// For each signature type: a key record was seen since the last signature of that type.
@@ -121,7 +128,9 @@ impl Facts {
             not_allowed: Tally::new(),
             unknown: Tally::new(),
             vendor: Tally::new(),
+            self_covering: Tally::new(),
             signatures: Tally::new(),
+            usable_signature: false,
             rsa2048: false,
             ecdsa224: false,
             key_ready: [false; SignatureKind::COUNT],
@@ -155,8 +164,12 @@ impl Facts {
         if tlv.crosses_areas {
             self.crossing.add(tlv.offset);
         }
-        if !tlv.kind.length_fits(tlv.len, self.flags) {
+        let length_fits = tlv.kind.length_fits(tlv.len, self.flags);
+        if !length_fits {
             self.wrong_length.add(tlv.offset);
+        }
+        if in_protected_area && matches!(tlv.kind, TlvKind::Hash(_) | TlvKind::Signature(_)) {
+            self.self_covering.add(tlv.offset);
         }
         if !in_protected_area && !tlv.kind.is_on_allow_list() {
             self.not_allowed.add(tlv.kind.to_raw());
@@ -167,7 +180,10 @@ impl Facts {
                 self.key_ready = [true; SignatureKind::COUNT];
             }
             TlvKind::Hash(kind) => self.hashes.add(kind),
-            TlvKind::Signature(kind) => self.add_signature(kind),
+            TlvKind::Signature(kind) => {
+                self.add_signature(kind);
+                self.usable_signature |= !in_protected_area && !tlv.crosses_areas && length_fits;
+            }
             TlvKind::PureMarker => self.pure_marker.add(match tlv.value {
                 TlvValue::PureMarker(value) => Some(value),
                 _ => None,
@@ -223,8 +239,10 @@ impl Facts {
     pub(crate) const fn signing(&self) -> Signing {
         if !self.complete() {
             Signing::Undetermined
-        } else if self.signatures.any() {
+        } else if self.usable_signature {
             Signing::SignaturePresent
+        } else if self.signatures.any() {
+            Signing::Undetermined
         } else if self.hashes.any() {
             Signing::HashOnly
         } else {
@@ -261,6 +279,12 @@ impl Facts {
         }
         if let Some(offset) = self.crossing.first {
             findings.push(Finding::TlvCrossesAreas { offset });
+        }
+        if let Some(offset) = self.self_covering.first {
+            findings.push(Finding::RecordCoversItself {
+                count: self.self_covering.count,
+                offset,
+            });
         }
         if let Some(offset) = self.wrong_length.first {
             findings.push(Finding::TlvLengthUnexpected {

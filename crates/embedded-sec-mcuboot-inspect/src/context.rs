@@ -138,7 +138,8 @@ impl Context {
         self
     }
 
-    /// `BOOT_MAX_ALIGN` of the bootloader. Without it, it is taken from the trailer magic.
+    /// `BOOT_MAX_ALIGN` of the bootloader. A valid trailer magic for another alignment is then
+    /// reported, but its own alignment locates the fields. Without a valid magic, this value does.
     #[must_use]
     pub const fn with_max_align(mut self, align: MaxAlign) -> Self {
         self.max_align = Some(align);

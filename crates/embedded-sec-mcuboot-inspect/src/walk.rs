@@ -33,7 +33,7 @@ pub(crate) enum LayoutError {
     Overflow,
     ExceedsSlot { end: u32, slot_size: u32 },
     Truncated { needed: u32 },
-    Missing { offset: u32, magic: u16 },
+    Missing { offset: u32 },
     ProtectedSize { header: u16, area: u16 },
 }
 
@@ -77,7 +77,7 @@ pub(crate) fn locate(
         });
     }
     if magic != INFO_MAGIC {
-        return Err(LayoutError::Missing { offset, magic });
+        return Err(LayoutError::Missing { offset });
     }
     let end = add(protected_end, u32::from(total))?;
     check_end(data, end, slot_size)?;

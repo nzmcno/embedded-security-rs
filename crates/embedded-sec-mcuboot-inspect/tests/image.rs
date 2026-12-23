@@ -502,3 +502,69 @@ fn too_short_for_a_header() {
     );
     assert!(inspect(&data, &Context::new().with_image_offset(u32::MAX)).is_err());
 }
+
+#[test]
+fn a_signature_that_covers_itself_is_none() {
+    let mut image = Image::signed();
+    image.protected.push(ecdsa());
+    image.unprotected = vec![hash(), key_hash()];
+    let result = report(&image);
+    assert_eq!(result.signing, Signing::Undetermined);
+    assert_eq!(result.tlvs.unwrap().signature_count, 1);
+    assert_eq!(
+        codes(&result),
+        [
+            "RECORD_COVERS_ITSELF",
+            "SIGNATURE_UNDETERMINED",
+            "KEY_ID_MISSING"
+        ]
+    );
+    assert!(result.findings.iter().any(|finding| *finding
+        == Finding::RecordCoversItself {
+            count: 1,
+            offset: 112
+        }));
+
+    // The same record made 4 bytes longer, so that it takes in the second info header.
+    // Its header is at 96 + 4 + 8 = 108, its length at 110.
+    let mut data = image.build();
+    data[110] = 74;
+    let result = inspect(&data, &image_context()).unwrap();
+    assert_eq!(result.signing, Signing::Undetermined);
+    assert!(codes(&result).contains(&"TLV_CROSSES_AREAS"));
+
+    // A second signature in the right place counts.
+    image.unprotected.push(ecdsa());
+    assert_eq!(report(&image).signing, Signing::SignaturePresent);
+}
+
+#[test]
+fn a_hash_that_covers_itself() {
+    let mut image = Image::signed();
+    image.protected.push(hash());
+    image.unprotected = vec![key_hash(), ecdsa()];
+    let result = report(&image);
+    assert_eq!(codes(&result), ["RECORD_COVERS_ITSELF"]);
+    assert_eq!(result.signing, Signing::SignaturePresent);
+}
+
+#[test]
+fn a_signature_with_an_impossible_length_is_none() {
+    for signature in [
+        record(ECDSA, &[]),
+        record(ECDSA, &marker(129)),
+        record(ED25519, &marker(63)),
+        record(RSA2048, &marker(255)),
+    ] {
+        let mut image = Image::signed();
+        image.unprotected[2] = signature;
+        let result = report(&image);
+        assert_eq!(result.signing, Signing::Undetermined);
+        assert!(codes(&result).contains(&"TLV_LENGTH_UNEXPECTED"));
+        assert!(codes(&result).contains(&"SIGNATURE_UNDETERMINED"));
+        // A possible one behind it counts.
+        image.unprotected.push(key_hash());
+        image.unprotected.push(ecdsa());
+        assert_eq!(report(&image).signing, Signing::SignaturePresent);
+    }
+}
