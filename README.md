@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-103 packages authored with 7025 test functions; validation NOT_RUN for all.
+104 packages authored with 7112 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-firewall-ruleset-audit`](crates/embedded-sec-firewall-ruleset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-63 |
 | [`embedded-sec-fit-image-inspect`](crates/embedded-sec-fit-image-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-54 |
 | [`embedded-sec-flow-acl`](crates/embedded-sec-flow-acl/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-33 |
+| [`embedded-sec-fstab-audit`](crates/embedded-sec-fstab-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-hostapd-config-audit`](crates/embedded-sec-hostapd-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-59 |
 | [`embedded-sec-init-service-audit`](crates/embedded-sec-init-service-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-61 |
 | [`embedded-sec-kernel-config-audit`](crates/embedded-sec-kernel-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
@@ -128,7 +129,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | Capability | Priority | Decision | Status | Note |
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| fstab-audit | P2 | RESEARCH | CLAIMED |  |
 | lighttpd-config-audit | P2 | RESEARCH | CLAIMED |  |
 | openvpn-config-audit | P2 | RESEARCH | CLAIMED |  |
 | protocol-fixtures | P2 | RESEARCH | SPECIFIED | Not justified yet (YAGNI): fixture builders are protocol-specific; revisit when 3+ packages duplicate one prot |

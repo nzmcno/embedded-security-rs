@@ -3593,17 +3593,37 @@
       "priority": "P2",
       "scope": "Audit of an fstab text from the owner's firmware image: writable system partitions, removable or data partitions without nosuid, nodev and noexec, temporary file systems without limits, network file systems with weak options, credentials in options, options that cancel each other; what is mounted elsewhere is stated as unknown",
       "source": "wave-11 gap: fstab, mount-fstab, linuxutils-mount and reforge-systemd-fstab parse or edit the file; none found that judges mount options for security without std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/fstab",
+        "https://crates.io/crates/mount-fstab",
+        "https://crates.io/crates/linuxutils-mount",
+        "https://crates.io/crates/filesystem-table",
+        "https://crates.io/crates/reforge-systemd-fstab",
+        "https://github.com/davidpluharik-wq/mountmap"
+      ],
+      "gap": "No crate found judges mount options for security by mount point and type without std; existing ones read or edit the file",
       "target": "PORTABLE_NO_STD",
       "license_review": "PENDING",
       "owner": "agent-73",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-fstab-audit",
+      "dependencies": [
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "99da8a9fadafeeb402986816cc3a1f86e66e7cbb3ded6526a832f9fc7a6646ba"
     },
     {
       "id": "lighttpd-config-audit",

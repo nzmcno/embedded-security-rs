@@ -1006,6 +1006,24 @@
       }
     },
     {
+      "name": "embedded-sec-fstab-audit",
+      "capability": "fstab-audit",
+      "path": "crates/embedded-sec-fstab-audit",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-fstab-audit",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "99da8a9fadafeeb402986816cc3a1f86e66e7cbb3ded6526a832f9fc7a6646ba",
+      "files": 32,
+      "tests": "30 unit, 57 integration (4 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 30,
+        "tests": 57
+      }
+    },
+    {
       "name": "embedded-sec-hid-descriptor-inspect",
       "capability": "hid-descriptor-inspect",
       "path": "crates/embedded-sec-hid-descriptor-inspect",
