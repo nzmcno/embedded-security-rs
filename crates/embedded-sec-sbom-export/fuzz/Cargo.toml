@@ -1,0 +1,24 @@
+[package]
+name = "embedded-sec-sbom-export-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Empty workspace table keeps this package out of the repository workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1"
+embedded-sec-sbom-export = { path = ".." }
+
+[[bin]]
+name = "write_sbom"
+path = "fuzz_targets/write_sbom.rs"
+test = false
+doc = false
+bench = false
