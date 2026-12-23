@@ -102,7 +102,8 @@ iptables, ipset, nftables and the kernel are GPL. **Their source was not opened.
 | `lo` | — | never an outside interface |
 | `-o` in INPUT, `-i` in OUTPUT | not possible | unknown |
 | `--ctstate SNAT`, `DNAT` | virtual states | unknown |
-| `-m rt`, `-f` | routing header; later fragments | never match a sample |
+| `-m rt`, `-f` | routing header; later fragments | never match a sample; `-m rt` with `ACCEPT` may match, because the sender can add the header |
+| `-jACCEPT`, `--jump=ACCEPT`, `"-j"` | — | target unknown |
 | Comments | double quotes, backslash | skipped, whatever they contain |
 | Table or chain declared twice | — | finding; the first one counts |
 | Hints about other tables ([RH]) | — | finding, High |
@@ -160,7 +161,12 @@ Codes, with conditions and severities in the README:
 - What is reported as open is open for at least one sample packet, whatever the
   unknown conditions turn out to be. This holds under the assumptions above.
 - If a sample packet may get through INPUT or FORWARD only because of an unknown
-  condition, an `UNCLEAR` finding or `FWA-WORK-LIMIT` says so.
+  condition, an `UNCLEAR` finding or `FWA-WORK-LIMIT` says so. Exception: on an
+  interface where more than half of the sample addresses get through for certain,
+  a doubt about the others is not reported.
+- An opening is not hidden by a narrower one: what is open on another interface or
+  for more sample addresses has a finding of its own. Exception: a service that is
+  wider open on one interface, but in exchange less open on another one.
 - No finding, `Debug` or `Display` contains text of the input.
 - Everything that was skipped because of a limit has a finding.
 - No panic, no heap, no recursion, no unsafe code.

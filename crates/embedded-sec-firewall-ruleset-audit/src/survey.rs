@@ -1,15 +1,17 @@
 //! What the table `filter` lets through: new connections to sample ports and to the
 //! ports of the settings, on every interface that the rules tell apart.
 
+use crate::condition::meets;
 use crate::finding::{Chain, Finding, FindingKind, Findings, Location, Place, Severity};
 use crate::model::{Model, Policy};
 use crate::net::{is_reachable_host, Family, Interface, Pattern};
-use crate::packet::{Packet, Service, SAMPLE_PORTS};
+use crate::packet::{number, Packet, Service, SAMPLE_PORTS};
 use crate::rule::{ChainIndex, Rule, Target};
 use crate::settings::{ManagedPort, Settings, Transport, MAX_PORTS};
 use crate::walk::{walk, Work};
 
-/// Interfaces, and destinations, that are told apart.
+/// Interfaces, and destinations, that are told apart. `Opening` has one bit for each
+/// interface.
 const MAX_NAMES: usize = 32;
 
 /// Bit of a built-in chain in `ChainEntry::reached_from`.
@@ -102,8 +104,53 @@ impl<T: Copy + PartialEq> Distinct<T> {
         }
     }
 
-    fn iter(&self) -> impl Iterator<Item = T> + '_ {
+    fn iter(&self) -> impl Iterator<Item = T> + Clone + '_ {
         self.items.iter().copied().flatten()
+    }
+}
+
+/// What gets through, in a form that can be compared.
+#[derive(Clone, Copy)]
+struct Opening {
+    reach: Reach,
+    /// Interfaces on which it arrives, one bit for each entry of `Survey::inputs`.
+    inputs: u32,
+    /// Interfaces on which it leaves, one bit for each entry of `Survey::outputs`.
+    outputs: u32,
+    /// See `Exposure::sources`.
+    sources: u32,
+    /// Remote addresses that get through, added up over all pairs of interfaces.
+    total: u32,
+}
+
+impl Opening {
+    const NONE: Self = Self {
+        reach: Reach::Closed,
+        inputs: 0,
+        outputs: 0,
+        sources: 0,
+        total: 0,
+    };
+
+    /// `true` if this lets in something that `other` does not: on another interface
+    /// or from more addresses.
+    const fn exceeds(self, other: Self) -> bool {
+        self.reach as u8 > other.reach as u8
+            || self.inputs & !other.inputs != 0
+            || self.outputs & !other.outputs != 0
+            || self.sources > other.sources
+            || self.total > other.total
+    }
+
+    /// What both let in.
+    fn common(self, other: Self) -> Self {
+        Self {
+            reach: self.reach.min(other.reach),
+            inputs: self.inputs & other.inputs,
+            outputs: self.outputs & other.outputs,
+            sources: self.sources.min(other.sources),
+            total: self.total.min(other.total),
+        }
     }
 }
 
@@ -111,10 +158,18 @@ impl<T: Copy + PartialEq> Distinct<T> {
 #[derive(Clone, Copy)]
 struct Exposure {
     level: Level,
-    /// Remote addresses that get through, on the best interface.
+    /// A rule that this crate cannot judge may let in more addresses on an interface
+    /// where less than most of them get through for certain.
+    may_widen: bool,
+    inputs: u32,
+    outputs: u32,
+    /// Remote addresses that get through on interfaces that no rule names, or, if
+    /// none does there, on the best interface.
     sources: u32,
+    total: u32,
     /// All remote addresses.
     everyone: u32,
+    /// The rule for what is not known yet, see `Survey::expose`.
     accepted_at: Option<Place>,
     by_policy: bool,
     dropped_at: Option<Place>,
@@ -125,6 +180,26 @@ impl Exposure {
     /// Most of the sample addresses get through, not only some blocks.
     const fn is_public(&self) -> bool {
         self.sources * 2 > self.everyone
+    }
+
+    /// Rules that this crate cannot judge may let in more than is reported as open.
+    const fn is_unclear(&self) -> bool {
+        self.level.doubt || self.may_widen
+    }
+
+    const fn opening(&self) -> Opening {
+        Opening {
+            reach: self.level.reach,
+            inputs: self.inputs,
+            outputs: self.outputs,
+            sources: self.sources,
+            total: self.total,
+        }
+    }
+
+    /// Orders exposures by how much they let in.
+    const fn rank(&self) -> (Reach, u32, u32) {
+        (self.level.reach, self.sources, self.total)
     }
 }
 
@@ -318,10 +393,14 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
 
     /// Sends a packet for every pair of interfaces. For one pair, it is enough if
     /// one of the destinations gets through.
+    ///
+    /// `known` is what was reported before. The place in the result is, if possible,
+    /// that of a rule which opens another interface.
     fn expose(
         &self,
         service: Service,
         destinations: impl Iterator<Item = Option<u128>> + Clone,
+        known: Opening,
         work: &mut Work,
     ) -> Exposure {
         let mut packet = Packet::new(self.chain, self.family, service);
@@ -330,7 +409,11 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
                 reach: Reach::Closed,
                 doubt: false,
             },
+            may_widen: false,
+            inputs: 0,
+            outputs: 0,
             sources: 0,
+            total: 0,
             everyone: packet.everyone().count_ones(),
             accepted_at: None,
             by_policy: false,
@@ -338,47 +421,69 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             unclear_at: None,
         };
         let (mut all, mut unnamed, mut any) = (true, false, false);
-        for input in self.inputs.iter() {
-            for output in self.outputs.iter() {
+        // The ways that decide about `sources` and about the place.
+        let mut widest = (false, 0u32);
+        let mut shown = (false, false, 0u32);
+        for (input_bit, input) in bits().zip(self.inputs.iter()) {
+            for (output_bit, output) in bits().zip(self.outputs.iter()) {
                 if input == output && input != Some(Interface::Unnamed) {
                     // Back out of the same interface.
                     continue;
                 }
                 (packet.input, packet.output) = (input, output);
-                let (mut open, mut doubt) = (0, 0);
+                let is_unnamed = [input, output]
+                    .iter()
+                    .flatten()
+                    .all(|interface| *interface == Interface::Unnamed);
+                let is_new = input_bit & !known.inputs != 0 || output_bit & !known.outputs != 0;
+                let (mut open, mut doubt) = (0u32, 0u32);
+                let mut unclear_at = None;
                 for destination in destinations.clone() {
                     packet.destination = destination;
                     let verdict = walk(self.model, self.start, &packet, work);
                     open |= verdict.open();
                     doubt |= verdict.doubt();
                     let sources = verdict.open().count_ones();
-                    if sources > exposure.sources {
-                        exposure.sources = sources;
-                        exposure.accepted_at = verdict.accepted_at();
-                        exposure.by_policy = verdict.by_policy;
+                    if sources > 0 {
+                        widest = widest.max((is_unnamed, sources));
+                        let way = (is_new, is_unnamed, sources);
+                        if way > shown {
+                            shown = way;
+                            exposure.accepted_at = verdict.accepted_at();
+                            exposure.by_policy = verdict.by_policy;
+                        }
                     }
                     if exposure.dropped_at.is_none() {
                         exposure.dropped_at = verdict.dropped_at();
                     }
-                    if verdict.doubt() != 0 && exposure.unclear_at.is_none() {
-                        exposure.unclear_at = verdict.unclear_at();
+                    if verdict.doubt() != 0 && unclear_at.is_none() {
+                        unclear_at = verdict.unclear_at();
                     }
                     if open == packet.everyone() {
                         break;
                     }
                 }
+                let sources = open.count_ones();
+                let mut is_unclear = doubt & !open != 0;
                 if open != 0 {
                     any = true;
-                    unnamed |= [input, output]
-                        .iter()
-                        .flatten()
-                        .all(|interface| *interface == Interface::Unnamed);
+                    unnamed |= is_unnamed;
+                    exposure.inputs |= input_bit;
+                    exposure.outputs |= output_bit;
+                    exposure.total = exposure.total.saturating_add(sources);
+                    // If most addresses get through, the others change nothing.
+                    is_unclear &= sources * 2 <= exposure.everyone;
+                    exposure.may_widen |= is_unclear;
                 } else {
                     all = false;
-                    exposure.level.doubt |= doubt != 0;
+                    exposure.level.doubt |= is_unclear;
+                }
+                if is_unclear && exposure.unclear_at.is_none() {
+                    exposure.unclear_at = unclear_at;
                 }
             }
         }
+        exposure.sources = widest.1;
         exposure.level.reach = if any && (all || self.outside_known) {
             Reach::All
         } else if unnamed {
@@ -405,7 +510,7 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
     fn sample(&self, transport: Transport, work: &mut Work) -> [Exposure; 4] {
         SAMPLE_PORTS.map(|port| {
             let service = Service::Port(ManagedPort { transport, port });
-            self.expose(service, self.usual_destinations(), work)
+            self.expose(service, self.usual_destinations(), Opening::NONE, work)
         })
     }
 
@@ -429,13 +534,12 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             let sample = self.sample(transport, work);
             (transport, sample)
         });
-        let least = least(samples.iter().flat_map(|(_, sample)| sample));
-        let doubt = samples
-            .iter()
-            .flat_map(|(_, sample)| sample)
-            .find(|exposure| exposure.level.doubt);
+        let every = || samples.iter().flat_map(|(_, sample)| sample);
+        let least = least(every());
+        // What all samples have in common is reported once.
+        let whole = common(every());
 
-        if least.level.reach != Reach::Closed {
+        if whole.reach != Reach::Closed {
             let kind = if least.by_policy {
                 FindingKind::PolicyOpen(self.chain)
             } else if least.level.reach == Reach::All {
@@ -445,39 +549,51 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             };
             let severity = self.severity(least, Severity::High);
             findings.report(severity, kind, self.location(least.accepted_at));
-        } else {
-            for (transport, sample) in &samples {
-                let widest = sample.iter().fold(&sample[0], |widest, exposure| {
-                    if exposure.level.reach > widest.level.reach {
-                        exposure
+        }
+        // One protocol can be wider open than that, for example TCP on all interfaces
+        // next to everything on the inner one.
+        for (transport, sample) in &samples {
+            let widest = SAMPLE_PORTS
+                .into_iter()
+                .zip(sample)
+                .filter(|(_, exposure)| exposure.opening().exceeds(whole))
+                .reduce(|widest, next| {
+                    if next.1.rank() > widest.1.rank() {
+                        next
                     } else {
                         widest
                     }
                 });
-                if widest.level.reach == Reach::Closed {
-                    continue;
-                }
-                let is_whole = self::least(sample.iter()).level.reach != Reach::Closed;
-                let full = if is_whole {
-                    Severity::High
-                } else {
-                    Severity::Medium
-                };
-                let kind = FindingKind::PortRange(self.chain, *transport);
-                let severity = self.severity(widest, full);
-                findings.report(severity, kind, self.location(widest.accepted_at));
-            }
-            let blocks_something = samples
-                .iter()
-                .flat_map(|(_, sample)| sample)
-                .any(|exposure| exposure.level.is_closed());
-            if blocks_something {
-                self.policy_fallback(findings);
-            }
+            let Some((port, widest)) = widest else {
+                continue;
+            };
+            let full = if common(sample).exceeds(whole) {
+                Severity::High
+            } else {
+                Severity::Medium
+            };
+            // Once more, for the place of the part that is not reported yet.
+            let service = Service::Port(ManagedPort {
+                transport: *transport,
+                port,
+            });
+            let again = self.expose(service, self.usual_destinations(), whole, work);
+            let place = again.accepted_at.or(widest.accepted_at);
+            let kind = FindingKind::PortRange(self.chain, *transport);
+            findings.report(self.severity(widest, full), kind, self.location(place));
         }
-        let mut unclear_at = doubt.map(|exposure| exposure.unclear_at);
-        if self.chain == Chain::Forward && least.level.reach == Reach::Closed {
-            let unclear = self.open_destination(work, findings);
+        let blocks_something = every()
+            .any(|exposure| exposure.level.reach != Reach::All && !exposure.level.doubt);
+        if blocks_something && !least.by_policy {
+            self.policy_fallback(findings);
+        }
+
+        let mut unclear_at = every()
+            .find(|exposure| exposure.is_unclear())
+            .map(|exposure| exposure.unclear_at);
+        let is_open_to_all = whole.reach == Reach::All && least.is_public();
+        if self.chain == Chain::Forward && !is_open_to_all {
+            let unclear = self.open_destination(whole, work, findings);
             unclear_at = unclear_at.or(unclear);
         }
         // After the work limit everything is unclear, and that is reported once.
@@ -486,8 +602,8 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             findings.report(Severity::Medium, kind, self.location(place));
         }
         Level {
-            reach: least.level.reach,
-            doubt: doubt.is_some(),
+            reach: whole.reach,
+            doubt: every().any(|exposure| exposure.level.doubt),
         }
     }
 
@@ -500,49 +616,71 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
         }
     }
 
-    /// Looks for a destination to which everything is forwarded. Returns the place
-    /// of a rule that leaves this open.
+    /// Looks for a destination to which more is forwarded than `whole`, which was
+    /// reported for all destinations. Returns the place of a rule that leaves this
+    /// open.
     fn open_destination<const F: usize>(
         &self,
+        whole: Opening,
         work: &mut Work,
         findings: &mut Findings<F>,
     ) -> Option<Option<Place>> {
         let mut unclear_at = None;
+        // The first destination that is open for one of the two protocols.
+        let mut partly = None;
         for destination in self.destinations.iter().skip(1) {
-            let mut weakest: Option<Exposure> = None;
-            for transport in [Transport::Tcp, Transport::Udp] {
-                for port in SAMPLE_PORTS {
-                    let service = Service::Port(ManagedPort { transport, port });
-                    let only = core::iter::once(destination);
-                    let exposure = self.expose(service, only, work);
-                    let is_less = weakest
-                        .map_or(true, |known| exposure.level.reach < known.level.reach);
-                    if is_less {
-                        weakest = Some(exposure);
-                    }
-                    if exposure.level.reach == Reach::Closed {
-                        break;
-                    }
+            let [tcp, udp] = [Transport::Tcp, Transport::Udp]
+                .map(|transport| self.weakest(transport, destination, whole, work));
+            match [&tcp, &udp].map(|exposure| exposure.opening().exceeds(whole)) {
+                [true, true] => {
+                    let weakest = least([&tcp, &udp].into_iter());
+                    let severity = self.severity(weakest, Severity::Medium);
+                    let place = self.location(weakest.accepted_at);
+                    findings.report(severity, FindingKind::AcceptDestination, place);
+                    return unclear_at;
                 }
-                if weakest.is_some_and(|known| known.level.reach == Reach::Closed) {
-                    break;
-                }
+                [true, false] => partly = partly.or(Some((Transport::Tcp, tcp))),
+                [false, true] => partly = partly.or(Some((Transport::Udp, udp))),
+                [false, false] => {}
             }
-            let Some(weakest) = weakest else { continue };
-            if weakest.level.reach != Reach::Closed {
-                let severity = self.severity(&weakest, Severity::Medium);
-                let place = self.location(weakest.accepted_at);
-                findings.report(severity, FindingKind::AcceptDestination, place);
-                break;
-            }
-            if weakest.level.doubt && unclear_at.is_none() {
-                unclear_at = Some(weakest.unclear_at);
-            }
+            let unclear = [&tcp, &udp].into_iter().find(|exposure| exposure.is_unclear());
+            unclear_at = unclear_at.or(unclear.map(|exposure| exposure.unclear_at));
+        }
+        if let Some((transport, exposure)) = partly {
+            let kind = FindingKind::PortRange(self.chain, transport);
+            let severity = self.severity(&exposure, Severity::Medium);
+            findings.report(severity, kind, self.location(exposure.accepted_at));
         }
         unclear_at
     }
 
-    /// Reports ports of the settings that are more open than the chain as a whole.
+    /// The sample port that is least open for one destination. If one of them is not
+    /// more open than `whole`, it is the answer, and the others are not tried.
+    fn weakest(
+        &self,
+        transport: Transport,
+        destination: Option<u128>,
+        whole: Opening,
+        work: &mut Work,
+    ) -> Exposure {
+        let only = core::iter::once(destination);
+        let [first, others @ ..] =
+            SAMPLE_PORTS.map(|port| Service::Port(ManagedPort { transport, port }));
+        let mut weakest = self.expose(first, only.clone(), whole, work);
+        for service in others {
+            if !weakest.opening().exceeds(whole) {
+                break;
+            }
+            let exposure = self.expose(service, only.clone(), whole, work);
+            if !exposure.opening().exceeds(whole) || exposure.rank() < weakest.rank() {
+                weakest = exposure;
+            }
+        }
+        weakest
+    }
+
+    /// Reports ports of the settings that are more open than the rest of their
+    /// protocol.
     fn ports<const F: usize>(
         &self,
         settings: &Settings<'_>,
@@ -550,36 +688,71 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
         work: &mut Work,
         findings: &mut Findings<F>,
     ) {
-        let whole = [Transport::Tcp, Transport::Udp].map(|transport| {
+        let [tcp, udp] = [Transport::Tcp, Transport::Udp].map(|transport| {
             let sample = self.sample(transport, work);
-            Level {
-                reach: least(sample.iter()).level.reach,
-                doubt: sample.iter().any(|exposure| exposure.level.doubt),
-            }
+            (common(&sample), sample.iter().any(Exposure::is_unclear))
         });
+        let mut too_many = false;
         for (port, level) in settings.ports.iter().zip(levels) {
-            let service = Service::Port(*port);
-            let exposure = self.expose(service, self.usual_destinations(), work);
-            *level = exposure.level;
-            if work.exhausted {
-                continue;
-            }
-            let [tcp, udp] = whole;
-            let whole = match port.transport {
+            let (whole, is_chain_unclear) = match port.transport {
                 Transport::Tcp => tcp,
                 Transport::Udp => udp,
             };
-            if exposure.level.reach > whole.reach {
+            let service = Service::Port(*port);
+            let mut exposure = self.expose(service, self.usual_destinations(), whole, work);
+            *level = exposure.level;
+            let mut full = Severity::High;
+            if self.chain == Chain::Forward && !exposure.opening().exceeds(whole) {
+                // Open for a destination that a rule names?
+                let named = self.destinations_of(*port);
+                too_many |= named.is_full;
+                let other = self.expose(service, named.iter(), whole, work);
+                if other.opening().exceeds(whole) || !exposure.is_unclear() {
+                    exposure = other;
+                    full = Severity::Medium;
+                }
+            }
+            if work.exhausted {
+                continue;
+            }
+            if exposure.opening().exceeds(whole) {
                 let kind = FindingKind::PortOpen(self.chain, *port);
-                let severity = self.severity(&exposure, Severity::High);
+                let severity = self.severity(&exposure, full);
                 findings.report(severity, kind, self.location(exposure.accepted_at));
             }
-            if exposure.level.doubt && !whole.doubt {
+            if exposure.is_unclear() && !is_chain_unclear {
                 let kind = FindingKind::PortUnclear(self.chain, *port);
                 let place = self.location(exposure.unclear_at);
                 findings.report(Severity::Medium, kind, place);
             }
         }
+        if too_many && !self.is_full() {
+            let kind = FindingKind::TooManyNames;
+            findings.report(Severity::Medium, kind, self.policy_location());
+        }
+    }
+
+    /// Destinations for which a rule may decide about this port: rules with ports, and
+    /// calls of other chains. Rules without ports are the task of `open_destination`.
+    fn destinations_of(&self, port: ManagedPort) -> Distinct<Option<u128>> {
+        let mut found = Distinct::new();
+        for rule in self.model.rules() {
+            let Some(limit) = &rule.destination else {
+                continue;
+            };
+            let is_call = matches!(rule.target, Target::Jump(_) | Target::Goto(_));
+            let address = limit.value.address();
+            if (is_call || rule.destination_ports.is_some())
+                && rule.target != Target::Continue
+                && self.model.is_reached(rule, bit(self.chain))
+                && meets(&rule.destination_ports, |ports| ports.contains(port.port))
+                && meets(&rule.protocol, |value| *value == number(port.transport))
+                && is_reachable_host(address, self.family)
+            {
+                found.add(Some(address));
+            }
+        }
+        found
     }
 
     /// OUTPUT is rarely limited. One finding says whether it is.
@@ -587,7 +760,7 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
         let [tcp, udp] = [Transport::Tcp, Transport::Udp].map(|transport| {
             let [_, port, ..] = SAMPLE_PORTS;
             let service = Service::Port(ManagedPort { transport, port });
-            self.expose(service, self.usual_destinations(), work)
+            self.expose(service, self.usual_destinations(), Opening::NONE, work)
         });
         if tcp.level.doubt || udp.level.doubt {
             if !work.exhausted {
@@ -655,7 +828,10 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             Chain::Forward => summary.forward,
             Chain::Output => return,
         };
-        let established = self.expose(Service::Established, self.usual_destinations(), work);
+        let send = |service, work: &mut Work| {
+            self.expose(service, self.usual_destinations(), Opening::NONE, work)
+        };
+        let established = send(Service::Established, work);
         let is_unused = whole.is_closed() && established.level.is_closed();
         if self.chain == Chain::Forward && is_unused {
             // Nothing is forwarded, so no message has to pass.
@@ -663,8 +839,7 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
         }
         let mut unclear = None;
         if self.chain == Chain::Input {
-            let neighbors = [135, 136]
-                .map(|kind| self.expose(Service::Neighbor(kind), self.usual_destinations(), work));
+            let neighbors = [135, 136].map(|kind| send(Service::Neighbor(kind), work));
             let ports = summary.ports.iter().take(settings.ports.len());
             if is_unused
                 && neighbors.iter().all(|message| message.level.is_closed())
@@ -681,7 +856,7 @@ impl<'x, const C: usize, const R: usize> Survey<'x, C, R> {
             }
             unclear = neighbors.iter().copied().find(Exposure::is_undecided);
         }
-        let too_big = self.expose(Service::PacketTooBig, self.usual_destinations(), work);
+        let too_big = send(Service::PacketTooBig, work);
         if too_big.level.is_closed() {
             let kind = FindingKind::PacketTooBigBlocked(self.chain);
             findings.report(Severity::Medium, kind, self.location(too_big.dropped_at));
@@ -701,11 +876,29 @@ impl Exposure {
     }
 }
 
-/// The exposure with the smallest reach, the first of equals.
+/// One bit for each interface of a list.
+fn bits() -> impl Iterator<Item = u32> {
+    (0..u32::BITS).map(|index| 1u32 << index)
+}
+
+/// What all exposures have in common.
+fn common<'e>(exposures: impl IntoIterator<Item = &'e Exposure>) -> Opening {
+    exposures
+        .into_iter()
+        .map(Exposure::opening)
+        .reduce(Opening::common)
+        .unwrap_or(Opening::NONE)
+}
+
+/// The exposure that lets in the least, the first of equals.
 fn least<'e>(mut exposures: impl Iterator<Item = &'e Exposure>) -> &'e Exposure {
     static NOTHING: Exposure = Exposure {
         level: Level::UNKNOWN,
+        may_widen: false,
+        inputs: 0,
+        outputs: 0,
         sources: 0,
+        total: 0,
         everyone: 0,
         accepted_at: None,
         by_policy: false,
@@ -716,7 +909,7 @@ fn least<'e>(mut exposures: impl Iterator<Item = &'e Exposure>) -> &'e Exposure 
         return &NOTHING;
     };
     exposures.fold(first, |least, exposure| {
-        if exposure.level.reach < least.level.reach {
+        if exposure.rank() < least.rank() {
             exposure
         } else {
             least

@@ -252,9 +252,9 @@ proptest! {
             .map(|(index, rule)| u32::from(rule.marked) << index)
             .sum();
         let combinations = || (0..1u32 << rules.len()).filter(move |marks| marks & !marked == 0);
-        // Whether some source certainly gets through, and whether it may.
+        // How many sources certainly get through, and whether one may.
         let judge = |port: ManagedPort| {
-            let (mut open, mut possible) = (false, false);
+            let (mut open, mut possible) = (0u32, false);
             for source in sources() {
                 let packet = Packet {
                     is_tcp: port.transport == Transport::Tcp,
@@ -262,18 +262,19 @@ proptest! {
                     source,
                 };
                 let verdict = |marks| follow(&rules, 0, &packet, marks).unwrap_or(accept);
-                open |= combinations().all(verdict);
+                open += u32::from(combinations().all(verdict));
                 possible |= combinations().any(verdict);
             }
             (open, possible)
         };
         let ports = [ManagedPort::tcp(22), ManagedPort::udp(161)];
-        let samples = |transport| SAMPLE_PORTS.map(|port| judge(ManagedPort { transport, port }));
-        let all_open = |samples: [(bool, bool); 4]| samples.iter().all(|sample| sample.0);
-        let whole = [
-            all_open(samples(Transport::Tcp)),
-            all_open(samples(Transport::Udp)),
-        ];
+        // The fewest and the most sources for one of the sample ports.
+        let extremes = |transport| {
+            let open = SAMPLE_PORTS.map(|port| judge(ManagedPort { transport, port }).0);
+            open.iter().fold((u32::MAX, 0u32), |(low, high), n| (low.min(*n), high.max(*n)))
+        };
+        let samples = [extremes(Transport::Tcp), extremes(Transport::Udp)];
+        let whole = samples[0].0.min(samples[1].0);
 
         let settings = Settings::new().with_ports(&ports);
         let findings: Findings<64> =
@@ -283,23 +284,24 @@ proptest! {
             || contains(FindingKind::AcceptAll(Chain::Input));
         let is_exact = marked == 0;
         if everything {
-            prop_assert!(whole == [true, true], "{}", text);
+            prop_assert!(whole > 0, "{}", text);
         } else if is_exact {
-            prop_assert!(whole != [true, true], "{}", text);
+            prop_assert!(whole == 0, "{}", text);
         }
-        for (port, whole) in ports.into_iter().zip(whole) {
+        for (port, (fewest, most)) in ports.into_iter().zip(samples) {
             let (open, possible) = judge(port);
             let reported = contains(FindingKind::PortOpen(Chain::Input, port));
             let is_unclear = contains(FindingKind::PortUnclear(Chain::Input, port))
                 || contains(FindingKind::ChainUnclear(Chain::Input));
             // What is reported as open is open.
-            prop_assert!(!reported || open, "{port} {}", text);
+            prop_assert!(!reported || open > 0, "{port} {}", text);
             // What may be open is reported in one way or another.
-            let is_mentioned = reported || is_unclear || everything
-                || contains(FindingKind::PortRange(Chain::Input, port.transport));
+            let is_range = contains(FindingKind::PortRange(Chain::Input, port.transport));
+            let is_mentioned = reported || is_unclear || everything || is_range;
             prop_assert!(!possible || is_mentioned, "{port} {}", text);
             if is_exact {
-                prop_assert_eq!(reported, open && !whole, "{} {}", port, text);
+                prop_assert_eq!(reported, open > fewest, "{} {}", port, text);
+                prop_assert_eq!(is_range, most > whole, "{} {}", port, text);
                 prop_assert!(!is_unclear, "{}", text);
             }
         }

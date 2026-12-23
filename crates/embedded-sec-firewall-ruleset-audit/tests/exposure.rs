@@ -152,6 +152,48 @@ fn other_ports() {
 }
 
 #[test]
+fn a_wide_rule_does_not_hide_a_wider_one() {
+    // Everything on the inner interface, and all of TCP everywhere.
+    assert_eq!(
+        input("-A INPUT -i br0 -j ACCEPT\n-A INPUT -p tcp -j ACCEPT"),
+        ["low ACCEPT-INTERFACE 6", "high PORT-RANGE 7"]
+    );
+    // The place is the rule for the other interface.
+    assert_eq!(
+        input("-A INPUT -i br0 -j ACCEPT\n-A INPUT -i eth0 -p tcp --dport 22 -j ACCEPT"),
+        ["low ACCEPT-INTERFACE 6", "low PORT-OPEN 7"]
+    );
+    // Everything for some addresses, and SSH for all.
+    assert_eq!(
+        input("-A INPUT -s 128.0.0.0/2 -j ACCEPT\n-A INPUT -p tcp --dport 22 -j ACCEPT"),
+        ["medium ACCEPT-ALL 6", "high PORT-OPEN 7"]
+    );
+    assert_eq!(
+        v4(&filter("ACCEPT", "DROP", "-A INPUT -i br0 -j ACCEPT\n-A INPUT -j DROP")),
+        ["low ACCEPT-INTERFACE 6", "info POLICY-FALLBACK 2"]
+    );
+}
+
+#[test]
+fn an_opening_for_some_does_not_hide_a_doubt() {
+    let narrow = "-A INPUT -s 128.0.0.0/2 -p tcp --dport 22 -j ACCEPT";
+    let unknown = "-m set --match-set x src -j ACCEPT";
+    assert_eq!(
+        input(&format!("{narrow}\n-A INPUT -p tcp --dport 22 {unknown}")),
+        ["medium PORT-OPEN 6", "medium PORT-UNCLEAR 7", "low RULE-UNCLEAR 7"]
+    );
+    assert_eq!(
+        input(&format!("-A INPUT -s 128.0.0.0/2 -j ACCEPT\n-A INPUT {unknown}")),
+        ["medium ACCEPT-ALL 6", "medium CHAIN-UNCLEAR 7", "low RULE-UNCLEAR 7"]
+    );
+    // Open to most already: the doubt about the rest changes nothing.
+    assert_eq!(
+        input(&format!("-A INPUT ! -s 5.0.0.0/8 -j ACCEPT\n-A INPUT {unknown}")),
+        ["high ACCEPT-ALL 6", "low RULE-UNCLEAR 7"]
+    );
+}
+
+#[test]
 fn port_ranges() {
     let range = FindingKind::PortRange(Chain::Input, Transport::Tcp);
     for rule in [
@@ -230,6 +272,22 @@ fn forwarding() {
         v4(&forward("-A FORWARD -d 192.0.2.0/24 -j ACCEPT")),
         ["medium ACCEPT-DESTINATION 6"]
     );
+    // The way out of the inner network does not hide it.
+    assert_eq!(
+        v4(&forward("-A FORWARD -i br0 -j ACCEPT\n-A FORWARD -d 192.0.2.0/24 -j ACCEPT")),
+        ["info ACCEPT-INTERFACE 6", "medium ACCEPT-DESTINATION 7"]
+    );
+    // One protocol, one port, and one port behind a call.
+    assert_eq!(
+        v4(&forward("-A FORWARD -d 192.0.2.0/24 -p tcp -j ACCEPT")),
+        ["medium PORT-RANGE 6"]
+    );
+    assert_eq!(
+        v4(&forward("-A FORWARD -d 192.0.2.9/32 -p tcp -m tcp --dport 22 -j ACCEPT")),
+        ["medium PORT-OPEN 6"]
+    );
+    let call = "-A FORWARD -d 192.0.2.9/32 -j sub\n-A sub -p tcp -m tcp --dport 22 -j ACCEPT";
+    assert_eq!(v4(&forward(call)), ["medium PORT-OPEN 7"]);
     assert_eq!(
         v4(&forward("-A FORWARD -p tcp -m tcp --dport 23 -j ACCEPT")),
         ["high PORT-OPEN 6"]

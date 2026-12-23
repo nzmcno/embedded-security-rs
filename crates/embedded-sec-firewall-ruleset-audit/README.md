@@ -87,18 +87,20 @@ The severities are this crate's own. "By reach" means:
 | only on interfaces that no rule names, as with `! -i br0` | Medium |
 | only on interfaces that a rule names | Low in INPUT, Info in FORWARD |
 
+The addresses are counted on an interface that no rule names. If nothing gets through there, the most open interface counts. Low and Info therefore say "the crate does not know which interface this is", not "harmless".
+
 | Code | Severity | When |
 |---|---|---|
 | `FWA-POLICY-OPEN` | by reach; Info for OUTPUT | the policy `ACCEPT` applies to new connections |
 | `FWA-ACCEPT-ALL`, `FWA-ACCEPT-INTERFACE` | by reach; Info for OUTPUT | rules accept all new connections; the second code if not on every interface |
 | `FWA-ACCEPT-DESTINATION` | by reach, at most Medium | FORWARD passes everything to one destination or network |
-| `FWA-PORT-RANGE` | by reach; at most Medium if not all sample ports are open | a wide range of ports is open |
-| `FWA-PORT-OPEN` | by reach | a port of the settings is open, and more open than the rest |
+| `FWA-PORT-RANGE` | by reach; at most Medium if not all sample ports are open, or if FORWARD passes the protocol to one destination only | a wide range of ports, or all of TCP or UDP, is more open than the chain as a whole |
+| `FWA-PORT-OPEN` | by reach; at most Medium if FORWARD passes it to one destination only | a port of the settings is open, and more open than the rest: on another interface or for more addresses |
 | `FWA-POLICY-FALLBACK` | Info | the rules block, but the policy is `ACCEPT` |
 | `FWA-CHAIN-UNCLEAR` | Medium; Info for OUTPUT | open or not depends on a rule that the crate cannot judge |
 | `FWA-PORT-UNCLEAR` | Medium | the same for one port |
-| `FWA-RULE-UNCLEAR` | Low, once | rules that were not judged |
-| `FWA-SOURCE-PORT` | Medium; Low with a limit on destination ports | new connections accepted because of their source port, which the sender chooses. DHCP replies are exempt |
+| `FWA-RULE-UNCLEAR` | Low, once for each table | rules that were not judged; in `nat`, rules with an unknown target, which may be a forward |
+| `FWA-SOURCE-PORT` | Medium; Low if limited to destination ports that are not in the settings | new connections accepted because of their source port, which the sender chooses. DHCP replies are exempt |
 | `FWA-RULE-UNREACHED` | Low; Medium if an accepting rule hides a blocking one | an earlier rule of the chain decides everything that this one matches |
 | `FWA-CHAIN-UNUSED` | Low, once | a chain with rules that no built-in chain leads to |
 | `FWA-ZERO-PACKETS` | Info, once | the counter of a rule is 0 while others have counted. A hint, not a reason to delete the rule |
@@ -132,10 +134,11 @@ A port forward from restricted source addresses is Info.
 A mistake in a firewall rule can lock you out. A device without a console then needs a visit.
 
 1. Save the present state: `iptables-save > before.v4`, `ip6tables-save > before.v6`.
-2. Make sure that your own access is accepted before a policy becomes `DROP` or a drop rule is added. Include `ESTABLISHED,RELATED`.
+2. Make sure that your own access is accepted before a policy becomes `DROP` or a drop rule is added. Include `ESTABLISHED,RELATED` and the interface `lo`. If you limit access to a source address, be sure that yours does not change.
+   **For IPv6, first accept the ICMPv6 types 133 to 136 and 2.** Without neighbour discovery (135, 136) the device becomes unreachable over IPv6. This can happen minutes later, when known neighbours expire, and then no timer brings the old rules back. Without router advertisements (134) a device that depends on them loses its address and route.
 3. Check the syntax with `iptables-restore --test`. This does not tell you whether you can still get in.
 4. Load the file with `iptables-apply -t 60 new.v4`, and `ip6tables-apply` for IPv6. It goes back to the old rules unless you confirm in time. If your system does not have it, schedule your own return to the saved state before the change.
-5. Keep the present session open, and confirm only after a **new** login from a second one. The open session proves nothing, because `ESTABLISHED` lets it through.
+5. Keep the present session open, and confirm only after a **new** login from a second one, over each IP version that you use. The open session proves nothing, because `ESTABLISHED` lets it through.
 6. Then make the rules permanent in the way of your distribution. If ufw, firewalld or Docker manages them, change them there; it would overwrite yours.
 
 For Docker, published ports pass through FORWARD and not INPUT. Docker's documentation names the chain `DOCKER-USER` for your own rules, and the option to publish a port on one address only.
@@ -150,12 +153,17 @@ No heap, no recursion. Work is limited to 10,000,000 comparisons of a rule for e
 
 The crate samples; it does not prove. It sends the first packet of a TCP or UDP connection, from source port 50000, from 28 IPv4 or 16 IPv6 addresses spread over the public address space.
 
-- **Openings for some addresses can be missed.** An IPv4 source block of /5 or larger below 224.0.0.0 always contains a sample. A smaller one, such as one /8 of a provider, may contain none and then counts as restricted.
+- **Openings for some addresses can be missed.** An IPv4 source block of /5 or larger below 224.0.0.0 always contains a sample. A smaller one, such as one /8 of a provider, may contain none and then counts as restricted, without a finding.
+- **Private source addresses count as inside,** also on an outside interface of the settings. If your gateway is itself behind another router, in a customer's network or behind carrier NAT, then strangers have addresses from 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 or 100.64.0.0/10 (IPv6: fe80::/10, fc00::/7). A rule that accepts these is not reported. Check such rules by hand.
 - **Port ranges:** a range is noticed as such if it contains port 4, 16411, 32818 or 49225. Every range of more than 16,406 ports does. Smaller ones are noticed only by the ports of the settings.
-- **Destinations:** an address of the gateway is tried if a rule names it, otherwise one stands for all others. In FORWARD, rules for one destination *and* some ports are not judged. Docker writes such rules for published ports; look at the `nat` findings.
+- **Destinations:** an address of the gateway is tried if a rule names it, otherwise one stands for all others. For a network, its first address stands for all. In FORWARD, a rule for one destination *and* some ports is only noticed for ports of the settings, as in INPUT.
+- **Rate limits in front.** A chain that drops above a limit, such as `syn_flood` of OpenWrt's fw3, makes everything behind it unclear. An open port is then `FWA-PORT-UNCLEAR` or `FWA-CHAIN-UNCLEAR` (Medium) and not High. The `--ctstate DNAT` rules of fw3 are unclear too.
+- **Source ports.** `FWA-SOURCE-PORT` looks at accepting rules and at calls of a chain that has one, not deeper. A rule that *blocks* only high source ports is taken as blocking.
 - **Interfaces** are told apart by name only. A bridge, VLAN or VPN is a name like any other.
-- **Only `filter` is evaluated.** `nat` is searched for port forwards, one rule at a time, without comparing them with FORWARD. A forward behind a target that the crate does not know, or made by `NETMAP` or in the chain OUTPUT, is not reported. `raw` and `mangle` can also drop packets.
-- **The comparison with IPv6** looks at interfaces, not at the number of source addresses.
+- **Only `filter` is evaluated.** `nat` is searched for port forwards, one rule at a time, without comparing them with FORWARD. A forward behind a target that the crate does not know, or made by `NETMAP` or in the chain OUTPUT, is not reported. `raw` and `mangle` can also drop packets. `raw` can switch off connection tracking: if `filter` accepts `UNTRACKED`, such packets get in, and only `FWA-TABLE-IGNORED` (Info) hints at it.
+- **The comparison with IPv6** looks at interfaces, not at the number of source addresses, and in FORWARD not at rules for one destination.
+- **Neighbour discovery** is sent from a link-local address only. That neighbours also use global addresses is not checked.
+- **Swapped texts** are noticed only by the header line. Without it, or with the name of another program in it, they are not.
 - **Not judged and therefore unclear:** service and host names, lists of addresses, `iprange`, `mac`, `multiport --ports`, quotes or backslashes outside a quoted argument, `--dst-type` in FORWARD and OUTPUT.
 - **Not checked:** ICMP for IPv4, router advertisements, ICMPv6 other than types 2, 135 and 136, SCTP and other protocols, fragments, whether a service listens at all.
 - **Unreached rules** are found only if one single earlier rule of the same chain hides them.

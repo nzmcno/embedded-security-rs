@@ -5,8 +5,9 @@ use crate::condition::meets;
 use crate::finding::{FindingKind, Findings, Location, Places, Severity};
 use crate::model::Model;
 use crate::net::Family;
-use crate::packet::SOURCE_PORT;
+use crate::packet::{admits_public, number, SOURCE_PORT};
 use crate::rule::{flag, state, ChainIndex, Counter, Rule, RuleIndex, Target, UDP};
+use crate::settings::{Settings, MAX_PORTS};
 use crate::walk::Work;
 
 /// Chains that decide everything and call each other are followed this far.
@@ -18,6 +19,7 @@ pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
     model: &mut Model<'_, C, R>,
     family: Family,
     inbound: u8,
+    settings: &Settings<'_>,
     work: &mut Work,
     findings: &mut Findings<F>,
 ) {
@@ -32,8 +34,11 @@ pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
         if rule.counter == Counter::Zero {
             silent.add(here);
         }
-        if model.is_reached(rule, inbound) && trusts_source_port(rule) {
-            let severity = if rule.destination_ports.is_none() {
+        if model.is_reached(rule, inbound)
+            && trusts_source_port(rule, family)
+            && leads_to_accept(model, rule, family, work)
+        {
+            let severity = if admits_managed(rule, settings) {
                 Severity::Medium
             } else {
                 Severity::Low
@@ -55,23 +60,65 @@ pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
     unreached(model, family, work, findings);
 }
 
-/// The rule accepts new connections, but only from source ports that exclude an
-/// ordinary high one. A client that uses such a port gets in.
-fn trusts_source_port(rule: &Rule<'_>) -> bool {
+/// The rule has no limit on destination ports, or takes a port of the settings.
+fn admits_managed(rule: &Rule<'_>, settings: &Settings<'_>) -> bool {
+    rule.destination_ports.is_none()
+        || settings.ports.iter().take(MAX_PORTS).any(|port| {
+            meets(&rule.protocol, |value| *value == number(port.transport))
+                && meets(&rule.destination_ports, |ports| ports.contains(port.port))
+        })
+}
+
+/// The rule takes new connections from public addresses.
+fn takes_new(rule: &Rule<'_>, family: Family) -> bool {
+    meets(&rule.states, |states| states & state::NEW != 0)
+        && meets(&rule.flags, |flags| flag::SYN & flags.mask == flags.set)
+        && admits_public(&rule.source, family)
+}
+
+/// The rule accepts, or calls a chain in which a rule accepts. Only this one chain is
+/// searched, not those that it calls.
+fn leads_to_accept<const C: usize, const R: usize>(
+    model: &Model<'_, C, R>,
+    rule: &Rule<'_>,
+    family: Family,
+    work: &mut Work,
+) -> bool {
+    let (Target::Jump(to) | Target::Goto(to)) = rule.target else {
+        return rule.target == Target::Accept;
+    };
+    let mut next = first_rule(model, to);
+    while let Some(called) = next.and_then(|next| model.rule(next)) {
+        if !work.spend() {
+            return false;
+        }
+        if called.target == Target::Accept && takes_new(called, family) {
+            return true;
+        }
+        next = Some(called.next);
+    }
+    false
+}
+
+/// The rule accepts new connections or passes them to another chain, but only from
+/// source ports that exclude an ordinary high one. A client that uses such a port
+/// gets in.
+fn trusts_source_port(rule: &Rule<'_>, family: Family) -> bool {
     let Some(ports) = &rule.source_ports else {
         return false;
     };
-    let accepts_new = rule.target == Target::Accept
-        && meets(&rule.states, |states| states & state::NEW != 0)
-        && meets(&rule.flags, |flags| flag::SYN & flags.mask == flags.set);
+    let may_accept = matches!(
+        rule.target,
+        Target::Accept | Target::Jump(_) | Target::Goto(_)
+    );
     let is_loopback = rule
         .input
         .as_ref()
         .is_some_and(|input| !input.negated && input.value.is_loopback());
-    accepts_new
+    may_accept
+        && takes_new(rule, family)
         && !is_loopback
         && ports.value.contains(SOURCE_PORT) == ports.negated
-        && rule.source.is_none()
         && !is_dhcp_reply(rule)
 }
 
@@ -208,8 +255,10 @@ mod tests {
             "-p udp --sport 67 -j ACCEPT",
             "-p udp --sport 60:70 --dport 68 -j ACCEPT",
             "-p udp --sport 53 -m limit --limit 1/s -j ACCEPT",
+            "-p udp ! -s 10.0.0.0/8 --sport 53 -j ACCEPT",
+            "-p udp -s 128.0.0.0/1 --sport 53 -j ACCEPT",
         ] {
-            assert!(trusts_source_port(&rule(text)), "{text}");
+            assert!(trusts_source_port(&rule(text), Family::V4), "{text}");
         }
         for text in [
             "-p tcp --sport 1024:65535 --dport 22 -j ACCEPT",
@@ -222,7 +271,7 @@ mod tests {
             "-i lo -p udp --sport 53 -j ACCEPT",
             "-p tcp --dport 22 -j ACCEPT",
         ] {
-            assert!(!trusts_source_port(&rule(text)), "{text}");
+            assert!(!trusts_source_port(&rule(text), Family::V4), "{text}");
         }
     }
 }

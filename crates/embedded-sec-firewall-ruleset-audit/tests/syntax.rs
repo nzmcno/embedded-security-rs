@@ -101,6 +101,17 @@ fn unreadable_lines() {
 }
 
 #[test]
+fn unusual_spellings_of_the_target_are_not_lost() {
+    for rule in ["-A INPUT -jACCEPT", "-A INPUT --jump=ACCEPT", "-A INPUT \"-j\" ACCEPT"] {
+        assert_eq!(
+            input(rule),
+            ["medium CHAIN-UNCLEAR 6", "low RULE-UNCLEAR 6"],
+            "{rule}"
+        );
+    }
+}
+
+#[test]
 fn white_space_does_not_matter() {
     let crlf = QUIET_V4.replace('\n', "\r\n");
     assert!(v4(&crlf).is_empty());
@@ -239,8 +250,18 @@ fn source_ports() {
         ["medium SOURCE-PORT 6"]
     );
     assert_eq!(
-        input("-A INPUT -p tcp -m tcp --sport 20 --dport 1024:65535 -j ACCEPT"),
+        input("-A INPUT -p tcp -m tcp --sport 20 --dport 40000:50000 -j ACCEPT"),
         ["low SOURCE-PORT 6"]
     );
+    // With ports of the settings, such as 1883.
+    assert_eq!(
+        input("-A INPUT -p tcp -m tcp --sport 20 --dport 1024:65535 -j ACCEPT"),
+        ["medium SOURCE-PORT 6"]
+    );
+    assert_eq!(
+        input("-A INPUT -p udp -m udp --sport 53 -j sub\n-A sub -j ACCEPT"),
+        ["medium SOURCE-PORT 6"]
+    );
+    assert!(input("-A INPUT -p udp -m udp --sport 53 -j sub\n-A sub -j DROP").is_empty());
     assert!(input("-A INPUT -p udp -m udp --sport 67 --dport 68 -j ACCEPT").is_empty());
 }

@@ -7,7 +7,7 @@
 use crate::condition::{meets, Limit};
 use crate::finding::Chain;
 use crate::net::{destination_kind, kind, Family, Interface, Net, Pattern};
-use crate::rule::{flag, state, Rule, ICMPV6, TCP, UDP};
+use crate::rule::{flag, state, Rule, Target, ICMPV6, TCP, UDP};
 use crate::settings::{ManagedPort, Transport};
 
 /// The source port of new connections. Senders usually take a high one.
@@ -161,8 +161,10 @@ impl Packet<'_> {
 
     /// For which remote addresses the rule matches.
     pub(crate) fn matches(&self, rule: &Rule<'_>) -> Match {
-        // The samples have no routing header and are no later fragments.
-        if rule.routing_header || rule.fragment == Some(true) {
+        // The samples have no routing header and are no later fragments. But a sender
+        // can add the header, so a rule that accepts it may let the packet in.
+        let needs_header = rule.routing_header;
+        if (needs_header && rule.target != Target::Accept) || rule.fragment == Some(true) {
             return Match::NONE;
         }
         let has_ports = self.protocol == TCP || self.protocol == UDP;
@@ -204,7 +206,7 @@ impl Packet<'_> {
             } else {
                 None
             },
-            if rule.unclear { None } else { Some(true) },
+            if rule.unclear || needs_header { None } else { Some(true) },
         ];
         if parts.contains(&Some(false)) {
             return Match::NONE;
@@ -410,6 +412,9 @@ mod tests {
         assert_eq!(of(neighbor, "-m state --state RELATED,ESTABLISHED"), 0);
         assert_eq!(of(neighbor, "-m state --state INVALID"), 0);
         assert_eq!(of(neighbor, "-p tcp"), 0);
+        let header = rule("-m rt --rt-type 2 -j ACCEPT", Family::V6);
+        let found = Packet::new(Chain::Input, Family::V6, neighbor).matches(&header);
+        assert_eq!((found.certain, found.possible), (0, 1));
         // The destination of a solicitation is not known.
         assert_eq!(of(neighbor, "-d ff02::/16"), 0);
         let too_big = Service::PacketTooBig;

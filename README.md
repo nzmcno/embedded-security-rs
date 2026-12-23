@@ -15,7 +15,7 @@ The authorized namespace for this work is this single repository. The master pla
 See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROADMAP.md](ROADMAP.md). Every package is version `0.1.0`, `publish = false`, status `PUSHED_UNVERIFIED`, validation `NOT_RUN`.
 
 <!-- BEGIN GENERATED PACKAGES -->
-94 packages authored with 6276 test functions; validation NOT_RUN for all.
+95 packages authored with 6360 test functions; validation NOT_RUN for all.
 
 | Package | Priority | Decision | Target | Status | Independent review |
 | --- | --- | --- | --- | --- | --- |
@@ -74,6 +74,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-account-file-audit`](crates/embedded-sec-account-file-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-47 |
 | [`embedded-sec-advisory-match`](crates/embedded-sec-advisory-match/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-30 |
 | [`embedded-sec-auth-throttle`](crates/embedded-sec-auth-throttle/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-41 |
+| [`embedded-sec-avb-vbmeta-inspect`](crates/embedded-sec-avb-vbmeta-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
 | [`embedded-sec-ble-mesh-provisioning-audit`](crates/embedded-sec-ble-mesh-provisioning-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-55 |
 | [`embedded-sec-ble-pairing-audit`](crates/embedded-sec-ble-pairing-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-23 |
 | [`embedded-sec-ble-tracker-detect`](crates/embedded-sec-ble-tracker-detect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-26 |
@@ -84,7 +85,7 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | [`embedded-sec-efuse-posture`](crates/embedded-sec-efuse-posture/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-25 |
 | [`embedded-sec-elf-hardening`](crates/embedded-sec-elf-hardening/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-35 |
 | [`embedded-sec-espnow-observation`](crates/embedded-sec-espnow-observation/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-53 |
-| [`embedded-sec-firewall-ruleset-audit`](crates/embedded-sec-firewall-ruleset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | pending |
+| [`embedded-sec-firewall-ruleset-audit`](crates/embedded-sec-firewall-ruleset-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-63 |
 | [`embedded-sec-fit-image-inspect`](crates/embedded-sec-fit-image-inspect/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-54 |
 | [`embedded-sec-flow-acl`](crates/embedded-sec-flow-acl/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-33 |
 | [`embedded-sec-hostapd-config-audit`](crates/embedded-sec-hostapd-config-audit/) | P2 | CREATE | PORTABLE_NO_STD | PUSHED_UNVERIFIED | reviewer-59 |
@@ -119,7 +120,6 @@ See [`registry/packages.json`](registry/packages.json) (authoritative) and [ROAD
 | Capability | Priority | Decision | Status | Note |
 | --- | --- | --- | --- | --- |
 | pcap-stream | P1 | REUSE | SPECIFIED | Covered by embedded-sec-capture-records (this repository); no separate package. |
-| avb-vbmeta-inspect | P2 | RESEARCH | CLAIMED |  |
 | device-tree-audit | P2 | RESEARCH | CLAIMED |  |
 | kernel-config-audit | P2 | RESEARCH | CLAIMED |  |
 | openwrt-config-audit | P2 | RESEARCH | CLAIMED |  |

@@ -78,7 +78,7 @@ fn docker() {
     let findings = run(DOCKER, Some(QUIET_V6), &Settings::new());
     assert_eq!(
         short(&findings),
-        ["info ACCEPT-INTERFACE 15", "medium MANAGED-FORWARD 26"]
+        ["info ACCEPT-INTERFACE 15", "info PORT-OPEN 11", "medium MANAGED-FORWARD 26"]
     );
     // The published port of the host is 8080, that of the container 80.
     let forward = FindingKind::ManagedForward(ManagedPort::tcp(80));
@@ -125,6 +125,8 @@ fn port_forwards() {
     );
     assert!(forward(&format!("-i lo -p tcp --dport 22 {to}")).is_empty());
     assert!(forward("-j MARK --set-xmark 0x1/0x1").is_empty());
+    // A target that may be a forward.
+    assert_eq!(forward("-j NETMAP --to 192.168.1.0/24"), ["low RULE-UNCLEAR 11"]);
 }
 
 #[test]

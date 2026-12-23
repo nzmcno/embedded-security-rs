@@ -126,6 +126,9 @@ fn closed_ipv6() {
 fn ufw_style_routing_header_rule_is_harmless() {
     let text = changed("-A INPUT -i lo", "-A INPUT -m rt --rt-type 0 -j DROP\n-A INPUT -i lo");
     assert!(v6(&text).is_empty());
+    // The sender can add the header, so accepting it is something else.
+    let accepted = text.replace("--rt-type 0 -j DROP", "--rt-type 2 -j ACCEPT");
+    assert_eq!(v6(&accepted), ["medium CHAIN-UNCLEAR 5"]);
 }
 
 #[test]

@@ -173,6 +173,24 @@
       }
     },
     {
+      "name": "embedded-sec-avb-vbmeta-inspect",
+      "capability": "avb-vbmeta-inspect",
+      "path": "crates/embedded-sec-avb-vbmeta-inspect",
+      "url": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-avb-vbmeta-inspect",
+      "version": "0.1.0",
+      "target": "PORTABLE_NO_STD",
+      "decision": "CREATE",
+      "status": "PUSHED_UNVERIFIED",
+      "validation": "NOT_RUN",
+      "commit": "e4b512aa909c76bb8ed73e82474ea5a6c5391cbf31132b11d5f939d7c7668607",
+      "files": 35,
+      "tests": "19 unit, 62 integration (7 property), 1 doc test, 1 fuzz target",
+      "test_functions": {
+        "src": 19,
+        "tests": 62
+      }
+    },
+    {
       "name": "embedded-sec-binary-regions",
       "capability": "binary-regions",
       "path": "crates/embedded-sec-binary-regions",
@@ -849,10 +867,16 @@
       "validation": "NOT_RUN",
       "commit": "da9e21cf6d168594a1ff2b8d64bfccbce8b7cf09a11a478c9aa49b2d3a488257",
       "files": 36,
-      "tests": "45 unit, 51 integration (4 property), 1 fuzz target",
+      "tests": "45 unit, 54 integration (4 property), 1 fuzz target",
       "test_functions": {
         "src": 45,
-        "tests": 51
+        "tests": 54
+      },
+      "independent_review": {
+        "reviewer": "reviewer-63",
+        "definite_errors_fixed": "0 compile; 10 logic errors (for example all of TCP open hidden behind an open inner interface), 1 dangerous README step (IPv6 neighbour discovery)",
+        "compile_confidence_estimate": "medium to high",
+        "report": "reports/reviewer-63.md"
       }
     },
     {

@@ -41,3 +41,27 @@ On a virtual machine of your own, without a connection that others need:
 - `tests/redaction.rs`: output for complete, cut and damaged texts, searched for names, addresses and comments.
 - `tests/properties.rs`: no panic on arbitrary bytes and lines, consistent counts, and the verdicts compared with a simple model that follows single packets and tries every combination of unknown conditions.
 - `fuzz/fuzz_targets/audit_text.rs`: line numbers, presence of the table, consistent counts.
+
+## Static review (independent)
+
+Reviewer: reviewer-63. Date: 2026-12-23. Method: reading and tracing by hand. **Nothing was compiled or run.**
+
+Checked: all files of the package and the specification; lifetimes and closures in `survey.rs`, borrows in `model.rs` and `structure.rs`, `const fn` at 1.81, closure tables in the tests; the walk with nested `-j`, `-g`, `RETURN` and unknown conditions; `Rule::covers`; ICMPv6; redaction; severities; README advice. iptables(8), iptables-extensions(8) (the matches; the page was cut off before most targets), iptables-apply(8) and RFC 4890 were compared through summaries of the pages. RFC 4861 and iptables-save(8) were not opened again.
+
+Fixed:
+
+1. `survey.rs`: everything accepted on the inner interface hid "all of TCP from everywhere". Only Low was reported.
+2. `survey.rs`: a port was compared by reach only. Everything accepted for some addresses hid SSH for all (Medium, not High), and one named interface hid another one.
+3. `survey.rs`: a doubt was dropped as soon as some sample addresses got through. Now `FWA-PORT-UNCLEAR` or `FWA-CHAIN-UNCLEAR`, unless most get through anyway.
+4. `survey.rs`: in FORWARD, a destination that is open was not looked for if anything else was forwarded, for example out of the inner network. A destination open for TCP only, and rules for one destination and a port of the settings, gave nothing.
+5. `walk.rs`: the place of an opening could be that of a rule with an unknown condition.
+6. `rule.rs`: `-jACCEPT`, `--jump=ACCEPT` and `"-j" ACCEPT` counted as a rule without effect.
+7. `rule.rs`, `covers`: `--dst-type UNICAST` and `ANYCAST` counted as the same, so a rule could be called unreached wrongly.
+8. `structure.rs`: `FWA-SOURCE-PORT` missed rules with a wide or negated source and rules that call a chain, and rated an opening to a port of the settings as Low.
+9. `packet.rs`: `-m rt … -j ACCEPT` was silent, although the sender can add the header.
+10. `forwarding.rs`: a rule in PREROUTING with an unknown or unreadable target was silent.
+11. README: the advice left out neighbour discovery. A device managed over IPv6 could be lost, also after a successful `ip6tables-apply`. Limits for gateways behind another router, rate limits, and `raw` added.
+
+Changed expectations: `mark … ACCEPT` before the policy `ACCEPT` now names the policy; the Docker ruleset has `info PORT-OPEN`; `--sport 20 --dport 1024:65535` is Medium.
+
+Open: see `reports/reviewer-63.md` in the repository.

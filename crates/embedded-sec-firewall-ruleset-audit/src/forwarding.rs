@@ -1,14 +1,15 @@
 //! Port forwards in the table `nat`.
 
 use crate::condition::meets;
-use crate::finding::{FindingKind, Findings, Location, Severity};
+use crate::finding::{FindingKind, Findings, Location, Places, Severity};
 use crate::model::Model;
 use crate::net::Family;
 use crate::packet::{admits_public, number};
 use crate::rule::{Rule, Target};
 use crate::settings::{ManagedPort, Settings, MAX_PORTS};
 
-/// Reports every `DNAT` and `REDIRECT` that packets from outside can reach.
+/// Reports every `DNAT` and `REDIRECT` that packets from outside can reach, and rules
+/// that may be a forward because their target is not known.
 pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
     model: &mut Model<'_, C, R>,
     family: Family,
@@ -19,7 +20,11 @@ pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
         return;
     };
     model.mark_reached(start, 1);
+    let mut unclear = Places::NONE;
     for rule in model.rules() {
+        if rule.target == Target::Unclear && model.is_reached(rule, 1) {
+            unclear.add(Location::new(family, model.place_of(rule)));
+        }
         let Target::Translate(low, high) = rule.target else {
             continue;
         };
@@ -50,6 +55,7 @@ pub(crate) fn check<const C: usize, const R: usize, const F: usize>(
         let here = Location::new(family, model.place_of(rule));
         findings.report(severity, kind, here);
     }
+    unclear.report(Severity::Low, FindingKind::RuleUnclear, findings);
 }
 
 /// The forward takes packets to this port, or sends them there.

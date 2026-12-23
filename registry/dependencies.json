@@ -116,6 +116,7 @@
         "embedded-sec-arp-observation",
         "embedded-sec-audit-records",
         "embedded-sec-auth-throttle",
+        "embedded-sec-avb-vbmeta-inspect",
         "embedded-sec-binary-regions",
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-mesh-provisioning-audit",
@@ -223,6 +224,7 @@
         "embedded-sec-audit-findings",
         "embedded-sec-audit-records",
         "embedded-sec-auth-throttle",
+        "embedded-sec-avb-vbmeta-inspect",
         "embedded-sec-binary-regions",
         "embedded-sec-ble-ad-analysis",
         "embedded-sec-ble-gatt-audit",
@@ -391,6 +393,7 @@
       "optional_or_dev": "dev+optional+runtime",
       "used_by": [
         "embedded-sec-artifact-digest",
+        "embedded-sec-avb-vbmeta-inspect",
         "embedded-sec-certificate-summary",
         "embedded-sec-coredump-inspect",
         "embedded-sec-firmware-metadata",

@@ -3229,17 +3229,43 @@
       "priority": "P2",
       "scope": "Inspection of a supplied Android Verified Boot vbmeta image or footer from the owner's device image: verification or hashtree checks switched off by flags, no signature, weak algorithms, rollback index zero, partitions without a descriptor, chained keys, kernel command line entries",
       "source": "wave-8 gap: the crate found that reads vbmeta is a host program; none found that inspects it in no_std",
-      "decision": "RESEARCH",
-      "evidence": [],
-      "gap": "",
+      "decision": "CREATE",
+      "evidence": [
+        "https://crates.io/crates/android-doctor",
+        "https://crates.io/crates/verity-hash",
+        "https://crates.io/crates/samloader",
+        "https://crates.io/crates/spdpac",
+        "https://android.googlesource.com/platform/external/avb/+/d0168f0691745c7e74c1c2ac6d644feb2f23a63c/",
+        "https://docs.u-boot.org/en/latest/android/avb2.html"
+      ],
+      "gap": "No library crate was found that judges AVB vbmeta metadata; android-doctor is a std host binary without a library",
       "target": "PORTABLE_NO_STD",
-      "license_review": "PENDING",
+      "license_review": "DONE",
       "owner": "agent-63",
-      "repo": null,
-      "dependencies": [],
-      "status": "CLAIMED",
+      "repo": "https://github.com/nzmcno/embedded-security-rs/tree/main/crates/embedded-sec-avb-vbmeta-inspect",
+      "dependencies": [
+        {
+          "name": "sha2",
+          "version": "0.10.9",
+          "license": "MIT OR Apache-2.0",
+          "optional": true
+        },
+        {
+          "name": "proptest",
+          "version": "1 (dev)",
+          "license": "MIT OR Apache-2.0",
+          "optional": false
+        },
+        {
+          "name": "libfuzzer-sys",
+          "version": "0.4 (fuzz package only)",
+          "license": "(MIT OR Apache-2.0) AND NCSA",
+          "optional": false
+        }
+      ],
+      "status": "PUSHED_UNVERIFIED",
       "validation": "NOT_RUN",
-      "commit": null
+      "commit": "e4b512aa909c76bb8ed73e82474ea5a6c5391cbf31132b11d5f939d7c7668607"
     },
     {
       "id": "openwrt-config-audit",

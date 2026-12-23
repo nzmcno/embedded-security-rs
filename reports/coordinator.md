@@ -305,3 +305,14 @@ and editors for device trees, SNMP codecs and agents, and programs that call RAU
 but none that judges such a file. For the kernel configuration, `hardhat` and
 `kcheck-utils` exist and are read first; if they cover the need, the decision is
 REUSE. Not claimed yet: dnsmasq, sysctl and systemd units.
+
+Review 63 (firewall-ruleset-audit) found no compile error by reading, fixed 10 logic
+errors and one dangerous README step. The coordinator had asked whether a doubt may be
+dropped once some addresses get through; it may not, and that is corrected. About 250
+lines of `src/survey.rs` are new. The coordinator read all of that file and the other
+changes in `src/` and found no error, but did not trace every expected result of the
+tests. The reviewer edited with inline Python replacements that ran no project code.
+
+avb-vbmeta-inspect (agent-63) is pushed. Its author computed digests of published test
+keys with `openssl`, `bc`, `xxd` and `shasum` from the public `.pem` files, and ran no
+project code.

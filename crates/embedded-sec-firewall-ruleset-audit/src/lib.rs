@@ -138,7 +138,7 @@ fn audit_filter<const C: usize, const R: usize, const F: usize>(
     let mut work = Work::new(settings.work_limit);
     let summary = survey::survey(&filter, family, settings, other, &mut work, findings);
     let inbound = bit(Chain::Input) | bit(Chain::Forward);
-    structure::check(&mut filter, family, inbound, &mut work, findings);
+    structure::check(&mut filter, family, inbound, settings, &mut work, findings);
     if work.exhausted {
         findings.report(
             Severity::High,

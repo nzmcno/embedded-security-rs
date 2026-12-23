@@ -166,6 +166,10 @@ impl<'a> Rule<'a> {
             if word.quoted {
                 // An argument of an option that was reported or belongs to the target.
                 self.unclear |= part != Part::Target;
+                if part != Part::Target && word.text.starts_with(b"-") {
+                    // Or an option in quotes, perhaps the target.
+                    self.target = Target::Unclear;
+                }
                 continue;
             }
             if word.text == b"!" {
@@ -268,6 +272,11 @@ impl<'a> Rule<'a> {
                     }
                     ports.is_some() && !not
                 }
+                text if is_unusual_target(text) => {
+                    has_target = true;
+                    self.target = Target::Unclear;
+                    false
+                }
                 _ => match part {
                     Part::Known => false,
                     Part::Target => !not,
@@ -345,7 +354,7 @@ impl<'a> Rule<'a> {
             && covers(
                 &self.destination_kinds,
                 &other.destination_kinds,
-                same,
+                same_kinds,
                 never,
             )
             && covers(&self.hop_limit, &other.hop_limit, same, differ)
@@ -362,6 +371,11 @@ fn differ<T: PartialEq>(a: &T, b: &T) -> bool {
 
 fn never<T>(_: &T, _: &T) -> bool {
     false
+}
+
+/// Different types share the bit `OTHER`, so nothing can be said about it.
+fn same_kinds(a: &u8, b: &u8) -> bool {
+    a == b && a & kind::OTHER == 0
 }
 
 fn icmp_covers(a: &Icmp, b: &Icmp) -> bool {
@@ -519,6 +533,14 @@ fn icmp(text: &[u8], family: Family) -> Option<Icmp> {
     Some(Icmp { kind, code })
 }
 
+/// `-jACCEPT`, `--jump=ACCEPT`, `--ju ACCEPT` and the same for `--goto`.
+/// `iptables-save` does not write them, but a rule must not lose its target silently.
+fn is_unusual_target(text: &[u8]) -> bool {
+    [&b"-j"[..], b"-g", b"--j", b"--go"]
+        .iter()
+        .any(|start| text.starts_with(start))
+}
+
 /// The target with this name, and what options may follow it.
 fn target(
     name: &[u8],
@@ -646,8 +668,10 @@ mod tests {
         ] {
             assert!(read(text).unclear, "{text}");
         }
-        for text in ["-j NFQUEUE --queue-num 1", "-j", "-g ACCEPT", "-j ACCEPT -j DROP", "-j \"x"]
-        {
+        for text in [
+            "-j NFQUEUE --queue-num 1", "-j", "-g ACCEPT", "-j ACCEPT -j DROP", "-j \"x",
+            "-jACCEPT", "--jump=ACCEPT", "--ju ACCEPT", "-gsub", "\"-j\" ACCEPT",
+        ] {
             assert!(read(text).target == Target::Unclear, "{text}");
         }
     }
@@ -688,6 +712,12 @@ mod tests {
         assert!(!covers("-m state --state NEW -j DROP", "-j ACCEPT"));
         assert!(covers("-m conntrack --ctstate DNAT -j DROP", "-m conntrack --ctstate DNAT"));
         assert!(!covers("-m conntrack --ctstate DNAT -j DROP", "-m conntrack --ctstate SNAT"));
+        assert!(covers("-m addrtype --dst-type LOCAL -j DROP", "-m addrtype --dst-type LOCAL"));
+        // Different types that this crate does not tell apart.
+        assert!(!covers(
+            "-m addrtype --dst-type UNICAST -j DROP",
+            "-m addrtype --dst-type ANYCAST -j ACCEPT"
+        ));
     }
 
     #[test]

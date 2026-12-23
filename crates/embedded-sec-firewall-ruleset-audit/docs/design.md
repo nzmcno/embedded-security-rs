@@ -33,8 +33,9 @@ An address is open if it is accepted and neither dropped nor unclear. Otherwise,
 
 - **Samples instead of exact address sets.** Exact sets need memory that grows with the rules. The price is in the README under "Limitations": small source blocks can be missed.
 - **Reach.** Without knowledge about interfaces, "open on `eth0`" may be the inside. The crate tries every interface that a rule names, and one that no rule names. Outside interfaces from the settings replace this list.
-- **A port is reported only if it is more open than the rest of its protocol.** An open policy gives one finding, not nineteen.
-- **Routing headers and later fragments.** `-m rt` and `-f` rules never match a sample. They do not make a chain unclear either.
+- **A port is reported only if it is more open than the rest of its protocol.** An open policy gives one finding, not nineteen. "More open" means: on another interface, or for more addresses. The same comparison decides whether one protocol, or one destination in FORWARD, is reported next to the chain as a whole. Reach alone is not enough: everything from the inner network would hide all of TCP from everywhere.
+- **A doubt next to an opening is reported** if less than most sample addresses get through for certain. It does not count in the comparison of IPv4 and IPv6, because it cannot open another interface.
+- **Routing headers and later fragments.** `-m rt` and `-f` rules never match a sample. They do not make a chain unclear either. Exception: a rule that accepts a routing header may match, because the sender can add one.
 - **Destination type.** In INPUT a packet is addressed to the gateway, so `--dst-type LOCAL` is true for it. ufw needs this. Elsewhere it is unknown.
 - **Neighbour discovery** is sent with state `UNTRACKED` and hop limit 255 (RFC 4861). Its destination is a multicast or own address, so conditions on it are unknown.
 - **No parsed rules in the API.** They would carry names and addresses.

@@ -39,23 +39,23 @@ impl Work {
     }
 }
 
-/// A place and for how many remote addresses it counts.
+/// A place and for how many remote addresses it counts, for certain and at most.
 #[derive(Clone, Copy)]
 struct Weighted {
     place: Option<Place>,
-    weight: u32,
+    weight: (u32, u32),
 }
 
 impl Weighted {
     const NONE: Self = Self {
         place: None,
-        weight: 0,
+        weight: (0, 0),
     };
 
     /// Keeps the place that counts for the most addresses, the first of equals.
     /// Returns whether it is this one.
-    fn offer(&mut self, place: Place, addresses: u32) -> bool {
-        let weight = addresses.count_ones();
+    fn offer(&mut self, place: Place, certain: u32, possible: u32) -> bool {
+        let weight = (certain.count_ones(), possible.count_ones());
         let better = weight > self.weight;
         if better {
             *self = Self {
@@ -196,12 +196,12 @@ pub(crate) fn walk<const C: usize, const R: usize>(
             Target::Continue => {}
             Target::Accept => {
                 verdict.accepted |= possible;
-                verdict.accepted_at.offer(place, possible);
+                verdict.accepted_at.offer(place, certain, possible);
                 here &= !certain;
             }
             Target::Drop => {
                 verdict.dropped |= possible;
-                verdict.dropped_at.offer(place, possible);
+                verdict.dropped_at.offer(place, possible, possible);
                 here &= !certain;
             }
             Target::Return => {
@@ -244,11 +244,11 @@ pub(crate) fn walk<const C: usize, const R: usize>(
         match entry.policy {
             Policy::Accept => {
                 verdict.accepted |= returned;
-                verdict.by_policy = verdict.accepted_at.offer(place, returned);
+                verdict.by_policy = verdict.accepted_at.offer(place, returned, returned);
             }
             Policy::Drop => {
                 verdict.dropped |= returned;
-                verdict.dropped_at.offer(place, returned);
+                verdict.dropped_at.offer(place, returned, returned);
             }
             Policy::None => {
                 verdict.unclear |= returned;
@@ -341,7 +341,7 @@ mod tests {
         assert_eq!(ssh("DROP", "-A INPUT -m limit --limit 1/s -j ACCEPT"), "unclear 6");
         assert_eq!(ssh("ACCEPT", "-A INPUT -m mark --mark 1 -j DROP"), "unclear 6");
         // Both ways end the same.
-        assert_eq!(ssh("ACCEPT", "-A INPUT -m mark --mark 1 -j ACCEPT"), "open 6");
+        assert_eq!(ssh("ACCEPT", "-A INPUT -m mark --mark 1 -j ACCEPT"), "open 2");
         assert_eq!(ssh("DROP", "-A INPUT -m mark --mark 1 -j DROP"), "closed 6");
         // A chain that only logs does no harm.
         let rules = "-A INPUT -m limit --limit 1/s -j a\n-A INPUT -j ACCEPT\n-A a -j LOG";
@@ -359,6 +359,9 @@ mod tests {
             "open 6"
         );
         assert_eq!(ssh("DROP", "-A INPUT -s 192.168.0.0/16 -j ACCEPT"), "closed 2");
+        // The place is that of the certain rule, not of the wider unknown one.
+        let rules = "-A INPUT -s 128.0.0.0/2 -j ACCEPT\n-A INPUT -m mark --mark 1 -j ACCEPT";
+        assert_eq!(ssh("DROP", rules), "partly open 6");
     }
 
     #[test]
