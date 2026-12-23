@@ -67,6 +67,7 @@ mod program;
 mod protection;
 mod secret;
 mod syntax;
+mod wrapper;
 
 pub use audit::{audit_unit, visit_findings};
 pub use finding::{ClearTextService, Finding, FindingKind, IpVersions, Report, Severity};

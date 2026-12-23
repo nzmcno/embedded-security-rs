@@ -54,6 +54,7 @@ mod inetd;
 mod input;
 mod inittab;
 mod program;
+mod wrapper;
 
 pub use audit::{audit_init_files, visit_findings};
 pub use finding::{ClearTextService, Finding, FindingKind, Report, Severity};

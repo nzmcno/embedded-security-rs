@@ -123,6 +123,10 @@ fn scripts_and_unknown_programs_are_named() {
     assert_all(&["/opt/x", "sshd -D", "httpd -h /srv"], &["info PROGRAM 1"]);
     // These run commands from their own configuration.
     assert_all(&["mdev -s", "ifup -a", "modprobe x"], &["info PROGRAM 1"]);
+    assert_all(
+        &["ip netns exec x /opt/x", "ip net e x /opt/x"],
+        &["info PROGRAM 1"],
+    );
     assert_all(&["/etc/init.d/telnetd start"], &[
         "info SCRIPT 1",
         "high CLEAR-TEXT 1",
@@ -211,8 +215,6 @@ fn unclear_commands() {
             "busybox -sh",
             "sh $X",
             ". $X",
-            "ip netns exec x /opt/x",
-            "ip net e x /opt/x",
             "ip -batch /opt/x",
             "x{sh,-i}",
             // In bash the first quoted part ends behind the third quote.

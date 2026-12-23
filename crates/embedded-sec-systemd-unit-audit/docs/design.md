@@ -13,6 +13,7 @@ Find access without a login, clear text services, open sockets and cancelled pro
 | `syntax` | Lines, sections, settings, words by the rules of systemd. Private, without `Debug` |
 | `command` | Commands and words of the shell, options |
 | `program` | Programs by name, places by path |
+| `wrapper` | Programs that start others: their options, and which word is the program |
 | `exec` | Prefixes, and the check of one command |
 | `listen` | Addresses of sockets |
 | `protection` | State of the protections |
@@ -27,12 +28,13 @@ Both packages judge commands. The other package keeps its modules private, and p
 |---|---|
 | `src/command.rs`: `next_command`, `split_words`, `Options` | `src/command.rs`, there also with the grammar of `inetd.conf` |
 | `src/program.rs`: all tables, `Program::of`, `mentions`, `is_script`, `is_assignment` | `src/program.rs` |
+| `src/wrapper.rs`: all, except the mark for programs that open a terminal (`cttyhack`, `openvt`) | `src/wrapper.rs` |
 | `src/exec.rs`: from `check_text` to the end | `src/audit.rs` |
 | `src/exec.rs`: `check_name` | `src/inetd.rs`: `check_server` |
 | `src/listen.rs`: `Port::of` | `src/inetd.rs`: `Named::of` |
 | `ClearTextService` with its severities | `src/finding.rs` |
 
-`tests/agreement.rs` holds the names and expected results that must be equal. Nothing compares the two packages automatically. Intended differences are listed in the specification under "Shared rules".
+`tests/agreement.rs` holds the names and expected results that must be equal, and `tests/wrappers.rs` has the same cases in both packages. Nothing compares the two packages automatically. Intended differences are listed in the specification under "Shared rules".
 
 ## Decisions
 
@@ -40,6 +42,8 @@ Both packages judge commands. The other package keeps its modules private, and p
 - **Order of the files and activation are inputs.** The text does not contain them. Guessing would give wrong results silently.
 - **Two rounds.** `StandardInput` can stand behind `ExecStart` or in a later file, and an empty value removes earlier lines. The first round collects this, the second one judges what is left. No list of lines has to be stored: a counter through all lines marks where a list was emptied.
 - **What a shell reads from decides.** systemd connects `/dev/null` by default, so `ExecStart=/bin/sh` alone gives no access. A shell on a terminal or socket does.
+- **An unknown option of a program that starts another one makes the command unclear.** The word behind it can be its value or the program. `env -S`, `sudo -e` and `openvt -u` are left out of the tables on purpose. `firejail`, `systemd-run`, `run0`, `sg` and `newgrp` are always unclear: they have many options and profiles, work through the service manager, or need rules of their own.
+- **Another user, fewer rights or a namespace in the command do not change a severity**, and do not change `Protections`, which are about the unit. The files do not say what the other user may do. Only a different set of files matters: `inetd` and quiet programs then read files that are not in this image. `unshare --mount` alone is none, because the new namespace starts with the same mounts.
 - **Missing protections are information.** Many services need no more, and `systemd-analyze security` rates them better. A protection that someone switched on and someone else switched off is a sign of a mistake or a forgotten test, so it is Medium.
 - **Lists of one file belong together.** Several lines of `SystemCallFilter` in one file are normal. Only an addition in a later file is reported as widened.
 - **Unread text makes every state unclear.** The line could have switched anything off.

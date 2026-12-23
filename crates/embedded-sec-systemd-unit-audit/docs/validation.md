@@ -26,11 +26,16 @@ No hardware is needed. In a disposable virtual machine with systemd 263 and synt
 4. Commands: `ExecStart=/bin/a ; /bin/b`, a quote in the middle of a word, `!!`.
 5. Compare the order of files from `systemctl cat` with the description in the README.
 6. Measure the stack of `audit_unit` with nested `sh -c`.
+7. Programs that start others, with `echo` as the program: compare `src/wrapper.rs` with the versions in your image. Above all values in the next word (`unshare --mount x`, `prlimit -n x`), `su USER FILE`, `flock FILE -c`, and `capsh ==`.
 
 Record the results in the specification.
 
 ## Authored tests
 
+By text search on 2026-12-23: 54 unit tests, 78 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
+
+- `src/wrapper.rs`: which word is the program for each kind of option, default shells, `su`, `sudo`, `flock`, `capsh` and `ip`, no double entries in the tables.
+- `tests/wrappers.rs`: programs that change user, rights, limits or namespaces, in front of an unknown program, a shell, a telnet server and a program in `/tmp`; commands as text, default shells, scripts, unknown options, other directory trees, input of the shell, unchanged severities and protections.
 - `src/syntax.rs`: lines, comments, continuation, unusual bytes, limits, statements, yes and no, quotes, escapes, several commands. `src/command.rs`: words and commands of the shell, word limit, options.
 - `src/program.rs`: names, writable places, scripts, devices, assignments. `src/listen.rs`: addresses, paths. `src/secret.rs`: names and values. `src/audit.rs`: settings by type of unit, modes, inputs, search paths.
 - `src/protection.rs`: values, lists, users, implied protections. `src/finding.rs`: capacity 0 and 1, message format. `src/input.rs`: `Debug` output.
@@ -64,5 +69,10 @@ Corrected, with tests:
 Open:
 
 - How systemd treats single carriage returns, NUL bytes, later byte order marks, broken sections and lines that are not UTF-8 is general knowledge of the reviewer, not from the manual. The crate reports these cases and is careful. Check them as described above.
-- `runuser`, `setpriv`, `unshare`, `nsenter`, `sudo` and `capsh` are not followed, here and in `init-service-audit`.
 - `JoinsNamespaceOf`, and `DeviceAllow` together with `DevicePolicy=auto`, are not judged.
+
+A third open point, programs such as `runuser` and `sudo`, was worked on later, see below.
+
+## Later changes
+
+`src/wrapper.rs` and `tests/wrappers.rs` were written on 2026-12-23 after both reviews, reading only; see `../../../reports/agent-76.md`. They had no independent review yet.

@@ -158,7 +158,8 @@ pub enum FindingKind {
     /// A script is started. What it does cannot be seen here.
     Script,
     /// What the program does was not judged: it is not known to this crate, runs
-    /// commands from its own configuration, or runs behind `chroot` or a port.
+    /// commands from its own configuration, is behind a port, or sees files that are
+    /// not those of the image, as behind `chroot`.
     ProgramNotJudged,
     /// The command could not be followed to the end, or a program gets the name of
     /// a shell or of a listed service without a known meaning.
@@ -166,9 +167,11 @@ pub enum FindingKind {
     /// The command contains a `#` inside a word. Some programs end the line there.
     HashInCommand,
     /// `inetd` is started with a configuration file other than
-    /// `/etc/inetd.conf`, or behind `chroot`. That file was not evaluated.
+    /// `/etc/inetd.conf`, or with other files, as behind `chroot`. That file was not
+    /// evaluated.
     OtherInetdConfig,
-    /// A network service is started as root.
+    /// A network service is started as root. A program in its command, such as
+    /// `su-exec`, may change the user afterwards.
     RunsAsRoot,
     /// Echo, discard, chargen, daytime or time.
     SmallService {
@@ -279,7 +282,7 @@ impl fmt::Display for FindingKind {
             Self::CommandUnclear => "command could not be followed to the end",
             Self::HashInCommand => "command contains a # that may end the line",
             Self::OtherInetdConfig => "inetd uses another configuration file, not evaluated",
-            Self::RunsAsRoot => "network service runs as root",
+            Self::RunsAsRoot => "network service is started as root",
             Self::SmallService { udp: true } => "small test service over UDP",
             Self::SmallService { udp: false } => "small test service over TCP",
             Self::OtherInternal => "service built into inetd",

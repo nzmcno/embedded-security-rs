@@ -123,7 +123,9 @@ proptest! {
         wrappers in prop::collection::vec(
             prop::sample::select(vec![
                 "exec ", "env A=b ", "/usr/bin/env -i ", "nice -n 5 ", "setsid ", "busybox ",
-                "nohup ", "timeout 5 ", "A=b ", "chroot /mnt ",
+                "nohup ", "timeout 5 ", "A=b ", "chroot /mnt ", "runuser -u a -- ", "sudo -u a ",
+                "su-exec a ", "setpriv --nnp ", "unshare -n ", "nsenter -t 1 -m ",
+                "flock /run/x ", "prlimit -n5 ", "ip netns exec a ",
             ]),
             0..6,
         ),

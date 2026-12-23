@@ -82,7 +82,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | `SUA-NET-TOOL` | Medium | `nc`, `socat` and similar, without a shell in the arguments |
 | `SUA-SMALL-SERVICE` | Medium over UDP, Low over TCP | Port of echo, discard, chargen, daytime or time |
 | `SUA-INETD` | Info | `inetd` is started. Audit `/etc/inetd.conf` with `init-service-audit` |
-| `SUA-INETD-CONFIG` | Medium | inetd is started with another file, or with another root directory |
+| `SUA-INETD-CONFIG` | Medium | inetd is started with another file, or with files that are not those of the image (`RootDirectory`, `chroot`, `nsenter -m` and similar) |
 | `SUA-LISTEN-ALL` | Low | All addresses. The finding says over which versions of IP. A port alone means IPv6 and usually IPv4 too, unless `BindIPv6Only` or the kernel setting `bindv6only` says otherwise |
 | `SUA-LISTEN-ADDRESS` | Low | One network address |
 | `SUA-LISTEN-LOOPBACK` | Info | Programs on the device only |
@@ -102,8 +102,8 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 |---|---|---|
 | `SUA-WRITABLE` | High | A program, script, library path, environment file or root directory below `/tmp`, `/var/tmp`, `/usr/tmp`, `/dev/shm`, `/dev/mqueue`, `/run/shm`, `/run/lock`, `/run/user` or `/var/lock` |
 | `SUA-SCRIPT` | Info | A script is started. **What it does was not checked** |
-| `SUA-PROGRAM` | Info | A program that was not judged |
-| `SUA-UNCLEAR` | Medium | The command could not be followed: a variable or specifier as the program or script, quotes that systemd may read differently, too much nesting, variables among the options of a getty. Also a credential from elsewhere that may switch off the password of a login: `ImportCredential=agetty.*` in usual getty units gives this finding |
+| `SUA-PROGRAM` | Info | A program that was not judged, or an otherwise harmless one that runs behind a socket or with files that are not those of the image |
+| `SUA-UNCLEAR` | Medium | The command could not be followed: a variable or specifier as the program or script, quotes that systemd may read differently, too much nesting, variables among the options of a getty, an unknown option or a missing program behind `nice`, `sudo` and similar, another program than a shell behind `su -s`, any use of `firejail`, `systemd-run`, `run0`, `sg` or `newgrp`. Also a credential from elsewhere that may switch off the password of a login: `ImportCredential=agetty.*` in usual getty units gives this finding |
 | `SUA-PREFIX` | Low | `+` runs a command with full privileges, `!` and `!!` leave the change of user to the program |
 | `SUA-ERRORS` | Info | `-` hides that the command failed |
 | `SUA-NO-COMMAND`, `SUA-SEVERAL` | Medium | No `ExecStart` and no `ExecStop`; several start commands without `Type=oneshot` |
@@ -119,7 +119,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `SUA-LOGIN
 | `SUA-PROTECTION-UNCLEAR` | Medium | The value was not understood, or another setting contradicts it |
 | `SUA-OFF` | Info | The value without protection is stated |
 | `SUA-NO-PROTECTION` | Info | None of the known protections is used, apart from the user |
-| `SUA-ROOT` | Info, Medium with `StandardInput=socket` | The service runs as root |
+| `SUA-ROOT` | Info, Medium with `StandardInput=socket` | The service is started as root. Its command may change the user afterwards, for example with `su-exec`; that is not taken into account |
 | `SUA-CAPABILITIES` | Low, Medium for a list with `~` | `AmbientCapabilities` gives the program additional rights |
 | `SUA-EXCEPTION` | Low: `PermissionsStartOnly`, `RootDirectoryStartOnly`. Info: `ReadWritePaths`, `ExecPaths`, `BindPaths`, `DeviceAllow`, `Delegate`, `DelegateNamespaces`, `OpenFile` | Protections apply to `ExecStart` only, or the setting gives more access than they leave. It was not judged. Every such line is reported, also if a later one removes it |
 | `SUA-FILTER` | Info | `IPAddressDeny` and similar are used. They were not judged |
@@ -178,7 +178,9 @@ This crate gives no value. It looks at what the other tool does not judge: shell
 - Relative paths are only checked for scripts of a shell, with `WorkingDirectory`. `cd /tmp && ./x` gives `SUA-PROGRAM`.
 - Accounts other than `root` with UID 0 are not recognised.
 - Secrets are found by name. `-p VALUE`, unusual names, and values that start with `/`, `%`, `$`, `@` or `~` are missed. Comments are not evaluated; they can contain passwords.
-- Programs that change user or rights, such as `runuser`, `setpriv`, `unshare`, `nsenter`, `sudo` and `capsh`, are not followed. They give `SUA-PROGRAM`, or `SUA-UNCLEAR` if a shell is named in their arguments.
+- **What a command does with user and rights is not judged.** `protections()` and `SUA-ROOT` only know the settings of the unit. A service with `User=app` that starts `sudo` can get root rights again, and `setpriv` or `unshare` can restrict a program without a trace here. A shell behind them is reported like any other. What the configuration of `sudo` and `doas` allows was not checked.
+- Programs that start others are followed if they are in a table: 44 of them, such as `nice`, `timeout`, `su`, `runuser`, `sudo`, `doas`, `su-exec`, `setpriv`, `capsh`, `unshare`, `nsenter`, `chroot` and `flock`, and also `ip netns exec`. Others (`xargs`, `watch`, `strace`, `systemd-cat`, `systemd-inhibit`) are not. They give `SUA-UNCLEAR` if a shell or listed service is named, otherwise `SUA-PROGRAM`.
+- The options in the table are those of the current manual pages. An older or changed program can read them in another way. An option that is not in the table gives `SUA-UNCLEAR`.
 - **Most settings are not known and give no finding.** Among them are some that restrict (`UMask`, `KeyringMode`, `NoExecPaths`, `ReadOnlyPaths`, `InaccessiblePaths`, `TemporaryFileSystem`, `RestrictFileSystems`, `IOUringFilter`, `PrivateBPF`, labels of SELinux, AppArmor and Smack) and some that give access (`Group`, `SupplementaryGroups`, `PAMName`, `SecureBits`, `MountImages`, `ExtensionImages`, `RootImagePolicy`, `StateDirectory` and similar). `systemd-analyze security` looks at more of them.
 
 ## Resource estimates (not measured)

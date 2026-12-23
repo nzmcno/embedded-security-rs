@@ -73,6 +73,24 @@ fn programs_that_start_a_shell() {
         "chpst -u a",
         "softlimit -m 5",
         "openvt -c 2",
+        "uclampset -m 5",
+        "choom -n 5",
+        "prlimit -n5",
+        "switch_root /mnt",
+        "s6-setuidgid a",
+        "s6-envuidgid a",
+        "s6-applyuidgid -u 1",
+        "su-exec a",
+        "gosu a",
+        "runuser -u a",
+        "sudo -u a",
+        "doas -u a",
+        "setpriv --nnp",
+        "unshare -n",
+        "nsenter -t 1 -n",
+        "flock /run/x",
+        "ip netns exec a",
+        "ip vrf exec a",
         "busybox",
         "start-stop-daemon -S -x",
     ] {
@@ -83,8 +101,25 @@ fn programs_that_start_a_shell() {
         let found = at_console(&format!("{wrapper} /bin/sh"));
         assert_eq!(found, ["high NET-SHELL"], "{wrapper}");
     }
-    for alone in ["su", "su -", "script", "cttyhack", "openvt", "chroot /mnt"] {
+    for alone in [
+        "su",
+        "su -",
+        "runuser",
+        "sudo -s",
+        "doas -s",
+        "script",
+        "cttyhack",
+        "openvt",
+        "chroot /mnt",
+        "linux32",
+        "unshare",
+        "nsenter -t 1 -n",
+        "capsh --",
+    ] {
         assert_eq!(at_console(alone), ["high CONSOLE-SHELL"], "{alone}");
+    }
+    for launcher in ["firejail", "newgrp", "run0", "sg", "systemd-run"] {
+        assert_eq!(at_console(launcher), ["medium UNCLEAR"], "{launcher}");
     }
     assert_eq!(at_console("su -c telnetd"), ["high CLEAR-TEXT"]);
 }

@@ -5,6 +5,7 @@ use crate::finding::ClearTextService;
 use crate::program::{
     basename, in_writable_place, is_assignment, is_device, is_dynamic, is_script, mentions, Program,
 };
+use crate::wrapper::{start_with_ip, Next};
 use crate::{
     FileInput, Finding, FindingKind, ImagePurpose, InitFile, InitFiles, Report, Severity,
     MAX_FILE_LEN, MAX_LINES,
@@ -76,7 +77,8 @@ pub(crate) struct Auditor<F> {
     pub(crate) line: Option<u32>,
     /// Service already reported because of its name or port in `inetd.conf`.
     pub(crate) named: Option<ClearTextService>,
-    /// The command runs behind `chroot`, so its files are not those of the image.
+    /// The command runs behind `chroot` or similar, so its files are not those of
+    /// the image.
     pub(crate) other_root: bool,
 }
 
@@ -233,14 +235,6 @@ impl<F: FnMut(Finding)> Auditor<F> {
             }
             match program {
                 Program::Quiet => return self.quiet(origin),
-                Program::Ip => {
-                    if ip_runs_commands(text, words, arguments) {
-                        self.unclear();
-                    } else {
-                        self.quiet(origin);
-                    }
-                    return;
-                }
                 Program::Keyword => at = arguments,
                 Program::BusyBox => match words.get(arguments).map(|span| span.of(text)) {
                     // It prints its help, lists applets or installs links.
@@ -249,25 +243,41 @@ impl<F: FnMut(Finding)> Auditor<F> {
                     Some([b'-', ..]) => return self.unclear(),
                     Some(_) => at = arguments,
                 },
-                Program::Wrapper(wrapper) => match wrapper.program(text, words, arguments) {
-                    Some(index) => {
-                        if wrapper.network {
-                            origin = Origin::Network;
+                Program::Ip | Program::Wrapper(_) => {
+                    let (start, network) = match program {
+                        Program::Wrapper(wrapper) => {
+                            (wrapper.start(text, words, arguments), wrapper.network)
                         }
-                        self.other_root |= wrapper.other_root;
-                        at = index;
-                    }
-                    None => {
-                        if wrapper.shell_by_default {
-                            self.shell(origin);
-                        } else if words.get(arguments).is_some() {
-                            self.unclear();
-                        } else {
-                            self.quiet(origin);
+                        _ => (start_with_ip(text, words, arguments), false),
+                    };
+                    self.other_root |= start.other_root;
+                    let known_shell = match start.shell {
+                        Some(shell) => self.check_named_shell(shell.of(text)),
+                        None => true,
+                    };
+                    match start.next {
+                        Next::Program(index) => {
+                            if network {
+                                origin = Origin::Network;
+                            }
+                            at = index;
                         }
-                        return;
+                        Next::Text(span) => {
+                            if let Some(inner) = text.get_mut(span.start..span.end) {
+                                self.check_text(inner, origin, depth.saturating_sub(1));
+                            }
+                            return;
+                        }
+                        // Already reported.
+                        _ if !known_shell => return,
+                        Next::Shell(index) => {
+                            return self.check_shell(text, words, index, origin, depth);
+                        }
+                        Next::Nothing => return self.quiet(origin),
+                        Next::Unclear => return self.unclear(),
                     }
-                },
+                }
+                Program::Launcher => return self.unclear(),
                 Program::StartStop => match self.start_stop(text, words, arguments) {
                     Some(index) => at = index,
                     None => return,
@@ -325,6 +335,19 @@ impl<F: FnMut(Finding)> Auditor<F> {
                 }
             }
         }
+    }
+
+    /// Checks the shell that an option names, as in `su -s /bin/ash`. Returns
+    /// whether it is one.
+    fn check_named_shell(&mut self, path: &[u8]) -> bool {
+        if in_writable_place(path) {
+            self.report(Severity::High, FindingKind::WritablePlace);
+        }
+        let known = !is_dynamic(path) && is_shell(Program::of(basename(path)));
+        if !known {
+            self.unclear();
+        }
+        known
     }
 
     fn check_shell(
@@ -673,22 +696,6 @@ fn uses_network(text: &[u8]) -> bool {
         || text
             .windows(b"/dev/tcp/".len())
             .any(|part| part == b"/dev/tcp/" || part == b"/dev/udp/")
-}
-
-/// Whether `ip` runs a program (`netns exec`, `vrf exec`) or a file with commands
-/// (`-batch`). It accepts shortened words.
-fn ip_runs_commands(text: &[u8], words: &Words, first: usize) -> bool {
-    let mut at = first;
-    while let Some(span) = words.get(at) {
-        let word = span.of(text);
-        if (!word.is_empty() && b"exec".starts_with(word))
-            || (word.len() > 1 && b"-batch".starts_with(word))
-        {
-            return true;
-        }
-        at += 1;
-    }
-    false
 }
 
 /// Whether a word from `first` on names a program for which `wanted` holds.

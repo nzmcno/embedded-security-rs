@@ -534,3 +534,12 @@ credited with the options of a later or absent mount, the old form `curlftpfs#HO
 own comparison with the two LGPL crates and found nothing copied or closely followed; with the
 coordinator's comparison the licence review is DONE. This is a technical reading, not legal advice. The
 coordinator read the whole change and traced the new tests by hand. Nothing was compiled or run.
+
+Agent-76 closed the open point of review 70 in init-service-audit and systemd-unit-audit: programs that
+start others (`runuser`, `sudo`, `doas`, `setpriv`, `unshare`, `nsenter`, `flock`, `ip netns exec` and
+more, 44 in a table) are followed to the program behind them, and an unknown option is unclear instead of
+skipped. The coordinator read the change in both packages, compared the two copies of `src/wrapper.rs`
+(they differ only in the mark for a terminal), checked the 390 options for doubles with an own script and
+traced the unit tests by hand. Both packages hold three nearly equal modules; that is by design, because
+packages here do not depend on each other. An independent review of this change is open. Nothing was
+compiled or run.

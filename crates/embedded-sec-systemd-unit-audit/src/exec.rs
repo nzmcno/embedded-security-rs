@@ -11,6 +11,7 @@ use crate::program::{
     basename, in_writable_place, is_assignment, is_device, is_dynamic, is_script, mentions, Program,
 };
 use crate::syntax::split_unit_words;
+use crate::wrapper::{start_with_ip, Next};
 use crate::{Finding, FindingKind, ImagePurpose, Severity};
 
 /// How deep commands inside commands are followed, as in `sh -c "sh -c ..."`.
@@ -354,16 +355,6 @@ impl<F: FnMut(Finding)> Auditor<F> {
             }
             match program {
                 Program::Quiet => return self.quiet(origin),
-                Program::Ip => {
-                    if ip_runs_commands(text, words, arguments)
-                        || has_variable(text, words, arguments)
-                    {
-                        self.unclear();
-                    } else {
-                        self.quiet(origin);
-                    }
-                    return;
-                }
                 Program::Keyword => at = arguments,
                 Program::BusyBox => match words.get(arguments).map(|span| span.of(text)) {
                     // It prints its help, lists applets or installs links.
@@ -372,30 +363,53 @@ impl<F: FnMut(Finding)> Auditor<F> {
                     Some([b'-', ..]) => return self.unclear(),
                     Some(_) => at = arguments,
                 },
-                Program::Wrapper(wrapper) => {
-                    if wrapper.terminal && origin != Origin::Network {
-                        origin = Origin::Console;
-                    }
-                    match wrapper.program(text, words, arguments) {
-                        Some(index) => {
-                            if wrapper.network {
+                Program::Ip | Program::Wrapper(_) => {
+                    let (start, network) = match program {
+                        Program::Wrapper(wrapper) => {
+                            if wrapper.terminal && origin != Origin::Network {
+                                origin = Origin::Console;
+                            }
+                            (wrapper.start(text, words, arguments), wrapper.network)
+                        }
+                        _ => (start_with_ip(text, words, arguments), false),
+                    };
+                    self.other_root |= start.other_root;
+                    let known_shell = match start.shell {
+                        Some(shell) => self.check_named_shell(shell.of(text)),
+                        None => true,
+                    };
+                    match start.next {
+                        Next::Program(index) => {
+                            if network {
                                 origin = Origin::Network;
                             }
-                            self.other_root |= wrapper.other_root;
                             at = index;
                         }
-                        None => {
-                            if wrapper.shell_by_default {
-                                self.shell(origin);
-                            } else if words.get(arguments).is_some() {
+                        Next::Text(span) => {
+                            if let Some(inner) = text.get_mut(span.start..span.end) {
+                                self.check_text(inner, origin, depth.saturating_sub(1));
+                            }
+                            return;
+                        }
+                        // Already reported.
+                        _ if !known_shell => return,
+                        Next::Shell(index) => {
+                            return self.check_shell(text, words, index, origin, depth);
+                        }
+                        // A variable can contain any argument for `ip`.
+                        Next::Nothing if matches!(program, Program::Ip) => {
+                            if has_variable(text, words, arguments) {
                                 self.unclear();
                             } else {
                                 self.quiet(origin);
                             }
                             return;
                         }
+                        Next::Nothing => return self.quiet(origin),
+                        Next::Unclear => return self.unclear(),
                     }
                 }
+                Program::Launcher => return self.unclear(),
                 Program::StartStop => match self.start_stop(text, words, arguments) {
                     Some(index) => at = index,
                     None => return,
@@ -469,6 +483,19 @@ impl<F: FnMut(Finding)> Auditor<F> {
         if has_variable(text, words, first) {
             self.unclear();
         }
+    }
+
+    /// Checks the shell that an option names, as in `su -s /bin/ash`. Returns
+    /// whether it is one.
+    fn check_named_shell(&mut self, path: &[u8]) -> bool {
+        if in_writable_place(path) {
+            self.writable_place();
+        }
+        let known = !is_dynamic(path) && is_shell(Program::of(basename(path)));
+        if !known {
+            self.unclear();
+        }
+        known
     }
 
     fn check_shell(
@@ -849,22 +876,6 @@ fn has_variable(text: &[u8], words: &Words, first: usize) -> bool {
         .filter_map(|index| words.get(index))
         .map(|span| span.of(text))
         .any(|word| word.starts_with(b"$") && word != b"$TERM" && word != b"${TERM}")
-}
-
-/// Whether `ip` runs a program (`netns exec`, `vrf exec`) or a file with commands
-/// (`-batch`). It accepts shortened words.
-fn ip_runs_commands(text: &[u8], words: &Words, first: usize) -> bool {
-    let mut at = first;
-    while let Some(span) = words.get(at) {
-        let word = span.of(text);
-        if (!word.is_empty() && b"exec".starts_with(word))
-            || (word.len() > 1 && b"-batch".starts_with(word))
-        {
-            return true;
-        }
-        at += 1;
-    }
-    false
 }
 
 /// Whether a word from `first` on names a program for which `wanted` holds.

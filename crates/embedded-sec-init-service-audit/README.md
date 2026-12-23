@@ -73,7 +73,7 @@ High findings of this table are Info for `ImagePurpose::Development`; `ISA-LOGIN
 | `ISA-CLEAR-TEXT` | High: telnet, rsh, rlogin, rexec, login on a port. Medium: FTP, TFTP. Low: finger | Everything is transmitted in clear text. Whether an FTP server uses TLS cannot be seen here |
 | `ISA-DEBUG` | High | `gdbserver`, `lldb-server`, `adbd`, `tcf-agent`, `frida-server`, `openocd`, `iperf` |
 | `ISA-NET-TOOL` | Medium | `nc`, `socat` and similar, without a shell in the arguments |
-| `ISA-ROOT` | Medium | A service in `inetd.conf` starts as root (name `root` or UID 0) |
+| `ISA-ROOT` | Medium | A service in `inetd.conf` starts as root (name `root` or UID 0). Its command may change the user afterwards, for example with `su-exec`; that is not taken into account |
 | `ISA-SMALL-SERVICE` | Medium over UDP, Low over TCP | echo, discard, chargen, daytime, time |
 | `ISA-INTERNAL` | Low | Another service built into inetd |
 
@@ -83,10 +83,10 @@ High findings of this table are Info for `ImagePurpose::Development`; `ISA-LOGIN
 |---|---|---|
 | `ISA-WRITABLE` | High | Program or script below `/tmp`, `/var/tmp`, `/usr/tmp`, `/dev/shm`, `/dev/mqueue`, `/run/shm`, `/run/lock` or `/var/lock` |
 | `ISA-SCRIPT` | Info | A script is started. **What it does was not checked.** Read it yourself |
-| `ISA-PROGRAM` | Info | A program that was not judged: this crate does not know it, it runs commands from its own configuration (`mdev`, `ifup`, `ifdown`, `modprobe`), or an otherwise harmless program runs behind a port or `chroot` |
-| `ISA-UNCLEAR` | Medium | The command could not be followed: a variable or pattern as the program or script, an open quote, `$'...'`, a substitution in double quotes, too much nesting, `ip netns exec`, an interpreter with `-i`, or a program that gets the name of a shell or listed service, also as `argv[0]` in `inetd.conf` |
+| `ISA-PROGRAM` | Info | A program that was not judged: this crate does not know it, it runs commands from its own configuration (`mdev`, `ifup`, `ifdown`, `modprobe`), or an otherwise harmless program runs behind a port or with files that are not those of the image (`chroot`, `switch_root`, `nsenter -m`, `sudo -R`, `ip netns exec` and similar) |
+| `ISA-UNCLEAR` | Medium | The command could not be followed: a variable or pattern as the program or script, an open quote, `$'...'`, a substitution in double quotes, too much nesting, an interpreter with `-i`, an unknown option or a missing program behind `nice`, `sudo` and similar, another program than a shell behind `su -s`, any use of `firejail`, `systemd-run`, `run0`, `sg` or `newgrp`, or a program that gets the name of a shell or listed service, also as `argv[0]` in `inetd.conf` |
 | `ISA-HASH` | Medium | A `#` inside a word of an inittab command. BusyBox init may end the line there |
-| `ISA-INETD-CONFIG` | Medium | inetd is started with another file than `/etc/inetd.conf`, or behind `chroot`. Audit that file too |
+| `ISA-INETD-CONFIG` | Medium | inetd is started with another file than `/etc/inetd.conf`, or with files that are not those of the image, as behind `chroot`. Audit that file too |
 
 ### Files and lines
 
@@ -127,14 +127,16 @@ ETSI EN 303 645 V3.1.3 asks for encryption that follows best practice (5.5-1), d
 - **Not covered:** systemd, procd, runit, OpenRC, s6, scripts under `init.d` and `rc.local`, xinetd, `inetd.d`, included files, cron, the kernel command line (`init=`) and the boot loader. A telnet server that starts in `rcS` is not found.
 - **Programs are recognised by name.** A renamed or linked program gives only `ISA-PROGRAM` or, below `/etc` or with the ending `.sh`, `ISA-SCRIPT`.
 - **The BusyBox source code was not read**, because of its licence (GPL-2.0). The form of `inittab`, the actions and the built-in defaults come from the comments in its example file. How it treats `#` inside a line, a backslash at the end, blanks, letter case and missing fields is not documented. The findings on lines tell you where to look. How BusyBox inetd reads its file is not documented either; the rules for lines and addresses are those of the NetBSD, OpenBSD and FreeBSD programs. Quotes are resolved as in NetBSD; FreeBSD sees them only at the start of a word, OpenBSD not at all.
-- Commands in `inittab` run as root. That is not a finding.
+- Commands in `inittab` start as root. That is not a finding.
+- **Another user or fewer rights do not lower a severity.** A shell behind `runuser`, `setpriv` or `unshare` is reported like any other. Whether that user can do harm, and what the configuration of `sudo` and `doas` allows, was not checked.
 - If two entries name the same terminal, both are evaluated.
 - Comments are not evaluated. They can contain old commands and passwords.
 - Addresses are not judged. A service on `127.0.0.1` has the same severity as on all addresses.
 - `tcp` means IPv4 only in the BSD programs, but can include IPv6 in GNU inetutils. Check that your firewall covers both.
 - Accounts other than `root` with UID 0 are not recognised in the user field. `account-file-audit` finds them.
 - Settings of SSH and web servers are not checked. `dropbear -B`, which allows empty passwords, gives only `ISA-PROGRAM`.
-- Programs that start others and are not in the table (`unshare`, `sudo`, `switch_root`, `flock`, `xargs`) are not followed. They give `ISA-UNCLEAR` if a shell or listed service is named, otherwise `ISA-PROGRAM`. A long option with its value in the next word (`timeout --signal KILL`) has the same effect.
+- Programs that start others are followed if they are in a table: 44 of them, such as `nice`, `timeout`, `su`, `runuser`, `sudo`, `doas`, `su-exec`, `setpriv`, `capsh`, `unshare`, `nsenter`, `chroot` and `flock`, and also `ip netns exec`. Others (`xargs`, `watch`, `strace`, `systemd-cat`, `tini`) are not. They give `ISA-UNCLEAR` if a shell or listed service is named, otherwise `ISA-PROGRAM`.
+- The options in the table are those of the current manual pages. An older or changed program can read them in another way. An option that is not in the table gives `ISA-UNCLEAR`.
 - `cd /tmp && ./x` gives `ISA-PROGRAM`, not `ISA-WRITABLE`.
 - False alarms are preferred to silence: an entry with a misspelt action is evaluated although init probably ignores it.
 

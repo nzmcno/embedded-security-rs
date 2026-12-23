@@ -22,13 +22,18 @@ No hardware is needed. In a disposable virtual machine with a BusyBox image and 
 1. BusyBox init: an entry with a backslash at the end, `#` inside a word, a misspelt action, three fields, an empty file, two entries for one terminal. Record what it does in the specification.
 2. BusyBox inetd: an indented line, quotes, `address:service`, the user field `root.wheel`.
 3. Measure the stack of `audit_init_files` with four nested `sh -c`.
+4. Programs that start others, with `echo` as the program: compare `src/wrapper.rs` with the versions in your image. Above all values in the next word (`unshare --mount x`, `prlimit -n x`), `su USER FILE`, `flock FILE -c`, and `capsh ==`.
 
 ## Authored tests
 
+By text search on 2026-12-23: 34 unit tests, 44 integration tests (3 of them property tests), 1 doc test, 1 fuzz target.
+
 - `src/command.rs`: lines, quotes, redirections, division into commands, word limit, options.
 - `src/program.rs`: names, writable places, scripts, devices, assignments. `src/inittab.rs`: actions, fields. `src/inetd.rs`: ports, services, field values, users.
+- `src/wrapper.rs`: which word is the program for each kind of option, default shells, `su`, `sudo`, `flock`, `capsh` and `ip`, no double entries in the tables.
 - `src/finding.rs`: capacity 0 and 1, message format. `src/input.rs`: `Debug` output.
 - `tests/commands.rs`: console shell in many spellings, logins, scripts, writable places, network services, unclear and quiet commands, nesting limit, servers of inetd.
+- `tests/wrappers.rs`: programs that change user, rights, limits or namespaces, in front of an unknown program, a shell, a telnet server and a program in `/tmp`; commands as text, default shells, scripts, unknown options, other directory trees, unchanged severities.
 - `tests/files.rs`: usual file, missing files, purpose, fields, SysV and procd forms, unusual lines, limits at the boundary, services by name, port and address, continuation lines, dropped findings.
 - `tests/robustness.rs`: a marker at every position of both files never appears in output; arbitrary bytes and text; a shell behind any chain of wrappers.
 - `fuzz/fuzz_targets/init_files.rs`: report and visitor agree.
@@ -48,5 +53,10 @@ Reviewer: reviewer-61, 2026-12-23. Reading and tracing by hand; nothing was comp
 - Compile errors found: none. Fixed: spellings that gave no finding or one that was too weak, reading of `on#`, `off#`
   and `internal`, statement about quotes, README advice. Tests were added.
 - Open: undocumented behaviour of BusyBox init and inetd; options of interpreters that take a value
-  (`python3 -W ignore` looks like a script); programs that start others and are not in the table; an `inittab` without
-  entries is Medium for both purposes, a missing one is Info for `Development`.
+  (`python3 -W ignore` looks like a script); an `inittab` without entries is Medium for both purposes, a missing one is
+  Info for `Development`. The point about programs that start others was worked on later, see below.
+
+## Later changes
+
+`src/wrapper.rs` and `tests/wrappers.rs` were written on 2026-12-23 after both reviews, reading only; see
+`../../../reports/agent-76.md`. They had no independent review yet.

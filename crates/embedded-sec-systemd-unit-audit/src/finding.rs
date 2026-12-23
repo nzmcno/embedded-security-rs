@@ -254,7 +254,8 @@ pub enum FindingKind {
     /// The service uses none of the protections that this crate knows, apart from
     /// the user.
     NoProtection,
-    /// The service runs as root.
+    /// The service is started as root. A program in its command, such as `su-exec`,
+    /// may change the user afterwards.
     RunsAsRoot,
     /// `AmbientCapabilities` gives the program rights that its user does not have.
     GrantsCapabilities {
@@ -435,7 +436,7 @@ impl fmt::Display for FindingKind {
                 return write!(f, "{protection} has the value without protection")
             }
             Self::NoProtection => "service uses none of the known protections",
-            Self::RunsAsRoot => "service runs as root",
+            Self::RunsAsRoot => "service is started as root",
             Self::GrantsCapabilities { nearly_all: true } => "grants nearly all capabilities",
             Self::GrantsCapabilities { nearly_all: false } => "grants capabilities",
             Self::ExceptionNotJudged => "makes an exception from protections, not judged",

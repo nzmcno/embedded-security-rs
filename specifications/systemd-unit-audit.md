@@ -68,6 +68,7 @@ copied. **The source code of systemd was not opened.**
 | Unit files `debug-shell`, `getty@`, `serial-getty@`, `emergency` (`units/*.in`, same tag) | To see that usual units give the expected findings. Not copied |
 | [systemd.service(5) of version 251](https://www.freedesktop.org/software/systemd/man/251/systemd.service.html) (through a summary) | Prefix `!!`, several commands separated by `;` |
 | [agetty(8)](https://man7.org/linux/man-pages/man8/agetty.8.html), [login(1)](https://man7.org/linux/man-pages/man1/login.1.html) (through a summary) | Credentials `agetty.autologin` and `login.noauth` |
+| Manual pages of util-linux, sudo, libcap, coreutils, iproute2, runit, daemontools, s6, doas and others; full list in `THIRD_PARTY_NOTICES.md` of the crate | Options of programs that start others |
 | Specification of `init-service-audit` | Everything about shells, getty, telnetd, BusyBox and wrappers |
 
 Statements marked *general knowledge* below are not in these pages. They come from the author's knowledge of systemd and
@@ -133,7 +134,8 @@ the more specific directory before the more general one.
 1. Words are divided at blanks. Quotes and C escapes are resolved. An unquoted word `;` starts another command.
 2. The prefixes `@ - : + ! |` are read in any order. `!!` is not in the manual of version 263, but in that of 251.
 3. The command is then followed as in `init-service-audit`: wrappers, BusyBox, `start-stop-daemon`, `sh -c`, at most four
-   levels deep.
+   levels deep. The programs and rules are in its specification under "Programs that start others". They do not
+   change `Protections`: a unit with `User=app` that starts `sudo` still has the user "on".
 4. A variable or specifier in the place of a program or script gives `SUA-UNCLEAR`. So does a word that starts with `$`
    among the arguments of getty, login, sulogin, telnetd and `ip`, except `$TERM`. `%s` as the program is a shell. `%T` and
    `%V` are places for temporary files, `%t` is `/run`.
@@ -150,7 +152,7 @@ What a shell reads from decides about its finding:
 
 ## Shared rules
 
-`src/command.rs` and `src/program.rs` were copied from `init-service-audit` on 2026-12-23, and the checks in `src/exec.rs`
+`src/command.rs`, `src/program.rs` and `src/wrapper.rs` were copied from `init-service-audit` on 2026-12-23, and the checks in `src/exec.rs`
 follow its `src/audit.rs`. Tables of shells, services, debug servers, wrappers, quiet programs and interpreters are equal.
 A change in one crate has to be made in the other. Intended differences:
 
@@ -176,7 +178,7 @@ The list is in the package README. Severities are this crate's own judgement.
 - A restriction that is switched on and later switched off is Medium, one that is changed to something that may allow more
   is Low, one that was never on is Info.
 - A listening address is Low or Info. A port of a clear text service has the severity of that service, also on loopback.
-- A service that runs as root is Info, with `StandardInput=socket` Medium as for inetd.
+- A service that is started as root is Info, also if its command changes the user, with `StandardInput=socket` Medium as for inetd.
 
 ## Public API (sketch)
 

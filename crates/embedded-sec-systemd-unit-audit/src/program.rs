@@ -3,8 +3,9 @@
 //! Copied from `embedded-sec-init-service-audit`, see `docs/design.md`. The tables
 //! are equal; changes belong in both packages.
 
-use crate::command::{is_blank, Arg, Options, Words};
+use crate::command::is_blank;
 use crate::finding::ClearTextService;
+use crate::wrapper::{Wrapper, WRAPPERS};
 
 /// What a program means for this audit.
 #[derive(Clone, Copy)]
@@ -23,8 +24,8 @@ pub(crate) enum Program {
     Getty,
     Login,
     Sulogin,
-    /// Runs the text behind `-c`, otherwise a shell. With the short options that
-    /// take a value.
+    /// `script`: runs the text behind `-c`, otherwise a shell. With the short
+    /// options that take a value.
     ShellOrCommand(&'static [u8]),
     StartStop,
     Inetd,
@@ -33,118 +34,17 @@ pub(crate) enum Program {
     NetworkTool,
     DebugServer,
     Service(ClearTextService),
-    /// Starts the program named in its arguments.
+    /// Starts what its arguments say.
     Wrapper(&'static Wrapper),
+    /// Starts a program or a shell too, but its arguments are not read here.
+    Launcher,
     Other,
 }
 
-/// A program that starts another one.
-pub(crate) struct Wrapper {
-    name: &'static [u8],
-    /// Short options that take a value.
-    with_value: &'static [u8],
-    /// Words between the options and the program.
-    operands: usize,
-    /// A number may stand in front of the program.
-    number: bool,
-    /// Without a program it starts a shell.
-    pub(crate) shell_by_default: bool,
-    /// Connects the program with a port.
-    pub(crate) network: bool,
-    /// Starts the program in another directory tree, with other files.
-    pub(crate) other_root: bool,
-    /// Connects the program with a terminal.
-    pub(crate) terminal: bool,
-}
-
-impl Wrapper {
-    const fn new(name: &'static [u8], with_value: &'static [u8], operands: usize) -> Self {
-        Self {
-            name,
-            with_value,
-            operands,
-            number: false,
-            shell_by_default: false,
-            network: false,
-            other_root: false,
-            terminal: false,
-        }
-    }
-
-    const fn with_number(mut self) -> Self {
-        self.number = true;
-        self
-    }
-
-    const fn with_shell(mut self) -> Self {
-        self.shell_by_default = true;
-        self
-    }
-
-    const fn on_network(mut self) -> Self {
-        self.network = true;
-        self
-    }
-
-    const fn in_other_root(mut self) -> Self {
-        self.other_root = true;
-        self
-    }
-
-    const fn on_terminal(mut self) -> Self {
-        self.terminal = true;
-        self
-    }
-
-    /// Index of the program that is started. `first` is the index of the first
-    /// argument.
-    pub(crate) fn program(&self, text: &[u8], words: &Words, first: usize) -> Option<usize> {
-        let mut options = Options::new(words, first, self.with_value);
-        let mut at = loop {
-            match options.read(text)? {
-                // `env -` is the same as `env -i`.
-                Arg::Operand(index) if words.get(index)?.of(text) != b"-" => break index,
-                _ => {}
-            }
-        };
-        at = at.saturating_add(self.operands);
-        if self.number && words.get(at)?.of(text).first().is_some_and(u8::is_ascii_digit) {
-            at = at.saturating_add(1);
-        }
-        words.get(at).map(|_| at)
-    }
-}
-
-/// Options from the BusyBox command help, plus those of the GNU and util-linux
-/// programs of the same name where they do not contradict.
-static WRAPPERS: [Wrapper; 26] = [
-    Wrapper::new(b"exec", b"a", 0),
-    Wrapper::new(b"command", b"", 0),
-    Wrapper::new(b"builtin", b"", 0),
-    Wrapper::new(b"env", b"uC", 0),
-    Wrapper::new(b"nice", b"n", 0),
-    Wrapper::new(b"ionice", b"cnpPu", 0),
-    Wrapper::new(b"nohup", b"", 0),
-    Wrapper::new(b"setsid", b"", 0),
-    Wrapper::new(b"cttyhack", b"", 0).with_shell().on_terminal(),
-    Wrapper::new(b"time", b"fo", 0),
-    Wrapper::new(b"timeout", b"tsk", 0).with_number(),
-    Wrapper::new(b"stdbuf", b"ioe", 0),
-    Wrapper::new(b"chrt", b"TPD", 0).with_number(),
-    Wrapper::new(b"taskset", b"", 1),
-    Wrapper::new(b"setarch", b"", 1).with_shell(),
-    Wrapper::new(b"linux32", b"", 0).with_shell(),
-    Wrapper::new(b"linux64", b"", 0).with_shell(),
-    Wrapper::new(b"chroot", b"", 1).with_shell().in_other_root(),
-    Wrapper::new(b"setuidgid", b"", 1),
-    Wrapper::new(b"envuidgid", b"", 1),
-    Wrapper::new(b"envdir", b"", 1),
-    Wrapper::new(b"chpst", b"uUe/nmdopfcbLl", 0),
-    Wrapper::new(b"softlimit", b"amdslfcropt", 0),
-    Wrapper::new(b"openvt", b"c", 0).with_shell().on_terminal(),
-    Wrapper::new(b"tcpsvd", b"lucCb", 2).on_network(),
-    Wrapper::new(b"udpsvd", b"lucCb", 2).on_network(),
-];
+/// Programs that start a shell, or a program with another user or in another place.
+/// They have many options and configuration files of their own, or work through a
+/// service manager.
+const LAUNCHERS: [&[u8]; 5] = [b"firejail", b"newgrp", b"run0", b"sg", b"systemd-run"];
 
 const SHELLS: [&[u8]; 24] = [
     b"sh",
@@ -332,8 +232,8 @@ impl Program {
         if name == b"sulogin" || name == b"systemd-sulogin-shell" {
             return Self::Sulogin;
         }
-        if name == b"su" {
-            return Self::ShellOrCommand(b"csgGwT");
+        if is(&LAUNCHERS) {
+            return Self::Launcher;
         }
         if name == b"script" {
             return Self::ShellOrCommand(b"cEIOBTmo");

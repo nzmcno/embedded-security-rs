@@ -61,6 +61,7 @@ All read on 2026-12-23.
 | [NetBSD](https://man.netbsd.org/inetd.8) (12 October 2021), [OpenBSD](https://man.openbsd.org/inetd.8) (10 February 2020), [FreeBSD 14.3](https://man.freebsd.org/cgi/man.cgi?query=inetd&sektion=8) (29 September 2022) `inetd(8)`; [GNU inetutils manual](https://www.gnu.org/software/inetutils/manual/inetutils.html) | Fields, addresses, IPv6, built-in services |
 | Source code under BSD licences: NetBSD `usr.sbin/inetd/parse.c` 1.6; OpenBSD `usr.sbin/inetd/inetd.c` 1.165; FreeBSD `usr.sbin/inetd/inetd.c`, functions `skip` and `nextline` | Continuation lines, quotes (NetBSD: anywhere in a word; FreeBSD: only at its start; OpenBSD: none), comments, line length |
 | `unbidden` 0.3.4 (MIT) | What it says about BusyBox init; marked below |
+| Manual pages of util-linux, sudo, libcap, coreutils, iproute2, runit, daemontools, s6, doas and others; full list in `THIRD_PARTY_NOTICES.md` of the crate | Options of programs that start others |
 | [ETSI EN 303 645 V3.1.3](https://www.etsi.org/deliver/etsi_en/303600_303699/303645/03.01.03_60/en_303645v030103p.pdf), provisions 5.5-1, 5.5-5, 5.6-1, 5.6-4A, 5.6-5, 5.6-7 | Requirements named in the README |
 
 **The BusyBox source code (GPL-2.0) was not opened.** The same holds for procd (OpenWrt), sysvinit and GNU
@@ -104,22 +105,49 @@ A listen address never lowers a severity.
 1. The text is divided at `;`, `&`, `|`, parentheses, backquotes and line ends outside quotes.
 2. Redirections and assignments are removed, quotes and backslashes resolved.
 3. The name behind the last `/` is looked up. Wrappers, `exec`, `busybox`, shell keywords and
-   `start-stop-daemon` are followed to the program that they start; `sh -c`, `su -c` and `eval` to their text, at
-   most four levels deep.
+   `start-stop-daemon` are followed to the program that they start; `sh -c`, `su -c`, `flock FILE -c` and `eval` to
+   their text, at most four levels deep. See "Programs that start others".
 4. A program or script from a variable or pattern, an unclosed quote, `$'...'`, a substitution inside double quotes,
-   more than 48 words, too much nesting and `ip netns exec` give `ISA-UNCLEAR`.
+   more than 48 words and too much nesting give `ISA-UNCLEAR`.
 5. An unknown program gives `ISA-PROGRAM` (Info). If one of its arguments is the name of a shell or of a listed
    service, it gives `ISA-UNCLEAR` (Medium) instead.
 
 So every command that is started ends in a finding, except programs on a short list that give no access by themselves
 (`mount`, `reboot`, `syslogd` and others), `inetd` with its usual file, and commands that start nothing, such as
-`start-stop-daemon -K`. Behind a network port or `chroot` the programs of the list give `ISA-PROGRAM` too. `mdev`,
+`start-stop-daemon -K`. Behind a network port, `chroot` or similar the programs of the list give `ISA-PROGRAM` too. `mdev`,
 `ifup`, `ifdown` and `modprobe` are not on the list, because they run commands from their own configuration.
 
 If a command text names `nc`, `socat` or `/dev/tcp/`, all its commands are judged as if a port led to them.
 
 In `inetd.conf`, `argv[0]` decides for BusyBox and `tcpd`. If it names a shell or listed service behind another path,
 the result is `ISA-UNCLEAR`, because the path can be a link to BusyBox.
+
+### Programs that start others
+
+The options come from the manual pages (all read on 2026-12-23, listed in `THIRD_PARTY_NOTICES.md` of the crate).
+
+| Kind | Programs |
+|---|---|
+| Shell commands | `exec`, `command`, `builtin` |
+| Limits, priority, terminal, environment | `env`, `nice`, `ionice`, `nohup`, `setsid`, `cttyhack`, `time`, `timeout`, `stdbuf`, `chrt`, `taskset`, `uclampset`, `choom`, `prlimit`, `setarch`, `linux32`, `linux64`, `softlimit`, `envdir`, `openvt`, `flock` |
+| User and rights | `su`, `runuser`, `sudo`, `doas`, `su-exec`, `gosu`, `setuidgid`, `envuidgid`, `chpst`, `s6-setuidgid`, `s6-envuidgid`, `s6-applyuidgid`, `setpriv`, `capsh` |
+| Namespaces and directory trees | `chroot`, `switch_root`, `unshare`, `nsenter`, `ip netns exec`, `ip vrf exec` |
+| Connects the program with a port | `tcpsvd`, `udpsvd` |
+| Not followed, always `ISA-UNCLEAR` | `firejail`, `systemd-run`, `run0`, `sg`, `newgrp` |
+
+- Letters can stand in a group, long names can be shortened as long as only one fits, and `--` ends the options.
+- An optional value counts only in the same word: in `unshare --mount /bin/sh` the shell is the program. If the letters
+  behind such an option can be read in two ways that lead to different programs, the command is unclear.
+- An unknown option, a missing value or a missing program is `ISA-UNCLEAR`.
+- Without a program, `cttyhack`, `setarch`, `linux32`, `linux64`, `chroot`, `unshare`, `nsenter` and `openvt` start a
+  shell, and so do `su` and `runuser` without `-u`, `sudo -s`, `sudo -i`, `doas -s` and `capsh --`.
+- `su` and `runuser` give the words behind the user to the shell. `su USER FILE` therefore starts a script. A shell
+  named by an option (`su -s`, `capsh --shell`) that is not known as one is `ISA-UNCLEAR`.
+- Options that print something or change a running process (`--help`, `sudo -l`, `ionice -p`) start nothing.
+- The files are not those of the image behind `chroot`, `switch_root`, `chpst -/`, `nsenter` with `-a`, `-m` or `-r`,
+  `sudo -R`, `unshare -R`, `capsh --chroot` and `ip netns exec`.
+- Another user or other rights neither raise nor lower a severity. `ISA-ROOT` is about the user at the start.
+- From BusyBox: `chpst -/`, `timeout -t` (older versions), `switch_root -c`, `flock FILE -c`.
 
 ## Public API (sketch)
 
@@ -176,7 +204,7 @@ copied.
 1. A usual image (rcS, getty with login, umount, reboot) has only Info findings.
 2. Each finding occurs in a test with severity and line.
 3. A console shell is found through each spelling: `-/bin/sh`, quotes, `exec`, `busybox sh`, `env`, `setsid cttyhack`,
-   `sh -c`, `getty -n -l`, `start-stop-daemon`.
+   `sh -c`, `getty -n -l`, `start-stop-daemon`, `runuser -u`, `sudo -s`, `unshare`.
 4. No marker word in a command line occurs in any output.
 5. Limits at the boundary: 512 and 513 lines, 65,536 and 65,537 bytes, 1024 and 1025 bytes per line.
 
