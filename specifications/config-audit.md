@@ -50,7 +50,8 @@ secret-safe findings was found. Decision **CREATE**. Constant-time comparison re
 ## Public API (sketch)
 
 ```rust,ignore
-pub enum ConfigValue<'a> { Bool(bool), Int(i64), UInt(u64), Str(&'a [u8]), Bytes(&'a [u8]) } // redacting Debug
+pub enum ConfigValue<'a> { Bool(bool), Int(i64), UInt(u64), Str(&'a [u8]), Bytes(&'a [u8]),
+    Unquoted(&'a [u8]) } // redacting Debug
 pub struct ConfigEntry<'a> { key, value, sensitive }  // ConfigEntry::new(key, value) -> Result; .sensitive()
 pub struct ConfigTable<'a, const N: usize>;           // push, entries(), lookup(key)
 pub enum Severity { Info, Low, Medium, High, Critical }
@@ -82,16 +83,19 @@ pub fn write_entry_json<W: core::fmt::Write>(e: &ConfigEntry<'_>, w: &mut W) -> 
   `# KEY is not set`, also with text behind it → `Bool(false)`, decimal → `Int` (or `UInt` if > i64::MAX),
   `0x`/`0X` hex → `UInt`, `"..."` → `Str` with `\"` and `\\` unescaped (escaped strings are
   copied into a caller scratch buffer, plain ones are borrowed), other unquoted values
-  (e.g. tristate `m`) → `Str(raw)`. Other `#` lines and blank lines are skipped. CRLF
+  (e.g. `1.5`, empty, or a decimal with a leading zero) → `Unquoted(raw)`. Other `#` lines and blank lines are skipped. CRLF
   accepted.
 - The reader that decides what a build uses is `esp-idf-kconfig` (`esp_kconfiglib/core.py` v3.15.0, checked
   2026-12-23; ESP-IDF v6.1.1 requires `>=3.11.1,<4.0.0`). It opens the file in Python text mode, so a lone CR
   ends a line (`_open_config`); it matches `CONFIG_…=` and `# CONFIG_… is not set` only at the start of a line
   and ignores what follows `is not set` (`_set_match`, `_unset_match`); it skips the lines between
   `# Deprecated options for backward compatibility` and `# End of deprecated options` (`_load_config`).
-  Consequences here: a CR inside a line → `StrayCarriageReturn`; an indented assignment →
-  `IndentedAssignment`; an indented `# KEY is not set` is a comment; an assignment in the deprecated block is
-  stored only if its key is not in the table yet.
+  It takes a value for a string option only in quotes, and it copies the text of an int option into the C
+  header, where a leading zero means octal. `kconfgen` strips every line of `sdkconfig.defaults` first.
+  Consequences here: a CR inside a line → `StrayCarriageReturn`; an indented assignment or indented
+  `# KEY is not set` → `IndentedAssignment`; an assignment in the deprecated block is stored only if its key is
+  not in the table yet; the two marker lines match after stripping white space as Python does; a repeated key
+  outside the block is stored and counted in `SdkconfigStats::repeated`.
 - Export: JSON object per finding: `{"rule":"..","severity":"high","key":"..","kind":".."}`;
   entry export writes `"value":"[REDACTED]"` for sensitive entries.
 
@@ -101,7 +105,7 @@ pub fn write_entry_json<W: core::fmt::Write>(e: &ConfigEntry<'_>, w: &mut W) -> 
 - Missing key: `Required` → `Missing`; `Forbidden` passes; other checks follow the
   rule's `OnMissing` (default `Violation` → `Missing` finding).
 - Type rules: `Int`/`UInt` compare numerically across both; `Str`/`Bytes` compare as
-  bytes; any other combination → `TypeMismatch`.
+  bytes; `Unquoted` compares only with `Unquoted`; any other combination → `TypeMismatch`.
 - `Secret`: value must be `Str`/`Bytes`; empty → `SecretEmpty`; shorter than `min_len` →
   `SecretTooShort`; equal to any known default → `SecretKnownDefault` using
   `subtle::ConstantTimeEq` over *all* defaults without early exit (length mismatch
@@ -110,7 +114,7 @@ pub fn write_entry_json<W: core::fmt::Write>(e: &ConfigEntry<'_>, w: &mut W) -> 
 ## Invariants
 
 Findings never contain configuration values (only rule id, severity, rule key, kind).
-`ConfigValue` Debug prints `Str(len=N)` / `Bytes(len=N)`; sensitive entries print
+`ConfigValue` Debug prints `Str(len=N)` / `Bytes(len=N)` / `Unquoted(len=N)`; sensitive entries print
 `<redacted>`. Evaluation is O(rules × entries), no allocation, no recursion, no panics.
 
 ## Resource limits
@@ -142,7 +146,8 @@ cited from Espressif's public Kconfig reference; no Espressif text copied beyond
 
 Configuration may contain credentials. The engine reads values but never copies them
 into findings, Debug or export. Adversarial `sdkconfig` text: bounded lines, bounded
-scratch, no panics, and no line that an ESP-IDF build reads differently may pass silently. A rule set is trusted caller data, but `validate_rules` rejects
+scratch, no panics, and no line that an ESP-IDF build reads differently may pass silently, except where the
+difference depends on the Kconfig files (README, Limitations). A rule set is trusted caller data, but `validate_rules` rejects
 malformed rules (inverted ranges, empty ids/keys).
 
 ## Synthetic examples
@@ -169,7 +174,7 @@ rule set is therefore marked illustrative and version-specific.
 4. Debug of sensitive entry/value does not contain the secret bytes.
 5. `sdkconfig`: `y`/`n`/not-set/int/negative/hex/quoted/escaped/unterminated/CRLF/
    comment/blank/line too long/scratch exhausted/table full/CR inside a line/indented/
-   text after `is not set`/deprecated block.
+   text after `is not set`/deprecated block/unquoted text/leading zero/repeated key.
 6. `validate_rules` rejects inverted range and empty id.
 7. proptest/fuzz: arbitrary text never panics in `parse_sdkconfig`.
 

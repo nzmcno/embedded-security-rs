@@ -4,12 +4,14 @@
 //! case-insensitive, values are a token or a quoted-string. `max-age`
 //! (delta-seconds) is required; `includeSubDomains` is optional; every
 //! directive may appear at most once; unknown directives are ignored.
-//! Simplification: a `;` inside a quoted-string is not supported (no
-//! defined directive needs one).
+//! A user agent ignores the whole field if any part breaks this grammar
+//! (§6.1 rule 4), so a malformed directive is an error here.
+//! Simplification: a quoted-string that contains `;`, `"` or `\` is also
+//! reported as malformed (no defined directive needs one).
 
 use core::fmt;
 
-use crate::bytes::{eq_ci, split_once, trim, unquote};
+use crate::bytes::{eq_ci, is_plain_quoted_string, is_token, split_once, trim, unquote};
 
 /// Maximum number of directives examined.
 pub const MAX_HSTS_DIRECTIVES: usize = 16;
@@ -38,6 +40,9 @@ pub enum HstsError {
     DuplicateDirective,
     /// More than [`MAX_HSTS_DIRECTIVES`] directives.
     TooManyDirectives,
+    /// `includeSubDomains` with a value, or a directive that is not
+    /// `token [= token | quoted-string]`.
+    MalformedDirective,
 }
 
 impl fmt::Display for HstsError {
@@ -47,6 +52,7 @@ impl fmt::Display for HstsError {
             Self::InvalidMaxAge => "hsts max-age value invalid",
             Self::DuplicateDirective => "hsts directive repeated",
             Self::TooManyDirectives => "too many hsts directives",
+            Self::MalformedDirective => "hsts directive malformed",
         })
     }
 }
@@ -84,22 +90,34 @@ pub fn parse_hsts(value: &[u8]) -> Result<Hsts, HstsError> {
         }
         let (name, raw_value) = split_once(directive, b'=');
         let name = trim(name);
+        let value = raw_value.map(trim);
         if eq_ci(name, b"max-age") {
             if max_age.is_some() {
                 return Err(HstsError::DuplicateDirective);
             }
-            let v = raw_value.map(|v| unquote(trim(v))).unwrap_or(&[]);
-            max_age = Some(parse_delta_seconds(v)?);
+            max_age = Some(parse_delta_seconds(value.map(unquote).unwrap_or(&[]))?);
         } else if eq_ci(name, b"includesubdomains") {
+            if value.is_some() {
+                return Err(HstsError::MalformedDirective);
+            }
             if include_subdomains {
                 return Err(HstsError::DuplicateDirective);
             }
             include_subdomains = true;
-        } else if eq_ci(name, b"preload") {
-            if preload {
-                return Err(HstsError::DuplicateDirective);
+        } else {
+            let value_ok = match value {
+                None => true,
+                Some(v) => is_token(v) || is_plain_quoted_string(v),
+            };
+            if !is_token(name) || !value_ok {
+                return Err(HstsError::MalformedDirective);
             }
-            preload = true;
+            if eq_ci(name, b"preload") {
+                if preload {
+                    return Err(HstsError::DuplicateDirective);
+                }
+                preload = true;
+            }
         }
     }
     let max_age = max_age.ok_or(HstsError::MissingMaxAge)?;
@@ -147,5 +165,23 @@ mod tests {
         );
         let many = b"max-age=1;a;a;a;a;a;a;a;a;a;a;a;a;a;a;a;a";
         assert_eq!(parse_hsts(many), Err(HstsError::TooManyDirectives));
+    }
+
+    #[test]
+    fn malformed_directive_voids_the_field() {
+        for value in [
+            &b"max-age=31536000; includeSubDomains=true"[..],
+            b"max-age=31536000; includeSubDomains=",
+            b"max-age=31536000; foo bar",
+            b"max-age=31536000; foo=",
+            b"max-age=31536000; =foo",
+            // One unknown directive whose quoted value holds the text of two others.
+            b"foo=\"; max-age=31536000; includeSubDomains; \"",
+        ] {
+            assert_eq!(parse_hsts(value), Err(HstsError::MalformedDirective));
+        }
+        let h = parse_hsts(b"max-age = 31536000 ; foo=\"a b\"; includeSubDomains").unwrap();
+        assert!(h.include_subdomains);
+        assert_eq!(h.max_age, 31_536_000);
     }
 }

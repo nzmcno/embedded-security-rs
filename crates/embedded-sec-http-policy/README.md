@@ -29,11 +29,11 @@ never records cookie values.
 
 | Area | Findings |
 |---|---|
-| HSTS (RFC 6797) | missing on HTTPS (High), invalid (High), `max-age` too short, missing `includeSubDomains` (opt-in), sent over HTTP (Info) |
-| CSP (bounded tokenizer) | missing / report-only only, no script restriction, `'unsafe-inline'` (without nonce/hash), `'unsafe-eval'`, `*`/`http:`/`https:`/`data:` script sources, too complex |
-| Other headers | `X-Content-Type-Options` missing/not `nosniff`; no `X-Frame-Options` or `frame-ancestors`; invalid XFO; `Referrer-Policy: unsafe-url`; `Server`/`X-Powered-By` version disclosure (advisory) |
+| HSTS (RFC 6797) | missing on HTTPS (High), invalid including any malformed directive (High), `max-age` too short, missing `includeSubDomains` (opt-in), sent over HTTP (Info) |
+| CSP (bounded tokenizer) | missing / report-only only, no script restriction, `'unsafe-inline'` (without a well-formed nonce/hash), `'unsafe-eval'`, script sources that match any host (`*`, `https://*`, `http:`, `https:`, `ws:`, `wss:`) or `data:`, too complex |
+| Other headers | `X-Content-Type-Options` missing/not `nosniff`; no `X-Frame-Options` or `frame-ancestors`, or a `frame-ancestors` that allows any host (it overrides `X-Frame-Options`); invalid XFO; `Referrer-Policy: unsafe-url`; `Server`/`X-Powered-By` version disclosure (advisory) |
 | CORS | `Access-Control-Allow-Origin: *` with `Access-Control-Allow-Credentials: true`; `null` origin |
-| Cookies (RFC 6265 / 6265bis) | malformed, missing `Secure` (HTTPS), missing `HttpOnly`, `SameSite=None` without `Secure`, invalid/missing `SameSite`, `Domain` too broad or wider than host, missing `Path` (opt-in), `__Host-`/`__Secure-` prefix violations |
+| Cookies (RFC 6265 / 6265bis) | malformed (no cookie name), too many attributes, missing `Secure` (HTTPS), missing `HttpOnly`, `SameSite=None` without `Secure`, invalid/missing `SameSite`, `Domain` too broad or wider than host, missing `Path` (opt-in), `__Host-`/`__Secure-` prefix violations |
 | Structure | duplicate / conflicting single-valued headers, too many headers, oversized values |
 
 ## Example
@@ -70,12 +70,24 @@ See `examples/audit_headers.rs`.
 
 ## Limitations and unsupported cases
 
-- Not a full CSP parser: only `script-src`/`default-src`/`frame-ancestors`;
-  `script-src-elem`/`-attr`, `object-src`, `base-uri`, `require-trusted-types-for`
-  and host-source semantics are not evaluated. If limits are hit, the analysis
-  may over-report (some policies skipped).
+- Not a full CSP parser: only `script-src`, `script-src-elem`,
+  `script-src-attr`, `default-src` and `frame-ancestors`. `worker-src`,
+  `object-src`, `base-uri`, `require-trusted-types-for`, `'unsafe-hashes'` and
+  the hosts in host-sources are not evaluated.
+- Browsers without `script-src-elem`/`-attr` use `script-src` instead. The crate
+  judges the policy as CSP Level 3 does.
+- If a limit is hit, the analysis may report too much (skipped policies) or
+  too little (skipped directives, sources or cookie attributes). Treat
+  `CspTooComplex`, `CookieTooComplex`, `TooManyHeaders` and `OversizedHeader`
+  as an incomplete result. A skipped `OversizedHeader` value is not counted:
+  a second HSTS header is then judged as if it were the first, and the
+  ordinals of later cookies shift by one.
+- User agents do not store HSTS for a host given as an IP address (RFC 6797
+  §8.1.1). A valid header gives no protection to a device opened by IP
+  address; the crate does not report this.
 - Header values are treated as opaque bytes; obsolete line folding must be
-  undone by the caller (or by `httparse`).
+  undone by the caller (or by `httparse`). A name that starts with white space
+  is a continuation line and is not examined.
 - `Domain` breadth uses a label-count heuristic and the optional response host;
   no public-suffix list.
 - Version disclosure is a heuristic (any ASCII digit in `Server`/`X-Powered-By`).

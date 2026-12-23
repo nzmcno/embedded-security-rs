@@ -4,7 +4,7 @@
 
 A small, table-driven, allocation-free rule engine for **authorized** configuration
 security reviews. Callers supply typed key/value configuration (`Bool`, `Int`, `UInt`,
-`Str`, `Bytes`) and static rule tables; evaluation emits findings into a bounded sink.
+`Str`, `Bytes`, `Unquoted`) and static rule tables; evaluation emits findings into a bounded sink.
 Findings reference only the rule id and key — never configuration values — and
 sensitive entries are redacted in `Debug` and export. Secret-quality checks compare
 against caller-supplied known defaults in constant time (`subtle`). A bounded ESP-IDF
@@ -68,15 +68,30 @@ of a key wins.
 - No combinators (`any of these rules`), no cross-key conditions (e.g. "JTAG only matters if secure boot is on").
 - Equality and set checks on non-secret values are not constant time; use `Check::Secret` for secrets.
 - `subtle`'s slice comparison returns early on length mismatch: secret lengths are not hidden.
-- Duplicate keys are not reported; the last occurrence wins.
+- Repeated keys give no finding; the last occurrence wins. `SdkconfigStats::repeated` counts them. If it is not
+  zero, do not rely on the result: ESP-IDF keeps the earlier value if the later one does not fit the type of
+  the option, and a choice member set to `y` stays selected after a later `is not set`.
 - `parse_sdkconfig` follows Espressif's own reader (`esp-idf-kconfig` v3.15.0) for line endings, indentation,
-  `is not set` and the block of deprecated options. A carriage return inside a line and an indented
-  assignment are errors, because the build would read something else than the line seems to say.
+  `is not set` and the block of deprecated options. A carriage return inside a line and an indented assignment
+  or `is not set` are errors: ESP-IDF ignores such indented lines in `sdkconfig` and reads them in
+  `sdkconfig.defaults`.
+- An unquoted value that is not `y`, `n` or an integer is `Unquoted`, and checks on text report a type mismatch.
+  ESP-IDF ignores such a value for a string option and uses the default. A decimal number with a leading zero is
+  `Unquoted` too, because the C compiler reads it as octal. `Required` only checks that the key is present.
+- The parser does not know the type, range, dependencies or choice of an option. It cannot see that ESP-IDF
+  - reads a hex option without `0x` as hex (`10` is 16, the parser says 10),
+  - ignores `0x10` for an int option, and values that are out of range or not visible,
+  - keeps only the last member of a choice that is set to `y`,
+  - treats the line after `# default:` as a default, which the Kconfig default may replace,
+  - reads an empty assignment in `sdkconfig.defaults` as `n` (a type mismatch here).
+
+  Audit the `sdkconfig` that the build wrote, not `sdkconfig.defaults` or a file edited by hand.
 - ESP-IDF does not read the block of deprecated options. Values in it are kept only for keys that appear
   nowhere else, so rules may use old names; in a file edited by hand they prove nothing. Check
   `SdkconfigStats::deprecated` if that matters.
 - Comments behind an unquoted value (`CONFIG_A=y # note`) are read as part of the value, which gives a type
-  mismatch rather than a pass. Renamed options are not mapped to their new names.
+  mismatch rather than a pass. Renamed options are not mapped to their new names; some are inverted when
+  renamed, so check the new name as well.
 
 ## Reused crates vs. new code
 

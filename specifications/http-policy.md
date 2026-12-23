@@ -67,7 +67,7 @@ pub fn evaluate_response_bytes<const N: usize>(raw, ctx, policy, out) -> Result<
 ## Input/output formats
 
 Header names compared ASCII case-insensitively (RFC 9110 §5.1). Values are raw
-bytes; optional whitespace trimmed. Output: `Findings<N>` with
+bytes; space, tab, CR and LF are trimmed (WHATWG Fetch). Output: `Findings<N>` with
 `Finding { kind: FindingKind, severity }`; cookie findings carry the cookie's ordinal
 (never the cookie value).
 
@@ -80,6 +80,15 @@ bytes; optional whitespace trimmed. Output: `Findings<N>` with
   directives per policy, `MAX_CSP_SOURCES = 128` sources per directive.
   Multiple enforced policies are combined conservatively: a weakness is
   reported only if every enforced policy allows it (browsers enforce all).
+- CSP: a directive with a non-ASCII byte is skipped (CSP3 §2.2.1). A nonce or
+  hash source counts only if it matches the grammar of §2.3.1.
+- Framing: if an enforced policy has `frame-ancestors`, `X-Frame-Options` is
+  not considered (CSP3 §6.4.2.2); a `frame-ancestors` that allows any host is
+  no protection.
+- HSTS: one malformed directive makes the field invalid (RFC 6797 §6.1).
+- Cookies: a value without a name is a cookie (6265bis §5.6). An attribute
+  with a value over 1024 bytes is ignored. More than 32 attributes give a
+  `CookieTooComplex` finding.
 - Cookie values are never stored in findings or `Debug` output.
 
 ## Resource limits
@@ -133,6 +142,11 @@ findings, first-value semantics for HSTS (RFC 6797 §8.1), no value retention.
 8. Two HSTS headers with different values → `DuplicateConflictingHeader`.
 9. `Server: synthetic-httpd/1.2.3` → `VersionDisclosure`.
 10. Property test: arbitrary header bytes never panic.
+11. `X-Frame-Options: DENY` with `frame-ancestors *` → clickjacking finding.
+12. `max-age=31536000; includeSubDomains=true` → `HstsInvalid`.
+13. `script-src 'nonce-' 'unsafe-inline'` → `CspUnsafeInline`.
+14. `Set-Cookie: value` → `CookieMalformed` and `CookieMissingSecure`.
+15. `script-src 'self'; script-src-elem 'unsafe-inline'`, and the same with `script-src-attr` → `CspUnsafeInline`.
 
 ## Validation status
 

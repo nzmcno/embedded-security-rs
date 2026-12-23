@@ -2,7 +2,7 @@
 
 use embedded_sec_http_policy::{
     evaluate_headers, FindingKind, Findings, HeaderId, HeaderSummary, HttpPolicy,
-    ResponseContext, Severity, MAX_HEADERS, MAX_VALUE_LEN,
+    ResponseContext, Severity, MAX_COOKIE_ATTRIBUTES, MAX_HEADERS, MAX_VALUE_LEN,
 };
 
 type Pair<'a> = (&'a [u8], &'a [u8]);
@@ -109,6 +109,15 @@ fn csp_weaknesses() {
     let (out, _) = run(&[(b"Content-Security-Policy", b"script-src 'nonce-synthetic' 'unsafe-inline'")], true);
     assert!(!out.contains(&FindingKind::CspUnsafeInline));
 
+    for value in [
+        &b"script-src 'self'; script-src-elem 'unsafe-inline'"[..],
+        b"script-src 'self'; script-src-attr 'unsafe-inline'",
+    ] {
+        let (out, _) = run(&[(b"Content-Security-Policy", value)], true);
+        assert!(out.contains(&FindingKind::CspUnsafeInline));
+        assert!(!out.contains(&FindingKind::CspUnsafeEval));
+    }
+
     let (out, _) = run(&[(b"Content-Security-Policy", b"img-src 'self'")], true);
     assert!(out.contains(&FindingKind::CspNoScriptRestriction));
 
@@ -201,6 +210,53 @@ fn cookie_findings() {
     assert!(out.contains(&FindingKind::CookieInvalidSameSite { cookie: 2 }));
     assert!(out.contains(&FindingKind::CookieMalformed { cookie: 3 }));
     assert!(!out.iter().any(|f| matches!(f.kind, FindingKind::CookieMissingSecure { cookie: 0 })));
+}
+
+#[test]
+fn frame_ancestors_overrides_x_frame_options() {
+    let (out, _) = run(
+        &[(b"X-Frame-Options", b"DENY"), (b"Content-Security-Policy", b"default-src 'self'; frame-ancestors *")],
+        true,
+    );
+    assert!(out.contains(&FindingKind::ClickjackingProtectionMissing));
+    // Without frame-ancestors, X-Frame-Options counts.
+    let (out, _) = run(
+        &[(b"X-Frame-Options", b"DENY"), (b"Content-Security-Policy", b"default-src 'self'")],
+        true,
+    );
+    assert!(!out.contains(&FindingKind::ClickjackingProtectionMissing));
+}
+
+#[test]
+fn values_that_browsers_do_not_accept() {
+    let (out, s) = run(&[(b"Strict-Transport-Security", b"max-age=31536000; includeSubDomains=true")], true);
+    assert!(out.contains(&FindingKind::HstsInvalid));
+    assert!(s.hsts.is_none());
+    // A form feed is not HTTP whitespace.
+    let (out, _) = run(&[(b"X-Content-Type-Options", b"nosniff\x0c")], true);
+    assert!(out.contains(&FindingKind::XContentTypeOptionsInvalid));
+    // A line that starts with whitespace continues the previous one.
+    let (out, _) = run(&[(b" X-Content-Type-Options", b"nosniff")], true);
+    assert!(out.contains(&FindingKind::XContentTypeOptionsMissing));
+}
+
+#[test]
+fn cookie_without_name_is_judged() {
+    let (out, _) = run(&[(b"Set-Cookie", b"synthetic; HttpOnly")], true);
+    assert!(out.contains(&FindingKind::CookieMalformed { cookie: 0 }));
+    assert!(out.contains(&FindingKind::CookieMissingSecure { cookie: 0 }));
+    assert!(!out.contains(&FindingKind::CookieMissingHttpOnly { cookie: 0 }));
+}
+
+#[test]
+fn cookie_attributes_after_the_limit_are_reported() {
+    let mut value = b"sid=synthetic; Secure; HttpOnly".to_vec();
+    for _ in 0..MAX_COOKIE_ATTRIBUTES {
+        value.extend_from_slice(b"; x");
+    }
+    value.extend_from_slice(b"; SameSite=None; Domain=test");
+    let (out, _) = run(&[(b"Set-Cookie", value.as_slice())], true);
+    assert!(out.contains(&FindingKind::CookieTooComplex { cookie: 0 }));
 }
 
 #[test]

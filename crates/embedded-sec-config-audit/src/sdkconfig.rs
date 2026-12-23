@@ -7,14 +7,16 @@
 //! |---|---|
 //! | empty | skipped |
 //! | `# KEY is not set`, also with more text behind it | `KEY` = `Bool(false)` |
-//! | other `#...`, or any indented `#...` | skipped (comment) |
+//! | other `#...` | skipped (comment) |
 //! | `KEY=y` / `KEY=n` | `Bool(true)` / `Bool(false)` |
-//! | `KEY=-?[0-9]+` | `Int` (or `UInt` if above `i64::MAX`) |
+//! | `KEY=-?[0-9]+` without a leading zero | `Int` (or `UInt` if above `i64::MAX`) |
 //! | `KEY=0x[0-9a-fA-F]+` | `UInt` |
 //! | `KEY="..."` | `Str`; `\x` decodes to `x` (Kconfig string escaping) |
-//! | `KEY=anything else` | `Str(raw)` (e.g. tristate `m`, empty) |
+//! | `KEY=anything else` | `Unquoted(raw)` (e.g. `1.5`, empty) |
+//! | indented assignment or indented `# KEY is not set` | error |
 //!
-//! Integers that overflow 64 bits are kept as `Str(raw)`.
+//! Integers that overflow 64 bits are kept as `Unquoted(raw)`, and so is `010`: ESP-IDF reads
+//! it as 10 but copies the text into the C header, where it is octal 8.
 //!
 //! An audit is wrong if it reads other values than the build. Line endings, indentation,
 //! `is not set` and the block of deprecated options therefore follow Espressif's reader,
@@ -33,6 +35,19 @@ pub const MAX_SDKCONFIG_LINE_LEN: usize = 512;
 /// (`esp-idf-kconfig` v3.15.0, `esp_kconfiglib/constants.py`).
 const DEPRECATED_BEGIN: &[u8] = b"# Deprecated options for backward compatibility";
 const DEPRECATED_END: &[u8] = b"# End of deprecated options";
+
+/// White space as Python's `str.strip` sees it; ESP-IDF strips the two lines above with it.
+fn is_python_whitespace(c: char) -> bool {
+    c.is_whitespace() || matches!(c, '\u{1c}'..='\u{1f}')
+}
+
+fn strip_like_python(line: &[u8]) -> &[u8] {
+    match core::str::from_utf8(line) {
+        Ok(text) => text.trim_matches(is_python_whitespace).as_bytes(),
+        // ESP-IDF stops at text that it cannot decode.
+        Err(_) => line.trim_ascii(),
+    }
+}
 
 /// A double-quoted `sdkconfig` string, escapes not yet decoded.
 /// `Debug` prints only the length.
@@ -142,7 +157,8 @@ pub struct SdkconfigLine<'a> {
 }
 
 fn parse_unsigned_decimal(digits: &[u8]) -> Option<u64> {
-    if digits.is_empty() {
+    // A leading zero makes the number octal in the generated C header.
+    if digits.is_empty() || (digits.len() > 1 && digits.first() == Some(&b'0')) {
         return None;
     }
     let mut v: u64 = 0;
@@ -220,7 +236,10 @@ pub fn parse_sdkconfig_line(line: &[u8]) -> Result<Option<SdkconfigLine<'_>>, Sd
         return Ok(None);
     }
     if line.first() == Some(&b'#') {
-        let not_set = if indented { None } else { unset_key(line) };
+        let not_set = unset_key(line);
+        if indented && not_set.is_some() {
+            return Err(SdkconfigErrorKind::IndentedAssignment);
+        }
         return Ok(not_set.map(|key| SdkconfigLine {
             key,
             value: SdkValue::Bool(false),
@@ -308,6 +327,10 @@ pub struct SdkconfigStats {
     pub skipped: u32,
     /// Assignments in the block of deprecated options, stored or not.
     pub deprecated: u32,
+    /// Assignments outside that block whose key already had an entry in the table. The last
+    /// one wins here. ESP-IDF differs in two cases: it ignores a value that does not fit the
+    /// type of the option, and a choice member stays selected after a later `is not set`.
+    pub repeated: u32,
     /// Scratch bytes used for unescaped strings.
     pub scratch_used: usize,
 }
@@ -360,24 +383,27 @@ pub fn parse_sdkconfig<'a, const N: usize>(
             // Saturating: with `max_lines == u32::MAX` the line counter
             // saturates and more than u32::MAX lines could be skipped.
             stats.skipped = stats.skipped.saturating_add(1);
-            match line.trim_ascii() {
+            match strip_like_python(line) {
                 DEPRECATED_BEGIN => in_deprecated = true,
                 DEPRECATED_END => in_deprecated = false,
                 _ => {}
             }
             continue;
         };
+        let known = table.get(parsed.key).is_some();
         if in_deprecated {
             stats.deprecated = stats.deprecated.saturating_add(1);
-            if table.get(parsed.key).is_some() {
+            if known {
                 continue;
             }
+        } else if known {
+            stats.repeated = stats.repeated.saturating_add(1);
         }
         let value = match parsed.value {
             SdkValue::Bool(b) => ConfigValue::Bool(b),
             SdkValue::Int(i) => ConfigValue::Int(i),
             SdkValue::UInt(u) => ConfigValue::UInt(u),
-            SdkValue::Raw(r) => ConfigValue::Str(r),
+            SdkValue::Raw(r) => ConfigValue::Unquoted(r),
             SdkValue::Quoted(q) if !q.has_escapes() => ConfigValue::Str(q.raw()),
             SdkValue::Quoted(q) => {
                 let n = q.unescaped_len();
@@ -459,6 +485,11 @@ mod tests {
         assert_eq!(line(b"K=0x10000000000000000").map(|l| l.value), Some(SdkValue::Raw(b"0x10000000000000000")));
         assert_eq!(line(b"K=0x").map(|l| l.value), Some(SdkValue::Raw(b"0x")));
         assert_eq!(line(b"K=-").map(|l| l.value), Some(SdkValue::Raw(b"-")));
+        // Octal in C.
+        assert_eq!(line(b"K=010").map(|l| l.value), Some(SdkValue::Raw(b"010")));
+        assert_eq!(line(b"K=-05").map(|l| l.value), Some(SdkValue::Raw(b"-05")));
+        assert_eq!(line(b"K=0").map(|l| l.value), Some(SdkValue::Int(0)));
+        assert_eq!(line(b"K=0x010").map(|l| l.value), Some(SdkValue::UInt(16)));
     }
 
     #[test]
@@ -506,10 +537,11 @@ mod tests {
         ] {
             assert_eq!(parse_sdkconfig_line(text), Err(StrayCarriageReturn));
         }
-        // It ignores an indented assignment and an indented "is not set".
+        // It ignores indented lines in sdkconfig, but reads them in sdkconfig.defaults.
         assert_eq!(parse_sdkconfig_line(b" CONFIG_A=y"), Err(IndentedAssignment));
         assert_eq!(parse_sdkconfig_line(b"\tCONFIG_A=y"), Err(IndentedAssignment));
-        assert_eq!(line(b" # CONFIG_A is not set"), None);
+        assert_eq!(parse_sdkconfig_line(b"  # CONFIG_A is not set"), Err(IndentedAssignment));
+        assert_eq!(line(b"  # CONFIG_A is a note"), None);
         // Trailing white space does not matter.
         assert_eq!(line(b"CONFIG_A=y \t\r\n").map(|l| l.value), Some(SdkValue::Bool(true)));
         // It accepts text after "is not set".
@@ -534,6 +566,7 @@ CONFIG_A=3\n";
         let mut table: ConfigTable<'_, 8> = ConfigTable::new();
         let stats = parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap();
         assert_eq!((stats.lines, stats.entries, stats.skipped, stats.deprecated), (8, 5, 2, 3));
+        assert_eq!(stats.repeated, 2);
         let value = |key: &[u8]| table.get(key).map(|e| e.value());
         // The assignment after the block counts, the one inside does not.
         assert_eq!(value(b"CONFIG_A"), Some(ConfigValue::Int(3)));
@@ -547,6 +580,37 @@ CONFIG_A=3\n";
         let mut table: ConfigTable<'_, 8> = ConfigTable::new();
         parse_sdkconfig(&text[..end], &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap();
         assert_eq!(table.get(b"CONFIG_A").map(|e| e.value()), Some(ConfigValue::Bool(false)));
+    }
+
+    #[test]
+    fn deprecated_markers_end_with_any_python_white_space() {
+        for space in ["\u{b}", "\u{1c}", "\u{1f}", "\u{85}", "\u{a0}", "\u{3000}", " \t\r"] {
+            let text = std::format!(
+                "# CONFIG_A is not set\n\
+                 # Deprecated options for backward compatibility{space}\n\
+                 CONFIG_A=y\n\
+                 # End of deprecated options{space}\n\
+                 CONFIG_B=y\n"
+            );
+            let mut scratch = [0u8; 0];
+            let mut table: ConfigTable<'_, 8> = ConfigTable::new();
+            let options = SdkconfigOptions::new(&[]);
+            let stats = parse_sdkconfig(text.as_bytes(), &mut scratch, &options, &mut table).unwrap();
+            assert_eq!((stats.entries, stats.deprecated), (2, 1));
+            assert_eq!(table.get(b"CONFIG_A").map(|e| e.value()), Some(ConfigValue::Bool(false)));
+        }
+    }
+
+    #[test]
+    fn unquoted_text_keeps_its_own_type() {
+        let mut scratch = [0u8; 0];
+        let mut table: ConfigTable<'_, 4> = ConfigTable::new();
+        let text = b"CONFIG_P=Xk29fjslwoq8\nCONFIG_E=\nCONFIG_Q=\"y\"\n";
+        parse_sdkconfig(text, &mut scratch, &SdkconfigOptions::new(&[]), &mut table).unwrap();
+        let value = |key: &[u8]| table.get(key).map(|e| e.value());
+        assert_eq!(value(b"CONFIG_P"), Some(ConfigValue::Unquoted(b"Xk29fjslwoq8")));
+        assert_eq!(value(b"CONFIG_E"), Some(ConfigValue::Unquoted(b"")));
+        assert_eq!(value(b"CONFIG_Q"), Some(ConfigValue::Str(b"y")));
     }
 
     #[test]

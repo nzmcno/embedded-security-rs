@@ -81,7 +81,8 @@ pub enum SdkconfigErrorKind {
     /// Carriage return that is not part of the line ending. ESP-IDF ends a line there, so
     /// it could read an assignment that a comment seems to contain.
     StrayCarriageReturn,
-    /// Assignment after white space. ESP-IDF ignores such a line.
+    /// Assignment or `# KEY is not set` after white space. ESP-IDF ignores such a line in
+    /// `sdkconfig`, but reads it in `sdkconfig.defaults`.
     IndentedAssignment,
     /// The scratch buffer for unescaped strings is exhausted.
     ScratchExhausted,
@@ -100,7 +101,7 @@ impl fmt::Display for SdkconfigErrorKind {
             Self::UnterminatedString => "unterminated string",
             Self::TrailingData => "trailing data after string",
             Self::StrayCarriageReturn => "carriage return inside a line",
-            Self::IndentedAssignment => "indented assignment, which esp-idf ignores",
+            Self::IndentedAssignment => "indented assignment, which esp-idf ignores in sdkconfig",
             Self::ScratchExhausted => "scratch buffer exhausted",
             Self::TableFull => "configuration table full",
             Self::TooManyLines => "too many lines",

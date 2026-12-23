@@ -11,6 +11,10 @@ use crate::bytes::{eq_ci, split_once, trim};
 /// and [`SetCookie::attributes_truncated`] is set.
 pub const MAX_COOKIE_ATTRIBUTES: usize = 32;
 
+/// User agents ignore an attribute with a longer value, even `Secure` and
+/// `HttpOnly` (6265bis §5.6).
+const MAX_ATTRIBUTE_VALUE_LEN: usize = 1024;
+
 /// `SameSite` attribute value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -29,7 +33,8 @@ pub enum SameSite {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct SetCookie<'a> {
-    /// Cookie name (trimmed). The value is deliberately not kept.
+    /// Cookie name (trimmed), empty if the field has only a value. The value
+    /// is deliberately not kept.
     pub name: &'a [u8],
     /// `Secure` present.
     pub secure: bool,
@@ -52,17 +57,17 @@ pub struct SetCookie<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum CookieError {
-    /// The name-value pair has no `=` (RFC 6265 §5.2 step 2).
+    /// The name-value pair is empty and has no `=`.
     MissingEquals,
-    /// The cookie name is empty (RFC 6265 §5.2 step 5).
+    /// The name-value pair has a `=`, but name and value are empty.
     EmptyName,
 }
 
 impl fmt::Display for CookieError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::MissingEquals => "set-cookie name-value pair lacks '='",
-            Self::EmptyName => "set-cookie name is empty",
+            Self::MissingEquals => "set-cookie name-value pair is empty",
+            Self::EmptyName => "set-cookie name and value are empty",
         })
     }
 }
@@ -73,19 +78,22 @@ impl core::error::Error for CookieError {}
 ///
 /// # Errors
 ///
-/// [`CookieError`] when RFC 6265 §5.2 says the user agent ignores the
-/// header entirely.
+/// [`CookieError`] when neither a name nor a value is present, so every user
+/// agent ignores the field. A value without a name is accepted with an empty
+/// [`SetCookie::name`]: RFC 6265 §5.2 ignores such a cookie, but 6265bis §5.6
+/// and current browsers store it.
 pub fn parse_set_cookie(value: &[u8]) -> Result<SetCookie<'_>, CookieError> {
     let mut parts = value.split(|&b| b == b';');
     let pair = parts.next().unwrap_or(&[]);
-    let (name, rest) = split_once(pair, b'=');
-    if rest.is_none() {
-        return Err(CookieError::MissingEquals);
-    }
-    let name = trim(name);
-    if name.is_empty() {
-        return Err(CookieError::EmptyName);
-    }
+    let (before, after) = split_once(pair, b'=');
+    let before = trim(before);
+    let name: &[u8] = match after {
+        Some(v) if before.is_empty() && trim(v).is_empty() => return Err(CookieError::EmptyName),
+        Some(_) => before,
+        None if before.is_empty() => return Err(CookieError::MissingEquals),
+        // Without `=` the whole pair is the value.
+        None => &[],
+    };
 
     let mut cookie = SetCookie {
         name,
@@ -106,6 +114,9 @@ pub fn parse_set_cookie(value: &[u8]) -> Result<SetCookie<'_>, CookieError> {
         let (attr_name, attr_value) = split_once(attribute, b'=');
         let attr_name = trim(attr_name);
         let attr_value = trim(attr_value.unwrap_or(&[]));
+        if attr_value.len() > MAX_ATTRIBUTE_VALUE_LEN {
+            continue;
+        }
         if eq_ci(attr_name, b"secure") {
             cookie.secure = true;
         } else if eq_ci(attr_name, b"httponly") {
@@ -193,8 +204,28 @@ mod tests {
     #[test]
     fn errors() {
         assert_eq!(parse_set_cookie(b""), Err(CookieError::MissingEquals));
-        assert_eq!(parse_set_cookie(b"novalue; Secure"), Err(CookieError::MissingEquals));
-        assert_eq!(parse_set_cookie(b" =x"), Err(CookieError::EmptyName));
+        assert_eq!(parse_set_cookie(b" ; Secure"), Err(CookieError::MissingEquals));
+        assert_eq!(parse_set_cookie(b" = ; Secure"), Err(CookieError::EmptyName));
+    }
+
+    #[test]
+    fn value_without_name_is_a_cookie() {
+        for value in [&b"synthetic; HttpOnly"[..], b" =synthetic; HttpOnly"] {
+            let c = parse_set_cookie(value).unwrap();
+            assert!(c.name.is_empty());
+            assert!(c.http_only && !c.secure);
+        }
+    }
+
+    #[test]
+    fn attribute_with_long_value_is_ignored() {
+        for (len, secure) in [(MAX_ATTRIBUTE_VALUE_LEN, true), (MAX_ATTRIBUTE_VALUE_LEN + 1, false)] {
+            let mut v = std::vec::Vec::from(&b"a=b; Path=/; Secure="[..]);
+            v.resize(v.len() + len, b'x');
+            let c = parse_set_cookie(&v).unwrap();
+            assert_eq!(c.secure, secure);
+            assert_eq!(c.path, Some(&b"/"[..]));
+        }
     }
 
     #[test]

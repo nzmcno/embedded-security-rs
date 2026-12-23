@@ -127,6 +127,9 @@ fn values_equal(a: ConfigValue<'_>, b: ConfigValue<'_>) -> Option<bool> {
     if let (Some(x), Some(y)) = (a.as_bytes(), b.as_bytes()) {
         return Some(x == y);
     }
+    if let (ConfigValue::Unquoted(x), ConfigValue::Unquoted(y)) = (a, b) {
+        return Some(x == y);
+    }
     None
 }
 
@@ -270,6 +273,28 @@ mod tests {
         assert_eq!(run(p, Some(ConfigValue::Int(1234))), Some(FindingKind::TypeMismatch));
         // Exactly min_len passes.
         assert_eq!(run(p, Some(ConfigValue::Str(b"0123456789"))), None);
+    }
+
+    #[test]
+    fn unquoted_text_is_not_a_string() {
+        static SET: &[&[u8]] = &[b"abcdefgh"];
+        let v = Some(ConfigValue::Unquoted(b"abcdefgh"));
+        for check in [
+            Check::Secret(SecretPolicy::new(4, &[])),
+            Check::MinLength(1),
+            Check::MaxLength(100),
+            Check::Prefix(b"abc"),
+            Check::OneOf(SET),
+            Check::Equals(ConfigValue::Str(b"abcdefgh")),
+            Check::NotEquals(ConfigValue::Str(b"x")),
+            Check::IntRange { min: 0, max: 9 },
+        ] {
+            assert_eq!(run(check, v), Some(FindingKind::TypeMismatch));
+        }
+        // A rule can still name an unquoted value, for example a float.
+        let eq = Check::Equals(ConfigValue::Unquoted(b"1.5"));
+        assert_eq!(run(eq, Some(ConfigValue::Unquoted(b"1.5"))), None);
+        assert_eq!(run(eq, Some(ConfigValue::Unquoted(b"2.5"))), Some(FindingKind::NotEqual));
     }
 
     #[test]

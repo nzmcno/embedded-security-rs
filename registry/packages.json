@@ -376,7 +376,16 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-22.md"
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-39",
+          "scope": "parser differences to the real consumer",
+          "definite_errors_fixed": "4 (parser differences)",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-39.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-crl-inspect",
@@ -416,7 +425,16 @@
         "definite_errors_fixed": "1",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-22.md"
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-39",
+          "scope": "parser differences to the real consumer",
+          "definite_errors_fixed": "1 (parser difference)",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-39.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-dhcp-observation",
@@ -636,7 +654,16 @@
         "definite_errors_fixed": "0",
         "compile_confidence_estimate": "high",
         "report": "reports/reviewer-17.md"
-      }
+      },
+      "further_reviews": [
+        {
+          "reviewer": "reviewer-39",
+          "scope": "parser differences to the real consumer",
+          "definite_errors_fixed": "11 (parser differences)",
+          "compile_confidence_estimate": "high",
+          "report": "reports/reviewer-39.md"
+        }
+      ]
     },
     {
       "name": "embedded-sec-i2c-inventory",

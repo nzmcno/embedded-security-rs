@@ -43,7 +43,8 @@ See `examples/audit_lockfile.rs`.
 
 ## Supported Cargo.lock subset
 
-Blank lines and `#` comments; `[[package]]` stanzas; other headers start ignored
+Blank lines and `#` comments; `[[package]]` stanzas, and the old `[root]` table, which
+Cargo still reads as a package; other headers start ignored
 sections (still syntax-checked); `key = value` with bare keys and values that are basic
 strings **without escapes**, decimal integers, booleans, or (multi-line) arrays of such
 strings; optional trailing `# comment`. Everything else (literal/multi-line strings,
@@ -73,6 +74,13 @@ can be disabled for package records built by other means (`LockPackage::new`).
 ## Limitations
 
 - Not a TOML parser; version strings and checksums are not validated.
+- A package without `source` is read as local. If the workspace has no such path
+  dependency, Cargo drops the entry and resolves the package again, so the build can use
+  a source that is not in the file. `LockPolicy::DEFAULT` does not report local packages:
+  use `with_report_local(true)`, and build with `cargo build --locked`.
+- `[[patch.unused]]` entries are ignored; Cargo does not build them.
+- Some lock files that Cargo rejects are accepted, for example missing commas in an array.
+  A byte order mark, which Cargo accepts, is an error here.
 - No dependency graph resolution; `dependencies` entries are only counted.
 - License ids are matched by caller lists; no embedded SPDX license list.
 - `WITH` exceptions on `LicenseRef-` are accepted syntactically.

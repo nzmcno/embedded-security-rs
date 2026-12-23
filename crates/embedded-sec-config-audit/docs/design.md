@@ -31,7 +31,7 @@ See spec (`sdkconfig` table in `src/sdkconfig.rs` module docs).
 ## Invariants
 
 - Findings borrow only rule data (`'r`), so they cannot outlive or reveal config data.
-- `ConfigValue` Debug prints lengths for `Str`/`Bytes`; sensitive entries print `<redacted>`.
+- `ConfigValue` Debug prints lengths for `Str`/`Bytes`/`Unquoted`; sensitive entries print `<redacted>`.
 - One finding per violated rule; evaluation order = rule order.
 
 ## Resource limits (estimates)
@@ -57,5 +57,5 @@ leak. Rules are trusted caller data but `validate_rules` catches malformed table
 ## Open questions
 
 - Conditional rules (`when KEY == value`) would let JTAG rules depend on secure boot state.
-- Should duplicate keys produce a dedicated finding?
+- Should repeated keys produce a dedicated finding? They are only counted (`SdkconfigStats::repeated`).
 - Should `Equals`/`OneOf` on entries marked sensitive use constant-time comparison too?

@@ -32,10 +32,14 @@ pub enum ConfigValue<'a> {
     Str(&'a [u8]),
     /// Opaque bytes.
     Bytes(&'a [u8]),
+    /// Unquoted `sdkconfig` value that is not `y`, `n` or an integer. ESP-IDF ignores
+    /// such an assignment for a string option, so it never compares equal to `Str`,
+    /// and checks on text or numbers report a type mismatch.
+    Unquoted(&'a [u8]),
 }
 
 impl<'a> ConfigValue<'a> {
-    /// Short type name: `bool`, `int`, `uint`, `str`, `bytes`.
+    /// Short type name: `bool`, `int`, `uint`, `str`, `bytes`, `unquoted`.
     #[must_use]
     pub const fn type_name(&self) -> &'static str {
         match self {
@@ -44,6 +48,7 @@ impl<'a> ConfigValue<'a> {
             Self::UInt(_) => "uint",
             Self::Str(_) => "str",
             Self::Bytes(_) => "bytes",
+            Self::Unquoted(_) => "unquoted",
         }
     }
 
@@ -52,7 +57,7 @@ impl<'a> ConfigValue<'a> {
     pub const fn as_bytes(&self) -> Option<&'a [u8]> {
         match self {
             Self::Str(b) | Self::Bytes(b) => Some(*b),
-            Self::Bool(_) | Self::Int(_) | Self::UInt(_) => None,
+            Self::Bool(_) | Self::Int(_) | Self::UInt(_) | Self::Unquoted(_) => None,
         }
     }
 
@@ -62,7 +67,7 @@ impl<'a> ConfigValue<'a> {
         match self {
             Self::Int(v) => Some(*v as i128),
             Self::UInt(v) => Some(*v as i128),
-            Self::Bool(_) | Self::Str(_) | Self::Bytes(_) => None,
+            Self::Bool(_) | Self::Str(_) | Self::Bytes(_) | Self::Unquoted(_) => None,
         }
     }
 }
@@ -75,6 +80,7 @@ impl fmt::Debug for ConfigValue<'_> {
             Self::UInt(v) => f.debug_tuple("UInt").field(v).finish(),
             Self::Str(b) => write!(f, "Str(len={})", b.len()),
             Self::Bytes(b) => write!(f, "Bytes(len={})", b.len()),
+            Self::Unquoted(b) => write!(f, "Unquoted(len={})", b.len()),
         }
     }
 }
@@ -292,6 +298,8 @@ mod tests {
         let shown = format!("{e:?}");
         assert!(!shown.contains("hunter2"));
         assert!(shown.contains("Str(len=7)"));
+        let e = ConfigEntry::new(b"PASS", ConfigValue::Unquoted(b"hunter2")).unwrap();
+        assert!(format!("{e:?}").contains("Unquoted(len=7)"));
         let s = ConfigEntry::new(b"PIN", ConfigValue::Int(4321)).unwrap().sensitive();
         let shown = format!("{s:?}");
         assert!(!shown.contains("4321"));

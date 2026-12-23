@@ -79,7 +79,7 @@ pub trait FindingSink<'a>; pub struct FindingBuffer<'a, const N: usize>;
 Line-oriented; each line is classified after trimming ASCII whitespace:
 
 1. empty or starting with `#` → ignored;
-2. `[[package]]` → starts a package stanza;
+2. `[[package]]` or `[root]` → starts a package stanza (Cargo reads both as packages);
 3. any other `[...]` or `[[...]]` header (e.g. `[metadata]`, `[[patch.unused]]`) →
    starts an *ignored* section whose `key = value` lines are syntax-checked and skipped;
 4. `key = value` where key is a bare key `[A-Za-z0-9_-]+` and value is one of:

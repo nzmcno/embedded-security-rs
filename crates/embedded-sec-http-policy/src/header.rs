@@ -1,7 +1,7 @@
 //! Recognised response header names (compared ASCII case-insensitively,
 //! RFC 9110 §5.1).
 
-use crate::bytes::{eq_ci, trim};
+use crate::bytes::{eq_ci, trim_end};
 
 /// A response header this crate analyses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -46,10 +46,13 @@ const NAMES: &[(&[u8], HeaderId)] = &[
 ];
 
 impl HeaderId {
-    /// Classifies a header field name; surrounding whitespace is ignored.
+    /// Classifies a header field name; whitespace after the name is ignored.
+    ///
+    /// Whitespace before the name makes the line a continuation of the
+    /// previous one (RFC 9112 §5.2), so it is not a header of its own.
     #[must_use]
     pub fn from_name(name: &[u8]) -> Option<Self> {
-        let name = trim(name);
+        let name = trim_end(name);
         NAMES
             .iter()
             .find(|(known, _)| eq_ci(known, name))
@@ -83,7 +86,8 @@ mod tests {
     fn classification_is_case_insensitive() {
         assert_eq!(HeaderId::from_name(b"Set-Cookie"), Some(HeaderId::SetCookie));
         assert_eq!(HeaderId::from_name(b"STRICT-TRANSPORT-SECURITY"), Some(HeaderId::StrictTransportSecurity));
-        assert_eq!(HeaderId::from_name(b" server "), Some(HeaderId::Server));
+        assert_eq!(HeaderId::from_name(b"server "), Some(HeaderId::Server));
+        assert_eq!(HeaderId::from_name(b" server"), None);
         assert_eq!(HeaderId::from_name(b"content-security-policy-report-only"), Some(HeaderId::ContentSecurityPolicyReportOnly));
         assert_eq!(HeaderId::from_name(b"x-unknown"), None);
         assert_eq!(HeaderId::from_name(b""), None);

@@ -73,9 +73,38 @@ A comparison with Espressif's reader (`esp-idf-kconfig` v3.15.0, `esp_kconfiglib
 which this parser reported a value that the build does not use, so an insecure option could pass the audit:
 
 - `# note<CR>CONFIG_X=y`: ESP-IDF reads the assignment, this parser skipped it as a comment.
-- An indented `CONFIG_X=y`: ESP-IDF ignores it, this parser stored it.
+- An indented `CONFIG_X=y`: ESP-IDF ignores it in `sdkconfig`, this parser stored it.
 - `# CONFIG_X is not set (note)`: ESP-IDF unsets the option, this parser skipped the line.
 - An assignment in the block of deprecated options replaced the value above it.
 
 Fixed as described in the specification, with two unit tests. The earlier review (reviewer-22) and the
-coordinator had missed this. Not independently reviewed; nothing was compiled or executed.
+coordinator had missed this. Independently reviewed by reviewer-39 on 2026-12-23 (next section); nothing was
+compiled or executed.
+
+## Parser differential review (reviewer-39, 2026-12-23)
+
+Method: reading only; nothing was compiled or executed. `parse_sdkconfig` and `parse_sdkconfig_line`, including the
+change above, were compared with `esp-idf-kconfig` v3.15.0 (`esp_kconfiglib/core.py`, `kconfgen/core.py`).
+
+The change above: no compile error found by reading, and the expected test values match a calculation by hand. Two
+gaps in it, both fixed:
+
+- An indented `# CONFIG_X is not set` was a comment. `kconfgen` strips every line of `sdkconfig.defaults` and unsets
+  the option, so `CONFIG_SECURE_BOOT=y` above it passed. It is now `IndentedAssignment`.
+- The two marker lines of the deprecated block were recognised only without other white space, such as a no-break
+  space, at the end. ESP-IDF strips it, so values inside the block replaced live ones.
+
+Also fixed:
+
+- `CONFIG_PASSWORD=text` without quotes was `Str` and could pass `Secret`, `Prefix`, `MinLength` and `OneOf`. ESP-IDF
+  ignores it for a string option and uses the default. New type `ConfigValue::Unquoted`.
+- `010` was 10. ESP-IDF copies it into the C header, where it is 8. Now `Unquoted`.
+- New counter `SdkconfigStats::repeated`, because the last assignment is not always the one the build uses.
+
+Open, because it needs the Kconfig files: option types, ranges, choices, `# default:` lines and renamed options
+(README, Limitations). Details: `reports/reviewer-39.md`.
+
+New tests: `unquoted_text_is_not_a_string`, `unquoted_text_keeps_its_own_type`,
+`deprecated_markers_end_with_any_python_white_space`; four existing tests extended.
+
+Compile confidence (estimate, not a compilation result): high.

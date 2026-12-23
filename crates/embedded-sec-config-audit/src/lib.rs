@@ -3,8 +3,8 @@
 //! entries) against caller-supplied static rules and emits value-free findings
 //! into a bounded sink. Includes a bounded ESP-IDF `sdkconfig` line parser.
 //!
-//! - Values: [`ConfigValue`] (`Bool`, `Int`, `UInt`, `Str`, `Bytes`); entries
-//!   can be marked sensitive ([`ConfigEntry::sensitive`]).
+//! - Values: [`ConfigValue`] (`Bool`, `Int`, `UInt`, `Str`, `Bytes`, `Unquoted`);
+//!   entries can be marked sensitive ([`ConfigEntry::sensitive`]).
 //! - Rules: [`Rule`] = id + [`Severity`] + key + [`Check`] + description.
 //! - Secret quality checks ([`Check::Secret`]) compare against known defaults
 //!   with `subtle::ConstantTimeEq` and never store or print the value.

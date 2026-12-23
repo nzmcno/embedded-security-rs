@@ -25,8 +25,8 @@ pub fn write_finding_json<W: Write + ?Sized>(finding: &Finding<'_>, out: &mut W)
 
 /// Writes `{"key":..,"type":..,"value":..}` (no trailing newline).
 ///
-/// Sensitive entries are written as `"value":"[REDACTED]"`. `Str` values are
-/// JSON-escaped (invalid UTF-8 → `\ufffd`, controls → `\uXXXX`); `Bytes`
+/// Sensitive entries are written as `"value":"[REDACTED]"`. `Str` and `Unquoted`
+/// values are JSON-escaped (invalid UTF-8 → `\ufffd`, controls → `\uXXXX`); `Bytes`
 /// values are lowercase hex strings.
 ///
 /// # Errors
@@ -45,7 +45,7 @@ pub fn write_entry_json<W: Write + ?Sized>(entry: &ConfigEntry<'_>, out: &mut W)
             ConfigValue::Bool(b) => out.write_str(if b { "true" } else { "false" })?,
             ConfigValue::Int(i) => write!(out, "{i}")?,
             ConfigValue::UInt(u) => write!(out, "{u}")?,
-            ConfigValue::Str(s) => write_json_str(out, s)?,
+            ConfigValue::Str(s) | ConfigValue::Unquoted(s) => write_json_str(out, s)?,
             ConfigValue::Bytes(b) => {
                 out.write_char('"')?;
                 for byte in b {
@@ -114,6 +114,7 @@ mod tests {
             (ConfigValue::UInt(u64::MAX), "18446744073709551615"),
             (ConfigValue::Str(b"a\"\x1b\xff"), "\"a\\\"\\u001b\\ufffd\""),
             (ConfigValue::Bytes(&[0x00, 0xab]), "\"00ab\""),
+            (ConfigValue::Unquoted(b"1.5"), "\"1.5\""),
         ];
         for (value, expected) in cases {
             let e = ConfigEntry::new(b"K", *value).unwrap();

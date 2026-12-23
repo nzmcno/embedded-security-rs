@@ -13,6 +13,8 @@
 - Cargo.lock: the root `version` must be the integer `3` or `4`; other values fail with
   the new `LockErrorKind::UnsupportedFormatVersion`, a repeated root `version` with
   `LockErrorKind::DuplicateKey`. Files without a root `version` are unaffected.
+- Cargo.lock: the `[root]` table is read as a package, as Cargo does. It was an ignored
+  section, so its package was missing from the audit (reviewer-39).
 - Not compiled, tests not run (followup-03).
 
 ## 0.1.0 — unreleased

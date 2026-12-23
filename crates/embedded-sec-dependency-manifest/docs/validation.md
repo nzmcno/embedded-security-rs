@@ -90,3 +90,20 @@ compiled or executed.
   `mixed_case_operator_words_never_parse_as_ids`. Fuzz target `spdx_expression` covers
   all four slash/lowercase mode combinations.
 - Residual: a future Cargo lockfile format v5 will be rejected until added explicitly.
+
+## Parser differential review (reviewer-39, 2026-12-23)
+
+Method: reading only; nothing was compiled or executed. `src/lock.rs` was compared with
+Cargo 1.92.0 (`src/cargo/core/resolver/encode.rs`, `cargo-util-schemas/src/lockfile.rs`),
+the `toml_parser` lexer and TOML 1.0.0.
+
+- Fixed: a `[root]` table was an ignored section. Cargo inserts it as the first package
+  in every lockfile version (`encode.rs` 166-172), so a package with, for example, a git
+  source was missing from the audit without an error. Test: `root_table_is_a_package`.
+- Checked, no hidden package or changed value found: bare CR, comments, quoted and dotted
+  keys, inline tables, literal and multi-line strings, escapes, nested arrays, integer
+  forms, lockfile version 5, case of source kinds. Where the crate differs, it reports an
+  error or accepts a file that Cargo rejects.
+- Documented: packages without `source` that Cargo resolves again, `[[patch.unused]]`,
+  byte order mark (README, Limitations).
+- Compile confidence (estimate, not a compilation result): high.

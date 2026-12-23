@@ -217,7 +217,7 @@ where
         if !csp.restricts_scripts {
             out.push(FindingKind::CspNoScriptRestriction);
         } else {
-            if csp.allows_inline {
+            if csp.allows_inline || csp.allows_inline_handlers {
                 out.push(FindingKind::CspUnsafeInline);
             }
             if csp.allows_eval {
@@ -246,7 +246,8 @@ where
         }
     }
 
-    // Clickjacking: X-Frame-Options (RFC 7034) or CSP frame-ancestors.
+    // Clickjacking: X-Frame-Options or CSP frame-ancestors. Browsers ignore
+    // X-Frame-Options if an enforced policy has frame-ancestors (CSP3 §6.4.2.2).
     let xfo_valid = match xfo.first {
         None => false,
         Some(v) => {
@@ -257,7 +258,12 @@ where
             ok
         }
     };
-    if policy.require_clickjacking_protection && !xfo_valid && !csp.has_frame_ancestors {
+    let framing_restricted = if csp.has_frame_ancestors {
+        csp.restricts_framing
+    } else {
+        xfo_valid
+    };
+    if policy.require_clickjacking_protection && !framing_restricted {
         out.push(FindingKind::ClickjackingProtectionMissing);
     }
 
@@ -303,6 +309,13 @@ fn evaluate_cookie<const N: usize>(
         out.push(FindingKind::CookieMalformed { cookie });
         return;
     };
+    if c.name.is_empty() {
+        // Browsers store it, so its attributes are judged below as well.
+        out.push(FindingKind::CookieMalformed { cookie });
+    }
+    if c.attributes_truncated {
+        out.push(FindingKind::CookieTooComplex { cookie });
+    }
 
     if ctx.https && policy.require_cookie_secure && !c.secure {
         out.push(FindingKind::CookieMissingSecure { cookie });

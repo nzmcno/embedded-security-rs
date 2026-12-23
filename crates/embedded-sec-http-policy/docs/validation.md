@@ -47,3 +47,30 @@ Open issues (non-blocking):
 - None blocking. Cookie-prefix matching is case-insensitive by design (documented).
 
 Compile confidence (estimate, not a compilation result): high.
+
+## Parser differential review (reviewer-39, 2026-12-23)
+
+Method: reading only; nothing was compiled or executed. Compared with CSP Level 3, WHATWG Fetch and HTML (section 7.7, `X-Frame-Options`), RFC 6797, draft-ietf-httpbis-rfc6265bis-22, Referrer Policy, and Chromium's `http_security_headers.cc`, `parsed_cookie.cc` and `http_util.cc`.
+
+Fixed, each with a test. In every case the crate reported less than browsers allow:
+
+- `frame-ancestors *` counted as clickjacking protection, also next to `X-Frame-Options: DENY`, which browsers then ignore.
+- `'nonce-'` and other malformed nonce or hash sources cancelled `'unsafe-inline'`.
+- A CSP directive with a non-ASCII byte counted, although browsers skip it.
+- `https://*`, `*:443`, `ws:` and `wss:` were not seen as broad script sources.
+- HSTS: `includeSubDomains=true`, and a `max-age` inside another directive's quoted string, were accepted.
+- `Set-Cookie: value` (no name) was called ignored, and its missing `Secure` and `HttpOnly` were not reported.
+- `Secure=<more than 1024 bytes>` counted as `Secure`. Attributes after the 32nd were dropped without a finding.
+- `nosniff` followed by a form feed was accepted; a header name with leading white space counted as a header.
+
+No false negative found in: repeated or combined `X-Frame-Options`, `X-Content-Type-Options`, CORS and Referrer-Policy values; first-header rule for HSTS; prefix matching; last-wins cookie attributes.
+
+Open: `script-src-elem`/`-attr` (since closed, see below), HSTS on IP-address hosts, skipped oversized values (README, Limitations). Details: `reports/reviewer-39.md`.
+
+Compile confidence (estimate, not a compilation result): high.
+
+## Change after the review (coordinator, 2026-12-23)
+
+`script-src-elem` and `script-src-attr` are evaluated as CSP Level 3 prescribes (sections 6.7.3.2, 6.8.2 and 6.8.3): script elements use `script-src-elem`, event handler attributes `script-src-attr`, and both fall back to `script-src`, then `default-src`; `eval()` uses only the last two. Before, `script-src 'self'; script-src-elem * 'unsafe-inline'` gave no script finding. `'strict-dynamic'` now cancels `'unsafe-inline'`, which was reported needlessly. With several policies, the two kinds of inline script are combined separately.
+
+Written from the published text of the specification. **Not independently reviewed**, not compiled, tests not run.

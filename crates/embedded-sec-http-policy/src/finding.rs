@@ -42,9 +42,11 @@ pub enum FindingKind {
     CspMissing,
     /// Only `Content-Security-Policy-Report-Only` present (not enforced).
     CspReportOnlyOnly,
-    /// Enforced CSP present but no `script-src`/`default-src`.
+    /// Enforced CSP present but no `script-src-elem`, `script-src` or
+    /// `default-src`.
     CspNoScriptRestriction,
-    /// Effective script policy allows inline script.
+    /// Effective script policy allows inline script elements or event handler
+    /// attributes.
     CspUnsafeInline,
     /// Effective script policy allows `eval()`.
     CspUnsafeEval,
@@ -56,7 +58,9 @@ pub enum FindingKind {
     XContentTypeOptionsMissing,
     /// `X-Content-Type-Options` present but not `nosniff`.
     XContentTypeOptionsInvalid,
-    /// Neither a valid `X-Frame-Options` nor CSP `frame-ancestors`.
+    /// Any site may frame the page: neither a valid `X-Frame-Options` nor CSP
+    /// `frame-ancestors`, or every `frame-ancestors` allows any host (it
+    /// overrides `X-Frame-Options`).
     ClickjackingProtectionMissing,
     /// `X-Frame-Options` value other than `DENY` / `SAMEORIGIN` (e.g. the
     /// obsolete `ALLOW-FROM`).
@@ -70,8 +74,16 @@ pub enum FindingKind {
     CorsWildcardWithCredentials,
     /// `Access-Control-Allow-Origin: null`.
     CorsNullOrigin,
-    /// `Set-Cookie` that user agents ignore (no `=` or empty name).
+    /// `Set-Cookie` without a cookie name. Browsers ignore it if the value is
+    /// empty too; otherwise they store it, although RFC 6265 does not, and
+    /// the other cookie findings apply as well.
     CookieMalformed {
+        /// Cookie ordinal.
+        cookie: u16,
+    },
+    /// More than [`crate::MAX_COOKIE_ATTRIBUTES`] attributes; the rest were
+    /// not examined, but browsers apply them.
+    CookieTooComplex {
         /// Cookie ordinal.
         cookie: u16,
     },
@@ -165,6 +177,7 @@ impl FindingKind {
             | Self::CookieMalformed { .. } => Severity::Low,
             Self::HstsOverHttp
             | Self::CspTooComplex
+            | Self::CookieTooComplex { .. }
             | Self::CookieMissingPath { .. }
             | Self::DuplicateHeader(_)
             | Self::TooManyHeaders
@@ -190,13 +203,14 @@ impl FindingKind {
             Self::CspTooComplex => "csp exceeded analysis limits",
             Self::XContentTypeOptionsMissing => "x-content-type-options missing",
             Self::XContentTypeOptionsInvalid => "x-content-type-options is not nosniff",
-            Self::ClickjackingProtectionMissing => "no x-frame-options or csp frame-ancestors",
+            Self::ClickjackingProtectionMissing => "no effective x-frame-options or csp frame-ancestors",
             Self::XFrameOptionsInvalid => "x-frame-options value not deny or sameorigin",
             Self::ReferrerPolicyUnsafeUrl => "referrer-policy unsafe-url",
             Self::VersionDisclosure(_) => "software version disclosed in header",
             Self::CorsWildcardWithCredentials => "cors wildcard origin with credentials",
             Self::CorsNullOrigin => "cors allows null origin",
-            Self::CookieMalformed { .. } => "set-cookie ignored by user agents",
+            Self::CookieMalformed { .. } => "set-cookie without a cookie name",
+            Self::CookieTooComplex { .. } => "set-cookie exceeded analysis limits",
             Self::CookieMissingSecure { .. } => "cookie without secure attribute",
             Self::CookieMissingHttpOnly { .. } => "cookie without httponly attribute",
             Self::CookieSameSiteNoneWithoutSecure { .. } => "samesite=none cookie without secure",

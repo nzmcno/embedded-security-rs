@@ -3,7 +3,9 @@
 //! Supported subset (each line is trimmed of ASCII whitespace first):
 //!
 //! 1. empty lines and `#` comments are ignored;
-//! 2. `[[package]]` starts a package stanza;
+//! 2. `[[package]]` starts a package stanza, and so does `[root]`: old Cargo
+//!    versions wrote the root package there, and Cargo still reads it as a
+//!    package in every lockfile version;
 //! 3. any other `[table]` / `[[array.of.tables]]` header with bare/dotted
 //!    names (`[A-Za-z0-9_.-]`) starts an ignored section (its key lines are
 //!    still syntax-checked);
@@ -36,7 +38,7 @@ pub struct LockLimits {
     pub max_line_len: usize,
     /// Maximum number of lines.
     pub max_lines: u32,
-    /// Maximum number of `[[package]]` stanzas.
+    /// Maximum number of `[[package]]` and `[root]` stanzas.
     pub max_packages: u32,
     /// Maximum number of items in one array.
     pub max_array_items: u32,
@@ -94,7 +96,7 @@ impl SourceKind {
     }
 }
 
-/// One `[[package]]` stanza, borrowing the lockfile text.
+/// One `[[package]]` or `[root]` stanza, borrowing the lockfile text.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct LockPackage<'a> {
@@ -108,7 +110,7 @@ pub struct LockPackage<'a> {
     pub checksum: Option<&'a [u8]>,
     /// Number of items in `dependencies`.
     pub dependency_count: u32,
-    /// 1-based line of the `[[package]]` header.
+    /// 1-based line of the stanza header.
     pub line: u32,
 }
 
@@ -418,7 +420,8 @@ const fn is_bare_key_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
 }
 
-/// `true` for `[[package]]`, `false` for any other supported header.
+/// `true` for `[[package]]` and `[root]`, `false` for any other supported
+/// header.
 fn parse_header(t: &[u8]) -> Result<bool, LockErrorKind> {
     let (double, inner_and_rest) = match t.strip_prefix(b"[[") {
         Some(rest) => (true, rest),
@@ -435,7 +438,7 @@ fn parse_header(t: &[u8]) -> Result<bool, LockErrorKind> {
     if inner.is_empty() || !inner.iter().all(|&b| is_bare_key_byte(b) || b == b'.') {
         return Err(LockErrorKind::UnsupportedSyntax);
     }
-    Ok(double && inner == b"package")
+    Ok(if double { inner == b"package" } else { inner == b"root" })
 }
 
 fn split_key_value(t: &[u8]) -> Result<(&[u8], &[u8]), LockErrorKind> {
@@ -694,6 +697,21 @@ source = \"git+https://example.invalid/demo-util?rev=abc#abc\"
         let pkgs = read_all(text).unwrap();
         assert_eq!(pkgs.len(), 1);
         assert_eq!(pkgs[0].name, b"a");
+    }
+
+    #[test]
+    fn root_table_is_a_package() {
+        let text = b"version = 4\n[root]\nname = \"app\"\nversion = \"1.0.0\"\nsource = \"git+https://example.invalid/x#0\"\n[[package]]\nname = \"a\"\nversion = \"1.0.0\"\n";
+        let pkgs = read_all(text).unwrap();
+        assert_eq!(pkgs.len(), 2);
+        assert_eq!((pkgs[0].name, pkgs[0].line), (&b"app"[..], 2));
+        assert_eq!(pkgs[0].source_kind(), SourceKind::Git);
+        assert_eq!(pkgs[1].name, b"a");
+
+        let err = read_all(b"[root]\nversion = \"1.0.0\"\n").unwrap_err();
+        assert_eq!((err.kind, err.line), (LockErrorKind::MissingName, 1));
+        // Cargo rejects these two; here they are ignored sections.
+        assert!(read_all(b"[[root]]\nname = \"a\"\n[package]\nname = \"b\"\n").unwrap().is_empty());
     }
 
     #[test]

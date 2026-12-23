@@ -9,3 +9,6 @@
 - `parse_sdkconfig` no longer reports values that an ESP-IDF build does not use: a carriage return inside a line
   (`StrayCarriageReturn`) and an indented assignment (`IndentedAssignment`) are errors, text after `is not set`
   is accepted, and the block of deprecated options never replaces another value (`SdkconfigStats::deprecated`).
+- More differences from ESP-IDF removed (reviewer-39): unquoted text is `ConfigValue::Unquoted` instead of `Str`, and
+  so is a decimal number with a leading zero; an indented `# KEY is not set` is an error; the markers of the
+  deprecated block are found with any white space behind them. New counter `SdkconfigStats::repeated`.
