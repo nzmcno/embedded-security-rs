@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-espnow-observation"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.81"
+license = "MIT OR Apache-2.0"
+description = "Receive-only no_std analysis of ESP-NOW frame metadata: unprotected links, unknown devices, repeated and malformed frames. Experimental, unverified."
+repository = "https://github.com/nzmcno/embedded-security-rs"
+readme = "README.md"
+keywords = ["no-std", "embedded", "security", "esp-now", "wifi"]
+categories = ["no-std", "embedded", "network-programming", "parser-implementations"]
+publish = false # crates.io release deferred until validation
+
+[features]
+default = []
+# Skeleton features; no API currently depends on them.
+alloc = []
+std = ["alloc"]
+
+[dependencies]
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
