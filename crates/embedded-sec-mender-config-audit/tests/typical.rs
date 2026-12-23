@@ -124,7 +124,9 @@ fn the_example() {
             "[info] MENDER-TENANT-TOKEN: fallback file, line 3: \
              token of the tenant, keep this text secret",
             "[low] MENDER-POLL-TOO-OFTEN: main file, line 5: UpdatePollIntervalSeconds: \
-             less than a minute, or no pause at all",
+             less than a minute or no pause, set a longer time",
+            "[low] MENDER-POLL-TOO-OFTEN: RetryPollIntervalSeconds: \
+             less than a minute or no pause, set a longer time",
         ]
     );
 }

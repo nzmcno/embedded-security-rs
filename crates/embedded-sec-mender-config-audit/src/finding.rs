@@ -132,7 +132,8 @@ pub enum FindingKind {
     TenantToken,
     /// The token of the tenant does not have the form of one.
     TokenUnclear,
-    /// The interval is very short or no pause at all.
+    /// The interval is very short, or there is no pause at all. Without a line, it
+    /// is missing in a version that has no good default for it.
     PollTooOften(Key),
     /// The interval is very long.
     PollRare(Key),
@@ -383,7 +384,7 @@ impl FindingKind {
             Self::PollTooOften(key) => (
                 "MENDER-POLL-TOO-OFTEN",
                 Some(key),
-                "less than a minute, or no pause at all",
+                "less than a minute or no pause, set a longer time",
             ),
             Self::PollRare(key) => (
                 "MENDER-POLL-RARE",
@@ -419,7 +420,7 @@ impl FindingKind {
             Self::SessionNoLimit => (
                 "MENDER-SESSION-NO-LIMIT",
                 None,
-                "terminal sessions never end by themselves, set Sessions.StopExpired",
+                "terminal sessions never end by themselves, set StopExpired and ExpireAfterIdle",
             ),
             Self::SessionLong(key) => (
                 "MENDER-SESSION-LONG",

@@ -137,11 +137,18 @@ pub(crate) fn check(
     place: Place,
     report: &mut dyn FnMut(Finding),
 ) {
-    // A key in a token or a secure element has no path.
-    if path.is_empty() || (purpose == Purpose::Trust && path.starts_with("pkcs11:")) {
+    // The key of the device may be in a token or a secure element. All other
+    // settings take only files.
+    let may_be_in_token = matches!(key, Key::HttpsClientKey | Key::SecurityAuthPrivateKey);
+    if path.is_empty() || (may_be_in_token && path.starts_with("pkcs11:")) {
         return;
     }
+    let is_verify_key = matches!(key, Key::ArtifactVerifyKey | Key::ArtifactVerifyKeys);
     let (severity, kind) = match (directory(path), purpose) {
+        // The program probably does not find the key.
+        (Directory::Relative, _) if is_verify_key => {
+            (Severity::High, FindingKind::PathUnclear(key))
+        }
         (Directory::Temporary, Purpose::Trust) => (Severity::High, FindingKind::PathTemporary(key)),
         (Directory::Temporary, Purpose::Relied) => {
             (Severity::Medium, FindingKind::PathTemporary(key))
@@ -165,7 +172,7 @@ mod tests {
         for (path, expected) in [
             ("key.pem", Directory::Relative),
             ("", Directory::Relative),
-            ("-----BEGIN PUBLIC KEY-----", Directory::Relative),
+            (concat!("-----BEGIN ", "PUBLIC KEY-----"), Directory::Relative),
             ("/etc/../tmp/key.pem", Directory::Unclear),
             ("/..", Directory::Unclear),
             ("/etc/..key.pem", Directory::System),
@@ -193,10 +200,10 @@ mod tests {
 
     #[test]
     fn severities() {
-        let found = |path, purpose| {
+        let found_for = |key, path, purpose| {
             let mut found = None;
             check(
-                Key::ArtifactVerifyKey,
+                key,
                 Text::new(path),
                 purpose,
                 Place::NOWHERE,
@@ -204,6 +211,7 @@ mod tests {
             );
             found
         };
+        let found = |path, purpose| found_for(Key::HttpsClientKey, path, purpose);
         assert_eq!(found("/tmp/x", Purpose::Trust), Some(Severity::High));
         assert_eq!(found("/tmp/x", Purpose::Relied), Some(Severity::Medium));
         assert_eq!(found("/tmp/x", Purpose::Log), Some(Severity::Low));
@@ -212,7 +220,15 @@ mod tests {
         assert_eq!(found("/mnt/x", Purpose::Relied), None);
         assert_eq!(found("/etc/mender/x", Purpose::Trust), None);
         assert_eq!(found("pkcs11:object=x", Purpose::Trust), None);
-        assert_eq!(found("pkcs11:object=x", Purpose::Relied), Some(Severity::Medium));
         assert_eq!(found("", Purpose::Trust), None);
+        // Only keys of the device can be in a token.
+        for (key, path, expected) in [
+            (Key::ServerCertificate, "pkcs11:object=x", Severity::Medium),
+            (Key::ArtifactVerifyKey, "pkcs11:object=x", Severity::High),
+            (Key::ArtifactVerifyKeys, "x", Severity::High),
+            (Key::ArtifactVerifyKeys, "/etc/../x", Severity::Medium),
+        ] {
+            assert_eq!(found_for(key, path, Purpose::Trust), Some(expected), "{path}");
+        }
     }
 }

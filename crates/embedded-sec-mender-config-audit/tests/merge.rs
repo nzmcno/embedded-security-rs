@@ -66,7 +66,22 @@ fn keys_in_both_files() {
     );
     assert_eq!(
         both(CLIENT, single, None),
-        "info FALLBACK-REPLACED f1, medium VERIFY-KEYS-CONFLICT 3, medium SIGNATURE-BYPASS"
+        "info FALLBACK-REPLACED f1, medium VERIFY-KEYS-CONFLICT 3, medium SIGNATURE-BYPASS, \
+         low POLL-TOO-OFTEN"
+    );
+}
+
+/// The client checks this value in each file.
+#[test]
+fn a_refused_value_in_the_fallback_file() {
+    let main = with(CLIENT, &[(4, ", \"DeviceTier\": \"system\"")]);
+    assert_eq!(
+        both(&main, "{\"DeviceTier\": \"big\"}", NEWEST_CLIENT),
+        "info FALLBACK-REPLACED f1, high VALUE-UNKNOWN f1"
+    );
+    assert_eq!(
+        both(&main, "{\"DeviceTier\": \"micro\"}", NEWEST_CLIENT),
+        "info FALLBACK-REPLACED f1"
     );
 }
 

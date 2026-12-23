@@ -81,21 +81,23 @@ fn terminal(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
 }
 
 fn sessions(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
+    let limit = |key| settings.number(key).filter(|(seconds, _)| *seconds > 0);
+    let after = limit(Key::SessionsExpireAfter);
+    let after_idle = limit(Key::SessionsExpireAfterIdle);
     let stop_expired = settings.flag(Key::SessionsStopExpired);
-    let has_limit = match stop_expired {
-        Some((stops, _)) => stops,
-        // Since 3.0 sessions end by default.
-        None => !settings.context.may_be_before(3, 0, 0) || !settings.is_complete(),
+    // Since 3.0 sessions end by default, and there is a limit if none is given.
+    let lacks_defaults = settings.context.may_be_before(3, 0, 0) && settings.is_complete();
+    let is_endless = match stop_expired {
+        Some((false, _)) => true,
+        Some((true, _)) => lacks_defaults && after.is_none() && after_idle.is_none(),
+        None => lacks_defaults,
     };
-    if !has_limit {
+    if is_endless {
         let place = stop_expired.map_or(Place::NOWHERE, |(_, place)| place);
         let kind = FindingKind::SessionNoLimit;
         report(Finding::new(Severity::Medium, kind, place));
         return;
     }
-    let limit = |key| settings.number(key).filter(|(seconds, _)| *seconds > 0);
-    let after = limit(Key::SessionsExpireAfter);
-    let after_idle = limit(Key::SessionsExpireAfterIdle);
     if let (Some((_, place)), Some(_)) = (after, after_idle) {
         let kind = FindingKind::SessionIdleOnly;
         report(Finding::new(Severity::Low, kind, place));

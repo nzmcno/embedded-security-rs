@@ -41,6 +41,8 @@ Compared with `embedded-sec-rauc-config-audit` and `embedded-sec-swupdate-config
 - `MENDER-TENANT-TOKEN` is only Info. The token has to stand in this file, and the server accepts a new device only after somebody agrees, unless that is automated.
 - `MENDER-KEY-REPEATED` is Medium, not High as for RAUC. Mender accepts the file and takes the last value.
 - `MENDER-SIGNATURE-BYPASS` is Medium. According to the advisory, the server refuses such artifacts, and the update modules that Mender ships are not affected.
+- `MENDER-PATH-UNCLEAR` is High for a key for signatures without a `/` at the start. A relative path, `pkcs11:` or the text of a key probably means that the program does not find the key.
+- `MENDER-POLL-TOO-OFTEN` is Low for retries, also for 0. They stop after a few times, while questions for updates without a pause never do.
 - `MENDER-CHROOT-CHECK-OLD` is Medium. The change log of 3.1.1 names the improvement.
 
 ## Alternatives not chosen

@@ -805,3 +805,8 @@ mild, above all a named gateway next to "any address", and rules that drop traff
 could have locked an owner out of the device; it is corrected. The package now has 87 codes. The coordinator ran its text scans,
 compared the codes with tests and README, and read the whole difference of the source, the tests and most of the documents.
 Nothing was compiled or run.
+
+reviewer-92 reviewed mender-config-audit as a whole. No compile error was found. Three settings had no finding (a key in a token where
+the client only reads files, sessions without a limit before 3.0.0, a refused value in the fallback file), one was too mild, one too
+severe, and three expected test values had agreed with these errors. The coordinator ran its text scans, compared the 60 codes with
+tests and README and read the whole difference. Nothing was compiled or run.

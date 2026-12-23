@@ -150,13 +150,17 @@ fn intervals(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
         Key::InventoryPollInterval,
         Key::RetryPollInterval,
     ] {
-        let Some((seconds, place)) = settings.number(key) else {
-            continue;
+        let is_retry = key == Key::RetryPollInterval;
+        let (seconds, place) = match settings.number(key) {
+            Some(given) => given,
+            None if is_retry && has_no_retry_default(settings) => (0, Place::NOWHERE),
+            None => continue,
         };
         let (severity, kind) = if seconds == 0 && is_go {
             // The default.
             continue;
-        } else if seconds <= 0 {
+        } else if seconds <= 0 && !is_retry {
+            // Without an end. Retries stop after a few times.
             (Severity::Medium, FindingKind::PollTooOften(key))
         } else if seconds < MINUTE {
             (Severity::Low, FindingKind::PollTooOften(key))
@@ -182,6 +186,16 @@ fn intervals(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
     }
 }
 
+/// Some versions retry without a pause if `RetryPollIntervalSeconds` is missing.
+/// Before 5.0.0 the client did not use it to ask for updates, or had a default.
+fn has_no_retry_default(settings: &Settings<'_>) -> bool {
+    let is_affected = settings.context.version.map_or(true, |version| {
+        (Version::new(5, 0, 0)..Version::new(5, 0, 5)).contains(&version)
+            || version == Version::new(5, 1, 0)
+    });
+    is_affected && settings.is_complete()
+}
+
 /// Settings with a fixed set of values.
 fn others(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
     if let Some((level, place)) = settings.filled_text(Key::DaemonLogLevel) {
@@ -202,10 +216,14 @@ fn others(settings: &Settings<'_>, report: &mut dyn FnMut(Finding)) {
             report(Finding::new(Severity::Low, FindingKind::LogVerbose, place));
         }
     }
-    if let Some((tier, place)) = settings.text(Key::DeviceTier) {
-        if !["standard", "system", "micro"].iter().any(|name| tier.is(name)) {
-            let kind = FindingKind::ValueUnknown(Key::DeviceTier);
-            report(Finding::new(Severity::High, kind, place));
+    // Checked while a file is read, so a value in the main file does not help.
+    for file in [File::Main, File::Fallback] {
+        let tier = settings.value_in(file, Key::DeviceTier);
+        if let Some((Value::Plain(Plain::Text(tier)), place)) = tier {
+            if !["standard", "system", "micro"].iter().any(|name| tier.is(name)) {
+                let kind = FindingKind::ValueUnknown(Key::DeviceTier);
+                report(Finding::new(Severity::High, kind, place));
+            }
         }
     }
     if let Some((count, place)) = settings.number(Key::RetryDownloadCount) {

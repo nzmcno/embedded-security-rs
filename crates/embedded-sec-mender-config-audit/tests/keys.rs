@@ -46,7 +46,7 @@ fn versions_of_the_list() {
     );
     assert_eq!(
         keys(list, None),
-        "medium SETTING-VERSION 3, medium SIGNATURE-BYPASS"
+        "medium SETTING-VERSION 3, medium SIGNATURE-BYPASS, low POLL-TOO-OFTEN"
     );
 }
 
@@ -76,22 +76,28 @@ fn single_key_and_list() {
 fn paths() {
     for (path, expected) in [
         ("/tmp/verify.pem", "high PATH-TEMPORARY 3"),
-        ("verify.pem", "medium PATH-UNCLEAR 3"),
+        ("verify.pem", "high PATH-UNCLEAR 3"),
+        // The client takes only files here.
+        ("pkcs11:object=verify", "high PATH-UNCLEAR 3"),
+        ("MFkwEwYHKoZIzj0CAQYI", "high PATH-UNCLEAR 3"),
         ("/etc/mender/../verify.pem", "medium PATH-UNCLEAR 3"),
         ("/home/user/verify.pem", "low PATH-SHARED 3"),
         ("/data/mender/verify.pem", ""),
     ] {
         let single = format!("\"ArtifactVerifyKey\": \"{path}\"");
-        assert_eq!(keys(&single, NEWEST_CLIENT), expected, "{path}");
         let list = format!("\"ArtifactVerifyKeys\": [\"{path}\"]");
-        assert_eq!(keys(&list, NEWEST_CLIENT), expected, "{path}");
+        for version in [NEWEST_CLIENT, GO_CLIENT] {
+            assert_eq!(keys(&single, version), expected, "{path}");
+            assert_eq!(keys(&list, version), expected, "{path}");
+        }
     }
 }
 
 /// CVE-2025-67903
 #[test]
 fn versions_with_a_weak_check() {
-    let quiet = |version| client_with(&[], version);
+    let retry = (4, r#", "RetryPollIntervalSeconds": 300"#);
+    let quiet = |version| client_with(&[retry], version);
     for (major, minor, patch) in [(4, 0, 0), (4, 0, 7), (5, 0, 3)] {
         let version = Some(Version::new(major, minor, patch));
         assert_eq!(quiet(version), "medium SIGNATURE-BYPASS");

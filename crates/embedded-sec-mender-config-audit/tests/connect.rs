@@ -83,8 +83,27 @@ fn sessions() {
         let sessions = format!("\"Sessions\": {{{settings}}}");
         assert_eq!(connect_and(&sessions, NEWEST_CONNECT), expected, "{settings}");
     }
-    let stop = r#""Sessions": {"StopExpired": true}"#;
-    assert_eq!(connect_and(stop, version(2, 3, 4)), "medium CHROOT-CHECK-OLD 5");
+}
+
+/// Before 3.0.0 there is no limit unless one is given.
+#[test]
+fn sessions_of_older_versions() {
+    let old = version(2, 3, 4);
+    for (settings, expected) in [
+        (r#""StopExpired": true"#, "medium SESSION-NO-LIMIT 6, "),
+        (
+            r#""StopExpired": true, "ExpireAfter": 0, "ExpireAfterIdle": 0"#,
+            "medium SESSION-NO-LIMIT 6, ",
+        ),
+        (r#""StopExpired": true, "ExpireAfter": 3600"#, ""),
+        (r#""StopExpired": true, "ExpireAfterIdle": 600"#, ""),
+        // Without `StopExpired`, the program ignores the limits.
+        (r#""ExpireAfterIdle": 600"#, "medium SESSION-NO-LIMIT, "),
+    ] {
+        let sessions = format!("\"Sessions\": {{{settings}}}");
+        let expected = format!("{expected}medium CHROOT-CHECK-OLD 5");
+        assert_eq!(connect_and(&sessions, old), expected, "{settings}");
+    }
 }
 
 #[test]

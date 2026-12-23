@@ -41,11 +41,35 @@ On a test machine that is not connected to a server in use, with 3.5.3, 4.0.7, 5
 - `tests/servers.rs`: addresses, lists, certificates, tokens, servers of `mender-connect` 1.x.
 - `tests/keys.rs`: missing, empty and conflicting keys, paths, versions.
 - `tests/merge.rs`: main file and fallback file together.
-- `tests/client.rs`: certificate of the device, paths, partitions, intervals, timeouts, fixed values.
-- `tests/connect.rs`: terminal, sessions, file transfer, port forwarding, versions.
+- `tests/client.rs`: certificate of the device, paths, partitions, intervals, a missing interval for retries in several versions, timeouts, fixed values.
+- `tests/connect.rs`: terminal, sessions before and after 3.0.0, file transfer, port forwarding, versions.
 - `tests/typical.rs`: the typical configurations and the example of the README.
 - `tests/redaction.rs`: output for intact, truncated and damaged texts and for values under other names, searched for every run of eight characters of the values.
 - `tests/properties.rs`: no panic on arbitrary bytes and values, consistent counts, output independent of names, `SkipVerify` is never overlooked.
 - `fuzz/fuzz_targets/audit_text.rs`: line numbers in range, consistent counts for five versions and both kinds of files.
 
-Every finding code occurs in the expected results.
+Every finding code occurs in the expected results. By text search: 38 unit tests, 73 integration tests (4 of them property tests), 1 documentation test, 1 fuzz target.
+
+## Static review (independent)
+
+Date: 2026-12-23, reviewer-92. Method: reading and tracing by hand. **Nothing was compiled or run.** Sources read, in parts: the parser, the configuration, the servers and the polling of `mender` 2.6.1, 3.5.3, 4.0.0, 4.0.7, 5.0.0, 5.0.6, 5.1.0 and 5.2.1; configuration, sessions and limits of `mender-connect` 1.0.0, 1.2.1, 2.3.4, 3.0.1 and 3.1.1; change logs, documentation, and the vendor's text about CVE-2025-67903.
+
+No compile error was found. Fixed:
+
+- **No finding:** `pkcs11:` as `ArtifactVerifyKey`, in `ArtifactVerifyKeys`, or as `ServerCertificate`. These settings take only files.
+- **Too mild:** a key for signatures without an absolute path, or its text instead of a path, was Medium. It is High now.
+- **No finding:** `Sessions.StopExpired` on, but no limit, with `mender-connect` before 3.0.0 or without a version. The sessions never end.
+- **No finding:** a wrong `DeviceTier` in the fallback file if the main file has a valid one. The client refuses it all the same.
+- **Known gap closed:** a missing `RetryPollIntervalSeconds` is Low for the versions that then retry without a pause. The README named 4.0.x as affected, which is wrong: it is 5.0.0 to 5.0.4 and 5.1.0.
+- **Too severe:** 0 for `RetryPollIntervalSeconds` was Medium. Retries stop after a few times, so it is Low.
+- Two messages say what to set. The README names `MenderClient.Disable` as not judged, and that 4.x is only assumed to be affected by the CVE.
+
+Open:
+
+- `Chroot` in a directory that holds the fallback file, such as `/var/lib/mender` or a directory above it, has no finding of its own.
+- After a conflict or a refused `DeviceTier` in the main file, C++ uses later settings of the fallback file, while this crate judges those of the main file. The conflict itself is High.
+- `null` inside a list of texts is an empty text for Go, and a wrong type (High) for this crate.
+- Whether Go keeps parts of the entries of `Servers` in the fallback file if the main file has the list with incomplete entries was not checked.
+- Nothing was compared with the running programs. The steps are above.
+
+Estimate, not a compilation result: about 88 % that all targets compile without a change.

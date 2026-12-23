@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::{client_and, GO_CLIENT, NEWEST_CLIENT};
+use common::{client_and, client_with, GO_CLIENT, NEWEST_CLIENT};
+use embedded_sec_mender_config_audit::Version;
 
 fn check(cases: &[(&str, &str, &str)]) {
     for (setting, newest, go) in cases {
@@ -75,10 +76,12 @@ fn intervals() {
     check(&[
         (r#""UpdatePollIntervalSeconds": 0"#, often, ""),
         (r#""InventoryPollIntervalSeconds": 0"#, often, ""),
-        (r#""RetryPollIntervalSeconds": 0"#, often, ""),
-        (r#""RetryPollIntervalSeconds": -1"#, often, often),
+        (r#""UpdatePollIntervalSeconds": -1"#, often, often),
+        // Retries stop after a few times.
+        (r#""RetryPollIntervalSeconds": 0"#, "low POLL-TOO-OFTEN 4", ""),
     ]);
     check_same(&[
+        (r#""RetryPollIntervalSeconds": -1"#, "low POLL-TOO-OFTEN 4"),
         (r#""UpdatePollIntervalSeconds": 5"#, "low POLL-TOO-OFTEN 4"),
         (r#""UpdatePollIntervalSeconds": 59"#, "low POLL-TOO-OFTEN 4"),
         (r#""UpdatePollIntervalSeconds": 60"#, ""),
@@ -90,6 +93,30 @@ fn intervals() {
         // Updates do not depend on it.
         (r#""InventoryPollIntervalSeconds": 604801"#, ""),
     ]);
+}
+
+/// Some versions retry without a pause if nothing else is said.
+#[test]
+fn a_missing_interval_for_retries() {
+    for (version, has_default) in [
+        ((3, 5, 3), true),
+        ((4, 0, 7), true),
+        ((5, 0, 0), false),
+        ((5, 0, 4), false),
+        ((5, 0, 5), true),
+        ((5, 1, 0), false),
+        ((5, 1, 1), true),
+    ] {
+        let (major, minor, patch) = version;
+        let findings = client_with(&[], Some(Version::new(major, minor, patch)));
+        let is_found = findings.contains("low POLL-TOO-OFTEN");
+        assert_eq!(is_found, !has_default, "{version:?}: {findings}");
+    }
+    let given = r#""RetryPollIntervalSeconds": 300"#;
+    assert_eq!(client_and(given, Some(Version::new(5, 1, 0))), "");
+    // Nothing is said about defaults if the text is damaged.
+    let damaged = client_with(&[(5, "")], Some(Version::new(5, 1, 0)));
+    assert_eq!(damaged, "high SYNTAX 5");
 }
 
 #[test]

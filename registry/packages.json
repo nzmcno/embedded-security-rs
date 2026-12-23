@@ -1509,10 +1509,16 @@
       "validation": "NOT_RUN",
       "commit": "9a4076c1864f954cc6a8758e48e9b47fe67864722831379487db49cabead37df",
       "files": 38,
-      "tests": "38 unit, 70 integration (4 property), 1 doc test, 1 fuzz target",
+      "tests": "38 unit, 73 integration (4 property), 1 doc test, 1 fuzz target",
       "test_functions": {
         "src": 38,
-        "tests": 70
+        "tests": 73
+      },
+      "independent_review": {
+        "reviewer": "reviewer-92",
+        "definite_errors_fixed": "pkcs11: for a key for signatures or a server certificate reported; key for signatures without an absolute path High; sessions of mender-connect before 3.0.0 without a limit reported also with StopExpired; DeviceTier checked in both files; a missing RetryPollIntervalSeconds reported for 5.0.0 to 5.0.4 and 5.1.0, wrong statement about 4.0.x corrected; pauses between retries Low",
+        "compile_confidence_estimate": "about 88 % that it compiles, an estimate by reading",
+        "report": "reports/reviewer-92.md"
       }
     },
     {

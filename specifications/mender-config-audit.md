@@ -103,8 +103,9 @@ wins. Lists are replaced as a whole, sections are merged.
 | Artifact key | none: signed and unsigned artifacts are installed |
 | `SkipVerify` | off |
 | `UpdatePollIntervalSeconds` | 1800 |
+| `RetryPollIntervalSeconds` | 300; no pause in 5.0.0 to 5.0.4 and 5.1.0 |
 | Terminal, file transfer, port forwarding | on |
-| `Sessions.StopExpired` | off before 3.0.0; since then on, with 600 s without activity |
+| `Sessions.StopExpired` | off before 3.0.0, and no limit if only this is on; since then on, with 600 s without activity |
 | `Limits.Enabled` | off: every file of the device can be read and written |
 | `User` | none: `mender-connect` does not start |
 

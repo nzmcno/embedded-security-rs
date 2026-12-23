@@ -65,7 +65,8 @@ assert!(findings.contains(FindingKind::CertNotChecked));
 [medium] MENDER-SIGNATURE-BYPASS: CVE-2025-67903 in the check of signatures, update to 5.0.4 or newer
 [high] MENDER-CERT-NOT-CHECKED: fallback file, line 2: SkipVerify is on, anybody on the way can act as the server
 [info] MENDER-TENANT-TOKEN: fallback file, line 3: token of the tenant, keep this text secret
-[low] MENDER-POLL-TOO-OFTEN: main file, line 5: UpdatePollIntervalSeconds: less than a minute, or no pause at all
+[low] MENDER-POLL-TOO-OFTEN: main file, line 5: UpdatePollIntervalSeconds: less than a minute or no pause, set a longer time
+[low] MENDER-POLL-TOO-OFTEN: RetryPollIntervalSeconds: less than a minute or no pause, set a longer time
 ```
 
 ### Files and versions
@@ -101,7 +102,7 @@ The severities are this crate's own. High: whoever controls the network or the s
 | `MENDER-KEY-LOOKALIKE` | Medium, count | `U+017F` or `U+212A` in a name. Go takes them for `s` and `k`, C++ does not |
 | `MENDER-KEY-REPEATED` | Medium | the same name twice in one file, also in another letter case. The last value is judged |
 | `MENDER-VALUE-TYPE` | High; Medium for C++ | wrong type or out of range. Go refuses the file, C++ ignores the setting. A list with a wrong type is empty |
-| `MENDER-VALUE-UNKNOWN` | `DaemonLogLevel`: High, Low for Go. `DeviceTier`: High. `RetryDownloadCount`: Medium | a value that the program does not accept. With the first two, C++ does not start |
+| `MENDER-VALUE-UNKNOWN` | `DaemonLogLevel`: High, Low for Go. `DeviceTier`: High. `RetryDownloadCount`: Medium | a value that the program does not accept. With the first two, C++ does not start; with a wrong `DeviceTier`, 5.1.0 skips the rest of the file instead. `DeviceTier` is checked in both files |
 | `MENDER-SETTING-IGNORED` | Medium for `ArtifactVerifyKeys`, `Limits`, `FileTransfer`, `PortForward` and `Terminal.Disable`; else Low | the stated version does not read the setting; it is judged like a missing one |
 | `MENDER-SETTING-VERSION` | the same | no version is stated, and only some read the setting |
 | `MENDER-FALLBACK-REPLACED` | Info, count | the main file has another value for a setting of the fallback file |
@@ -111,7 +112,7 @@ The severities are this crate's own. High: whoever controls the network or the s
 | `MENDER-PASSWORD-IN-URL` | Medium, count | URL with a user name and a password |
 | `MENDER-EXAMPLE-VALUE` | Medium | a server name that is reserved for examples or stands in the documentation of Mender, or a certificate `demo.crt` |
 | `MENDER-PATH-TEMPORARY` | High for keys, `ServerCertificate` and `ShellCommand`; Medium for `HttpsClient.Certificate` and `DeviceTypeFile`; Low for `UpdateLogPath` and `Chroot` | in `/tmp`, `/var/tmp`, `/dev/shm`, `/run/lock` and their other names |
-| `MENDER-PATH-UNCLEAR` | Medium | not an absolute path, or one with `..`. Also a key that stands in the text instead of its path |
+| `MENDER-PATH-UNCLEAR` | Medium; High for `ArtifactVerifyKey` and `ArtifactVerifyKeys` without a `/` at the start | not an absolute path, or one with `..`. Also a key that stands in the text instead of its path, and `pkcs11:` in a setting that takes only files. Only `HttpsClient.Key` and `Security.AuthPrivateKey` take a key in a token |
 | `MENDER-PATH-SHARED` | Low | key, `ServerCertificate` or `ShellCommand` in `/home`, `/media`, `/mnt`, `/srv`, `/boot`, `/usr/share`, `/var/www`. Check who can read and write there |
 
 ### `mender.conf`: signatures
@@ -121,7 +122,7 @@ The severities are this crate's own. High: whoever controls the network or the s
 | `MENDER-UNSIGNED` | High | no key. The client then installs artifacts with and without a signature. Whoever controls the server controls the device |
 | `MENDER-VERIFY-KEY-EMPTY` | High | an empty path. For Go it is as if there were no key, for C++ no artifact is accepted |
 | `MENDER-VERIFY-KEYS-CONFLICT` | High; Medium for a single key in both files without a version | `ArtifactVerifyKey` and `ArtifactVerifyKeys` in one file, or the list in the fallback file and the single key in the main file. Go refuses this, C++ skips a part of the settings. Version 3.5 also refuses the single key in both files |
-| `MENDER-SIGNATURE-BYPASS` | Medium | a key is given, and the version is 4.0.0 to 5.0.3 or not stated: [CVE-2025-67903](https://nvd.nist.gov/vuln/detail/CVE-2025-67903) |
+| `MENDER-SIGNATURE-BYPASS` | Medium | a key is given, and the version is 4.0.0 to 5.0.3 or not stated: [CVE-2025-67903](https://nvd.nist.gov/vuln/detail/CVE-2025-67903). For 4.x, the vendor only assumes that it is affected |
 
 ### `mender.conf`: servers
 
@@ -144,7 +145,7 @@ The severities are this crate's own. High: whoever controls the network or the s
 | Code | Severity | When |
 |---|---|---|
 | `MENDER-CLIENT-CERT-INCOMPLETE` | Medium | only one of `HttpsClient.Certificate` and `HttpsClient.Key` |
-| `MENDER-POLL-TOO-OFTEN` | Low; Medium for 0 and less | less than 60 seconds between two questions for updates, reports or retries. For Go, 0 is the default |
+| `MENDER-POLL-TOO-OFTEN` | Low; Medium for 0 and less, except for retries, which stop after a few times | less than 60 seconds between two questions for updates, reports or retries. For Go, 0 is the default. Also a missing `RetryPollIntervalSeconds` with 5.0.0 to 5.0.4, 5.1.0 or no stated version: these retry without a pause. Set it to 300 |
 | `MENDER-POLL-RARE` | Low; Medium for more than a week | more than a day between two questions for updates or retries |
 | `MENDER-TIMEOUT-ZERO` | Medium | `ModuleTimeoutSeconds` or `StateScriptTimeoutSeconds` is 0 or less. C++ stops the program at once, so updates fail |
 | `MENDER-LOG-VERBOSE` | Low | `DaemonLogLevel` is `debug` or `trace` |
@@ -159,7 +160,7 @@ Everything is on unless the text turns it off.
 | `MENDER-TERMINAL-ROOT` | High | `User` is `root`, and the terminal is not off. Whoever controls the server gets around the signature of updates |
 | `MENDER-TERMINAL-ON` | Info | the terminal is on for another user |
 | `MENDER-USER-MISSING` | Medium | no `User`. The program does not start, also if the terminal is off |
-| `MENDER-SESSION-NO-LIMIT` | Medium | `Sessions.StopExpired` is `false`, or missing before 3.0.0 or without a version |
+| `MENDER-SESSION-NO-LIMIT` | Medium | `Sessions.StopExpired` is `false`. Before 3.0.0 or without a version also if it is missing, or `true` without `ExpireAfter` and `ExpireAfterIdle`: these versions have no default for the limit |
 | `MENDER-SESSION-LONG` | Low | `ExpireAfterIdle` of more than an hour, or `ExpireAfter` of more than a day |
 | `MENDER-SESSION-IDLE-ONLY` | Low | both are given, then `ExpireAfter` has no effect |
 | `MENDER-FILES-NO-LIMITS` | High | file transfer is on without `Limits.Enabled`. The program runs as root, so the server can read and write every file. All other limits have no effect then |
@@ -198,8 +199,7 @@ About 8 KB of stack on a 32-bit target, up to 16 KB if the compiler copies the t
 
 **Not judged:**
 
-- `SSLEngine`, `StateScriptRetry*`, `RetryPollCount`, `UpdateControlMap*`, `Connectivity`, `DBus`, `BootUtilities*`, `ReconnectIntervalSeconds`, `ShellArguments`, `ClientProtocol`, `Terminal.Width` and `Height`, `Sessions.MaxPerUser`, `Umask`, `Counters`, `RegularFilesOnly`, and the owners and groups in `Limits`: only their names, types and versions are checked.
-- A missing `RetryPollIntervalSeconds`. Up to 5.0.4 and in 5.1.0, version 4.0 and newer then retry without a pause.
+- `SSLEngine`, `StateScriptRetry*`, `RetryPollCount`, `UpdateControlMap*`, `Connectivity`, `DBus`, `BootUtilities*`, `ReconnectIntervalSeconds`, `ShellArguments`, `ClientProtocol`, `Terminal.Width` and `Height`, `Sessions.MaxPerUser`, `Umask`, `Counters`, `RegularFilesOnly`, `MenderClient.Disable`, and the owners and groups in `Limits`: only their names, types and versions are checked.
 - Whether only one of `RootfsPartA` and `RootfsPartB` is given. The update module that uses them compares letter case, unlike the client.
 - Whether `User` has the rights of root under another name, for example through `sudo`.
 - Whether the server exists and belongs to you, and whether a token is valid.
@@ -210,6 +210,8 @@ About 8 KB of stack on a 32-bit target, up to 16 KB if the compiler copies the t
 - Go replaces invalid UTF-8 and half of a surrogate pair. This crate calls both a syntax error.
 - With a syntax error, the settings before it are judged as if they counted. A password in a URL after the error is not reported.
 - Go accepts an empty list together with a single key; this crate reports a conflict. The same holds for an empty single key in the main file of 3.5 if the fallback file has one.
+- After a conflict or a refused `DeviceTier` in the main file, C++ does not read the later settings of that file, so those of the fallback file count. This crate judges those of the main file.
+- Go accepts `null` inside a list of texts and takes it for an empty one. This crate reports a wrong type.
 - Whole numbers above 9223372036854775807 are reported as out of range.
 - The rules were compared with the versions that the specification lists. When a setting came between two of them, the change log or the source of the version in between was used.
 

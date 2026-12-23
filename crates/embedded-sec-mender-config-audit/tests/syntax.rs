@@ -8,13 +8,13 @@ use embedded_sec_mender_config_audit::{
 };
 
 /// Split, so that no tool takes this file for one with a key.
-const KEY_HEADER: &str = concat!("-----BEGIN PRIV", "ATE KEY-----");
+const KEY_HEADER: &str = concat!("-----BEGIN ", "PRIVATE KEY-----");
 
 #[test]
 fn the_quiet_text() {
     assert_eq!(client(CLIENT, NEWEST_CLIENT), "");
     assert_eq!(client(CLIENT, GO_CLIENT), "");
-    assert_eq!(client(CLIENT, None), "medium SIGNATURE-BYPASS");
+    assert_eq!(client(CLIENT, None), "medium SIGNATURE-BYPASS, low POLL-TOO-OFTEN");
 }
 
 #[test]
@@ -107,7 +107,8 @@ fn letters_that_only_look_alike() {
         );
         assert_eq!(
             client_and(&setting, None),
-            "medium KEY-LOOKALIKE 4, medium SIGNATURE-BYPASS, high CERT-NOT-CHECKED 4"
+            "medium KEY-LOOKALIKE 4, medium SIGNATURE-BYPASS, high CERT-NOT-CHECKED 4, \
+             low POLL-TOO-OFTEN"
         );
     }
 }
@@ -159,7 +160,7 @@ fn settings_of_other_versions() {
     assert_eq!(client_and(tier, older), "low SETTING-IGNORED 4");
     assert_eq!(
         client_and(tier, None),
-        "low SETTING-VERSION 4, medium SIGNATURE-BYPASS"
+        "low SETTING-VERSION 4, medium SIGNATURE-BYPASS, low POLL-TOO-OFTEN"
     );
     // One finding for the section, none for its settings.
     let section = r#""DBus": {"Enabled": true}"#;
