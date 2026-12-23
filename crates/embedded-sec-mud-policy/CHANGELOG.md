@@ -8,3 +8,4 @@
 - Findings `MUD-001` to `MUD-030`.
 - Independent static review: stricter URL authorities, thresholds for `MUD-029` and `MUD-030`, `MUD-027` for addresses in
   place of names, completed JSON mapping.
+- `MUD-014` also covers a policy whose access lists have no entries.

@@ -67,3 +67,9 @@ Open:
   smaller ones. MUD-014 misses lists without entries.
 - An empty `mud-url` together with `my-controller` gives the reason `EmptyName`, which points at the entry and not at the
   URL. The outcome is right.
+
+## Change after the review (coordinator, 2026-12-23)
+
+`MUD-014` was reported only for a policy without access lists. It now also covers a policy that refers only to lists
+without entries, because both allow the same. A missing or ambiguous list does not count as empty; it has its own finding.
+Tests in `tests/analysis.rs` (`policy_findings`). Not independently reviewed, not compiled, not run.

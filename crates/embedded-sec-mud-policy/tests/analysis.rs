@@ -144,6 +144,22 @@ fn policy_findings() {
         findings(&CLEAN.with_from_device_policy(&[])),
         [Finding::EmptyPolicy { direction }]
     );
+    // Lists without entries allow as little as no list.
+    let acls = [
+        Acl::new("l", None, CLEAN_ACES),
+        Acl::new("a", None, &[]),
+        Acl::new("b", None, &[]),
+    ];
+    let file = CLEAN.with_acls(&acls);
+    assert_eq!(
+        findings(&file.with_from_device_policy(&["a", "b"])),
+        [Finding::EmptyPolicy { direction }]
+    );
+    // "b" is not used here. One list with entries is enough.
+    assert_eq!(
+        findings(&file.with_from_device_policy(&["a", "l"])),
+        [Finding::UnreferencedAcl { acl: 2 }]
+    );
     assert_eq!(
         findings(&CLEAN.with_from_device_policy(&["l", "gone"])),
         [Finding::MissingAcl {

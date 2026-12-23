@@ -129,7 +129,11 @@ impl<'a> MudFile<'a> {
 
     fn check_policy(&self, direction: Direction, report: &mut impl FnMut(Finding<'a>)) {
         let names = self.policy(direction);
-        if names.is_empty() {
+        let has_no_entries = names.iter().all(|name| {
+            self.find_acl(name)
+                .is_ok_and(|(_, acl)| acl.aces.is_empty())
+        });
+        if has_no_entries {
             report(Finding::EmptyPolicy { direction });
         }
         let mut earlier = Effects::default();

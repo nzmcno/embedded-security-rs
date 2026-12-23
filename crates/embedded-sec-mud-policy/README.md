@@ -161,8 +161,8 @@ optional in the data model, while section 13 requires a signature.
 - MUD-029 and MUD-030 look at one entry at a time. "Any peer" is a prefix of at most 3 bits, "any port" more than half of
   all ports. An entry split into several with longer prefixes or smaller port ranges avoids MUD-029; every prefix is still
   reported as MUD-027. A limit on the Thing's own port counts, even if it only covers ephemeral ports.
-- MUD-014 does not notice a policy whose lists have no entries. Names are checked only for being empty, not for the syntax
-  of host names or URIs. Duplicate entry names within a list are not reported.
+- Names are checked only for being empty, not for the syntax of host names or URIs. Duplicate entry names within a list
+  are not reported.
 - Extensions are not evaluated, in particular (D)TLS profiles (RFC 9761).
 - Not modelled as criteria: Ethernet, DSCP, ECN, length, TTL, TCP flags, fragments, interfaces.
 - `mfg-name`, `model-name`, `firmware-rev`, `software-rev` and `documentation` are not modelled.

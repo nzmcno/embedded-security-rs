@@ -212,6 +212,7 @@ Notes:
 - The YANG leaf `mud-signature` is optional and the RFC's own example omits it, while section 13 requires signing
   and retrieval through that leaf. Hence a warning, not an error.
 - The RFC requires neither `https` nor the same authority for the signature; MUD-010 and MUD-011 are hints.
+- MUD-014: the policy refers to no access list, or only to lists without entries.
 - MUD-017: `access-list` has no `ordered-by user`, so its order has no defined meaning. It is reported if a later
   list has the opposite effect of an earlier one for a common IP family. Whether the entries overlap is not examined.
   Evaluation uses the given order.
