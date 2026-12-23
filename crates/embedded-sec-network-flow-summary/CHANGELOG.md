@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- README: warn that port 0 in a `FlowKey` is a placeholder and must not be used in port-based policy checks. Documentation only.
 - Follow-up (followup-01): `tests/etherparse_bridge.rs` copies the `const` frame into a local before calling `.get(..)`, so the kept borrow no longer relies on constant promotion of the autoref. Tests only.
 
 ## 0.1.0 — unreleased

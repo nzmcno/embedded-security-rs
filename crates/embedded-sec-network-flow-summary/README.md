@@ -72,6 +72,7 @@ See `examples/summarize.rs`.
 
 - Linear lookup: intended for N up to a few hundred.
 - No TCP state machine, no stream reassembly, no payload inspection, no IP fragment reassembly (non-first fragments are keyed with ports 0, which places them in a separate flow).
+- A port of 0 in a `FlowKey` usually means "not visible", not the real port 0. Do not feed it to a port-based allow/deny check as if it had been observed; pass "ports unknown" there instead (for example `Transport::Protocol` in `embedded-sec-flow-acl`).
 - Length semantics are the caller's choice (frame vs. IP length); the bridge reports the slice length.
 - Timestamps are caller-supplied; out-of-order timestamps are folded with min/max, a backwards clock never expires anything.
 - The `etherparse` feature raises MSRV to 1.83. etherparse 0.21 also reports ARP as a network layer; the bridge returns `Error::NotIp` for it.
