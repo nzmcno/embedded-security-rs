@@ -1,0 +1,11 @@
+# Rules of a small device, as an example. Change such a file only with visudo.
+Defaults secure_path=/usr/sbin:/usr/bin:/sbin:/bin
+Defaults use_pty
+Defaults timestamp_timeout=5
+
+User_Alias OPERATORS = bob, carol
+Cmnd_Alias POWER = /sbin/reboot "", /sbin/poweroff ""
+
+root      ALL = (ALL:ALL) ALL
+%wheel    ALL = (ALL:ALL) ALL
+OPERATORS ALL = (root) NOPASSWD: POWER
