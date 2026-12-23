@@ -1,0 +1,51 @@
+# Validation
+
+Validation: **NOT_RUN**. Nothing in this package has been compiled or executed.
+
+## Commands for a later validation phase
+
+```bash
+cargo test --all-features
+cargo test --no-default-features
+cargo clippy --all-targets --all-features -- -D warnings
+cargo doc --no-deps
+cargo +1.81 check
+cargo build --no-default-features --target thumbv7em-none-eabihf
+cargo build --no-default-features --target riscv32imc-unknown-none-elf
+cargo +esp build --no-default-features --target xtensa-esp32s3-none-elf -Zbuild-std=core
+cargo run --example assess_log
+cd fuzz && cargo +nightly fuzz run analyze_log -- -max_total_time=600
+```
+
+## Source cross-check
+
+For every entry of `citations()` with basis `Source`, confirm that the format string stands
+at the cited line of the ESP-IDF v6.1.1 tree.
+
+## Hardware validation plan
+
+On an ESP32-S3 development board owned by the assessor, with test firmware and no production
+keys: capture from before reset with bootloader log level Info, Warning and None, with colours
+on and off, and with each timestamp source. Compare stages, facts and `BLP-001`/`BLP-002`
+confidence with the known configuration. Use eFuse emulation for the Secure Boot and flash
+encryption messages; do not burn eFuses. Record the text printed in ROM download mode to
+settle the one assumed pattern. Do not commit the captures.
+
+## Authored tests
+
+- Unit (`src/`): text bounds and sanitizing; number scanners; escape removal, orphan colour
+  codes, noise threshold, length boundary; every timestamp form, tag length boundary; stage
+  and confidence order; reset codes 0..=255; finding codes; rule table self-match and citation
+  completeness; reset line, partition row and crash line parsers; configuration clamping.
+- `tests/facts.rs`: every tagged pattern on, and off under another tag, without prefix and with
+  extra text; ROM lines; partition rows; cut and out-of-range values; stored text bounds;
+  record metadata.
+- `tests/stages.rs`: stage walk; confidence for known and unknown capture start; application
+  imitation of Secure Boot and flash-encryption lines; faked reboot; banner without ROM output;
+  capture starting mid-run; boots interrupted at different stages.
+- `tests/findings.rs`: every finding on and off; "not reported" confidence rules; repeated
+  reset window boundaries; ANSI and CRLF; truncated, overlong and garbage lines; statistics;
+  fact capacity 0, 2 and duplicates.
+- `tests/robustness.rs` (proptest): arbitrary bytes, shuffled and truncated lines, a log cut at
+  any byte, line-wise and buffer input agree.
+- `fuzz/fuzz_targets/analyze_log.rs`.

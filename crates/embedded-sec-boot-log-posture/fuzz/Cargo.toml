@@ -1,0 +1,23 @@
+[package]
+name = "embedded-sec-boot-log-posture-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+# Keep the fuzz crate outside the repository's root workspace.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+embedded-sec-boot-log-posture = { path = ".." }
+
+[[bin]]
+name = "analyze_log"
+path = "fuzz_targets/analyze_log.rs"
+test = false
+doc = false
+bench = false
