@@ -72,9 +72,9 @@ pub enum ItemType {
     U64,
     /// 0x18
     I64,
-    /// 0x24 (added in ESP-IDF v6.x; older releases treat it as invalid)
+    /// 0x24 (first released in ESP-IDF v6.1; v6.0.3 and v5.5.7 treat it as invalid)
     Float,
-    /// 0x28 (added in ESP-IDF v6.x; older releases treat it as invalid)
+    /// 0x28 (first released in ESP-IDF v6.1; v6.0.3 and v5.5.7 treat it as invalid)
     Double,
     /// 0x21: NUL-terminated string (variable length, single page).
     Str,
@@ -342,29 +342,59 @@ impl Item {
         self.namespace_definition
     }
 
-    /// Entries this record occupies when iterating: the span for consistent items (and
-    /// for items whose only issue is [`HeaderIssue::SpanNotWritten`], as ESP-IDF does),
-    /// otherwise 1.
+    /// Entries this record occupies when iterating: the span for consistent items,
+    /// otherwise 1. The other entries an inconsistent header claims are yielded one by
+    /// one, written ones as [`EntryRecord::Withheld`](crate::EntryRecord::Withheld).
     #[must_use]
     pub fn entries_used(&self) -> usize {
-        match self.issue {
-            None | Some(HeaderIssue::SpanNotWritten) => usize::from(self.span).max(1),
-            Some(_) => 1,
+        if self.is_consistent() {
+            usize::from(self.span).max(1)
+        } else {
+            1
         }
     }
 }
 
-/// Decodes the written entry at `index`. Returns `None` when its header CRC fails, so
-/// nothing derived from unverified bytes escapes.
-pub(crate) fn decode_written(page: &Page<'_>, index: usize) -> Option<Item> {
-    let raw: &[u8] = page.entry_raw(index)?;
-    let entry = u8::try_from(index).ok()?;
-    let [namespace, type_raw, span, chunk_index] = array_at::<4>(raw, 0)?;
+/// The raw entry at `index`, only when its header CRC verifies.
+fn verified_raw<'a>(page: &Page<'a>, index: usize) -> Option<&'a [u8; ENTRY_SIZE]> {
+    let entry: &'a [u8; ENTRY_SIZE] = page.entry_raw(index)?;
+    let raw: &[u8] = entry;
     let stored_crc = u32_le_at(raw, 4)?;
     let computed_crc = crc32_le(crc32_le(NVS_CRC_SEED, raw.get(0..4)?), raw.get(8..ENTRY_SIZE)?);
-    if stored_crc != computed_crc {
-        return None;
+    (stored_crc == computed_crc).then_some(entry)
+}
+
+/// Entries a header lays claim to, itself included: its span field or, for
+/// variable-length types, the span its size field implies when that is larger.
+fn claimed_entries(item_type: ItemType, span: u8, size: u16) -> usize {
+    let by_span = usize::from(span).max(1);
+    if item_type.is_variable_length() {
+        by_span.max(usize::from(size).div_ceil(ENTRY_SIZE).saturating_add(1))
+    } else {
+        by_span
     }
+}
+
+/// Exclusive end index of the entries claimed by the entry at `index`, clamped to the
+/// page. `None` when its header CRC fails. The bytes are not decoded into an [`Item`],
+/// so this is safe to call on entries that may be part of a value.
+pub(crate) fn claimed_end(page: &Page<'_>, index: usize) -> Option<usize> {
+    let raw: &[u8] = verified_raw(page, index)?;
+    let [_, type_raw, span, _] = array_at::<4>(raw, 0)?;
+    let size = u16_le_at(raw, 24)?;
+    let claimed = claimed_entries(ItemType::from_raw(type_raw), span, size);
+    Some(index.saturating_add(claimed).min(ENTRY_COUNT))
+}
+
+/// Decodes the written entry at `index`. Returns `None` when its header CRC fails, so
+/// nothing derived from unverified bytes escapes.
+///
+/// Must not be called on an entry claimed by an inconsistent header (see
+/// [`Entries`](crate::Entries)): its bytes may be part of a value.
+pub(crate) fn decode_written(page: &Page<'_>, index: usize) -> Option<Item> {
+    let raw: &[u8] = verified_raw(page, index)?;
+    let entry = u8::try_from(index).ok()?;
+    let [namespace, type_raw, span, chunk_index] = array_at::<4>(raw, 0)?;
     let key_field: [u8; KEY_FIELD_LEN] = array_at(raw, 8)?;
     let data: [u8; 8] = array_at(raw, 24)?;
     let item_type = ItemType::from_raw(type_raw);
@@ -497,6 +527,21 @@ mod tests {
     #[test]
     fn max_blob_size_value() {
         assert_eq!(MAX_BLOB_SIZE, 508_000);
+    }
+
+    #[test]
+    fn claimed_entries_takes_the_larger_of_span_and_size() {
+        // The span field counts for every type; 0 still claims the header itself.
+        assert_eq!(claimed_entries(ItemType::U8, 0, 0), 1);
+        assert_eq!(claimed_entries(ItemType::U8, 3, 0), 3);
+        assert_eq!(claimed_entries(ItemType::Unknown(0x99), 7, 0), 7);
+        // Size is only meaningful for variable-length types: ceil(64 / 32) + 1 = 3.
+        assert_eq!(claimed_entries(ItemType::U8, 1, 64), 1);
+        assert_eq!(claimed_entries(ItemType::BlobIndex, 1, 64), 1);
+        assert_eq!(claimed_entries(ItemType::Str, 1, 64), 3);
+        assert_eq!(claimed_entries(ItemType::Str, 5, 64), 5);
+        // ceil(65535 / 32) + 1 = 2049; `claimed_end` clamps to the page.
+        assert_eq!(claimed_entries(ItemType::BlobData, 1, u16::MAX), 2049);
     }
 
     fn var(size: u16) -> ValueShape {

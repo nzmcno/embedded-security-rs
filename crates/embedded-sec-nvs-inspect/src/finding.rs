@@ -105,7 +105,10 @@ pub enum Finding {
         /// Page number.
         page: u32,
     },
-    /// Format version other than 1 (0xFF) or 2 (0xFE); ESP-IDF refuses to mount.
+    /// Format version other than 1 (0xFF) or 2 (0xFE); ESP-IDF refuses to mount the whole
+    /// partition (`ESP_ERR_NVS_NEW_VERSION_FOUND`). Reported for every page whose header
+    /// CRC verifies, whatever its state, because ESP-IDF checks the version before the
+    /// state; a state finding for the same page may follow.
     UnknownVersion {
         /// Page number.
         page: u32,
@@ -133,6 +136,11 @@ pub enum Finding {
         location: ItemLocation,
     },
     /// Bitmap says empty but the entry is not erased (half-written entry).
+    ///
+    /// Stricter than ESP-IDF v6.1.1: this crate checks all 32 bytes of every empty entry
+    /// on every page it reads. ESP-IDF does so on `ACTIVE` pages only, reads just the
+    /// first 4 bytes of an entry, and stops at the first entry, from the first empty one
+    /// on, where those are erased. ESP-IDF may therefore mount such a page unchanged.
     EmptyEntryNotErased {
         /// Entry.
         location: ItemLocation,
@@ -163,6 +171,17 @@ pub enum Finding {
         location: ItemLocation,
         /// Reason.
         issue: HeaderIssue,
+    },
+    /// Written entries claimed by an inconsistent header were withheld: they may hold
+    /// the broken item's value, or real items hidden behind a crafted header. They were
+    /// not decoded and take no part in any other check, so findings about missing
+    /// namespaces or blob chunks may be consequences of this one. Follows the finding
+    /// that describes the header's inconsistency.
+    EntriesWithheld {
+        /// The inconsistent header.
+        location: ItemLocation,
+        /// Written entries withheld after it (at most 125, on the same page).
+        withheld: u8,
     },
     /// Payload CRC32 of a string/blob does not verify; ESP-IDF reads fail.
     VariableDataCrcMismatch {
@@ -299,6 +318,7 @@ impl Finding {
             | Self::EntryUnknownType { .. }
             | Self::EntrySpanOverflow { .. }
             | Self::EntryInconsistent { .. }
+            | Self::EntriesWithheld { .. }
             | Self::UnknownNamespaceIndex { .. }
             | Self::PlaintextEntries { .. } => Severity::Medium,
             Self::UnknownVersion { .. }
@@ -377,6 +397,10 @@ fn write_finding(f: &mut fmt::Formatter<'_>, finding: &Finding, r: KeyRedaction)
             write!(f, "{location}: span {span} runs past the page end")
         }
         Finding::EntryInconsistent { location, issue } => write!(f, "{location}: {issue}"),
+        Finding::EntriesWithheld { location, withheld } => write!(
+            f,
+            "{location}: {withheld} written entries after this inconsistent header withheld"
+        ),
         Finding::VariableDataCrcMismatch { location, key } => {
             write!(f, "{location}: data crc32 mismatch for key {}", key.display(r))
         }
@@ -562,6 +586,19 @@ mod tests {
         assert!(hidden.contains("<key>"));
         let len_only = format!("{}", f.display(KeyRedaction::LengthOnly));
         assert!(len_only.contains("<key: 8 bytes>"));
+    }
+
+    #[test]
+    fn withheld_display_gives_header_location_and_count() {
+        let f = Finding::EntriesWithheld {
+            location: ItemLocation::new(0, 1),
+            withheld: 2,
+        };
+        assert_eq!(f.severity(), Severity::Medium);
+        assert_eq!(
+            format!("{f}"),
+            "page 0 entry 1: 2 written entries after this inconsistent header withheld"
+        );
     }
 
     #[test]

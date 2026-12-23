@@ -16,8 +16,12 @@ For authorized, defensive review of devices and images you are permitted to exam
 The single value decoded is the namespace index stored in namespace-table entries.
 Payload CRCs are checked internally and surfaced as a boolean (a CRC of a short secret
 would allow offline guessing). Entries whose header CRC fails expose nothing derived
-from their bytes. Key names are metadata and are printed, but can be sensitive:
-render findings with `Finding::display(KeyRedaction::LengthOnly | Hidden)`.
+from their bytes. Written entries claimed by a CRC-valid but inconsistent header may
+hold that item's value, so they are withheld: `EntryRecord::Withheld` carries only a
+location, and `EntriesWithheld` reports how many there were. Key names are metadata and
+are printed, but can be sensitive: render findings with
+`Finding::display(KeyRedaction::LengthOnly | Hidden)`. See "Limitations" for the one
+case the crate cannot recognise (a value whose header is lost).
 
 | Property | Value |
 |---|---|
@@ -90,7 +94,21 @@ entry is treated as evidence of plaintext.
   ESP-IDF v6.1.1 are built in (`sta.pswd`, `ap.passwd`, `sta.ssid`, `ap.ssid`). Presence
   is reported, not the value; the value may be empty.
 - Value sizes are shown and may reveal the length of a secret.
-- `float`/`double` types (0x24/0x28) follow ESP-IDF v6.x; older releases reject them.
+- `float`/`double` types (0x24/0x28) were first released in ESP-IDF v6.1. Earlier
+  releases do not define them; v6.0.3 and v5.5.7 treat such entries as invalid.
+- Values are located through item headers. If a value's header is lost (its CRC fails, or
+  it is marked erased while its data entries are not), the crate cannot tell that the
+  following entries were its data. It then checks each as a possible header, as ESP-IDF
+  does. One that passes the 32-bit item CRC (chance 2^-32 for unrelated data, or crafted
+  by whoever wrote the value) is reported as an item, with its bytes as key, type and size.
+- `EntriesWithheld` entries take no part in other checks. Findings about undefined
+  namespaces or missing blob chunks may follow from them, and a sensitive key among them
+  is not reported: treat a partition with this finding as not fully assessed.
+- `EmptyEntryNotErased` is stricter than ESP-IDF v6.1.1. The crate checks all 32 bytes of
+  every empty entry on every page it reads. ESP-IDF checks `ACTIVE` pages only, reads the
+  first 4 bytes per entry, and stops at the first erased one from the first empty entry on.
+- `UnknownVersion` is reported for any page whose header CRC verifies, whatever its state,
+  because ESP-IDF checks the version first and then refuses to mount the partition.
 - Duplicate detection considers active/full pages only (freeing pages are mid-move).
 - Findings mirror ESP-IDF v6.1.1 rules as read on 2026-12-19; behaviour of other
   releases may differ.

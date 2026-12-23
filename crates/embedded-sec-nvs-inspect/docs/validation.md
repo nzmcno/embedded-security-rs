@@ -49,8 +49,8 @@ stack and run time for 6 and 64 pages, and compare `nvs_crc32` with the ROM
 - Integration `tests/parse.rs`: truncation at every length 0..=8193, erased partition,
   header fields and byte layout, header CRC scope, bitmap 0xFA derivation, clean fixture
   items, all primitive widths, unverified entries, bitmap states, legacy blob and empty
-  string spans, 4000-byte string, data CRC failure, span-not-written stepping, key
-  rules, unknown version, freeing/corrupt pages, Debug non-disclosure.
+  string spans, 4000-byte string, data CRC failure, span-not-written records, key
+  rules, unknown version, freeing/corrupt pages, Debug non-disclosure, withheld entries.
 - Integration `tests/assess.rs`: exact finding lists for every finding variant and
   posture (clean, erased, encrypted-like, flash-encrypted-like, no entries, plaintext
   CRC failures, Wi-Fi keys, disabled/caller rules, page states, version 1/unknown,
@@ -76,8 +76,20 @@ stack and run time for 6 and 64 pages, and compare `nvs_crc32` with the ROM
   - Non-disclosure: no public field, accessor, `Debug` or `Display` carries value bytes, entry CRCs or payload CRCs; `entry_raw`/`payload` are `pub(crate)`; `Unverified` carries only a location; key redaction modes render as documented.
   - Every expected finding list in `tests/assess.rs`, the counts in `tests/summary.rs` and the layout assertions in `tests/parse.rs` and unit tests were re-derived by hand.
 - Fixes made: none needed for compilation or test intent. Added unit test `crc::tests::single_byte_hand_derivations`; documented the extra cross-check cost factor (blob chunk count, rule matches) in `assess` docs, README and `docs/design.md`.
-- Open (no change made):
-  - If a variable-length header is inconsistent, the iterator steps by 1 (as ESP-IDF effectively does), so a payload entry marked written that happens to verify as an entry (probability 2^-32, or crafted) would be decoded and its bytes shown as a key. This mirrors ESP-IDF's parsing and is not a leak of verified values, but it is a residual path.
-  - `EmptyEntryNotErased` is stricter than ESP-IDF, which checks only the first word of the first empty entry on ACTIVE pages. The crate checks all 32 bytes of every empty entry on any page it reads (Low severity heuristic).
-  - ESP-IDF checks the version before the state switch, so a CRC-valid page with version < 0xFE aborts the mount even when its state is CORRUPT or undefined. The crate reports only `PageMarkedCorrupt`/`InvalidPageState` for such pages.
-  - "float/double added in ESP-IDF v6.x": presence in v6.1.1 confirmed; the first release that has them was not verified.
+- Open issues listed by this review were resolved in the follow-up below.
+
+## Follow-up (followup-05)
+
+Date: 2026-12-23. Static editing only; nothing compiled or run. Validation remains **NOT_RUN**. Details: `../../reports/followup-05.md`.
+
+- Entries claimed by an inconsistent header are withheld and counted (`docs/design.md`, "Withheld entries").
+- `EmptyEntryNotErased` stays stricter than ESP-IDF; the difference is documented ("Deviations from ESP-IDF").
+- `UnknownVersion` is reported independently of the page state.
+- Float/double item types: first released in ESP-IDF v6.1 (nvs.h at the release tags, see THIRD_PARTY_NOTICES).
+- Tests added (not run):
+  - `tests/assess.rs`: crafted payload after an inconsistent header (with a positive control), every kind of claiming header, partly written span, run extension, hidden real items counted, claim clamped to its page, version vs. state, version ignored where ESP-IDF ignores it, strict empty-entry check.
+  - `tests/parse.rs`: record sequence inside a claim, `Entries` Debug.
+  - `tests/summary.rs`: withheld accounting.
+  - `tests/robustness.rs`: property over arbitrary type, span and size of the claiming header.
+  - Unit tests: claim size, `EntriesWithheld` text.
+- Open: a value whose header is lost (CRC failure or marked erased) is still examined entry by entry; see README "Limitations".

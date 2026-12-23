@@ -93,3 +93,19 @@ fn summary_debug_has_no_values() {
     let s = summarize::<4>(&parse_partition(&bytes).unwrap(), 64);
     assert!(!format!("{s:?}").contains("TOPSECRET"));
 }
+
+#[test]
+fn withheld_entries_are_counted_but_not_attributed() {
+    let mut p = PageBuilder::active();
+    p.namespace("app", 1);
+    p.put_header(1, 1, T_STR, 3, 0xFF, b"hdr", var_data(10)); // claims entries 1..=3
+    p.put_raw(2, &secret_entry());
+    p.put_raw(3, &secret_entry());
+    let bytes = concat(&[p.finish(), erased_page()]);
+    let s = summarize::<4>(&parse_partition(&bytes).unwrap(), 64);
+    assert_eq!(s.withheld_entries(), 2);
+    assert_eq!(s.inconsistent_items(), 1);
+    assert_eq!(s.unverified_entries(), 0);
+    assert_eq!(s.items(), 1);
+    assert_eq!(s.namespaces().count(), 1);
+}

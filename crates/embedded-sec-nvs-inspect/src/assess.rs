@@ -183,6 +183,9 @@ pub struct AuditReport {
     pub recorded_items: u32,
     /// Written entries whose header CRC did not verify.
     pub unverified_entries: u32,
+    /// Written entries withheld because an inconsistent header claims them; each such
+    /// header with withheld entries has an [`Finding::EntriesWithheld`] finding.
+    pub withheld_entries: u32,
     /// Entries marked erased.
     pub erased_entries: u32,
     /// Entries marked empty.
@@ -206,6 +209,7 @@ impl AuditReport {
             items: 0,
             recorded_items: 0,
             unverified_entries: 0,
+            withheld_entries: 0,
             erased_entries: 0,
             empty_entries: 0,
             posture: EncryptionPosture::Erased,
@@ -271,7 +275,8 @@ pub fn assess<F: FnMut(Finding)>(
         }
         bump(&mut report.item_pages);
         let freeing = header.state == PageState::Freeing;
-        for record in page.entries() {
+        let mut entries = page.entries();
+        while let Some(record) = entries.next() {
             match record {
                 EntryRecord::Empty { location } => {
                     bump(&mut report.empty_entries);
@@ -284,21 +289,25 @@ pub fn assess<F: FnMut(Finding)>(
                     out.emit(Finding::EntryIllegalState { location });
                 }
                 EntryRecord::Unverified { .. } => bump(&mut report.unverified_entries),
+                EntryRecord::Withheld { .. } => bump(&mut report.withheld_entries),
                 EntryRecord::Item(item) => {
                     bump(&mut report.items);
                     item_findings(&item, &mut out);
-                    if item.is_consistent() {
-                        let location = item.location();
-                        if let Some(slot) = scratch.get_mut(recorded) {
-                            *slot = ItemRef {
-                                page: location.page,
-                                entry: location.entry,
-                                freeing,
-                            };
-                            recorded = recorded.saturating_add(1);
-                        } else {
-                            bump(&mut unrecorded);
+                    let location = item.location();
+                    if !item.is_consistent() {
+                        let withheld = entries.withheld_ahead();
+                        if withheld > 0 {
+                            out.emit(Finding::EntriesWithheld { location, withheld });
                         }
+                    } else if let Some(slot) = scratch.get_mut(recorded) {
+                        *slot = ItemRef {
+                            page: location.page,
+                            entry: location.entry,
+                            freeing,
+                        };
+                        recorded = recorded.saturating_add(1);
+                    } else {
+                        bump(&mut unrecorded);
                     }
                 }
             }
@@ -399,6 +408,15 @@ fn page_findings<F: FnMut(Finding)>(
         out.emit(Finding::PageHeaderCrcMismatch { page: index });
         return false;
     }
+    // ESP-IDF `Page::load` checks the version before the state (nvs_page.cpp, v6.1.1,
+    // lines 70-77 vs. 79-92), so a newer version blocks the mount in any page state.
+    let version_known = match header.version {
+        FormatVersion::Unknown(raw) => {
+            out.emit(Finding::UnknownVersion { page: index, raw });
+            false
+        }
+        FormatVersion::V1 | FormatVersion::V2 => true,
+    };
     match header.state {
         PageState::Corrupt => {
             bump(&mut report.invalid_pages);
@@ -423,9 +441,8 @@ fn page_findings<F: FnMut(Finding)>(
         },
         PageState::Full | PageState::Uninitialized => {}
     }
-    if let FormatVersion::Unknown(raw) = header.version {
+    if !version_known {
         bump(&mut report.invalid_pages);
-        out.emit(Finding::UnknownVersion { page: index, raw });
         return false;
     }
     if !header.reserved_erased {

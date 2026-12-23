@@ -18,7 +18,7 @@ use core::fmt;
 use crate::bytes::{array_at, u32_le_at};
 use crate::crc::nvs_crc32;
 use crate::error::Error;
-use crate::item::{decode_written, Item, ItemLocation};
+use crate::item::{claimed_end, decode_written, Item, ItemLocation};
 
 /// Flash sector / NVS page size in bytes.
 pub const PAGE_SIZE: usize = 4096;
@@ -270,6 +270,7 @@ impl<'a> Page<'a> {
         Entries {
             page: *self,
             next: 0,
+            withheld_until: 0,
         }
     }
 
@@ -336,18 +337,62 @@ pub enum EntryRecord {
         /// Entry location.
         location: ItemLocation,
     },
-    /// A written entry whose header CRC verifies.
+    /// Bitmap says written, but an earlier CRC-valid, inconsistent header claims this
+    /// entry, so its bytes may be part of a value. Nothing decoded from them is exposed;
+    /// their only possible effect is to make the withheld run longer (see [`Entries`]).
+    Withheld {
+        /// Entry location.
+        location: ItemLocation,
+    },
+    /// A written entry whose header CRC verifies and that no inconsistent header claims.
     Item(Item),
 }
 
 /// Lazy, bounded iterator over a page's entries; see [`Page::entries`].
 ///
-/// Stepping follows ESP-IDF: after a consistent variable-length item the iterator skips
-/// its `span` entries; after anything else it advances by one.
-#[derive(Debug, Clone)]
+/// Stepping follows ESP-IDF: after a consistent item the iterator skips its `span`
+/// entries; after anything else it advances by one.
+///
+/// ESP-IDF goes on to read the entries after an inconsistent header as item headers,
+/// although they may hold the value of the broken item. This iterator yields the written
+/// ones among the entries that header claims (span field, or the span implied by the
+/// size field if larger) as [`EntryRecord::Withheld`]. A withheld entry that itself
+/// verifies as a header extends the run by what it claims, so normal decoding resumes
+/// only at an entry where ESP-IDF's own walk would also start reading an item.
+#[derive(Clone)]
 pub struct Entries<'a> {
     page: Page<'a>,
     next: usize,
+    /// Written entries below this index are withheld.
+    withheld_until: usize,
+}
+
+impl Entries<'_> {
+    /// Entries still to be withheld in the current run. Called right after an
+    /// inconsistent item was yielded, this is what that header caused to be withheld.
+    pub(crate) fn withheld_ahead(&self) -> u8 {
+        let mut ahead = self.clone();
+        let mut count: u8 = 0;
+        while ahead.next < ahead.withheld_until {
+            match ahead.next() {
+                Some(EntryRecord::Withheld { .. }) => count = count.saturating_add(1),
+                Some(_) => {}
+                None => break,
+            }
+        }
+        count
+    }
+}
+
+impl fmt::Debug for Entries<'_> {
+    /// Prints the page and position only. The end of a withheld run may come from a span
+    /// byte that is part of a value, so it is left out.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entries")
+            .field("page", &self.page)
+            .field("next", &self.next)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Iterator for Entries<'_> {
@@ -365,8 +410,17 @@ impl Iterator for Entries<'_> {
             EntryState::Empty => (EntryRecord::Empty { location }, 1),
             EntryState::Erased => (EntryRecord::Erased { location }, 1),
             EntryState::Illegal => (EntryRecord::Illegal { location }, 1),
+            EntryState::Written if index < self.withheld_until => {
+                if let Some(end) = claimed_end(&self.page, index) {
+                    self.withheld_until = self.withheld_until.max(end);
+                }
+                (EntryRecord::Withheld { location }, 1)
+            }
             EntryState::Written => match decode_written(&self.page, index) {
                 Some(item) => {
+                    if !item.is_consistent() {
+                        self.withheld_until = claimed_end(&self.page, index).unwrap_or(0);
+                    }
                     let step = item.entries_used();
                     (EntryRecord::Item(item), step)
                 }

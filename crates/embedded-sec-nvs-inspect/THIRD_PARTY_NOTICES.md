@@ -22,6 +22,10 @@ Specifications and sources consulted 2026-12-19 (cited, not copied; facts paraph
   `nvs_flash/include/nvs.h`, `nvs_flash/include/nvs_handle.hpp`,
   `nvs_flash/nvs_partition_tool/nvs_parser.py`, `nvs_flash/nvs_partition_tool/nvs_check.py`,
   `esp_rom/include/esp_rom_crc.h` (Apache-2.0 license header).
+- Consulted 2026-12-23, same repository and license: v6.1.1 `nvs_flash/src/nvs_page.cpp`,
+  `nvs_flash/src/nvs_types.cpp`, `nvs_flash/src/nvs_pagemanager.cpp`; and
+  `nvs_flash/include/nvs.h` at the v5.0 to v6.2-beta1 tags listed in
+  `../../reports/followup-05.md`, only to find when types 0x24/0x28 appeared.
 - ESP-IDF v6.1.1 `components/esp_wifi/test_apps/wifi_nvs_config/nvs_data.csv`: Wi-Fi
   driver key names only (namespace and key identifiers are facts, no content copied).
 - CRC-32/ISO-HDLC check value 0xCBF43926 (widely published CRC catalogue parameter).

@@ -233,7 +233,7 @@ fn data_crc_mismatch_detected() {
 }
 
 #[test]
-fn span_not_written_still_steps_over_span() {
+fn span_not_written_reports_each_claimed_entry() {
     let mut b = PageBuilder::active();
     b.variable(1, T_STR, 0xFF, "s", b"abc\0"); // entries 0..=1
     b.set_state(1, BITS_EMPTY);
@@ -246,7 +246,8 @@ fn span_not_written_still_steps_over_span() {
         }
         other => panic!("unexpected record {other:?}"),
     }
-    assert!(matches!(recs[1], EntryRecord::Item(item) if item.location().entry == 2));
+    assert!(matches!(recs[1], EntryRecord::Empty { location } if location.entry == 1));
+    assert!(matches!(recs[2], EntryRecord::Item(item) if item.location().entry == 2));
 }
 
 #[test]
@@ -290,4 +291,31 @@ fn page_debug_and_partition_debug_hide_bytes() {
     for s in [format!("{page:?}"), format!("{p:?}"), format!("{:?}", records(&bytes))] {
         assert!(!s.contains("TOPSECRET"), "{s}");
     }
+}
+
+#[test]
+fn entries_claimed_by_inconsistent_header_are_withheld() {
+    let mut b = PageBuilder::active();
+    b.put_header(0, 1, T_STR, 4, 0xFF, b"hdr", var_data(10)); // needs span 2, claims 0..=3
+    b.put_raw(1, &secret_entry());
+    b.set_state(2, BITS_ERASED);
+    b.put_raw(3, &secret_entry());
+    b.put_header(4, 1, T_U8, 1, 0xFF, b"after", u8_data(1));
+    let page = b.finish();
+    let recs = records(&page);
+    assert!(matches!(recs[0], EntryRecord::Item(item) if !item.is_consistent()));
+    assert!(matches!(recs[1], EntryRecord::Withheld { location } if location.entry == 1));
+    assert!(matches!(recs[2], EntryRecord::Erased { location } if location.entry == 2));
+    assert!(matches!(recs[3], EntryRecord::Withheld { location } if location.entry == 3));
+    assert!(matches!(recs[4], EntryRecord::Item(item) if item.location().entry == 4));
+    // Nothing is skipped: every entry of the page has its own record here.
+    assert_eq!(recs.len(), ENTRY_COUNT);
+
+    // The iterator's own Debug names neither the bytes nor the end of the withheld run.
+    let pg = Page::new(&page, 0).unwrap();
+    let mut entries = pg.entries();
+    let _ = entries.next();
+    let text = format!("{entries:?}");
+    assert!(!text.contains("LEAK"), "{text}");
+    assert!(!text.contains("withheld"), "{text}");
 }

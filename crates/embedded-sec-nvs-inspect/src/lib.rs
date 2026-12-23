@@ -11,8 +11,15 @@
 //!
 //! **Item values are never exposed.** Public types carry type, size and chunk counts
 //! only; the single value decoded is the namespace index stored in namespace-table
-//! entries. Payload CRCs are checked internally and reported as a boolean. Key names
-//! are metadata and are printed, but they can be sensitive: use [`KeyRedaction`].
+//! entries. Payload CRCs are checked internally and reported as a boolean. Entries
+//! claimed by an inconsistent header may be value data, so they are withheld and only
+//! counted ([`Finding::EntriesWithheld`]). Key names are metadata and are printed, but
+//! they can be sensitive: use [`KeyRedaction`].
+//!
+//! Limit: the crate relies on item header CRCs to find where values lie. If a header is
+//! lost (its CRC fails or it is marked erased), the entries of its value are examined as
+//! possible headers, and one that happens to pass the 32-bit item CRC (chance 2^-32 for
+//! unrelated data, or crafted by whoever wrote the value) is reported as an item.
 //!
 //! For authorized, defensive review of devices and images you are permitted to
 //! examine. No decryption, no value extraction, no writing.

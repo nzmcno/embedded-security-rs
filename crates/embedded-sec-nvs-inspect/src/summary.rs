@@ -114,6 +114,7 @@ pub struct Summary<const N: usize> {
     items: u32,
     inconsistent: u32,
     unverified: u32,
+    withheld: u32,
     item_pages: u32,
 }
 
@@ -126,6 +127,7 @@ impl<const N: usize> Summary<N> {
             items: 0,
             inconsistent: 0,
             unverified: 0,
+            withheld: 0,
             item_pages: 0,
         }
     }
@@ -163,6 +165,13 @@ impl<const N: usize> Summary<N> {
     #[must_use]
     pub const fn unverified_entries(&self) -> u32 {
         self.unverified
+    }
+
+    /// Written entries withheld because an inconsistent header claims them (see
+    /// [`EntryRecord::Withheld`]); they are not counted anywhere else.
+    #[must_use]
+    pub const fn withheld_entries(&self) -> u32 {
+        self.withheld
     }
 
     /// Pages whose entries were read.
@@ -227,6 +236,7 @@ pub fn summarize<const N: usize>(partition: &Partition<'_>, max_pages: usize) ->
                 EntryRecord::Item(item) if item.is_consistent() => summary.add(&item),
                 EntryRecord::Item(_) => bump(&mut summary.inconsistent),
                 EntryRecord::Unverified { .. } => bump(&mut summary.unverified),
+                EntryRecord::Withheld { .. } => bump(&mut summary.withheld),
                 _ => {}
             }
         }

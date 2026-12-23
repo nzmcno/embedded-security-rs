@@ -220,6 +220,45 @@ fn unknown_version_page_is_not_read() {
 }
 
 #[test]
+fn unknown_version_is_reported_in_any_state() {
+    // ESP-IDF checks the version before the state, so each of these blocks the mount.
+    for (state, expected) in [
+        (STATE_CORRUPT, Finding::PageMarkedCorrupt { page: 0 }),
+        (0x1234_5678, Finding::InvalidPageState { page: 0, raw: 0x1234_5678 }),
+        (0, Finding::InvalidPageState { page: 0, raw: 0 }),
+        (STATE_FREEING, Finding::PageFreeing { page: 0 }),
+    ] {
+        let page = PageBuilder::new(state, 0, 0xFD).finish();
+        let (findings, report) = run(&concat(&[page, erased_page()]));
+        assert_eq!(
+            findings,
+            vec![Finding::UnknownVersion { page: 0, raw: 0xFD }, expected, Finding::NoValidPages]
+        );
+        assert_eq!(report.invalid_pages, 1);
+        assert_eq!(report.highest_severity, Some(Severity::High));
+    }
+}
+
+#[test]
+fn version_is_not_judged_where_esp_idf_ignores_it() {
+    // Uninitialized state: only the erased check applies.
+    let uninit = PageBuilder::new(STATE_UNINIT, 0, 0xFD).finish();
+    let (findings, _) = run(&concat(&[uninit, erased_page()]));
+    assert_eq!(
+        findings,
+        vec![Finding::UninitializedPageNotErased { page: 0 }, Finding::NoValidPages]
+    );
+    // Header CRC failure: the version byte is not trusted.
+    let mut bad = PageBuilder::new(STATE_FULL, 0, 0xFD).finish();
+    bad[28] ^= 0x01;
+    let (findings, _) = run(&concat(&[bad, erased_page()]));
+    assert_eq!(
+        findings,
+        vec![Finding::PageHeaderCrcMismatch { page: 0 }, Finding::NoValidPages]
+    );
+}
+
+#[test]
 fn version_1_page_is_read() {
     let mut p = PageBuilder::new(STATE_FULL, 0, VERSION_1);
     p.namespace("app", 1);
@@ -357,6 +396,22 @@ fn half_written_empty_entry() {
 }
 
 #[test]
+fn empty_entry_check_covers_all_bytes_and_full_pages() {
+    // Documented as stricter than ESP-IDF, which skips FULL pages and reads only the
+    // first 4 bytes of an entry.
+    let mut p = PageBuilder::new(STATE_FULL, 0, VERSION_2);
+    p.namespace("app", 1);
+    p.entry_mut(5)[20] = 0x01; // first word still erased
+    assert_eq!(
+        run_page(p),
+        vec![
+            Finding::EmptyEntryNotErased { location: loc(0, 5) },
+            Finding::PlaintextEntries { verified: 1 },
+        ]
+    );
+}
+
+#[test]
 fn unknown_item_type() {
     let mut p = ns_page();
     p.put_header(1, 1, 0x99, 1, 0xFF, b"x", u8_data(1));
@@ -449,6 +504,7 @@ fn span_entries_not_written() {
         run_page(p),
         vec![
             Finding::EntryInconsistent { location: loc(0, 1), issue: HeaderIssue::SpanNotWritten },
+            Finding::EmptyEntryNotErased { location: loc(0, 2) }, // payload bytes remain
             Finding::PlaintextEntries { verified: 2 },
         ]
     );
@@ -631,6 +687,151 @@ fn values_never_appear_in_output() {
             assert!(!t.contains(needle), "{needle} leaked in {t}");
         }
     }
+}
+
+#[test]
+fn crafted_payload_after_inconsistent_header_is_withheld() {
+    // Positive control: on its own the fixture passes the item CRC and is decoded, so the
+    // needles below do detect a disclosure.
+    let mut control = ns_page();
+    control.put_raw(1, &secret_entry());
+    let control = concat(&[control.finish(), erased_page()]);
+    assert_eq!(item_entries(&control), [0, 1]);
+    assert!(rendered_outputs(&control).iter().any(|t| t.contains("LEAK")));
+
+    let mut p = ns_page(); // e0
+    // e1: CRC-valid string header, 10 bytes (needs span 2) but span 3.
+    p.put_header(1, 1, T_STR, 3, 0xFF, b"hdr", var_data(10));
+    p.put_raw(2, &secret_entry());
+    p.put_raw(3, &[0x5A; 32]);
+    p.put_header(4, 1, T_U8, 1, 0xFF, b"after", u8_data(1)); // real item past the claim
+    let bytes = concat(&[p.finish(), erased_page()]);
+    let (findings, report) = run(&bytes);
+    assert_eq!(
+        findings,
+        vec![
+            Finding::EntryInconsistent { location: loc(0, 1), issue: HeaderIssue::SpanSizeMismatch },
+            Finding::EntriesWithheld { location: loc(0, 1), withheld: 2 },
+            Finding::PlaintextEntries { verified: 3 },
+        ]
+    );
+    assert_eq!((report.items, report.withheld_entries, report.unverified_entries), (3, 2, 0));
+    assert_eq!(item_entries(&bytes), [0, 1, 4]);
+    assert_secret_not_disclosed(&bytes);
+}
+
+#[test]
+fn every_kind_of_inconsistent_header_claims_its_entries() {
+    // Each header at entry 1 claims entries 1..=3: by its span field, or for a string
+    // with span 1 by its size (64 bytes -> ceil(64/32) + 1 = 3).
+    for (ty, span, data) in [
+        (0x99, 3, u8_data(1)),          // unknown type
+        (T_U8, 3, u8_data(1)),          // primitive with span != 1
+        (T_BLOB_IDX, 3, [0; 8]),        // blob index with span != 1
+        (T_BLOB_DATA, 3, var_data(64)), // blob data without a chunk index (0xFF below)
+        (T_STR, 1, var_data(64)),       // span too small for the size
+    ] {
+        let mut p = ns_page();
+        p.put_header(1, 1, ty, span, 0xFF, b"hdr", data);
+        p.put_raw(2, &secret_entry());
+        p.put_raw(3, &secret_entry());
+        p.put_header(4, 1, T_U8, 1, 0xFF, b"after", u8_data(1));
+        let bytes = concat(&[p.finish(), erased_page()]);
+        let (findings, _) = run(&bytes);
+        assert!(
+            findings.contains(&Finding::EntriesWithheld { location: loc(0, 1), withheld: 2 }),
+            "type {ty:#04x}: {findings:?}"
+        );
+        assert_eq!(item_entries(&bytes), [0, 1, 4], "type {ty:#04x}");
+        assert_secret_not_disclosed(&bytes);
+    }
+}
+
+#[test]
+fn partly_written_span_is_withheld() {
+    let mut p = ns_page();
+    let payload = [secret_entry(), [0x5A; 32]].concat();
+    p.variable(1, T_STR, 0xFF, "s", &payload); // entries 1..=3
+    p.set_state(3, BITS_ERASED);
+    p.primitive(1, T_U8, "after", &[1]); // entry 4
+    let bytes = concat(&[p.finish(), erased_page()]);
+    let (findings, _) = run(&bytes);
+    assert_eq!(
+        findings,
+        vec![
+            Finding::EntryInconsistent { location: loc(0, 1), issue: HeaderIssue::SpanNotWritten },
+            Finding::EntriesWithheld { location: loc(0, 1), withheld: 1 },
+            Finding::PlaintextEntries { verified: 3 },
+        ]
+    );
+    assert_eq!(item_entries(&bytes), [0, 1, 4]);
+    assert_secret_not_disclosed(&bytes);
+}
+
+#[test]
+fn withheld_header_extends_the_run_over_its_own_payload() {
+    let mut p = ns_page();
+    p.put_header(1, 1, T_STR, 3, 0xFF, b"hdr", var_data(10)); // claims 1..=3
+    p.put_raw(2, &secret_entry());
+    // A real string whose head is inside the claim and whose value (4..=5) is past it.
+    // ESP-IDF steps from 3 to 6, so entry 4 must not be read as a header either.
+    p.skip_to(3);
+    let payload = [secret_entry(), [0x5A; 32]].concat();
+    p.variable(1, T_STR, 0xFF, "real", &payload);
+    p.primitive(1, T_U8, "after", &[1]); // entry 6
+    let bytes = concat(&[p.finish(), erased_page()]);
+    let (findings, _) = run(&bytes);
+    assert_eq!(
+        findings,
+        vec![
+            Finding::EntryInconsistent { location: loc(0, 1), issue: HeaderIssue::SpanSizeMismatch },
+            Finding::EntriesWithheld { location: loc(0, 1), withheld: 4 },
+            Finding::PlaintextEntries { verified: 3 },
+        ]
+    );
+    assert_eq!(item_entries(&bytes), [0, 1, 6]);
+    assert_secret_not_disclosed(&bytes);
+}
+
+#[test]
+fn crafted_header_cannot_hide_items_silently() {
+    let mut p = ns_page();
+    p.put_header(1, 1, T_STR, 100, 0xFF, b"hdr", var_data(10)); // claims 1..=100
+    p.skip_to(2);
+    for name in ["a", "b", "c", "d", "e"] {
+        p.primitive(1, T_U8, name, &[1]); // entries 2..=6
+    }
+    p.skip_to(101);
+    p.primitive(1, T_U8, "after", &[1]);
+    assert_eq!(
+        run_page(p),
+        vec![
+            Finding::EntryInconsistent { location: loc(0, 1), issue: HeaderIssue::SpanSizeMismatch },
+            Finding::EntriesWithheld { location: loc(0, 1), withheld: 5 },
+            Finding::PlaintextEntries { verified: 3 },
+        ]
+    );
+}
+
+#[test]
+fn claim_past_the_page_end_does_not_reach_the_next_page() {
+    let mut a = PageBuilder::new(STATE_FULL, 0, VERSION_2);
+    a.namespace("app", 1);
+    a.put_header(124, 1, T_STR, 255, 0xFF, b"hdr", var_data(10)); // clamped to 124..=125
+    a.put_raw(125, &secret_entry());
+    let mut b = PageBuilder::new(STATE_ACTIVE, 1, VERSION_2);
+    b.primitive(1, T_U8, "k", &[1]);
+    let bytes = concat(&[a.finish(), b.finish(), erased_page()]);
+    let (findings, _) = run(&bytes);
+    assert_eq!(
+        findings,
+        vec![
+            Finding::EntrySpanOverflow { location: loc(0, 124), span: 255 },
+            Finding::EntriesWithheld { location: loc(0, 124), withheld: 1 },
+            Finding::PlaintextEntries { verified: 3 },
+        ]
+    );
+    assert_secret_not_disclosed(&bytes);
 }
 
 #[test]

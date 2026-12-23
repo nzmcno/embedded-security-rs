@@ -84,6 +84,12 @@ impl PageBuilder {
         &mut self.bytes[start..start + 32]
     }
 
+    /// Copies raw bytes to the start of `entry` and marks it written.
+    pub fn put_raw(&mut self, entry: usize, raw: &[u8]) {
+        self.entry_mut(entry)[..raw.len()].copy_from_slice(raw);
+        self.set_state(entry, BITS_WRITTEN);
+    }
+
     /// Next free entry index used by the append helpers.
     pub fn next(&self) -> usize {
         self.next
@@ -267,4 +273,118 @@ pub fn var_data(size: u16) -> [u8; 8] {
     d[0..2].copy_from_slice(&size.to_le_bytes());
     d[4..8].copy_from_slice(&nvs_crc32(&[]).to_le_bytes());
     d
+}
+
+/// Distinctive bytes for non-disclosure tests: a full, unterminated key field and a data
+/// field. Synthetic, no meaning.
+pub const SECRET_KEY: &[u8; 16] = b"LEAKED-KEY-BYTES";
+pub const SECRET_DATA: [u8; 8] = *b"LEAKDATA";
+/// Namespace, type, span and chunk bytes of the fixture. Namespace, type and chunk are
+/// above 126 and not 255, so they cannot be confused with an entry index or a count.
+pub const SECRET_HEAD: [u8; 4] = [0xC3, 0xA7, 1, 0xD9];
+
+/// 32 bytes of "value" engineered to pass the item CRC check, as a crafted payload would.
+/// The item CRC covers bytes 0..4 and 8..32, i.e. `nvs_crc32(head ++ key ++ data)`.
+pub fn crafted_entry(head: [u8; 4], key: &[u8; 16], data: [u8; 8]) -> [u8; 32] {
+    let mut covered = Vec::with_capacity(28);
+    covered.extend_from_slice(&head);
+    covered.extend_from_slice(key);
+    covered.extend_from_slice(&data);
+    let mut e = [0u8; 32];
+    e[0..4].copy_from_slice(&head);
+    e[4..8].copy_from_slice(&nvs_crc32(&covered).to_le_bytes());
+    e[8..24].copy_from_slice(key);
+    e[24..32].copy_from_slice(&data);
+    e
+}
+
+/// The standard crafted payload entry; see [`crafted_entry`].
+pub fn secret_entry() -> [u8; 32] {
+    crafted_entry(SECRET_HEAD, SECRET_KEY, SECRET_DATA)
+}
+
+/// Every text the public API can produce for `bytes`: record `Debug`, item accessors,
+/// summary, report and findings, each key-bearing one under every redaction. Page
+/// `Debug` is left out because it prints header CRCs, whose digits are arbitrary.
+pub fn rendered_outputs(bytes: &[u8]) -> Vec<String> {
+    use embedded_sec_nvs_inspect::{parse_partition, summarize, EntryRecord, KeyRedaction};
+    let modes = [KeyRedaction::Full, KeyRedaction::LengthOnly, KeyRedaction::Hidden];
+    let mut out = Vec::new();
+    let partition = parse_partition(bytes).unwrap();
+    for page in partition.pages() {
+        for record in page.entries() {
+            out.push(format!("{record:?}"));
+            if let EntryRecord::Item(item) = record {
+                let key = item.key();
+                out.push(format!(
+                    "{} {} {} {} {} {:?} {:?} {:?} {:?}",
+                    item.location(),
+                    item.namespace(),
+                    item.item_type(),
+                    item.span(),
+                    item.chunk_index(),
+                    key.as_str(),
+                    item.shape(),
+                    item.key_issue(),
+                    item.namespace_definition()
+                ));
+                for mode in modes {
+                    out.push(format!("{}", key.display(mode)));
+                }
+            }
+        }
+    }
+    out.push(format!("{:?}", summarize::<8>(&partition, 64)));
+    let (findings, report) = run(bytes);
+    out.push(format!("{report:?}"));
+    for f in &findings {
+        out.push(format!("{f:?}"));
+        out.push(format!("{f}"));
+        for mode in modes {
+            out.push(format!("{}", f.display(mode)));
+            out.push(format!("{:?}", f.display(mode)));
+        }
+    }
+    out
+}
+
+/// Text forms in which bytes of [`secret_entry`] could surface: ASCII, a byte array's
+/// decimal `Debug`, single header bytes, the key length and the stored CRC.
+pub fn secret_needles() -> Vec<String> {
+    let e = secret_entry();
+    let crc = u32::from_le_bytes([e[4], e[5], e[6], e[7]]);
+    let mut needles: Vec<String> = ["LEAK", "KEY-BYTES", "76, 69, 65, 75", "16 bytes"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    for b in [SECRET_HEAD[0], SECRET_HEAD[1], SECRET_HEAD[3]] {
+        needles.push(format!("{b}"));
+        needles.push(format!("0x{b:02x}"));
+    }
+    needles.push(format!("{crc}"));
+    needles.push(format!("{crc:08x}"));
+    needles
+}
+
+/// Asserts that no byte of [`secret_entry`] shows up in any output for `bytes`.
+pub fn assert_secret_not_disclosed(bytes: &[u8]) {
+    let needles = secret_needles();
+    for text in rendered_outputs(bytes) {
+        for needle in &needles {
+            assert!(!text.contains(needle.as_str()), "{needle} leaked in {text}");
+        }
+    }
+}
+
+/// Entry indexes of the decoded items on page 0.
+pub fn item_entries(bytes: &[u8]) -> Vec<u8> {
+    let partition = embedded_sec_nvs_inspect::parse_partition(bytes).unwrap();
+    let page = partition.page(0).unwrap();
+    let mut entries = Vec::new();
+    for record in page.entries() {
+        if let embedded_sec_nvs_inspect::EntryRecord::Item(item) = record {
+            entries.push(item.location().entry);
+        }
+    }
+    entries
 }

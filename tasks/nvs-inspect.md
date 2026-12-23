@@ -10,3 +10,4 @@
 - Validation: NOT_RUN
 - Commit SHA: none (coordinator commits)
 - Next action: compile and run tests at MSRV 1.81 and on thumbv7em/xtensa; cross-check against `nvs_partition_gen.py` and `nvs_tool.py --integrity-check` on synthetic partitions (see docs/validation.md)
+- Update (followup-05, 2026-12-23): test functions are now 41 unit and 82 integration (property tests included). Entries claimed by an inconsistent header are withheld. Still open: a value whose header is lost is scanned as possible headers (see README and reports/followup-05.md).

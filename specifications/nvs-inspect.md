@@ -64,8 +64,11 @@ Apache-2.0 sources at tag v6.1.1: `components/nvs_flash/private_include/nvs_cons
   @9, CRC32 u32 LE @28 over bytes 4..28.
 - Page states: 0xFFFFFFFF uninitialized, 0xFFFFFFFE active, 0xFFFFFFFC full,
   0xFFFFFFF8 freeing, 0xFFFFFFF0 corrupt, 0 invalid.
-- Version: 0xFF = format 1, 0xFE = format 2 (current); ESP-IDF refuses a page whose
-  version is below 0xFE (`ESP_ERR_NVS_NEW_VERSION_FOUND`).
+- Version: 0xFF = format 1, 0xFE = format 2 (current); ESP-IDF refuses to mount when a page
+  with a valid header CRC has a version below 0xFE (`ESP_ERR_NVS_NEW_VERSION_FOUND`). The
+  check comes before the page state is examined (v6.1.1 `nvs_page.cpp` lines 70-77, then
+  79-92; `nvs_pagemanager.cpp` lines 26-30), so it also applies to corrupt and undefined
+  states, but not to uninitialized pages.
 - Uninitialized page: ESP-IDF checks that the whole sector is 0xFF; otherwise it is
   treated as corrupt.
 - Bitmap: 2 bits per entry, entry i at byte 32 + i/4, bit shift (i % 4) * 2
@@ -79,12 +82,17 @@ Apache-2.0 sources at tag v6.1.1: `components/nvs_flash/private_include/nvs_cons
   following span-1 entries; blob index: total size u32 @24, chunk count u8 @28,
   chunk start u8 @29 (0x00 or 0x80 version offset).
 - Types: u8 0x01, i8 0x11, u16 0x02, i16 0x12, u32 0x04, i32 0x14, u64 0x08, i64 0x18,
-  float 0x24, double 0x28 (v6.x), str 0x21, legacy blob 0x41, blob data 0x42,
-  blob index 0x48.
+  float 0x24, double 0x28 (both first released in v6.1; absent up to v6.0.3 and v5.5.7),
+  str 0x21, legacy blob 0x41, blob data 0x42, blob index 0x48.
 - Header consistency (`Item::checkHeaderConsistency`): CRC; primitives and blob index
   span == 1; blob index chunkIndex == 0xFF and size <= 127*125*32; blob data chunkIndex
   != 0xFF; variable size <= (126 - index - 1) * 32; span <= 126 - index;
-  span == ceil(size/32) + 1. Inconsistent entries are erased by ESP-IDF.
+  span == ceil(size/32) + 1. ESP-IDF erases an inconsistent entry alone (span ignored) and
+  reads the next entry as a header (`nvs_page.cpp` lines 480-493, 767-774, 847-854).
+- Half-written entries: on active pages only, from the first empty entry on, ESP-IDF reads
+  the first word of each entry, marks the entry erased if that word is not 0xFFFFFFFF, and
+  stops at the first one that is (`nvs_page.cpp` lines 674-728). The crate's
+  `EmptyEntryNotErased` is stricter: all bytes of every empty entry on every page it reads.
 - Namespaces: entries in namespace 0 of type u8 map a namespace name (key) to its index
   (value).
 - **CRC variant**: `esp_rom_crc32_le(crc, buf, len)` inverts the seed on entry and the
@@ -113,7 +121,7 @@ impl<'a> Partition<'a> { fn page_count(&self) -> usize; fn page(&self, i: usize)
 impl<'a> Page<'a> { fn new(bytes: &'a [u8], index: u32) -> Result<Self, Error>; fn header(&self) -> PageHeader;
                     fn holds_items(&self) -> bool; fn is_erased(&self) -> bool;
                     fn entry_state(&self, i: usize) -> Option<EntryState>; fn entries(&self) -> Entries<'a>; }
-pub enum EntryRecord { Empty{location}, Erased{location}, Illegal{location}, Unverified{location}, Item(Item) }
+pub enum EntryRecord { Empty{location}, Erased{location}, Illegal{location}, Unverified{location}, Withheld{location}, Item(Item) }
 impl Item { location, namespace, item_type, span, chunk_index, key: KeyName, key_issue, shape: ValueShape,
             issue: Option<HeaderIssue>, is_consistent, namespace_definition }
 pub enum ValueShape { Primitive{width}, Variable{size, data_crc_ok}, BlobIndex{total_size, chunk_count, chunk_start}, Unknown }
@@ -136,10 +144,19 @@ fixed-capacity `Summary<N>` and `FindingList<N>`.
   internally and only a boolean is exposed (a CRC of a short secret would allow
   offline guessing).
 - Nothing derived from a written entry whose header CRC fails is exposed (`Unverified`
-  carries only the location), so payload or ciphertext bytes are never shown as keys,
-  types or sizes.
+  carries only the location).
+- Written entries claimed by a CRC-valid but inconsistent header are not decoded. They are
+  yielded as `Withheld` (location only) and counted in `EntriesWithheld { location,
+  withheld }`, `AuditReport::withheld_entries` and `Summary::withheld_entries`. The claim
+  is the larger of the span field and the span implied by the size field, clamped to the
+  page; a withheld entry that itself verifies extends the run by its own claim.
+- Known limit: a value whose header is lost (CRC failure or marked erased) cannot be
+  recognised. Its entries are examined as headers, and one that passes the 32-bit item CRC
+  is reported as an item.
 - Iteration over entries is bounded by 126 per page; stepping uses the span only for
-  consistent headers (mirrors ESP-IDF).
+  consistent headers. After a withheld run it resumes at an entry ESP-IDF's walk also
+  visits.
+- `UnknownVersion` is reported independently of the page state.
 - No panics, no recursion, no allocation; checked/saturating arithmetic.
 
 ## Resource limits
@@ -187,6 +204,10 @@ synthetic `sta.pswd` blob; ciphertext-like entries with deliberately wrong CRCs.
 - Encrypted-like fixture yields `EntriesUnverifiable`, no per-entry CRC findings.
 - Each finding variant is produced by a dedicated fixture.
 - Debug/Display never contain synthetic secret markers.
+- An inconsistent header with span 3 followed by a data entry that passes the item CRC
+  yields `EntriesWithheld { withheld: 2 }` (both written entries of the claim), and no
+  byte of the data entry appears in any output under any redaction.
+- A page with version 0xFD yields `UnknownVersion` in every state except uninitialized.
 - Lengths 0..=8193 parse without panic; only non-zero multiples of 4096 succeed.
 
 ## Validation status

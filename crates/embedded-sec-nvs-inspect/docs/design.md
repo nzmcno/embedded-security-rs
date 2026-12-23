@@ -31,7 +31,7 @@ Full table: `../../specifications/nvs-inspect.md`.
 - `parse_partition(&[u8]) -> Result<Partition, Error>`; `Partition::{page_count, page, pages}`.
 - `Page::{new, index, header, holds_items, is_erased, entry_state, entries, entry_is_erased}`;
   `PageHeader`, `PageState`, `FormatVersion`, `EntryState`.
-- `Entries` yields `EntryRecord::{Empty, Erased, Illegal, Unverified, Item}`.
+- `Entries` yields `EntryRecord::{Empty, Erased, Illegal, Unverified, Withheld, Item}`.
 - `Item::{location, namespace, item_type, span, chunk_index, key, key_issue, shape, issue,
   is_consistent, namespace_definition, entries_used}`; `ItemType`, `ValueShape`,
   `HeaderIssue`, `ItemLocation`.
@@ -61,12 +61,57 @@ See the spec's "Format facts". Key points:
 - No public type stores value bytes; only the namespace index of namespace-table entries
   is decoded. Data CRCs are internal; only `data_crc_ok: Option<bool>` is exposed.
 - `EntryRecord::Unverified` carries only a location: nothing derived from unverified
-  bytes (possibly ciphertext or payload) escapes, so value bytes are never shown as a
-  key, type or size.
-- Iterator stepping mirrors ESP-IDF: span only for consistent headers (and for
-  `SpanNotWritten`, where the span is in bounds), else 1.
+  bytes (possibly ciphertext or payload) escapes.
+- `EntryRecord::Withheld` carries only a location. It is yielded for every written entry
+  claimed by a CRC-valid, inconsistent header; see "Withheld entries".
+- Iterator stepping: span for consistent headers, else 1.
 - `Page::holds_items` equals the page acceptance rule used by `assess`/`summarize`.
 - Findings are emitted in a deterministic order (documented in `tests/assess.rs`).
+
+## Withheld entries
+
+ESP-IDF v6.1.1 erases only the first entry of an item whose header is inconsistent and
+goes on to read the next entry as an item header (`nvs_page.cpp` lines 767-774, 847-854,
+480-493). That entry may be the broken item's value. Decoding it would show value bytes as
+key, type and size if it passes the item CRC.
+
+- **Claim.** A header whose CRC verifies claims `max(span, 1)` entries. For string, legacy
+  blob and blob data the span implied by the size field (`ceil(size / 32) + 1`) is used if
+  larger, since either field may be the wrong one. The claim is clamped to the page.
+- **Withholding.** Written entries inside the claim of an inconsistent header become
+  `Withheld`. Empty, erased and illegal entries keep their own records.
+- **Extension.** A withheld entry that itself verifies extends the run by its own claim.
+  Otherwise the value of a real item that starts inside the run and ends past it would be
+  decoded. The bytes are not decoded into an `Item`; their only effect is the run length.
+- **Resumption.** Every entry ESP-IDF's walk visits inside the run steps by at most its own
+  claim, so the walk also visits the entry where the run ends. Decoding therefore resumes
+  at an ESP-IDF item boundary, not in the middle of an item. (On active pages ESP-IDF stops
+  at the first unused entry; the crate reads on to the end of the page.)
+- **`SpanNotWritten`.** ESP-IDF erases the whole span (lines 785-802, 866-877). The crate
+  resumes at the same entry but now reports each entry in between.
+- **No silent hiding.** `EntriesWithheld { location, withheld }` follows the finding for the
+  inconsistent header. `AuditReport::withheld_entries` and `Summary::withheld_entries` give
+  the totals. A run never leaves its page, so it withholds at most 125 entries.
+
+Residual: a header that is lost (CRC failure, or marked erased) claims nothing, because its
+span byte cannot be trusted. Its payload entries are then examined as headers and one that
+passes the item CRC is decoded. Honouring the span of an unverified header would be a guess
+that hides real items after ordinary corruption.
+
+## Deviations from ESP-IDF
+
+- `EmptyEntryNotErased` is deliberately stricter. ESP-IDF v6.1.1 (`nvs_page.cpp` lines
+  674-728) does this on `ACTIVE` pages only: from the first empty entry on, it reads the
+  first word of each entry, marks the entry erased if that word is not 0xFFFFFFFF, and
+  stops at the first one that is. The crate checks every byte of every empty entry on
+  active, full and freeing pages. It is an integrity audit, not a mount simulation:
+  leftover bytes past the first word, or on a full page, are still unexpected data, and the
+  finding is Low severity and carries only a location.
+- `UnknownVersion` is emitted before, and independently of, the page state finding.
+  `Page::load` returns `ESP_ERR_NVS_NEW_VERSION_FOUND` (lines 70-77) before its state switch
+  (lines 79-92), and `PageManager::load` passes the error on (`nvs_pagemanager.cpp` lines
+  26-30). As in ESP-IDF, the version is not judged on uninitialized pages (lines 42-66) or
+  when the header CRC fails (lines 67-68).
 
 ## Resource limits (estimates)
 
@@ -95,9 +140,11 @@ lives in `embedded-sec-partition-inspect`, this crate inspects the partition con
 
 - Adversarial input: all offsets checked, spans validated before use, bounded loops,
   no recursion, no panics by construction (`get`, `checked_*`, `saturating_*`).
-- Disclosure: values never exposed; key names printable but redactable; sizes may
-  reveal secret lengths (documented). `assess_key_partition` reads the 64 key bytes to
-  compute a CRC and returns only a classification.
+- Disclosure: no value byte is decoded while the value's header is intact or merely
+  inconsistent (see "Withheld entries" for the residual case of a lost header). Key names
+  are printable but redactable; sizes may reveal secret lengths (documented).
+  `assess_key_partition` reads the 64 key bytes to compute a CRC and returns only a
+  classification.
 - Misuse: the crate does not decrypt or extract; findings describe posture only.
 
 ## Open questions
