@@ -3851,6 +3851,42 @@
       "status": "CLAIMED",
       "validation": "NOT_RUN",
       "commit": null
+    },
+    {
+      "id": "sudoers-audit",
+      "package": "embedded-sec-sudoers-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of sudoers files and doas.conf from the owner's device: rights without a password, rules for everybody, commands that give a shell or can be replaced, wildcards that allow more than they name, environment variables that are kept, exclusions that do not protect, rules that a later rule cancels",
+      "source": "wave-17 gap: account-file-audit names sudoers as unchecked; crates.io queries give sudo-rs, which applies such rules, but none that judges them",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-87",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
+    },
+    {
+      "id": "pam-config-audit",
+      "package": "embedded-sec-pam-config-audit",
+      "priority": "P2",
+      "scope": "Audit of the text of PAM service files (pam.d, pam.conf) from the owner's device: stacks that let everybody in, control words that skip a later check, empty passwords, missing limits for failed attempts, old hash schemes, modules that run programs or come from writable places, services without a file",
+      "source": "wave-17 gap: account-file-audit names PAM as unchecked; crates.io queries for pam.d give nothing that reads and judges service files",
+      "decision": "RESEARCH",
+      "evidence": [],
+      "gap": "",
+      "target": "PORTABLE_NO_STD",
+      "license_review": "PENDING",
+      "owner": "agent-88",
+      "repo": null,
+      "dependencies": [],
+      "status": "CLAIMED",
+      "validation": "NOT_RUN",
+      "commit": null
     }
   ]
 }
