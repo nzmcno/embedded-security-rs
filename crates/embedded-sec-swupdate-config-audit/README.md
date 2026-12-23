@@ -272,7 +272,7 @@ About 9 KB of stack for a description and 8 KB for a configuration on a 32-bit t
 
 ## Limitations
 
-**The list of names in `swupdate.cfg` comes from a report**, not from tests: another person read the source of the releases 2022.12 to 2026.12.1 and wrote down names, forms and effects (`reports/agent-86.md` in the repository). Point releases in between, older releases and changed versions of SWUpdate were not read. Everything in the tables above about what SWUpdate does with a setting rests on this report and on the documentation. This part of the crate was written after its independent review and has not been reviewed again.
+**The list of names in `swupdate.cfg` comes from a report**, not from tests: another agent (an AI model) read the source of the releases 2022.12 to 2026.12.1 and wrote down names, forms and effects (`reports/agent-86.md` in the repository). Point releases in between, older releases and changed versions of SWUpdate were not read. Everything in the tables above about what SWUpdate does with a setting rests on this report and on the documentation. This part of the crate was written after its independent review and has not been reviewed again.
 
 **Unknown names in `suricatta` and `wfx` are Medium for every server.** An own module written in Lua gets all values of the group and can have settings of its own, so `SWU-NAME-UNKNOWN` can appear for a correct name. The text does not show the difference between such a name and a protection with a wrong letter, such as `strictsl`, so the finding stays. Compare the name with your module.
 

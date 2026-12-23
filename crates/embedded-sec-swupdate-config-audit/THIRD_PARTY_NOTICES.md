@@ -11,7 +11,7 @@ No runtime dependencies.
 
 **No author or reviewer of this package opened the source code of SWUpdate (GPL-2.0-only) or libconfig (LGPL-2.1).**
 
-Another person, agent-86, read the source of SWUpdate in the releases 2022.12 to 2026.12.1 and wrote down names, forms, places, first versions and effects of settings in own words, in `reports/agent-86.md` of the repository. No code, comment or example value was handed over. That person did not work on this package. agent-89 changed this package after that report and opened neither the source nor the files that agent-86 had saved.
+Another agent (an AI model), agent-86, read the source of SWUpdate in the releases 2022.12 to 2026.12.1 and wrote down names, forms, places, first versions and effects of settings in own words, in `reports/agent-86.md` of the repository. No code, comment or example value was handed over. It did not work on this package. agent-89 changed this package after that report and opened neither the source nor the files that agent-86 had saved.
 
 agent-89 also read `examples/configuration/swupdate.cfg` from the tag 2026.12.1 of https://github.com/sbabic/swupdate. Its header says CC0-1.0. Nothing was copied from it; names of libraries for `digest-provider` come from it.
 
